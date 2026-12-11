@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: orbit-x-ai
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
+      - key: NODE_VERSION
+        value: 20
