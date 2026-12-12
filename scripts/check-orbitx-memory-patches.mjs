@@ -3,14 +3,14 @@ import vm from 'node:vm';
 
 const server = fs.readFileSync('server.js', 'utf8');
 const thinking = fs.readFileSync('public/orbitx-visible-thinking-v1359.js', 'utf8');
-const bridgeMatch = server.match(/const memoryBridge = ("(?:\\\\.|[^"\\\\])*");\\n\\s*orbitV1360Html/);
+const bridgeMatch = server.match(/const memoryBridge = ("(?:\\.|[^"\\])*");\n\s*orbitV1360Html/);
 if (!bridgeMatch) throw new Error('Could not locate the v1360 memory bridge literal.');
 const bridge = JSON.parse(bridgeMatch[1]);
-const bridgeScript = bridge.match(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/);
+const bridgeScript = bridge.match(/<script\b[^>]*>([\s\S]*?)<\/script>/);
 if (!bridgeScript) throw new Error('Could not extract the memory bridge script.');
 new vm.Script(bridgeScript[1], { filename: 'orbitx-memory-bridge.js' });
 
-const submitMatch = server.match(/const newSubmit = ("(?:\\\\.|[^"\\\\])*");\\n\\s*if \\(html\\.split\\(oldSubmit\\)/);
+const submitMatch = server.match(/const newSubmit = ("(?:\\.|[^"\\])*");\n\s*if \(html\.split\(oldSubmit\)/);
 if (!submitMatch) throw new Error('Could not locate the streaming submit patch.');
 const submit = JSON.parse(submitMatch[1]);
 new vm.Script(submit, { filename: 'orbitx-stream-submit.js' });
@@ -19,10 +19,10 @@ new vm.Script(thinking, { filename: 'orbitx-visible-thinking.js' });
 for (const marker of [
   'MAX_TEXT=8000',
   'memory.slice(-MAX).forEach',
-  "remember:(role,content)=>remember(role,content)",
-  "orbitx:answer-complete"
-]) if (!bridge.includes(marker) && !submit.includes(marker)) throw new Error('Missing required memory/finish marker: ' + marker);
-
+  'remember:(role,content)=>remember(role,content)'
+]) if (!bridge.includes(marker)) throw new Error('Missing memory marker: ' + marker);
+if (!submit.includes("ORBITAI_CHAT_MEMORY?.remember?.('assistant',body)")) throw new Error('Final assistant persistence hook is missing.');
+if (!submit.includes("orbitx:answer-complete")) throw new Error('Answer completion event is missing.');
 if (!server.includes('const userSaved = await pendingUserSave;')) throw new Error('Assistant persistence is not awaited before stream completion.');
 if (!thinking.includes("document.addEventListener('orbitx:answer-complete',removeActive)")) throw new Error('Thinking indicator completion listener is missing.');
 console.log('ORBIT X injected scripts and memory/finish invariants: PASS');
