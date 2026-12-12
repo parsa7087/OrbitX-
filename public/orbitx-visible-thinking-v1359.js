@@ -68,7 +68,11 @@ window.fetch=function(input,init){
   const next=Object.assign({},init||{},{headers});
   stopPolling();polling=true;pollStartedAt=Date.now();setLabel('searching');
   pollStatus(id);
-  return baseFetch(input,next).then(response=>{if(!response.ok){setLabel('fallback');stopPolling();removeActive();}else{\n   // A completed HTTP response is a second, independent cleanup signal.\n   // This prevents the status pill from remaining animated if the UI event is missed.\n   response.clone().text().then(()=>{if(active&&active.isConnected)removeActive();}).catch(()=>{});\n  }return response;})
+  return baseFetch(input,next).then(response=>{if(!response.ok){setLabel('fallback');stopPolling();removeActive();}else{
+   // A completed HTTP response is a second, independent cleanup signal.
+   // This prevents the status pill from remaining animated if the UI event is missed.
+   response.clone().text().then(()=>{if(active&&active.isConnected)removeActive();}).catch(()=>{});
+  }return response;})
    .catch(error=>{setLabel('fallback');stopPolling();removeActive();throw error;});
  }
  return baseFetch(input,init);
