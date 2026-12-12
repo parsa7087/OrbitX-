@@ -33,7 +33,11 @@ const client = apiKey && model
     })
   : null;
 
-const memory = createMemoryStore({ databaseUrl: process.env.DATABASE_URL || '', secret: process.env.MEMORY_SECRET || '' });\n// Prepare the database schema during process startup, not on the first chat request.\nvoid memory.init().catch(error => {\n  console.error('[ORBIT X] memory startup initialization failed:', error?.code || error?.name || 'unknown');\n});
+const memory = createMemoryStore({ databaseUrl: process.env.DATABASE_URL || '', secret: process.env.MEMORY_SECRET || '' });
+// Prepare the database schema during process startup, not on the first chat request.
+void memory.init().catch(error => {
+  console.error('[ORBIT X] memory startup initialization failed:', error?.code || error?.name || 'unknown');
+});
 
 // Render terminates TLS at its edge and forwards traffic to this process.
 app.set('trust proxy', 1);
@@ -94,7 +98,8 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   }
   let conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId)
     ? req.body.conversationId : randomUUID();
-  let userId = null, chatHistory = history, memoryContext = '';\n  let pendingUserSave = Promise.resolve(false);
+  let userId = null, chatHistory = history, memoryContext = '';
+  let pendingUserSave = Promise.resolve(false);
   try {
     if (memory.enabled) {
       await memory.init();
