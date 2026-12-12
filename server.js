@@ -305,5 +305,5 @@ app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] })
 app.use((_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 app.listen(port, '0.0.0.0', () => {
-  console.log(`[ORBIT X] web server listening on ${port}; provider: ${provider}; AI configured: ${!!client}`);
+  console.log(`[ORBIT X] web server listening on ${port}; provider: ${provider}; AI configured: ${!!(client || (useKaya && kayaKey && model))}`);
 });
