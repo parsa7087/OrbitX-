@@ -139,6 +139,8 @@ function setRx(bar,kind){bar.querySelectorAll('[data-a=like],[data-a=dislike]').
  bar._m.dataset.rx=kind;if(kind!=='dislike')closeFb(bar);}
 /* ---- speech ---- */
 let cur=null,speakToken=0,speakState=null;
+// Stable per-tab ID lets the server cancel/replace only this tab's previous speech.
+const speechSessionId=(()=>{try{return crypto.randomUUID()}catch(_){return 'tts-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,18)}})();
 // Per-page Blob cache avoids spending another provider request when the same text is replayed.
 const speechBlobCache=new Map();
 function setSpeakButton(button,on){
@@ -149,6 +151,8 @@ function setSpeakButton(button,on){
  button.dataset.tip=on?T().stop:T().speak;
 }
 function stopSpeak(){
+ // Invalidate the current generation before aborting so late callbacks cannot
+ // restore stale UI or surface a cancellation as a playback error.
  speakToken++;
  const previousState=speakState;
  if(previousState){
@@ -310,7 +314,7 @@ async function speakPersianWithCloud(state){
    let blob=speechBlobCache.get(state.chunks[i])||null;
    if(!blob){
     const response=await fetch('/api/tts/persian',{
-     method:'POST',headers:{'Content-Type':'application/json'},
+     method:'POST',headers:{'Content-Type':'application/json','X-TTS-Session':speechSessionId},
      body:JSON.stringify({text:state.chunks[i],stream:true}),credentials:'same-origin',
      signal:state.controller.signal
     });
