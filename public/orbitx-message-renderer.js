@@ -3,6 +3,45 @@ if(!window.markdownit||!window.katex)return;
 const katexOptions={throwOnError:false,trust:false,strict:'ignore',maxExpand:1000,maxSize:10,output:'htmlAndMathml'};
 const md=new window.markdownit({html:false,linkify:true,breaks:true,typographer:false});
 md.disable(['image']);
+function readBalancedGroup(src,openAt){
+ let depth=0;
+ for(let i=openAt;i<src.length;i++){
+  if(src[i]==='(')depth++;
+  else if(src[i]===')'&&--depth===0)return {inner:src.slice(openAt+1,i),end:i+1};
+ }
+ return null;
+}
+function plainMath(state,silent){
+ const src=state.src,pos=state.pos,tail=src.slice(pos);let tex='',length=0;
+ const root=/^(?:sqrt|cbrt)\s*\(/i.exec(tail);
+ if(root){
+  const group=readBalancedGroup(src,pos+root[0].lastIndexOf('('));
+  if(!group||!group.inner.trim())return false;
+  tex=(/^cbrt/i.test(root[0])?'\\sqrt[3]{':'\\sqrt{')+group.inner+'}';length=group.end-pos;
+ }else if(tail[0]==='√'||tail[0]==='∛'){
+  const cube=tail[0]==='∛',next=tail.slice(1);
+  if(next[0]==='('){
+   const group=readBalancedGroup(src,pos+1);
+   if(!group||!group.inner.trim())return false;
+   tex=(cube?'\\sqrt[3]{':'\\sqrt{')+group.inner+'}';length=group.end-pos;
+  }else{
+   const atom=/^([A-Za-zΑ-Ωα-ωΔπ]|[0-9]+|\\[A-Za-z]+)/u.exec(next);
+   if(!atom)return false;
+   tex=(cube?'\\sqrt[3]{':'\\sqrt{')+atom[0]+'}';length=1+atom[0].length;
+  }
+ }else{
+  const power=/^([A-Za-zΑ-Ωα-ωΔπ]|[0-9]+)\s*\^\s*(\{[^{}\n]{1,40}\}|[+-]?\d{1,4})/u.exec(tail);
+  if(power){const exponent=power[2][0]==='{'?power[2].slice(1,-1):power[2];tex=power[1]+'^{'+exponent+'}';length=power[0].length;}
+  else{
+   const sub=/^([A-Za-zΑ-Ωα-ωΔπ])_([A-Za-z0-9]+|\{[^{}\n]{1,30}\})/u.exec(tail);
+   if(!sub)return false;
+   const index=sub[2][0]==='{'?sub[2].slice(1,-1):sub[2];tex=sub[1]+'_{'+index+'}';length=sub[0].length;
+  }
+ }
+ if(!length)return false;
+ if(!silent){const token=state.push('ox_math_inline','math',0);token.content=tex;}
+ state.pos+=length;return true;
+}
 function mathInline(state,silent){
  const src=state.src,pos=state.pos;let open='',close='';
  if(src.slice(pos,pos+2)==='\\('){open='\\(';close='\\)';}
@@ -38,6 +77,7 @@ function mathBlock(state,startLine,endLine,silent){
  if(silent)return true;
  const token=state.push('ox_math_block','div',0);token.block=true;token.content=content;token.map=[startLine,lastLine+1];state.line=lastLine+1;return true;
 }
+md.inline.ruler.before('escape','ox_plain_math',plainMath);
 md.inline.ruler.before('escape','ox_math_inline',mathInline);
 md.block.ruler.before('fence','ox_math_block',mathBlock,{alt:['paragraph','reference','blockquote','list']});
 function renderMath(tex,display){
