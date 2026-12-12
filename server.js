@@ -230,8 +230,9 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
   
     if (req.body?.stream === true) {
       const task = enqueueCilla(async () => {
-        if (res.destroyed) return { status: 499 };
+        if (res.destroyed || !isCurrentTtsRequest()) return { status: 499 };
         const controller = new AbortController();
+        if (ttsSession && isCurrentTtsRequest()) ttsSession.controller = controller;
         const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
         const timeout = setTimeout(() => controller.abort(), 90000);
         res.once('close', abortOnClose);
@@ -305,6 +306,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
           if (!res.destroyed && !res.writableEnded) res.end();
           return { streamed: true };
         } catch (error) {
+          if (!isCurrentTtsRequest() || res.destroyed) return { status: 499 };
           const timedOut = error?.name === 'AbortError';
           console.warn('[ORBIT X] Cilla Persian TTS stream failed:', {
             name: String(error?.name || 'Error').slice(0, 40),
@@ -324,9 +326,11 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         } finally {
           clearTimeout(timeout);
           res.off('close', abortOnClose);
+          finishTtsSession(controller);
         }
-      });
+      }, ttsSessionId);
       if (!task) {
+        finishTtsSession();
         res.set('Retry-After', '5');
         return res.status(429).json({ error: 'Persian speech queue is full. Please retry shortly.', code: 'TTS_BUSY' });
       }
@@ -395,6 +399,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         }
         return { status: 200, audio, mimeType };
       } catch (error) {
+        if (!isCurrentTtsRequest() || res.destroyed) return { status: 499 };
         const timedOut = error?.name === 'AbortError';
         console.warn('[ORBIT X] Cilla Persian TTS request failed:', {
           name: String(error?.name || 'Error').slice(0, 40),
@@ -409,10 +414,13 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         };
       } finally {
         clearTimeout(timeout);
+        res.off('close', abortOnClose);
+        finishTtsSession(controller);
       }
-    });
+    }, ttsSessionId);
   
     if (!task) {
+      finishTtsSession();
       res.set('Retry-After', '5');
       return res.status(429).json({ error: 'Persian speech queue is full. Please retry shortly.', code: 'TTS_BUSY' });
     }
