@@ -206,7 +206,7 @@ app.post('/api/tts/persian', elevenLabsTtsLimiter, async (req, res) => {
       const audioPart = payload?.candidates?.[0]?.content?.parts?.find(part => part?.inlineData?.data);
       const mimeType = String(audioPart?.inlineData?.mimeType || 'audio/wav').toLowerCase();
       const encoded = audioPart?.inlineData?.data;
-      if (!encoded || !/^audio\\//.test(mimeType) || !/^[A-Za-z0-9+/=]+$/.test(encoded)) {
+      if (!encoded || !mimeType.startsWith('audio/') || !/^[A-Za-z0-9+/=]+$/.test(encoded)) {
         const reason = String(payload?.promptFeedback?.blockReason || payload?.candidates?.[0]?.finishReason || 'no_audio').slice(0, 60);
         console.error('[ORBIT X] Gemini Persian TTS returned no audio:', { reason });
         return res.status(502).json({ error: 'Persian speech generation returned no audio.', code: 'TTS_PROVIDER_UNAVAILABLE' });
