@@ -198,11 +198,36 @@ app.get('/ORBIT_X_v1325_bot_gemini_motion.html', async (_req, res, next) => {
 });
 
 
+function patchOrbitV1357AI(source) {
+  let html = source;
+  const start = html.indexOf('function isLikelyMathInput(value){');
+  const end = html.indexOf('/* ORBIT AI v3.2', start);
+  if (start < 0 || end < 0) throw new Error('ORBIT X math-intent classifier markers are missing.');
+  const classifier = String.raw\`function isLikelyMathInput(value){
+ const raw=String(value||'').trim();
+ const n=orbitMathClean(raw).toLowerCase();
+ const hasDigit=/[0-9۰-۹٠-٩]/.test(raw);
+ const hasOperator=/(?:[+×÷*/⁄∕／⧸^=<>≤≥≠]|(?<!\\\\w)-(?!\\\\w)|\\\\b(?:plus|minus|times|divided\\\\s+by|to\\\\s+the\\\\s+power|over)\\\\b|جمع|تفریق|ضرب|تقسیم|به\\\\s*توان)/i.test(n);
+ const mathDomain=/(?:مشتق|مشتقات|انتگرال|حد|لیمیت|ماتریس|دترمینان|وارون|ترانهاده|معادله|نامعادله|کسر|درصد|میانگین|انحراف\\\\s*معیار|آمار|ریشه|جذر|توان|sin|cos|tan|sqrt|derivative|differentiat|integral|integrat|limit|matrix|determinant|inverse|transpose|equation|inequality|fraction|percent|average|mean|statistics|unit|واحد|متر|سانتی\\\\s*متر|کیلومتر|کیلوگرم|گرم|ثانیه|دقیقه|ساعت)/i.test(n);
+ const action=/(?:حساب\\\\s*کن|محاسبه\\\\s*کن|حاصل(?:\\\\s*عبارت)?|چند\\\\s*(?:می?شود|میشه)|حل\\\\s*(?:کن|کنید)|مشتق\\\\s*(?:بگیر|حساب\\\\s*کن)|انتگرال\\\\s*(?:بگیر|حساب\\\\s*کن)|تبدیل\\\\s*(?:کن|کنید)|calculate|compute|evaluate|solve|differentiate|integrate|convert|simplify|factor|expand|find\\\\s+(?:the\\\\s+)?(?:derivative|integral|root|value))/i.test(n);
+ const bareExpression=hasDigit&&hasOperator&&raw.length<=100&&/^[\\\\s0-9۰-۹٠-٩a-zA-ZπΠ√∞().,+\\\\-−×÷*/^%=<>≤≥≠]+$/.test(raw);
+ const unitConversion=hasDigit&&/(?:\\\\b(?:km|cm|mm|m|kg|g|mg|lb|ft|in|m\\\\/s|km\\\\/h|mph|°c|°f|pa|kpa|bar|j|kj|w|kw|hz)\\\\b|متر|سانتی\\\\s*متر|کیلومتر|کیلوگرم|گرم|ثانیه|دقیقه|ساعت)/i.test(n)&&action;
+ return bareExpression||(action&&(mathDomain||hasDigit&&hasOperator))||unitConversion;
+}
+\`;
+  html = html.slice(0, start) + classifier + html.slice(end);
+  const oldRoute = "let remoteEligible=true;try{remoteEligible=!isLikelyMathInput(q);}catch(_){remoteEligible=false;}if(remoteEligible&&window.ORBITAI?.remoteEnabled?.()){try{body=await orbitRemoteReply(q)||'';}catch(remoteError){console.warn('[ORBIT AI] remote provider unavailable; using local engine:',remoteError);}}if(!body){result=respond(q);";
+  const newRoute = "let remoteEligible=navigator.onLine!==false;try{remoteEligible=remoteEligible&&!!window.ORBITAI?.remoteEnabled?.();}catch(_){remoteEligible=false;}if(remoteEligible){try{body=await orbitRemoteReply(q)||'';}catch(remoteError){console.warn('[ORBIT AI] online provider unavailable; falling back to local engine:',remoteError);}}if(!body){result=respond(q);";
+  if (html.split(oldRoute).length - 1 !== 1) throw new Error('ORBIT X online-first routing marker was not found exactly once.');
+  return html.replace(oldRoute, newRoute);
+}
+
 let orbitV1357Html = null;
 app.get('/ORBIT_X_v1357.html', async (_req, res, next) => {
   try {
     if (orbitV1357Html === null) {
-      const file = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
+      const source = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
+      const file = patchOrbitV1357AI(source);
       const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
       const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
       if (file.split(disabledConfig).length - 1 !== 1) throw new Error('ORBIT X v1357 remote config marker was not found exactly once.');
