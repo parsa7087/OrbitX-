@@ -167,7 +167,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     let activeProvider = provider;
     let response;
     try {
-      response = await client.chat.completions.create({ model, messages, max_completion_tokens: 1400 });
+      response = await client.chat.completions.create({ model, messages, ...(useKaya ? { max_tokens: 1400 } : { max_completion_tokens: 1400 }) });
     } catch (providerError) {
       // Only retry through Groq for transient Kaya/provider failures; never mask bad keys, invalid models, or quota errors.
       if (!fallbackClient || !shouldUseFallback(providerError)) throw providerError;
