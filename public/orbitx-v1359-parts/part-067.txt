@@ -113,8 +113,15 @@ function build(msg){const bar=document.createElement('div');bar.className='obx-b
  return bar;}
 function relast(){const all=log.querySelectorAll('.obx-bar');all.forEach((b,i)=>b.classList.toggle('obx-last',i===all.length-1));}
 function orphans(){if(cur&&!cur.isConnected)stopSpeak();log.querySelectorAll('.obx-bar').forEach(b=>{if(!b._m.isConnected){closeFb(b);b.remove();}});relast();}
-function attach(msg,row){if(!msg.isConnected||msg._bar)return;const bar=build(msg);msg._bar=bar;row.after(bar);
- const took=row.querySelector('.obot-took');if(took)bar.append(took);relast();}
+function attach(msg,row){
+ if(!msg||!msg.isConnected||msg._bar||msg.classList.contains('obot-dots')||msg.classList.contains('obot-streaming'))return;
+ let toolsRow=row&&row.isConnected&&row.classList.contains('obot-tools')?row:msg.nextElementSibling;
+ if(!toolsRow||!toolsRow.classList.contains('obot-tools')){
+  toolsRow=document.createElement('div');toolsRow.className='obot-tools';msg.after(toolsRow);
+ }
+ const bar=build(msg);msg._bar=bar;toolsRow.after(bar);
+ const took=toolsRow.querySelector('.obot-took');if(took)bar.append(took);relast();
+}
 /* ---- actions ---- */
 const A={
  copy(b,bar,msg){copyText(text(msg)).then(()=>{b.classList.add('done');flash(b,T().copied);setTimeout(()=>b.classList.remove('done'),1600);}).catch(()=>{});},
@@ -294,10 +301,34 @@ function openFb(bar,msg){if(bar._fb)return;const t=T(),fb=document.createElement
  setTimeout(()=>{if(fb.isConnected)fb.scrollIntoView({block:'nearest',behavior:reduced()?'auto':'smooth'});},300);}
 /* ---- wiring ---- */
 log.addEventListener('click',e=>{const b=e.target.closest('.obx-bar button');if(!b||!log.contains(b))return;const bar=b.parentElement;A[b.dataset.a]&&A[b.dataset.a](b,bar,bar._m);});
-new MutationObserver(ms=>{let rm=false;for(const m of ms){
- m.addedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('obot-tools')){const msg=n.previousElementSibling;if(msg&&msg.classList.contains('bot')&&!msg.classList.contains('obot-dots'))setTimeout(()=>attach(msg,n),0);}});
- m.removedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('obot-msg'))rm=true;});}
- if(rm)orphans();}).observe(log,{childList:true});
+const scanActionNode=node=>{
+ if(!node||node.nodeType!==1)return;
+ const candidates=[];
+ if(node.matches&&node.matches('.obot-msg.bot'))candidates.push(node);
+ if(node.matches&&node.matches('.obot-tools')){
+  const previous=node.previousElementSibling;
+  if(previous&&previous.matches('.obot-msg.bot'))candidates.push(previous);
+ }
+ if(node.querySelectorAll)node.querySelectorAll('.obot-msg.bot,.obot-tools').forEach(item=>{
+  if(item.matches('.obot-msg.bot'))candidates.push(item);
+  else{const previous=item.previousElementSibling;if(previous&&previous.matches('.obot-msg.bot'))candidates.push(previous);}
+ });
+ candidates.forEach(msg=>{
+  if(msg.classList.contains('obot-dots')||msg.classList.contains('obot-streaming'))return;
+  if(!msg._bar)attach(msg,msg.nextElementSibling&&msg.nextElementSibling.classList.contains('obot-tools')?msg.nextElementSibling:null);
+ });
+};
+const actionObserver=new MutationObserver(records=>{
+ let removed=false;
+ for(const record of records){
+  record.addedNodes.forEach(scanActionNode);
+  record.removedNodes.forEach(node=>{if(node.nodeType===1&&(node.matches?.('.obot-msg')||node.querySelector?.('.obot-msg')))removed=true;});
+  if(record.type==='attributes'&&record.target.matches?.('.obot-msg.bot'))scanActionNode(record.target);
+ }
+ if(removed)orphans();
+});
+actionObserver.observe(log,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+scanActionNode(log);
 new MutationObserver(()=>log.querySelectorAll('.obx-bar').forEach(label)).observe(root,{attributes:true,attributeFilter:['lang']});
 new MutationObserver(()=>{if(!panel.classList.contains('active'))stopSpeak();}).observe(panel,{attributes:true,attributeFilter:['class']});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSpeak();},{passive:true});
