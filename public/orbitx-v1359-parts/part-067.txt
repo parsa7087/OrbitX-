@@ -160,7 +160,7 @@ function stopSpeak(){
  const previous=cur;cur=null;speakState=null;
  if(previous)setSpeakButton(previous,false);
 }
-function speechChunks(value,limit=1200){
+function speechChunks(value,limit=4500){
  const source=String(value||'').replace(/[\u200B-\u200D\uFEFF]/g,' ').replace(/\s+/g,' ').trim();
  if(!source)return[];
  const sentences=source.match(/[^.!?؟؛۔]+[.!?؟؛۔]?/gu)||[source],out=[];
@@ -219,17 +219,98 @@ function speakNext(state){
   window.speechSynthesis.speak(utterance);
  }catch(_){flash(state.button,T().unsupported);stopSpeak();}
 }
+function base64AudioBytes(value){
+ const raw=atob(value),bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ return bytes;
+}
+async function playCillaStream(response,state){
+ const canStream=typeof MediaSource!=='undefined'&&MediaSource.isTypeSupported&&MediaSource.isTypeSupported('audio/mpeg');
+ const reader=response.body&&response.body.getReader?response.body.getReader():null;
+ if(!reader)throw new Error('Streaming response body is unavailable');
+ const decoder=new TextDecoder(),audioParts=[];
+ let pending='',mediaSource=null,sourceBuffer=null,audio=null,objectUrl='',queue=[],streamEnded=false,gotAudio=false,playPromise=null;
+ let endedResolve,endedReject;
+ const playbackEnded=new Promise((resolve,reject)=>{endedResolve=resolve;endedReject=reject;});
+ const pump=()=>{
+  if(!sourceBuffer||sourceBuffer.updating)return;
+  if(queue.length){try{sourceBuffer.appendBuffer(queue.shift());}catch(error){endedReject(error);}return;}
+  if(streamEnded&&mediaSource&&mediaSource.readyState==='open'){
+   try{mediaSource.endOfStream();}catch(_){}
+  }
+ };
+ const startPlayback=()=>{
+  if(!audio||playPromise)return;
+  try{playPromise=audio.play();if(playPromise&&typeof playPromise.catch==='function')playPromise.catch(endedReject);}
+  catch(error){endedReject(error);}
+ };
+ if(canStream){
+  mediaSource=new MediaSource();audio=new Audio();audio.preload='auto';
+  objectUrl=URL.createObjectURL(mediaSource);state.objectUrl=objectUrl;state.audio=audio;audio.src=objectUrl;
+  audio.addEventListener('ended',endedResolve,{once:true});
+  audio.addEventListener('error',()=>endedReject(new Error('Streamed audio playback failed')),{once:true});
+  await new Promise((resolve,reject)=>{
+   mediaSource.addEventListener('sourceopen',()=>{
+    try{
+     sourceBuffer=mediaSource.addSourceBuffer('audio/mpeg');
+     sourceBuffer.mode='sequence';
+     sourceBuffer.addEventListener('updateend',pump);
+     sourceBuffer.addEventListener('error',()=>reject(new Error('Audio stream buffer failed')),{once:true});
+     resolve();
+    }catch(error){reject(error);}
+   },{once:true});
+   mediaSource.addEventListener('error',()=>reject(new Error('Media source failed')),{once:true});
+  });
+ }
+ const consumeLine=line=>{
+  const value=line.trim();if(!value)return;
+  let event;try{event=JSON.parse(value);}catch(_){return;}
+  if(event.type==='error')throw new Error(String(event.message||'Persian speech stream failed'));
+  if(event.type!=='audio'||typeof event.audio!=='string')return;
+  const bytes=base64AudioBytes(event.audio);if(!bytes.length)return;
+  gotAudio=true;audioParts.push(bytes);
+  if(canStream){queue.push(bytes);pump();startPlayback();}
+ };
+ try{
+  while(true){
+   const part=await reader.read();if(part.done)break;
+   pending+=decoder.decode(part.value,{stream:true});
+   let newline;
+   while((newline=pending.indexOf('\n'))>=0){const line=pending.slice(0,newline);pending=pending.slice(newline+1);consumeLine(line);}
+  }
+  pending+=decoder.decode();if(pending.trim())consumeLine(pending);
+  if(!gotAudio)throw new Error('Persian speech stream returned no audio');
+  if(canStream){
+   streamEnded=true;pump();
+   if(playPromise)await playPromise;
+   await playbackEnded;
+  }else{
+   const blob=new Blob(audioParts,{type:'audio/mpeg'});
+   state.objectUrl=URL.createObjectURL(blob);state.audio=new Audio(state.objectUrl);
+   await new Promise((resolve,reject)=>{
+    const player=state.audio;player.onended=resolve;player.onerror=()=>reject(new Error('Audio playback failed'));
+    const playing=player.play();if(playing&&typeof playing.catch==='function')playing.catch(reject);
+   });
+  }
+  return new Blob(audioParts,{type:'audio/mpeg'});
+ }finally{
+  try{reader.releaseLock();}catch(_){}
+  if(state.audio){try{state.audio.pause();state.audio.removeAttribute('src');state.audio.load();}catch(_){}}
+  if(state.objectUrl){try{URL.revokeObjectURL(state.objectUrl);}catch(_){}}
+  state.audio=null;state.objectUrl='';
+ }
+}
 async function speakPersianWithCloud(state){
  for(let i=0;i<state.chunks.length;i++){
   if(state.token!==speakToken||cur!==state.button)return;
-  state.index=i;state.loading=true;
+  state.index=i;state.loading=true;state.streamPlayed=false;
   try{
    state.controller=new AbortController();
    let blob=speechBlobCache.get(state.chunks[i])||null;
    if(!blob){
     const response=await fetch('/api/tts/persian',{
      method:'POST',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({text:state.chunks[i]}),credentials:'same-origin',
+     body:JSON.stringify({text:state.chunks[i],stream:true}),credentials:'same-origin',
      signal:state.controller.signal
     });
     if(!response.ok){
@@ -238,25 +319,27 @@ async function speakPersianWithCloud(state){
      error.userMessage=payload&&payload.code==='TTS_CREDITS_REQUIRED'?T().credits:payload&&payload.code==='TTS_BUSY'?T().cloudBusy:T().cloudFailed;
      throw error;
     }
-    blob=await response.blob();
+    const contentType=String(response.headers.get('content-type')||'').toLowerCase();
+    if(contentType.includes('application/x-ndjson')){
+     blob=await playCillaStream(response,state);state.streamPlayed=true;
+    }else blob=await response.blob();
    }
-   if(!blob.size||blob.size>8*1024*1024)throw new Error('Invalid audio');
+   if(!blob||!blob.size||blob.size>8*1024*1024)throw new Error('Invalid audio');
    if(!speechBlobCache.has(state.chunks[i])){
     speechBlobCache.set(state.chunks[i],blob);
     if(speechBlobCache.size>32)speechBlobCache.delete(speechBlobCache.keys().next().value);
    }
    state.loading=false;
-   state.objectUrl=URL.createObjectURL(blob);
-   state.audio=new Audio(state.objectUrl);
-   await new Promise((resolve,reject)=>{
-    const audio=state.audio;
-    audio.onended=resolve;
-    audio.onerror=()=>reject(new Error('Audio playback failed'));
-    const playing=audio.play();
-    if(playing&&typeof playing.catch==='function')playing.catch(reject);
-   });
-   try{URL.revokeObjectURL(state.objectUrl);}catch(_){}
-   state.objectUrl='';state.audio=null;state.controller=null;
+   if(!state.streamPlayed){
+    state.objectUrl=URL.createObjectURL(blob);state.audio=new Audio(state.objectUrl);
+    await new Promise((resolve,reject)=>{
+     const audio=state.audio;audio.onended=resolve;audio.onerror=()=>reject(new Error('Audio playback failed'));
+     const playing=audio.play();if(playing&&typeof playing.catch==='function')playing.catch(reject);
+    });
+    try{URL.revokeObjectURL(state.objectUrl);}catch(_){}
+    state.objectUrl='';state.audio=null;
+   }
+   state.controller=null;
   }catch(error){
    if(state.token!==speakToken||cur!==state.button)return;
    if(error&&error.name==='AbortError')return;
