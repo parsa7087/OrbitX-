@@ -13,7 +13,7 @@ const labels={
 };
 function setLabel(key){if(!active||!active.isConnected)return;const n=active.querySelector('.oxvt-label');if(n)n.textContent=(labels[key]||labels.analyze)[fa()?0:1];}
 function stopPolling(){polling=false;if(pollTimer)clearTimeout(pollTimer);pollTimer=0;}
-function removeActive(){stopPolling();panel.classList.remove('obot-thinking','obot-typing');panel.querySelectorAll('.obot-think-txt').forEach(n=>n.remove());log.querySelectorAll('.obot-dots').forEach(n=>{n.querySelectorAll('i').forEach(i=>i.remove());n.classList.remove('obot-dots');if(!n.textContent.trim())n.remove();});log.querySelectorAll('.obot-streaming').forEach(n=>n.classList.remove('obot-streaming'));log.querySelectorAll('.obot-thinking-status').forEach(n=>n.remove());active=null;}
+function removeActive(){stopPolling();if(!active)return;const n=active;active=null;n.classList.add('oxvt-out');setTimeout(()=>{if(n.isConnected)n.remove();},180);}
 document.addEventListener('orbitx:answer-complete',removeActive);
 function begin(anchor){
  removeActive();
@@ -32,7 +32,7 @@ const style=document.createElement('style');style.id='orbitx-visible-thinking-v1
 '#botPanel .obot-thinking-status.oxvt-out{opacity:0;transform:translateY(-3px)}'+
 '@keyframes oxvtPulse{0%,80%,100%{opacity:.35;transform:scale(.72)}40%{opacity:1;transform:scale(1.12)}}'+
 '@media(prefers-reduced-motion:reduce){#botPanel .obot-thinking-status .oxvt-dots i{animation:none;opacity:.8}}'+
-'#botPanel .obot-msg.bot:not(.obot-dots):not(.obot-streaming)::before{animation:none!important}';
+'';
 (document.head||document.documentElement).appendChild(style);
 const inspect=node=>{
  if(!node||node.nodeType!==1)return;
