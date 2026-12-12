@@ -247,36 +247,47 @@ document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',(
  else requestAnimationFrame(()=>requestAnimationFrame(revealWorkspace));
 }));
 $('closeTool').onclick=()=>{workspace.hidden=true;document.body.classList.remove('orbitx-fullscreen-converter-stable');document.querySelectorAll('[data-tool]').forEach(x=>x.classList.remove('selected'));};  
+let orbitToolFilterIndex=null;
 function filterTools(){
  if(document.querySelector('#toolsPanel .os-field.os-dict')){window.__oxFilterTools=filterTools;return}
  window.__oxFilterTools=filterTools;
  const q=$('toolSearch').value.trim().toLocaleLowerCase();
  const activeCategory=document.querySelector('.tool-category.active')?.dataset.category||'all';
- const tools=[...document.querySelectorAll('#toolsPanel .tool-grid [data-tool]')];
  const normalizeToolSearchText=value=>String(value||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200f\u202a-\u202e\u2066-\u2069]/g,'').toLocaleLowerCase().replace(/\s+/g,' ').trim();
+ const tools=orbitToolFilterIndex||(orbitToolFilterIndex=[...document.querySelectorAll('#toolsPanel .tool-grid [data-tool]')].map(node=>{
+  const groups=new Set((node.dataset.groups||node.dataset.category||'basic').split(/[\s,]+/).filter(Boolean));
+  node.__oxToolGroups=groups;
+  return node;
+ }));
+ const categoryCounts=new Map([['all',tools.length]]);
+ for(const tool of tools)for(const group of tool.__oxToolGroups){categoryCounts.set(group,(categoryCounts.get(group)||0)+1);}
  const searchTokens=normalizeToolSearchText(q).split(' ').filter(Boolean);
+ const lang=document.documentElement.lang;
  let visibleCount=0;
- tools.forEach(tool=>{
-  const groups=(tool.dataset.groups||tool.dataset.category||'basic').split(/[\s,]+/).filter(Boolean);
-  const lang=document.documentElement.lang;let sc=tool.__oxSt;if(!sc||sc.l!==lang){sc=tool.__oxSt={l:lang,t:normalizeToolSearchText((tool.dataset.search||'')+' '+tool.textContent)};}
-  const searchableText=sc.t;
-  const matchesText=!searchTokens.length||searchTokens.every(token=>searchableText.includes(token));
-  const matchesCategory=activeCategory==='all'||groups.includes(activeCategory);
-  const hide=!(matchesText&&matchesCategory);if(tool.hidden!==hide)tool.hidden=hide;
+ for(const tool of tools){
+  let cache=tool.__oxSt;
+  if(!cache||cache.l!==lang){
+   cache=tool.__oxSt={l:lang,t:normalizeToolSearchText((tool.dataset.search||'')+' '+tool.textContent)};
+  }
+  const matchesText=!searchTokens.length||searchTokens.every(token=>cache.t.includes(token));
+  const matchesCategory=activeCategory==='all'||tool.__oxToolGroups.has(activeCategory);
+  const hide=!(matchesText&&matchesCategory);
+  if(tool.hidden!==hide)tool.hidden=hide;
   if(!hide)visibleCount++;
- });
+ }
+ const numberFormat=new Intl.NumberFormat(lang==='en'?'en-US':'fa-IR',{useGrouping:false});
  document.querySelectorAll('#toolCategoryFilters .tool-category').forEach(button=>{
   const category=button.dataset.category||'all';
-  const groupCount=category==='all'?tools.length:tools.filter(tool=>(tool.dataset.groups||tool.dataset.category||'basic').split(/[\s,]+/).includes(category)).length;
+  const count=categoryCounts.get(category)||0;
   const countNode=button.querySelector('.tool-category-count');
-  if(countNode)countNode.textContent=new Intl.NumberFormat(document.documentElement.lang==='en'?'en-US':'fa-IR',{useGrouping:false}).format(groupCount);
+  if(countNode)countNode.textContent=numberFormat.format(count);
  });
  const countLabel=document.getElementById('toolCount');
- if(countLabel)countLabel.textContent=new Intl.NumberFormat(document.documentElement.lang==='en'?'en-US':'fa-IR',{useGrouping:false}).format(visibleCount)+(document.documentElement.lang==='en'?' tools':' ابزار');
+ if(countLabel)countLabel.textContent=numberFormat.format(visibleCount)+(lang==='en'?' tools':' ابزار');
  const status=document.getElementById('toolFilterStatus');
- if(status)status.textContent=document.documentElement.lang==='en'?`${visibleCount} tools shown`:`${new Intl.NumberFormat('fa-IR',{useGrouping:false}).format(visibleCount)} ابزار نمایش داده می‌شود`;
+ if(status)status.textContent=lang==='en'?visibleCount+' tools shown':numberFormat.format(visibleCount)+' ابزار نمایش داده می‌شود';
 }
-$('toolSearch').addEventListener('input',filterTools);document.querySelectorAll('.tool-category').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tool-category').forEach(x=>{const active=x===b;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});filterTools();}));
+$('toolSearch').addEventListener('input',()=>{if(window.__oxToolFilterFrame)return;window.__oxToolFilterFrame=requestAnimationFrame(()=>{window.__oxToolFilterFrame=0;filterTools();});});document.querySelectorAll('.tool-category').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tool-category').forEach(x=>{const active=x===b;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});filterTools();}));
 
 
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;const tag=e.target?.tagName?.toLowerCase();if(['input','textarea','select'].includes(tag)||e.target?.isContentEditable)return;if((e.key==='Enter'||e.key===' ')&&tag==='button')return;if(e.key==='Enter'||e.key==='='){e.preventDefault();calculate();return;}if(e.key==='Backspace'){e.preventDefault();del();return;}if(e.key==='Escape'){clear();return;}if(/^[0-9.,]$/.test(e.key)){insert(e.key===','?'.':e.key);return;}const keyMap={'*':'×','/':'÷','-':'−','+':'+','^':'^','(':'(',')':')','%':'%','!':'!'};if(keyMap[e.key]){insert(keyMap[e.key]);return;}if(/^[a-zA-Z]$/.test(e.key)){const k=e.key.toLowerCase();if(k==='p')insert('pi');else if(k==='e')insert('e');else if(k==='a')insert('Ans');}});

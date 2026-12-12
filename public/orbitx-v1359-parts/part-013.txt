@@ -626,7 +626,7 @@ function buildStatsNumberPanels(count=5,initialValues=null){
  const english=document.documentElement.lang==='en';
  const initial=Array.isArray(initialValues)?initialValues:[];
  const safeCount=Math.max(1,Math.min(100,Math.trunc(Number(count)||1)));
- let lastFieldEdited=false,guideToResultDone=false;
+ let lastFieldEdited=false,guideToResultDone=false,statsUpdateTimer=0;
  let scrollTarget=null,scrollMode='focus',scrollTimer=0,scrollFrame=0,viewportQuietTimer=0,lastViewportChange=0,scrollGeneration=0;
  const visualViewportRef=window.visualViewport||null;
  const clearScrollWork=()=>{if(scrollTimer)clearTimeout(scrollTimer);if(viewportQuietTimer)clearTimeout(viewportQuietTimer);if(scrollFrame)cancelAnimationFrame(scrollFrame);scrollTimer=viewportQuietTimer=scrollFrame=0;};
@@ -673,7 +673,7 @@ function buildStatsNumberPanels(count=5,initialValues=null){
   
  const onViewportResize=()=>{lastViewportChange=Date.now();if(scrollTarget){if(viewportQuietTimer)clearTimeout(viewportQuietTimer);const target=scrollTarget,mode=scrollMode;viewportQuietTimer=setTimeout(()=>{if(scrollTarget===target)requestStatsScroll(target,mode);},185);}};
  if(visualViewportRef)visualViewportRef.addEventListener('resize',onViewportResize,{passive:true});
- const disposeStatsScroll=()=>{scrollGeneration++;scrollTarget=null;clearScrollWork();if(visualViewportRef)visualViewportRef.removeEventListener('resize',onViewportResize);};
+ const disposeStatsScroll=()=>{scrollGeneration++;scrollTarget=null;clearScrollWork();if(statsUpdateTimer){clearTimeout(statsUpdateTimer);statsUpdateTimer=0;}if(visualViewportRef)visualViewportRef.removeEventListener('resize',onViewportResize);};
  const builder=document.createElement('section');builder.className='stats-builder';
  builder.setAttribute('aria-label',english?'Descriptive statistics number inputs':'ورودی‌های عددی آمار توصیفی');
  if(typeof host._disposeStatsScroll==='function')host._disposeStatsScroll();
@@ -702,7 +702,8 @@ function buildStatsNumberPanels(count=5,initialValues=null){
    const inputs=[...grid.querySelectorAll('.stats-number-input')];
    lastFieldEdited=inputs.length>0&&inputs.at(-1)===input;
    guideToResultDone=false;
-   updateWorkspace();
+   if(statsUpdateTimer)clearTimeout(statsUpdateTimer);
+   statsUpdateTimer=setTimeout(()=>{statsUpdateTimer=0;if(!workspace.hidden&&workspace.dataset.kind==='stats')updateWorkspace();},75);
   });
   input.addEventListener('keydown',event=>{
    holdStatsDataEntryViewport();
@@ -716,6 +717,8 @@ function buildStatsNumberPanels(count=5,initialValues=null){
   });
   input.addEventListener('blur',()=>{
    holdStatsDataEntryViewport();
+   if(statsUpdateTimer){clearTimeout(statsUpdateTimer);statsUpdateTimer=0;}
+   if(!workspace.hidden&&workspace.dataset.kind==='stats')updateWorkspace();
    const inputs=[...grid.querySelectorAll('.stats-number-input')];
    const lastInput=inputs.at(-1);
    const valid=inputs.length>0&&inputs.every(field=>field.value.trim()!==''&&Number.isFinite(Number(normalizeSolverNumber(field.value))));
