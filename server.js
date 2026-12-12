@@ -384,7 +384,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
   const geminiKey = String(process.env.GEMINI_TTS_API_KEY || '').trim();
   if (geminiKey) {
     const input = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-    if (!input || input.length > 1200 || !/[\u0600-\u06FF]/u.test(input)) {
+    if (!input || input.length > 4500 || !/[\u0600-\u06FF]/u.test(input)) {
       return res.status(400).json({ error: 'Invalid Persian speech text.' });
     }
     const modelId = String(process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts').trim();
@@ -495,7 +495,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
     return res.status(503).json({ error: 'Persian speech provider is not configured.' });
   }
   const input = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-  if (!input || input.length > 1200 || !/[\u0600-\u06FF]/.test(input)) {
+  if (!input || input.length > 4500 || !/[\u0600-\u06FF]/.test(input)) {
     return res.status(400).json({ error: 'Invalid Persian speech text.' });
   }
   const controller = new AbortController();
