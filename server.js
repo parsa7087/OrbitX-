@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit';
 import OpenAI from 'openai';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -66,7 +67,43 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     return res.status(502).json({ error: 'ارتباط با موتور هوش مصنوعی موقتاً ناموفق بود.' });
   }
 });
+// Automatic ORBIT X remote AI connection
+app.get('/', async (_req, res, next) => {
+  try {
+    const html = await readFile(
+      path.join(__dirname, 'public', 'index.html'),
+      'utf8'
+    );
 
+    const bridge = `<script>
+      window.addEventListener('DOMContentLoaded', function () {
+        try {
+          if (
+            window.ORBITAI &&
+            typeof window.ORBITAI.configureRemote === 'function'
+          ) {
+            window.ORBITAI.configureRemote({
+              endpoint: location.origin + '/api/chat',
+              enabled: true
+            });
+          }
+        } catch (error) {
+          console.error('[ORBIT X] Remote connection error:', error);
+        }
+      });
+    </script>`;
+
+    res.set('Cache-Control', 'no-store')
+      .type('html')
+      .send(
+        html.includes('</body>')
+          ? html.replace('</body>', bridge + '</body>')
+          : html + bridge
+      );
+  } catch (error) {
+    next(error);
+  }
+});
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use((_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
