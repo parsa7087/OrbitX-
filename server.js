@@ -46,7 +46,9 @@ app.get('/api/chat/status', (req, res) => {
     return res.json({ phase: 'complete' });
   }
   res.set('Cache-Control', 'no-store');
-  res.json({ phase: state.phase });
+  const phase = state.phase;
+  if (phase === 'complete' || phase === 'failed') chatProgress.delete(id);
+  res.json({ phase });
 });
 
 // Prepare the database schema during process startup, not on the first chat request.
@@ -108,7 +110,14 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   if (!message || message.length > 6000) return res.status(400).json({ error: 'متن پیام خالی است یا از حد مجاز طولانی‌تر است.' });
   const progressId = String(req.get('x-orbit-request-id') || '');
   const setProgress = phase => {
-    if (/^[0-9a-f-]{36}$/i.test(progressId)) chatProgress.set(progressId, { phase, updatedAt: Date.now() });
+    if (!/^[0-9a-f-]{36}$/i.test(progressId)) return;
+    const now = Date.now();
+    chatProgress.set(progressId, { phase, updatedAt: now });
+    if (chatProgress.size > 500) {
+      for (const [id, state] of chatProgress) {
+        if (now - state.updatedAt > 60000) chatProgress.delete(id);
+      }
+    }
   };
   setProgress(memory.enabled ? 'searching' : 'thinking');
   const rawHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-10) : [];
