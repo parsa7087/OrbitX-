@@ -40,7 +40,8 @@ app.get('/api/chat/status', (req, res) => {
   const id = String(req.query?.id || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ phase: 'failed' });
   const state = chatProgress.get(id);
-  if (!state || Date.now() - state.updatedAt > 60000) {
+  if (!state) return res.json({ phase: 'pending' });
+  if (Date.now() - state.updatedAt > 60000) {
     chatProgress.delete(id);
     return res.json({ phase: 'complete' });
   }
