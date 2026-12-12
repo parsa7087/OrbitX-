@@ -118,10 +118,13 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     if (!answer) return res.status(502).json({ error: 'مدل پاسخ متنی قابل استفاده برنگرداند.' });
     console.info('[ORBIT X] chat timing:', JSON.stringify({ provider, model, memoryMs, providerMs, totalMs: Math.round(performance.now() - requestStartedAt), promptTokens: response.usage?.prompt_tokens ?? null, completionTokens: response.usage?.completion_tokens ?? null, cachedTokens: response.usage?.prompt_tokens_details?.cached_tokens ?? null }));
     if (memory.enabled && userId) {
-      await memory.saveMessage(userId, conversationId, 'assistant', answer);
-      void memory.maybeCompact(userId, conversationId, client, model).catch(error => {
-        console.error('[ORBIT X] memory compaction failed:', error?.code || error?.status || error?.name || 'unknown');
-      });
+      // Persist the completed answer after releasing the response to the browser.
+      // The write is still awaited by the server task and compaction remains non-blocking.
+      void memory.saveMessage(userId, conversationId, 'assistant', answer)
+        .then(() => memory.maybeCompact(userId, conversationId, client, model))
+        .catch(error => {
+          console.error('[ORBIT X] assistant memory save failed:', error?.code || error?.status || error?.name || 'unknown');
+        });
     }
     return res.json({ reply: answer, model, provider, requestId: response.id || null, memory: { persistent: !!(memory.enabled && userId) } });
   } catch (error) {
