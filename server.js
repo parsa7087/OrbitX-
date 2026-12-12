@@ -419,6 +419,20 @@ function patchOrbitV1357AI(source) {
   const newThinkingTimer = "const iv=setInterval(()=>{if(!el.isConnected||!el.classList.contains('obot-dots')){clearInterval(iv);if(!log.querySelector('.obot-dots'))panel.classList.remove('obot-thinking');return;}i=(i+1)%V.length;";
   if (html.split(oldThinkingTimer).length - 1 !== 1) throw new Error('ORBIT X thinking timer lifecycle marker is missing or duplicated.');
   html = html.replace(oldThinkingTimer, newThinkingTimer);
+  // Restore the canvas scene's adaptive quality controller; the early return had disabled every downshift.
+  const oldQualityGate = "function setLvl(n){return;   lvl=n;bad=0;good=0;ema=Math.max(1/60,ema*.7);const L=LADDER[n];Q.dpr=L[0];Q.cells=L[1];Q.lite=n===3;Q.fx=n===3?0:1;dpr=0;resize();}";
+  const newQualityGate = "function setLvl(n){if(!Number.isInteger(n)||n<0||n>=LADDER.length||n===lvl)return;lvl=n;bad=0;good=0;ema=Math.max(1/60,ema*.7);const L=LADDER[n];Q.dpr=L[0];Q.cells=L[1];Q.lite=n===3;Q.fx=n===3?0:1;dpr=0;resize();}";
+  if (html.split(oldQualityGate).length - 1 !== 1) throw new Error('ORBIT X adaptive-quality marker is missing or duplicated.');
+  html = html.replace(oldQualityGate, newQualityGate);
+  // Keep word-by-word entrance effects for short replies, but avoid hundreds of animated spans on long answers.
+  const oldWordLimit = "if(!t||t.length>2000)return;";
+  const newWordLimit = "if(!t||t.length>900)return;";
+  if (html.split(oldWordLimit).length - 1 !== 1) throw new Error('ORBIT X response-animation length marker is missing or duplicated.');
+  html = html.replace(oldWordLimit, newWordLimit);
+  const oldWordCount = "const parts=t.split(/(\\s+)/),n=parts.filter(p=>p.trim()).length;if(!n)return;";
+  const newWordCount = "const parts=t.split(/(\\s+)/),n=parts.filter(p=>p.trim()).length;if(!n||n>120)return;";
+  if (html.split(oldWordCount).length - 1 !== 1) throw new Error('ORBIT X response-animation word-count marker is missing or duplicated.');
+  html = html.replace(oldWordCount, newWordCount);
   const start = html.indexOf('function isLikelyMathInput(value){');
   const end = html.indexOf('/* ORBIT AI v3.2', start);
   if (start < 0 || end < 0) throw new Error('ORBIT X math-intent classifier markers are missing.');
