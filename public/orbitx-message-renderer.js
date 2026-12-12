@@ -13,7 +13,7 @@ function readBalancedGroup(src,openAt){
 }
 function plainMath(state,silent){
  const src=state.src,pos=state.pos,tail=src.slice(pos);let tex='',length=0;
- const root=/^(?:sqrt|cbrt)\s*\(/i.exec(tail);
+ const root=/^(?:sqrt|squrt|cbrt)\s*\(/i.exec(tail);
  if(root){
   const group=readBalancedGroup(src,pos+root[0].lastIndexOf('('));
   if(!group||!group.inner.trim())return false;
