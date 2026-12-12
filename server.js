@@ -144,10 +144,12 @@ app.delete('/api/memory', async (req, res) => {
 
 const cillaTtsLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 80,
+  // Allow legitimate chunked playback and rapid switching without rate-limiting
+  // a user merely because the previous speech request was cancelled.
+  limit: 240,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { error: 'درخواست‌های صوتی زیاد است. کمی بعد دوباره تلاش کنید.' }
+  message: { error: 'Persian speech request is temporarily unavailable.', code: 'TTS_RATE_LIMITED' }
 });
 
 // Cilla Free permits one in-flight request per account. Keep one shared provider
@@ -172,6 +174,20 @@ function pumpCillaQueue() {
   });
 }
 
+function waitForCillaRetry(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    const timer = setTimeout(done, ms);
+    function done() { signal?.removeEventListener('abort', abort); resolve(); }
+    function abort() {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    }
+    signal?.addEventListener('abort', abort, { once: true });
+  });
+}
+
 function enqueueCilla(task, sessionId = null) {
   // A session only needs its newest pending speech request.
   if (sessionId) {
@@ -182,7 +198,8 @@ function enqueueCilla(task, sessionId = null) {
       }
     }
   }
-  if (cillaQueue.length >= 5) return null;
+  // Same-session replacements are removed above; leave room for independent users.
+  if (cillaQueue.length >= 80) return null;
   const promise = new Promise(resolve => {
     cillaQueue.push({ task, sessionId, resolve });
   });
@@ -237,22 +254,32 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         const timeout = setTimeout(() => controller.abort(), 90000);
         res.once('close', abortOnClose);
         try {
-          const upstream = await fetch('https://api.oncillaai.com/v1/tts', {
-            method: 'POST',
-            headers: {
-              'x-api-key': cillaApiKey,
-              'Content-Type': 'application/json',
-              'Accept': 'application/x-ndjson'
-            },
-            body: JSON.stringify({
-              model: modelId,
-              voice_id: voiceId,
-              text: input,
-              output_format: 'mp3',
-              stream: true
-            }),
-            signal: controller.signal
-          });
+          let upstream;
+          // A cancelled request can take a moment to release the provider slot.
+          // Retry transient 429 responses internally, and stop immediately when
+          // this session is superseded or the browser disconnects.
+          for (let attempt = 0; attempt < 24; attempt++) {
+            if (res.destroyed || !isCurrentTtsRequest()) return { status: 499 };
+            upstream = await fetch('https://api.oncillaai.com/v1/tts', {
+              method: 'POST',
+              headers: {
+                'x-api-key': cillaApiKey,
+                'Content-Type': 'application/json',
+                'Accept': 'application/x-ndjson'
+              },
+              body: JSON.stringify({
+                model: modelId,
+                voice_id: voiceId,
+                text: input,
+                output_format: 'mp3',
+                stream: true
+              }),
+              signal: controller.signal
+            });
+            if (upstream.status !== 429 || attempt === 23) break;
+            try { await upstream.body?.cancel(); } catch (_) {}
+            await waitForCillaRetry(Math.min(2000, 500 + attempt * 75), controller.signal);
+          }
           if (!upstream.ok) {
             let detail = null;
             try { detail = await upstream.json(); } catch (_) {}
@@ -264,7 +291,8 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
               return { status: 429, body: { error: 'Cilla Persian speech monthly credits are exhausted.', code: 'TTS_CREDITS_REQUIRED' } };
             }
             if (upstream.status === 429) {
-              return { status: 429, retryAfter, body: { error: 'Persian speech service is busy. Please retry shortly.', code: 'TTS_BUSY' } };
+              console.warn('[ORBIT X] Cilla stream remained rate-limited after internal retries.');
+              return { status: 503, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
             }
             if (upstream.status === 400 || upstream.status === 413) {
               return { status: upstream.status, body: { error: 'Persian speech request was rejected.', code: 'TTS_BAD_REQUEST' } };
@@ -348,22 +376,29 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       res.once('close', abortOnClose);
       const timeout = setTimeout(() => controller.abort(), 45000);
       try {
-        const upstream = await fetch('https://api.oncillaai.com/v1/tts', {
-          method: 'POST',
-          headers: {
-            'x-api-key': cillaApiKey,
-            'Content-Type': 'application/json',
-            'Accept': 'audio/mpeg'
-          },
-          body: JSON.stringify({
-            model: modelId,
-            voice_id: voiceId,
-            text: input,
-            output_format: 'mp3',
-            stream: false
-          }),
-          signal: controller.signal
-        });
+        let upstream;
+        for (let attempt = 0; attempt < 24; attempt++) {
+          if (res.destroyed || !isCurrentTtsRequest()) return { status: 499 };
+          upstream = await fetch('https://api.oncillaai.com/v1/tts', {
+            method: 'POST',
+            headers: {
+              'x-api-key': cillaApiKey,
+              'Content-Type': 'application/json',
+              'Accept': 'audio/mpeg'
+            },
+            body: JSON.stringify({
+              model: modelId,
+              voice_id: voiceId,
+              text: input,
+              output_format: 'mp3',
+              stream: false
+            }),
+            signal: controller.signal
+          });
+          if (upstream.status !== 429 || attempt === 23) break;
+          try { await upstream.body?.cancel(); } catch (_) {}
+          await waitForCillaRetry(Math.min(2000, 500 + attempt * 75), controller.signal);
+        }
   
         if (!upstream.ok) {
           let detail = null;
@@ -376,7 +411,8 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
             return { status: 429, body: { error: 'Cilla Persian speech monthly credits are exhausted.', code: 'TTS_CREDITS_REQUIRED' } };
           }
           if (upstream.status === 429) {
-            return { status: 429, retryAfter, body: { error: 'Persian speech service is busy. Please retry shortly.', code: 'TTS_BUSY' } };
+            console.warn('[ORBIT X] Cilla remained rate-limited after internal retries.');
+            return { status: 503, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
           }
           if (upstream.status === 400 || upstream.status === 413) {
             return { status: upstream.status, body: { error: 'Persian speech request was rejected.', code: 'TTS_BAD_REQUEST' } };
