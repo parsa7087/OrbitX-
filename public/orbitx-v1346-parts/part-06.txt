@@ -2989,14 +2989,33 @@ function orbitMathNormalizeInput(raw){
  return s!==orbitMathClean(original)?s:null;
 }
 function isLikelyMathInput(value){
- const raw=String(value||'');
+ const raw=String(value||'').trim();
+ if(!raw)return false;
  const n=orbitMathClean(raw).toLowerCase();
- const command=/(?:مشتق|مشتقات|انتگرال|حد\b|لیمیت|ماتریس|دترمینان|وارون|ترانهاده|معادله|نامعادله|حل\s*کن|حل\s*معادله|کسر|درصد|میانگین|انحراف\s*معیار|آمار|ریشه|جذر|توان|تقسیم|ضرب|تفریق|\bsin\b|\bcos\b|\btan\b|\bsqrt\b|derivative|differentiat|integral|integrat|\blimit\b|matrix|determinant|inverse|transpose|equation|inequality|fraction|\bpercent\b|\baverage\b|\bmean\b|\bstatistics\b|\bdivid(?:e|ed)?\b|\bmultipl(?:y|ied)\b|\btimes\b|\bplus\b|\bminus\b)/i.test(n);
  const hasDigit=/[0-9۰-۹٠-٩]/.test(raw);
  const hasOperator=/(?:[+×÷*/⁄∕／⧸^=<>≤≥≠]|(?<!\w)-(?!\w)|\b(?:plus|minus|times|divided\s+by|to\s+the\s+power|over)\b|جمع|تفریق|ضرب|تقسیم|به\s*توان)/i.test(n);
- const hasVariable=/[a-zA-Z][\s]*[0-9²³⁴⁵⁶⁷⁸⁹^]/.test(raw)||/[xXyYzZα-ωΑ-Ω]/.test(raw)&&hasDigit;
- const hasUnitConversion=/(?:\b(?:km|cm|mm|m|kg|g|mg|lb|ft|in|m\/s|km\/h|mph|°c|°f|pa|kpa|bar|j|kj|w|kw|hz)\b|متر|سانتی\s*متر|کیلومتر|کیلوگرم|گرم|ثانیه|دقیقه|ساعت|متر\s*بر\s*ثانیه|کیلومتر\s*بر\s*ساعت)/i.test(n)&&hasDigit;
- return command||hasUnitConversion||(hasDigit&&hasOperator)||hasVariable;
+ const mathTopic=/(?:مشتق|مشتقات|انتگرال|حد\b|لیمیت|ماتریس|دترمینان|وارون|ترانهاده|معادله|نامعادله|کسر|درصد|میانگین|انحراف\s*معیار|آمار|ریشه|جذر|توان|\bsin\b|\bcos\b|\btan\b|\bsqrt\b|derivative|differentiat|integral|integrat|\blimit\b|matrix|determinant|inverse|transpose|equation|inequality|fraction|\bpercent\b|\baverage\b|\bmean\b|\bstatistics\b)/i.test(n);
+ const action=/(?:محاسبه\s*کن|حساب\s*کن|حل\s*(?:کن|کنید|کنم)|به\s*دست\s*بیار|پیدا\s*کن|ساده\s*کن|تجزیه\s*کن|مشتق\s*بگیر|انتگرال\s*بگیر|حد\s*(?:را\s*)?حساب|تبدیل\s*کن|حاصل\s*(?:را\s*)?حساب|calculate|compute|evaluate|solve(?:\s+for)?|find\s+(?:the\s+)?(?:derivative|integral|limit|root|value)|differentiate|integrate|simplify|factor|convert)/i.test(n);
+ const explicitOperation=/(?:تقسیم\s*(?:بر|به)|ضرب\s*(?:در|در\s*)|جمع\s*(?:با|و)|تفریق|منهای|بعلاوه|به\s*علاوه|divided\s+by|multiply\s+by|plus|minus|times)/i.test(n);
+ const unit=/(?:\b(?:km|cm|mm|m|kg|g|mg|lb|ft|in|m\/s|km\/h|mph|°c|°f|pa|kpa|bar|j|kj|w|kw|hz)\b|متر|سانتی\s*متر|کیلومتر|کیلوگرم|گرم|ثانیه|دقیقه|ساعت)/i.test(n);
+ const conversionAction=/(?:تبدیل|معادل|convert|into|to\s+[a-z°]+|به\s+[\p{L}]+)/iu.test(n);
+ const matrixLiteral=/\[\s*\[[\s\S]*?\]\s*\]/.test(raw);
+ // Bare expressions are considered local before applying the topic-mention guard.
+ const compact=raw.replace(/[؟?!،,;؛:]/g,' ').trim();
+ const expressionOnly=/^[0-9۰-۹٠-٩a-zA-ZπΠα-ωΑ-Ω\s().,+\-−×÷*/⁄∕／⧸^=<>≤≥≠√%²³⁴⁵⁶⁷⁸⁹]+$/.test(compact);
+ const functionalExpression=/^(?:sin|cos|tan|sqrt|log|ln)\s*\([^)]*\)$/i.test(compact)&&hasDigit;
+ const operands=(compact.match(/[0-9۰-۹٠-٩]+|\b(?:x|y|z|a|b|c|n|m)\b/gi)||[]).length;
+ if((expressionOnly&&hasOperator&&operands>=2)||functionalExpression)return true;
+ // Mentioning a mathematical topic or symbol is not a calculation request.
+ if(mathTopic&&!action&&!explicitOperation&&!matrixLiteral)return false;
+ if(matrixLiteral)return action||/(?:دترمینان|وارون|معکوس|ترانهاده|transpose|inverse|determinant|جمع|ضرب|تفریق|add|multiply|subtract)/i.test(n);
+ if(unit&&hasDigit&&conversionAction)return true;
+ if(action&&(mathTopic||hasDigit||hasOperator||unit))return true;
+ // Natural-language arithmetic requests such as «۲ + ۲ چنده؟».
+ if(hasDigit&&hasOperator&&/(?:چقدر|چنده|حاصل|جواب|نتیجه|calculate|compute|what\s+is|equals?)/i.test(n))return true;
+ // Specialist operation followed by a concrete symbolic expression.
+ if(mathTopic&&/(?:[+*/^=]|\b(?:x|y|z)\b|\d)/i.test(n)&&action)return true;
+ return false;
 }
 /* ORBIT AI v3.2 — broad multilingual intent recovery and optional remote model bridge.
    Local mode never claims to be a generative model; remote mode requires the user's own HTTPS proxy. */
@@ -3056,9 +3075,12 @@ function respond(raw){
  // A failure in one classifier must never turn an ordinary greeting into a processing error.
  let rawMathPriority=false;try{rawMathPriority=isLikelyMathInput(text);}catch(e){rawMathPriority=false;}
  if(!rawMathPriority){try{const conversational=chatReply(text);if(typeof conversational==='string'&&conversational.trim())return conversational;}catch(e){console.warn('[ORBIT AI] social intent fallback:',e);}}
- let normalizedMath=null;try{normalizedMath=orbitMathNormalizeInput(text);}catch(e){console.warn('[ORBIT AI] math normalization skipped:',e);}
+ // Only normalize language into an expression after the intent classifier confirms
+ // that the user is asking for an actual operation, not discussing math concepts.
+ let normalizedMath=null;
+ if(rawMathPriority){try{normalizedMath=orbitMathNormalizeInput(text);}catch(e){console.warn('[ORBIT AI] math normalization skipped:',e);}}
  if(typeof normalizedMath==='string'&&normalizedMath.trim())text=normalizedMath;
- let mathPriority=rawMathPriority;try{mathPriority=mathPriority||isLikelyMathInput(text)||!!normalizedMath;}catch(e){}
+ let mathPriority=rawMathPriority;try{mathPriority=mathPriority||isLikelyMathInput(text);}catch(e){}
  if(!mathPriority){try{text=correctIntentTypos(text);}catch(e){console.warn('[ORBIT AI] typo correction skipped:',e);}}
  let low=normalize(text).toLowerCase();
  let r=runMatrix(text);if(r)return r;r=runLimit(text);if(r)return r;r=runPolynomialRelation(text);if(r)return r;r=runFraction(text);if(r)return r;r=runStats(text);if(r)return r;r=runPercent(text);if(r)return r;r=runUnits(text);if(r)return r;r=runSemanticKnowledge(text);if(r)return r;
@@ -3070,7 +3092,7 @@ function respond(raw){
  if(/مشتق|derivative|انتگرال|integral/.test(low))throw Error('تابع را بعد از دستور بنویس؛ نمونه: مشتق x^3+2x.');if(/حد|limit/.test(low))throw Error('نمونه: حد (x^2-1)/(x-1) وقتی x به 1 نزدیک می‌شود.');if(/ماتریس|matrix|دترمینان|وارون/.test(low))throw Error('نمونه: دترمینان ماتریس [[1,2],[3,4]].');const broad=orbitBroadReply(text);if(broad)return broad;return orbitUnknownReply(text);}
 
 let busy=false;function sync(){send.disabled=busy||!input.value.trim();}
-function submit(value){let q=String(value||'').trim();if(!q||busy)return;busy=true;add('me',q);input.value='';sync();const wait=add('bot obot-dots');wait.innerHTML='<i></i><i></i><i></i>';void (async()=>{(window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());let result,body='';try{let remoteEligible=true;try{remoteEligible=!isLikelyMathInput(q);}catch(_){remoteEligible=false;}if(remoteEligible&&window.ORBITAI?.remoteEnabled?.()){try{body=await orbitRemoteReply(q)||'';}catch(remoteError){console.warn('[ORBIT AI] remote provider unavailable; using local engine:',remoteError);}}if(!body){result=respond(q);body=typeof result==='string'?result:(result&&typeof result.answer==='string'?result.answer:'');if(result&&Array.isArray(result.steps)&&result.steps.length)body+='\n\n'+(lang()==='fa'?'مراحل حل:':'Steps:')+'\n'+result.steps.map((x,i)=>(i+1)+'. '+String(x)).join('\n');}if(!body.trim())body=orbitUnknownReply(q);}catch(e){console.warn('[ORBIT AI] recovered request:',e);body=orbitUnknownReply(q);}add('bot',body);busy=false;sync();})();}
+function submit(value){let q=String(value||'').trim();if(!q||busy)return;busy=true;add('me',q);input.value='';sync();const wait=add('bot obot-dots');wait.innerHTML='<i></i><i></i><i></i>';void (async()=>{(window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());let result,body='';try{let remoteEligible=true;try{remoteEligible=!isLikelyMathInput(q);}catch(_){remoteEligible=true;}if(remoteEligible&&window.ORBITAI?.remoteEnabled?.()){try{body=await orbitRemoteReply(q)||'';}catch(remoteError){console.warn('[ORBIT AI] remote provider unavailable; using local engine:',remoteError);}}if(!body){result=respond(q);body=typeof result==='string'?result:(result&&typeof result.answer==='string'?result.answer:'');if(result&&Array.isArray(result.steps)&&result.steps.length)body+='\n\n'+(lang()==='fa'?'مراحل حل:':'Steps:')+'\n'+result.steps.map((x,i)=>(i+1)+'. '+String(x)).join('\n');}if(!body.trim())body=orbitUnknownReply(q);}catch(e){console.warn('[ORBIT AI] recovered request:',e);body=orbitUnknownReply(q);}add('bot',body);busy=false;sync();})();}
 input.addEventListener('input',sync);input.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit(input.value);}});send.addEventListener('click',()=>submit(input.value));panel.querySelectorAll('.obot-chips button').forEach(b=>b.addEventListener('click',()=>submit(b.textContent)));new MutationObserver(()=>setTimeout(paint,50)).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});paint();sync();
 window.ORBITAI={version:'3.3.0-speech-and-language-recognition',respond,normalize,tokenize,runLanguageRecognitionTests:orbitRunLanguageRecognitionTests,runSpeechRecognitionTests:()=>window.ORBITXSpeechQA?.run?.(),configureRemote:orbitSetRemote,remoteEnabled:()=>ORBIT_REMOTE_CONFIG.enabled,remoteReply:orbitRemoteReply,capabilities:['unicode-digit-normalization','arabic-persian-letter-normalization','unicode-operator-normalization','superscript-and-root-normalization','decimal-and-grouping-separator-normalization','expanded-bilingual-unit-aliases','mixed-script-unit-input','unit-intent-without-operators','extended-dimensional-unit-catalog','dimensional-consistency-validation','affine-temperature-conversion','longest-alias-unit-matching','unicode-minus-normalization','persian-minus-words','underscore-minus-alias','implicit-multiplication','operator-precedence','arithmetic-engine-bridge','equation-solver-bridge','matrix-solver-bridge','limit-solver-bridge','symbolic-calculus-engine','unit-conversion-engine','mean-tool-bridge','statistics-tool-bridge','percent-tool-bridge','fraction-solver-bridge','circle-tool-bridge','hidden-panel-textcontent-reader','non-empty-response-guard','visible-routing-errors','math-symbol-definition-qa','greek-letter-recognition','si-unit-symbol-definition-qa','context-aware-latin-letter-explanations','integer-to-words-fa-en','ordered-source-target-unit-conversion','fuzzy-unit-alias-recognition','spoken-number-unit-conversion','persian-casual-conversation-intents','english-small-talk-intents','conservative-typo-tolerance-for-chat','repeat-letter-and-zwnj-normalization','math-and-unit-routing-protection','helpful-unknown-intent-fallback','conservative-persian-math-command-typo-correction','expanded-persian-english-everyday-intents','fuzzy-phrase-level-conversation-matching','polite-filler-tolerant-chat-routing','clarification-repeat-feedback-and-social-response-intents','rotating-contextual-reply-variants','expanded-everyday-smalltalk-taxonomy','multi-turn-friendly-conversation-categories','emotion-aware-supportive-responses','conversational-style-and-depth-requests','out-of-scope-social-intent-fallback','input-language-aware-social-replies','social-first-safe-routing','fault-isolated-chat-classifier','fault-tolerant-math-normalization','expanded-colloquial-smalltalk-patterns','clarification-and-rephrase-intents','conversation-processing-error-recovery','math-first-intent-routing','numeric-expression-priority-guard','unit-conversion-priority-guard','no-social-interception-of-math-requests','arabic-persian-character-canonicalization','conservative-longer-word-typo-tolerance','nonrepeating-consecutive-intent-replies','spoken-persian-number-phrase-parsing','spoken-english-number-phrase-parsing','natural-language-addition-subtraction-multiplication-division','verb-first-arithmetic-phrase-recognition','division-with-or-without-spacing','unicode-division-slash-variants','colon-style-numeric-division','common-math-command-typo-recovery','natural-language-exponent-phrases','negative-number-word-recognition','mean-and-percent-word-number-recognition','unit-ratio-protection-during-math-normalization','expanded-bilingual-conversational-intent-taxonomy','broad-colloquial-persian-english-phrase-coverage','contextual-unknown-message-recovery','non-error-clarification-fallback','optional-openai-compatible-proxy-bridge','remote-provider-timeout-and-local-fallback','no-client-side-api-key-storage','multilingual-whisper-auto-language-detection','adaptive-whisper-small-webgpu-high-memory','whisper-base-webgpu-wasm-fallback','higher-beam-speech-decoding','persian-transcript-canonicalization','speech-transcript-normalization-qa','bilingual-conversation-recognition-qa']};
 })();
