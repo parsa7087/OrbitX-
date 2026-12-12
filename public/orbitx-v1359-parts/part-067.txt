@@ -213,7 +213,7 @@ function speakNext(state){
 async function speakPersianWithCloud(state){
  for(let i=0;i<state.chunks.length;i++){
   if(state.token!==speakToken||cur!==state.button)return;
-  state.index=i;
+  state.index=i;state.loading=true;
   try{
    state.controller=new AbortController();
    const response=await fetch('/api/tts/persian',{
@@ -230,6 +230,7 @@ async function speakPersianWithCloud(state){
    const blob=await response.blob();
    if(state.token!==speakToken||cur!==state.button)return;
    if(!blob.size||blob.size>8*1024*1024)throw new Error('Invalid audio');
+   state.loading=false;
    state.objectUrl=URL.createObjectURL(blob);
    state.audio=new Audio(state.objectUrl);
    await new Promise((resolve,reject)=>{
@@ -244,6 +245,7 @@ async function speakPersianWithCloud(state){
   }catch(error){
    if(state.token!==speakToken||cur!==state.button)return;
    if(error&&error.name==='AbortError')return;
+   state.loading=false;
    state.objectUrl&&URL.revokeObjectURL(state.objectUrl);
    state.objectUrl='';state.audio=null;state.controller=null;
    const message=error&&error.userMessage?error.userMessage:T().cloudFailed;
@@ -255,7 +257,10 @@ async function speakPersianWithCloud(state){
  if(state.token===speakToken&&cur===state.button)stopSpeak();
 }
 function toggleSpeak(button,message){
- if(cur===button){stopSpeak();return;}
+ if(cur===button){
+  if(speakState&&speakState.mode==='cloud'&&speakState.loading)return;
+  stopSpeak();return;
+ }
  stopSpeak();
  const content=speechText(message);
  if(!content){flash(button,T().noText,3200);return;}
@@ -263,7 +268,7 @@ function toggleSpeak(button,message){
  const chunks=speechChunks(content);
  if(!chunks.length){flash(button,T().noText,3200);return;}
  const lang=hasPersian?'fa-IR':'en-US';
- const state={button,chunks,index:0,lang,voice:null,token:speakToken,timer:0,utterance:null,mode:hasPersian?'cloud':'local',audio:null,objectUrl:'',controller:null};
+ const state={button,chunks,index:0,lang,voice:null,token:speakToken,timer:0,utterance:null,mode:hasPersian?'cloud':'local',audio:null,objectUrl:'',controller:null,loading:hasPersian};
  cur=button;speakState=state;setSpeakButton(button,true);
  if(hasPersian){void speakPersianWithCloud(state);return;}
  if(!('speechSynthesis' in window)||typeof window.SpeechSynthesisUtterance!=='function'){
