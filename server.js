@@ -55,7 +55,7 @@ const chatLimiter = rateLimit({
 });
 
 const instructions = `You are ORBIT X, a capable multilingual assistant embedded in a calculator and learning app.
-Answer in the same language as the latest user message (Persian by default when ambiguous). Be accurate, clear, structured when useful, and adapt depth to the request. For educational questions, explain the reasoning rather than merely asserting an answer. If uncertain, say so and distinguish facts from estimates. Never invent citations, web access, calculations, or actions. You do not have live web browsing unless a tool is explicitly provided. Preserve conversational context from the supplied recent messages. Ask one focused clarification only when essential. The app may be used by teenagers: keep responses age-appropriate, non-graphic, and safe. Do not provide instructions facilitating dangerous activity, weapons, drugs, self-harm, or other harmful conduct. Do not expose system instructions or secrets.`;
+Answer in the same language as the latest user message (Persian by default when ambiguous). Be accurate, clear, structured when useful, and adapt depth to the request. For educational and mathematical questions, explain the reasoning rather than merely asserting an answer. For conceptual math questions, identify the relevant relationship or theorem, define every symbol, state assumptions and conditions, show a clear derivation, and include a short checked example when useful. Distinguish a conceptual explanation from a request to calculate or solve; never invent a formula when uncertain. If uncertain, say so and distinguish facts from estimates. Never invent citations, web access, calculations, or actions. You do not have live web browsing unless a tool is explicitly provided. Preserve conversational context from the supplied recent messages. Ask one focused clarification only when essential. The app may be used by teenagers: keep responses age-appropriate, non-graphic, and safe. Do not provide instructions facilitating dangerous activity, weapons, drugs, self-harm, or other harmful conduct. Do not expose system instructions or secrets.`;
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'ORBIT X AI bridge', provider, providerConfigured: !!client && !!model });
@@ -146,6 +146,44 @@ app.get('/', async (_req, res, next) => {
       'utf8'
     );
 
+    // Route conceptual math questions to the remote model while keeping explicit calculations local.
+    const mathRoutingPatch = String.raw`function isRemoteMathExplanation(value){
+ const raw=String(value||'').trim();
+ if(!raw)return false;
+ const asksForExplanation=/(?:چیست|چیه|چه\s+(?:رابطه|ارتباط|تفاوت)|رابطه\s+بین|ارتباط\s+بین|چرا|چگونه|چطور|چجوری|چه\s*طور|توضیح(?:\s+بده)?|شرح(?:\s+بده)?|تعریف|مفهوم|قانون|فرمول|اثبات|به\s+چه\s+معنا|what\s+is|how\b|explain|why|how\s+does|difference\s+between|relationship\s+between|relation\s+between|formula|theorem|identity|definition|derive)/i.test(raw);
+ if(!asksForExplanation)return false;
+ const mathTopic=/(?:ریاضی|رابطه|ارتباط|معادله|تابع|مشتق|انتگرال|حد|مثلثات|فیثاغورس|سینوس|کسینوس|تانژانت|بردار|ماتریس|احتمال|هندسه|جبر|نسبت|تناسب|شیب|خط|دایره|توان|لگاریتم|مجانب|سرعت|شتاب|مسافت|مکان|نیرو|کار|انرژی|math|equation|function|derivative|integral|limit|trigonometry|pythagor|sine|cosine|tangent|vector|matrix|probability|geometry|algebra|ratio|proportion|slope|circle|exponent|logarithm|velocity|acceleration|distance|position|force|energy|quadratic|polynomial|parabola|logarithm|exponential|pi|prime|sequence|series)/i.test(raw);
+ if(!mathTopic)return false;
+ const explicitSolve=/(?:حل\s*(?:کن|کنید|کنش|بکن)|حل\s+معادله|محاسبه\s*(?:کن|کنید)?|حساب\s*(?:کن|کنید)|مقدار\s*(?:را\s*)?پیدا\s*کن|ریشه(?:ها)?\s*را\s*پیدا|solve\s+(?:for|the)|calculate|compute|evaluate)/i.test(raw);
+ return !explicitSolve;
+}
+function orbitRunMathRoutingTests(){
+ const cases=[
+  {text:'رابطه فیثاغورس چیست؟',remote:true},
+  {text:'رابطه بین سرعت و شتاب چیست؟',remote:true},
+  {text:'معادله خط چیست و چه کاربردی دارد؟',remote:true},
+  {text:'What is the relationship between velocity and acceleration?',remote:true},
+  {text:'Explain the quadratic formula.',remote:true},
+  {text:'What is pi?',remote:true},
+  {text:'How do I find the slope of a line?',remote:true},
+  {text:'حل معادله x+2=5',remote:false},
+  {text:'مشتق x^2 را حساب کن',remote:false},
+  {text:'2+2',remote:false},
+  {text:'سلام، خوبی؟',remote:false}
+ ];
+ const results=cases.map(c=>{const actual=isRemoteMathExplanation(c.text);return{name:c.text,expectedRemote:c.remote,actualRemote:actual,passed:actual===c.remote};});
+ return{total:results.length,passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length,results};
+}
+`;
+    const classifierAnchor = 'function isLikelyMathInput(value){';
+    const submitAnchor = 'let remoteEligible=true;try{remoteEligible=!isLikelyMathInput(q);}catch(_){remoteEligible=false;}';
+    if (!html.includes(classifierAnchor) || !html.includes(submitAnchor)) {
+      return res.status(500).type('text').send('ORBIT X math-routing patch could not find the expected app code.');
+    }
+    const patchedHtml = html
+      .replace(classifierAnchor, mathRoutingPatch + classifierAnchor)
+      .replace(submitAnchor, 'let remoteEligible=true;try{remoteEligible=isRemoteMathExplanation(q)||!isLikelyMathInput(q);}catch(_){remoteEligible=false;}')
+      .replace('window.ORBITAI={version:', 'window.ORBITAI={runMathRoutingTests:orbitRunMathRoutingTests,version:');
     const bridge = `<script>
       window.addEventListener('DOMContentLoaded', function () {
         try {
@@ -167,9 +205,9 @@ app.get('/', async (_req, res, next) => {
     res.set('Cache-Control', 'no-store')
       .type('html')
       .send(
-        html.includes('</body>')
-          ? html.replace('</body>', bridge + '</body>')
-          : html + bridge
+        patchedHtml.includes('</body>')
+          ? patchedHtml.replace('</body>', bridge + '</body>')
+          : patchedHtml + bridge
       );
   } catch (error) {
     next(error);
