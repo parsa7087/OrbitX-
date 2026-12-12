@@ -826,8 +826,8 @@ function updateSpeedRoad(value,mode,valid=true){
  const scene=workspace.querySelector('.speed-road-scene');if(!scene)return;
  const english=document.documentElement.lang==='en';
  const telemetryName=scene.querySelector('.speed-road-telemetry-names small'),telemetryLive=scene.querySelector('.speed-road-telemetry-live');
- if(telemetryName)telemetryName.textContent=english?'VEHICLE MOTION SYSTEM':'سامانهٔ حرکت خودرو';
- if(telemetryLive&&telemetryLive.lastChild)telemetryLive.lastChild.textContent=english?'LIVE':'فعال';
+ if(telemetryName){const label=english?'VEHICLE MOTION SYSTEM':'سامانهٔ حرکت خودرو';if(telemetryName.textContent!==label)telemetryName.textContent=label;}
+ if(telemetryLive&&telemetryLive.lastChild){const live=english?'LIVE':'فعال';if(telemetryLive.lastChild.textContent!==live)telemetryLive.lastChild.textContent=live;}
  const caption=scene.querySelector('.speed-road-caption-text'),readout=scene.querySelector('.speed-road-readout');
  if(!valid||!Number.isFinite(value)||value<0){
   scene.dataset.orbitxTravelSpeedKmh436='0';scene.classList.add('speed-road-invalid');scene.classList.remove('speed-road-stopped');

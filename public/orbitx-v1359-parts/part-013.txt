@@ -428,7 +428,7 @@ function updateWorkspace(){
    if(raw.trim()===''||!Number.isFinite(n))return showWorkspaceResult(english?'Enter a valid density value.':'مقدار چگالی معتبر وارد کن.',true);
    if(n<0)return showWorkspaceResult(english?'Density cannot be negative.':'چگالی نمی‌تواند منفی باشد.',true);
    try{
-    const converted=convertDensity(n,from,to),unit=convertDensity(1,from,to).value,shown=fmt(converted.value)+' '+converted.unit;
+    const converted=convertDensity(n,from,to),unit=converted.ratio,shown=fmt(converted.value)+' '+converted.unit;
     const steps=(english?'How it works: Convert the density to kg/m³ (SI reference) with exact rational arithmetic, then to the selected unit. ':'روش تبدیل: چگالی با حساب دقیق گویا به kg/m³ (مرجع SI) و سپس به واحد مقصد تبدیل می‌شود. ')+'1 '+from+' = '+fmt(unit)+' '+to;
     return showWorkspaceResult((english?'Result: ':'نتیجه: ')+shown+'\n'+steps);
    }catch(err){return showWorkspaceResult(err.message,true)}

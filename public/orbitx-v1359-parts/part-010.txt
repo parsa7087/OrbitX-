@@ -713,7 +713,9 @@ const DENSITY_EXACT=(()=>{
  const M={ug:dec('1e-9'),mg:dec('1e-6'),g:dec('1e-3'),kg:[1n,1n],t:dec('1e3'),lb:LB,oz:div(LB,[16n,1n]),ston:mul(LB,[2000n,1n]),slug:div(mul(LB,dec('9.80665')),dec('0.3048'))};
  const V={m3:[1n,1n],dm3:dec('1e-3'),L:dec('1e-3'),mL:dec('1e-6'),cm3:dec('1e-6'),in3:IN3,ft3:cube(dec('0.3048')),yd3:cube(dec('0.9144')),galUS:mul(dec('231'),IN3),galUK:dec('0.00454609')};
  const factors={};DENSITY_DEFS.forEach(d=>{factors[d[0]]=div(M[d[1]],V[d[2]])});
- return Object.freeze({factors,dec,mul,div,toNumber});
+ const ratioCache=new Map();
+ const ratio=(from,to)=>{const key=from+'>'+to;if(ratioCache.has(key))return ratioCache.get(key);const a=factors[from],b=factors[to];if(!a||!b)return null;const result=div(a,b);ratioCache.set(key,result);return result;};
+ return Object.freeze({factors,dec,mul,div,toNumber,ratio});
 })();
 const DENSITY_KGM3=Object.freeze(Object.fromEntries(DENSITY_DEFS.map(d=>[d[0],DENSITY_EXACT.toNumber(DENSITY_EXACT.factors[d[0]])])));
 function convertDensity(value,from,to){
@@ -721,12 +723,13 @@ function convertDensity(value,from,to){
  if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid density value.':'مقدار چگالی معتبر وارد کن.');
  if(value<0)throw Error(english?'Density cannot be negative.':'چگالی نمی‌تواند منفی باشد.');
  if(!Object.prototype.hasOwnProperty.call(DENSITY_EXACT.factors,from)||!Object.prototype.hasOwnProperty.call(DENSITY_EXACT.factors,to))throw Error(english?'The selected density unit is invalid.':'واحد چگالی انتخاب‌شده معتبر نیست.');
- const E=DENSITY_EXACT,x=E.dec(String(value));
+ const E=DENSITY_EXACT,x=E.dec(String(value)),exactRatio=E.ratio(from,to);
+ if(!x||!exactRatio)throw Error(english?'The density value or unit is invalid.':'مقدار یا واحد چگالی معتبر نیست.');
  const si=value===0?0:E.toNumber(E.mul(x,E.factors[from]));
- const converted=from===to?value:(value===0?0:E.toNumber(E.div(E.mul(x,E.factors[from]),E.factors[to])));
+ const converted=from===to?value:(value===0?0:E.toNumber(E.mul(x,exactRatio)));
  if(!Number.isFinite(converted))throw Error(english?'The density-conversion result is outside the supported numeric range.':'نتیجهٔ تبدیل چگالی خارج از محدودهٔ عددی پشتیبانی‌شده است.');
  if(converted===0&&value!==0)throw Error(english?'The converted value is below the minimum supported numeric range.':'مقدار تبدیل‌شده از کمترین محدودهٔ عددی پشتیبانی‌شده کوچک‌تر است.');
- return {value:converted,unit:DENSITY_LABELS[to],kgm3:Number.isFinite(si)?si:null,fromUnit:DENSITY_LABELS[from],factorFrom:DENSITY_KGM3[from],factorTo:DENSITY_KGM3[to]};
+ return {value:converted,unit:DENSITY_LABELS[to],kgm3:Number.isFinite(si)?si:null,fromUnit:DENSITY_LABELS[from],factorFrom:DENSITY_KGM3[from],factorTo:DENSITY_KGM3[to],ratio:E.toNumber(exactRatio)};
 }
 window.OrbitXDensity=Object.freeze({convert:convertDensity,units:DENSITY_UNIT_LIST,kgm3:DENSITY_KGM3});
 
