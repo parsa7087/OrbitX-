@@ -10409,3 +10409,55 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.orbitXRealityStretch=Object.freeze({rescan:scan});
 })();
 </script>
+
+<style id="orbitx-live-math-render-v1350">
+#botPanel .obot-msg.bot .obot-root{display:inline-flex;align-items:stretch;white-space:nowrap;vertical-align:middle}
+#botPanel .obot-msg.bot .obot-root>i{font-style:normal;font-size:1.4em;line-height:1;align-self:center}
+#botPanel .obot-msg.bot .obot-root>span{border-top:1.35px solid currentColor;padding:.02em .12em 0 .08em;margin-left:-.03em}
+#botPanel .obot-msg.bot .obot-frac{display:inline-flex;flex-direction:column;align-items:stretch;text-align:center;line-height:1.15;margin:0 .12em;vertical-align:middle}
+#botPanel .obot-msg.bot .obot-frac>span:first-child{border-bottom:1px solid currentColor;padding:0 .18em .08em}
+#botPanel .obot-msg.bot .obot-frac>span:last-child{padding:.08em .18em 0}
+#botPanel .obot-msg.bot .obot-math-block{display:block;direction:ltr;unicode-bidi:isolate;text-align:center;overflow-x:auto;padding:7px 10px;margin:7px 0;border-radius:12px;background:color-mix(in srgb,var(--a) 7%,transparent)}
+#botPanel .obot-msg.bot sup,#botPanel .obot-msg.bot sub{font-size:.72em;line-height:0;position:relative;vertical-align:baseline}
+#botPanel .obot-msg.bot sup{top:-.55em}#botPanel .obot-msg.bot sub{bottom:-.18em}
+#botPanel .obot-msg.bot .obot-w{display:inline;animation:orbitxMathWordIn-v1350 .16s ease both}
+@keyframes orbitxMathWordIn-v1350{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#botPanel .obot-msg.bot .obot-w{animation:none!important}}
+</style>
+<script id="orbitx-live-math-render-v1350">
+(()=>{'use strict';
+if(window.ORBITXMessageRenderer&&window.ORBITXMessageRenderer.version==='1350')return;
+const escapeHTML=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+function render(el,raw){
+ if(!el||el.dataset.orbitMathRendered==='1350')return;
+ let s=escapeHTML(raw==null?'':raw);
+ s=s.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g,'<span class="obot-frac"><span>$1</span><span>$2</span></span>');
+ s=s.replace(/\\sqrt\{([^{}]+)\}/g,'<span class="obot-root"><i>√</i><span>$1</span></span>');
+ s=s.replace(/sqrt\(([^()]*)\)/gi,'<span class="obot-root"><i>√</i><span>$1</span></span>');
+ s=s.replace(/cbrt\(([^()]*)\)/gi,'<span class="obot-root"><i>∛</i><span>$1</span></span>');
+ s=s.replace(/\^\{([^{}]+)\}/g,'<sup>$1</sup>').replace(/\^([A-Za-z0-9+-]+)/g,'<sup>$1</sup>');
+ s=s.replace(/_\{([^{}]+)\}/g,'<sub>$1</sub>').replace(/_([A-Za-z0-9]+)/g,'<sub>$1</sub>');
+ s=s.replace(/\\pi\b|\bpi\b/gi,'π').replace(/\\infty\b/g,'∞').replace(/\\cdot\b/g,'·').replace(/\\times\b/g,'×').replace(/\\div\b/g,'÷').replace(/\\leq?\b/g,'≤').replace(/\\geq?\b/g,'≥').replace(/\\neq\b/g,'≠').replace(/\\pm\b/g,'±').replace(/\\Delta\b/g,'Δ');
+ s=s.replace(/<=/g,'≤').replace(/>=/g,'≥').replace(/!=/g,'≠').replace(/\*/g,'×');
+ s=s.replace(/\$\$([\s\S]+?)\$\$/g,'<span class="obot-math-block">$1</span>').replace(/\\\[([\s\S]+?)\\\]/g,'<span class="obot-math-block">$1</span>').replace(/\\\(([\s\S]+?)\\\)/g,'<span class="obot-math-block">$1</span>').replace(/\$([^$\n]+)\$/g,'<span class="obot-math-block">$1</span>');
+ s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>');
+ el.innerHTML=s.replace(/\r\n?|\n/g,'<br>');
+ const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+ let index=0;const reduce=document.documentElement.classList.contains('orbitx-reduce-motion')||(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches);
+ nodes.forEach(node=>{
+  if(!node.nodeValue||!node.nodeValue.trim())return;
+  const frag=document.createDocumentFragment(),parts=node.nodeValue.split(/(\s+)/);
+  parts.forEach(part=>{
+   if(!part)return;
+   if(/^\s+$/.test(part)){frag.append(document.createTextNode(part));return;}
+   const span=document.createElement('span');span.className='obot-w';span.textContent=part;
+   if(!reduce)span.style.animationDelay=Math.min(index++*9,520)+'ms';
+   frag.append(span);if(!reduce)setTimeout(()=>span.classList.remove('obot-w'),760);else span.classList.remove('obot-w');
+  });
+  node.parentNode.replaceChild(frag,node);
+ });
+ el.dataset.orbitMathRendered='1350';
+}
+window.ORBITXMessageRenderer=Object.freeze({version:'1350',render});
+})();
+</script>
