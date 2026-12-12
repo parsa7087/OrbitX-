@@ -106,7 +106,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
   // Persist both messages in a single database round-trip after a successful model response.
   async function saveExchange(userId, conversationId, userContent, assistantContent) {
     const result = await pool.query(
-      'WITH conversation AS (INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET updated_at=now() RETURNING id), user_message AS (INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $2,id,\'user\',$4 FROM conversation RETURNING id), assistant_message AS (INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $2,id,\'assistant\',$5 FROM conversation CROSS JOIN user_message RETURNING id) SELECT id FROM assistant_message',
+      'WITH conversation AS (INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET updated_at=now() RETURNING id), user_message AS (INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $2,id,\'user\',$4 FROM conversation RETURNING id), assistant_message AS (INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $2,conversation.id,\'assistant\',$5 FROM conversation CROSS JOIN user_message RETURNING id) SELECT id FROM assistant_message',
       [conversationId, userId, userContent.slice(0,120), userContent, assistantContent]
     );
     return Number(result.rows[0].id);
