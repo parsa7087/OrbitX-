@@ -3,7 +3,7 @@ if(window.__orbitxVisibleThinkingV1359)return;window.__orbitxVisibleThinkingV135
 const panel=document.getElementById('botPanel'),log=panel&&panel.querySelector('.obot-log');
 if(!log)return;
 const fa=()=>!/^en/i.test(document.documentElement.lang||'fa');
-let active=null,pollTimer=0,polling=false,pollInFlight=false;
+let active=null,pollTimer=0,polling=false,pollInFlight=false,pollStartedAt=0;
 const labels={
  analyze:['در حال بررسی درخواست...','Reviewing your request...'],
  searching:['در حال جست‌وجوی زمینه‌های مرتبط...','Searching relevant context...'],
@@ -51,11 +51,11 @@ function pollStatus(id){
    if(data.phase==='searching')setLabel('searching');
    else if(data.phase==='thinking')setLabel('thinking');
    else if(data.phase==='finalizing')setLabel('finalizing');
-   else if(data.phase==='failed'){setLabel('fallback');stopPolling();return;}
-   if(data.phase==='complete'){stopPolling();return;}
+   else if(data.phase==='failed'){setLabel('fallback');stopPolling();removeActive();return;}
+   if(data.phase==='complete'){stopPolling();removeActive();return;}
   }).catch(()=>{}).finally(()=>{
    pollInFlight=false;
-   if(polling)pollTimer=setTimeout(()=>pollStatus(id),650);
+   if(polling){if(Date.now()-pollStartedAt>105000){stopPolling();removeActive();return;}pollTimer=setTimeout(()=>pollStatus(id),650);}
   });
 }
 window.fetch=function(input,init){
@@ -66,10 +66,10 @@ window.fetch=function(input,init){
   const headers=new Headers(init&&init.headers||input&&input.headers||{});
   headers.set('X-Orbit-Request-Id',id);
   const next=Object.assign({},init||{},{headers});
-  stopPolling();polling=true;setLabel('searching');
+  stopPolling();polling=true;pollStartedAt=Date.now();setLabel('searching');
   pollStatus(id);
-  return baseFetch(input,next).then(response=>{if(!response.ok){setLabel('fallback');stopPolling();}return response;})
-   .catch(error=>{setLabel('fallback');stopPolling();throw error;});
+  return baseFetch(input,next).then(response=>{if(!response.ok){setLabel('fallback');stopPolling();removeActive();}else{\n   // A completed HTTP response is a second, independent cleanup signal.\n   // This prevents the status pill from remaining animated if the UI event is missed.\n   response.clone().text().then(()=>{if(active&&active.isConnected)removeActive();}).catch(()=>{});\n  }return response;})
+   .catch(error=>{setLabel('fallback');stopPolling();removeActive();throw error;});
  }
  return baseFetch(input,init);
 };
