@@ -77,17 +77,15 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     if (content) history.push({ role: item.role, content });
   }
   const input = [...history, { role: 'user', content: message }];
-  // Honor the language detected by the client, while validating the value.
-  const requestedLanguage = req.body?.language === 'en' ? 'en'
-    : (req.body?.language === 'fa' ? 'fa'
-    : (/^[\\s\\S]*[\\u0600-\\u06FF]/.test(message) ? 'fa' : 'en'));
+  // Honor the language detected by the client; the value is allow-listed.
+  const requestedLanguage = req.body?.language === 'en' ? 'en' : 'fa';
   const languageInstruction = requestedLanguage === 'en'
     ? 'LANGUAGE REQUIREMENT: The latest user message is English. Respond entirely in natural, fluent English. Do not answer in Persian unless the user explicitly asks for Persian.'
     : 'الزام زبان: پیام اخیر کاربر فارسی است. پاسخ را کاملاً به فارسی روان بنویس، مگر اینکه کاربر صریحاً زبان دیگری بخواهد.';
   try {
     const response = await client.responses.create({
       model,
-      instructions: instructions + '\\n\\n' + languageInstruction,
+      instructions: instructions + '\n\n' + languageInstruction,
       input,
       max_output_tokens: 1400,
       // Groq's Responses API does not support the store parameter.
