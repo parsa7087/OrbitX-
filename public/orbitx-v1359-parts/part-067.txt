@@ -232,6 +232,7 @@ async function playCillaStream(response,state){
  let pending='',mediaSource=null,sourceBuffer=null,audio=null,objectUrl='',queue=[],streamEnded=false,gotAudio=false,playPromise=null;
  let endedResolve,endedReject;
  const playbackEnded=new Promise((resolve,reject)=>{endedResolve=resolve;endedReject=reject;});
+ playbackEnded.catch(()=>{});
  const pump=()=>{
   if(!sourceBuffer||sourceBuffer.updating)return;
   if(queue.length){try{sourceBuffer.appendBuffer(queue.shift());}catch(error){endedReject(error);}return;}
@@ -268,7 +269,7 @@ async function playCillaStream(response,state){
   if(event.type==='error')throw new Error(String(event.message||'Persian speech stream failed'));
   if(event.type!=='audio'||typeof event.audio!=='string')return;
   const bytes=base64AudioBytes(event.audio);if(!bytes.length)return;
-  gotAudio=true;audioParts.push(bytes);
+  gotAudio=true;state.loading=false;audioParts.push(bytes);
   if(canStream){queue.push(bytes);pump();startPlayback();}
  };
  try{
@@ -356,7 +357,6 @@ async function speakPersianWithCloud(state){
 }
 function toggleSpeak(button,message){
  if(cur===button){
-  if(speakState&&speakState.mode==='cloud'&&speakState.loading)return;
   stopSpeak();return;
  }
  stopSpeak();
