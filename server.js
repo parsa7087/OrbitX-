@@ -85,7 +85,7 @@ app.get('/healthz', (_req, res) => {
 
 function errorDetails(error) {
   const message = String(error?.message || '').replace(/postgres(?:ql)?:\/\/\S+/gi, '[database-url]')
-    .replace(/(api[_-]?key|password|secret|token)=([^&\\s]+)/gi, '$1=[redacted]')
+    .replace(/(api[_-]?key|password|secret|token)=([^&\s]+)/gi, '$1=[redacted]')
     .replace(/\s+/g, ' ').slice(0, 240);
   return {
     name: String(error?.name || 'Error').slice(0, 60),
