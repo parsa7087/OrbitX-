@@ -150,11 +150,11 @@ app.get('/', async (_req, res, next) => {
     const mathRoutingPatch = String.raw`function isRemoteMathExplanation(value){
  const raw=String(value||'').trim();
  if(!raw)return false;
- const asksForExplanation=/(?:چیست|چیه|چه\\s+(?:رابطه|ارتباط|تفاوت)|رابطه\\s+بین|ارتباط\\s+بین|چرا|چگونه|چطور|توضیح(?:\\s+بده)?|شرح(?:\\s+بده)?|تعریف|مفهوم|قانون|فرمول|اثبات|به\\s+چه\\s+معنا|what\\s+is|explain|why|how\\s+does|difference\\s+between|relationship\\s+between|relation\\s+between|formula|theorem|identity|definition|derive)/i.test(raw);
+ const asksForExplanation=/(?:چیست|چیه|چه\s+(?:رابطه|ارتباط|تفاوت)|رابطه\s+بین|ارتباط\s+بین|چرا|چگونه|چطور|توضیح(?:\s+بده)?|شرح(?:\s+بده)?|تعریف|مفهوم|قانون|فرمول|اثبات|به\s+چه\s+معنا|what\s+is|explain|why|how\s+does|difference\s+between|relationship\s+between|relation\s+between|formula|theorem|identity|definition|derive)/i.test(raw);
  if(!asksForExplanation)return false;
- const mathTopic=/(?:ریاضی|رابطه|ارتباط|معادله|تابع|مشتق|انتگرال|حد|مثلثات|فیثاغورس|سینوس|کسینوس|تانژانت|بردار|ماتریس|احتمال|هندسه|جبر|نسبت|تناسب|شیب|خط|دایره|توان|لگاریتم|مجانب|سرعت|شتاب|مسافت|مکان|نیرو|کار|انرژی|math|equation|function|derivative|integral|limit|trigonometry|pythagor|sine|cosine|tangent|vector|matrix|probability|geometry|algebra|ratio|proportion|slope|circle|exponent|logarithm|velocity|acceleration|distance|position|force|energy)/i.test(raw);
+ const mathTopic=/(?:ریاضی|رابطه|ارتباط|معادله|تابع|مشتق|انتگرال|حد|مثلثات|فیثاغورس|سینوس|کسینوس|تانژانت|بردار|ماتریس|احتمال|هندسه|جبر|نسبت|تناسب|شیب|خط|دایره|توان|لگاریتم|مجانب|سرعت|شتاب|مسافت|مکان|نیرو|کار|انرژی|math|equation|function|derivative|integral|limit|trigonometry|pythagor|sine|cosine|tangent|vector|matrix|probability|geometry|algebra|ratio|proportion|slope|circle|exponent|logarithm|velocity|acceleration|distance|position|force|energy|quadratic|polynomial|parabola|logarithm|exponential|pi|prime|sequence|series)/i.test(raw);
  if(!mathTopic)return false;
- const explicitSolve=/(?:حل\\s*(?:کن|کنید|کنش|بکن)|حل\\s+معادله|محاسبه\\s*(?:کن|کنید)?|حساب\\s*(?:کن|کنید)|مقدار\\s*(?:را\\s*)?پیدا\\s*کن|ریشه(?:ها)?\\s*را\\s*پیدا|solve\\s+(?:for|the)|calculate|compute|evaluate)/i.test(raw);
+ const explicitSolve=/(?:حل\s*(?:کن|کنید|کنش|بکن)|حل\s+معادله|محاسبه\s*(?:کن|کنید)?|حساب\s*(?:کن|کنید)|مقدار\s*(?:را\s*)?پیدا\s*کن|ریشه(?:ها)?\s*را\s*پیدا|solve\s+(?:for|the)|calculate|compute|evaluate)/i.test(raw);
  return !explicitSolve;
 }
 function orbitRunMathRoutingTests(){
@@ -164,6 +164,7 @@ function orbitRunMathRoutingTests(){
   {text:'معادله خط چیست و چه کاربردی دارد؟',remote:true},
   {text:'What is the relationship between velocity and acceleration?',remote:true},
   {text:'Explain the quadratic formula.',remote:true},
+  {text:'What is pi?',remote:true},
   {text:'حل معادله x+2=5',remote:false},
   {text:'مشتق x^2 را حساب کن',remote:false},
   {text:'2+2',remote:false},
