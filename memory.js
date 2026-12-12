@@ -5,7 +5,7 @@ const COOKIE = 'orbitx_memory';
 const STOP = new Set('the and for with that this from have what when where which who you your are was were been can could would should please tell me about into onto then than also just like want need did do does how why it is a an to of in on at as be or we i من و به از که را با برای این آن اون یک تا در هم چه چی چطور چرا گفتی گفتم قبلا قبلی درباره میشه میخواهم میخوام'.split(' '));
 
 export function createMemoryStore({ databaseUrl, secret }) {
-  const pool = databaseUrl ? new Pool({ connectionString: databaseUrl, max: 5, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000, ...(process.env.PGSSL === 'true' ? { ssl: { rejectUnauthorized: false } } : {}) }) : null;
+  const pool = databaseUrl ? new Pool({ connectionString: databaseUrl, max: 5, min: 0, idleTimeoutMillis: 20000, connectionTimeoutMillis: 4000, maxUses: 7500, keepAlive: true, keepAliveInitialDelayMillis: 10000, application_name: 'orbitx-ai-memory', ...(process.env.PGSSL === 'true' ? { ssl: { rejectUnauthorized: false } } : {}) }) : null;
   const signingSecret = secret || randomBytes(32).toString('hex');
   let ready = null;
   async function init() {
