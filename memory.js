@@ -94,7 +94,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
     const lines = [];
     if (facts.length) lines.push('یادداشت‌های بلندمدت مرتبط:', ...facts.map(x => '- [' + x.category + '; اهمیت ' + x.importance + '/5] ' + x.content));
     if (old.length) lines.push('بخش‌های مرتبط از گفت‌وگوهای قبلی:', ...old.map(x => '- [' + new Date(x.created_at).toISOString() + '] ' + x.role + ': ' + x.content));
-    return { recent, context: lines.join('\\n') };
+    return { recent, context: lines.join('\n') };
   }
   async function saveMessage(userId, conversationId, role, content) {
     const result = await pool.query(
