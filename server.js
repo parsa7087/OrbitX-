@@ -142,7 +142,7 @@ app.delete('/api/memory', async (req, res) => {
 });
 
 
-const azureTtsLimiter = rateLimit({
+const elevenLabsTtsLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 80,
   standardHeaders: 'draft-8',
@@ -150,45 +150,56 @@ const azureTtsLimiter = rateLimit({
   message: { error: 'درخواست‌های صوتی زیاد است. کمی بعد دوباره تلاش کنید.' }
 });
 
-app.post('/api/tts/persian', azureTtsLimiter, async (req, res) => {
-  const key = String(process.env.AZURE_SPEECH_KEY || '').trim();
-  const region = String(process.env.AZURE_SPEECH_REGION || '').trim().toLowerCase();
-  const requestedVoice = String(process.env.AZURE_SPEECH_VOICE || 'fa-IR-DilaraNeural').trim();
-  const voice = ['fa-IR-DilaraNeural', 'fa-IR-FaridNeural'].includes(requestedVoice)
-    ? requestedVoice : 'fa-IR-DilaraNeural';
-  if (!key || !/^[a-z0-9-]{2,40}$/.test(region)) {
+app.post('/api/tts/persian', elevenLabsTtsLimiter, async (req, res) => {
+  const key = String(process.env.ELEVENLABS_API_KEY || '').trim();
+  const voiceId = String(process.env.ELEVENLABS_PERSIAN_VOICE_ID || 'RBEKbcQ62sKk2tsmPsAU').trim();
+  const modelId = String(process.env.ELEVENLABS_TTS_MODEL || 'eleven_v4').trim();
+  if (!key || !/^[a-zA-Z0-9_-]{10,100}$/.test(voiceId) || !['eleven_v4', 'eleven_v3'].includes(modelId)) {
     return res.status(503).json({ error: 'Persian speech provider is not configured.' });
   }
   const input = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
   if (!input || input.length > 1200 || !/[\u0600-\u06FF]/.test(input)) {
     return res.status(400).json({ error: 'Invalid Persian speech text.' });
   }
-  const escaped = input.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-  const ssml = '<speak version="1.0" xml:lang="fa-IR"><voice name="' + voice + '">' +
-    escaped + '</voice></speak>';
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 18000);
+  const timeout = setTimeout(() => controller.abort(), 25000);
   try {
-    const upstream = await fetch('https://' + region + '.tts.speech.microsoft.com/cognitiveservices/v1', {
+    const upstream = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' +
+      encodeURIComponent(voiceId) + '/stream?output_format=mp3_44100_64', {
       method: 'POST',
       headers: {
-        'Ocp-Apim-Subscription-Key': key,
-        'Content-Type': 'application/ssml+xml',
-        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
-        'User-Agent': 'ORBIT-X-AI'
+        'xi-api-key': key,
+        'Content-Type': 'application/json',
+        'Accept': 'audio/mpeg'
       },
-      body: ssml,
+      body: JSON.stringify({
+        text: input,
+        model_id: modelId,
+        language_code: 'fa',
+        apply_text_normalization: 'on',
+        voice_settings: { stability: 0.56, similarity_boost: 0.82 }
+      }),
       signal: controller.signal
     });
     if (!upstream.ok) {
       console.error('[ORBIT X] Persian TTS provider returned status:', upstream.status);
-      return res.status(502).json({ error: 'Persian speech provider is temporarily unavailable.' });
+      return res.status(upstream.status === 401 || upstream.status === 402 || upstream.status === 422 ? 503 : 502)
+        .json({ error: 'Persian speech provider is temporarily unavailable.' });
     }
-    const audio = Buffer.from(await upstream.arrayBuffer());
-    if (!audio.length || audio.length > 8 * 1024 * 1024) {
-      return res.status(502).json({ error: 'Invalid audio response.' });
+    const chunks = [];
+    let total = 0;
+    if (upstream.body) {
+      for await (const chunk of upstream.body) {
+        total += chunk.length;
+        if (total > 8 * 1024 * 1024) {
+          controller.abort();
+          return res.status(502).json({ error: 'Audio response is too large.' });
+        }
+        chunks.push(Buffer.from(chunk));
+      }
     }
+    const audio = Buffer.concat(chunks, total);
+    if (!audio.length) return res.status(502).json({ error: 'Empty audio response.' });
     res.set({
       'Content-Type': 'audio/mpeg',
       'Content-Length': String(audio.length),
