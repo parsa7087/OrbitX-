@@ -3,7 +3,7 @@ if(window.__orbitxVisibleThinkingV1359)return;window.__orbitxVisibleThinkingV135
 const panel=document.getElementById('botPanel'),log=panel&&panel.querySelector('.obot-log');
 if(!log)return;
 const fa=()=>!/^en/i.test(document.documentElement.lang||'fa');
-let active=null,pollTimer=0,polling=false;
+let active=null,pollTimer=0,polling=false,pollInFlight=false;
 const labels={
  analyze:['در حال بررسی درخواست...','Reviewing your request...'],
  searching:['در حال جست‌وجوی زمینه‌های مرتبط...','Searching relevant context...'],
@@ -43,17 +43,20 @@ new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(inspect)))
 log.querySelectorAll('.obot-dots').forEach(begin);
 const baseFetch=window.fetch.bind(window);
 function pollStatus(id){
- if(!polling)return;
+ if(!polling||pollInFlight)return;
+ pollInFlight=true;
  baseFetch('/api/chat/status?id='+encodeURIComponent(id),{cache:'no-store',credentials:'same-origin'})
   .then(r=>r.ok?r.json():null).then(data=>{
    if(!data||!polling)return;
    if(data.phase==='searching')setLabel('searching');
    else if(data.phase==='thinking')setLabel('thinking');
-   else if(data.phase==='finalizing'||data.phase==='complete')setLabel('finalizing');
-   else if(data.phase==='failed')setLabel('fallback');
-   if(data.phase==='complete'||data.phase==='failed'){stopPolling();return;}
-  }).catch(()=>{});
- if(polling)pollTimer=setTimeout(()=>pollStatus(id),420);
+   else if(data.phase==='finalizing')setLabel('finalizing');
+   else if(data.phase==='failed'){setLabel('fallback');stopPolling();return;}
+   if(data.phase==='complete'){stopPolling();return;}
+  }).catch(()=>{}).finally(()=>{
+   pollInFlight=false;
+   if(polling)pollTimer=setTimeout(()=>pollStatus(id),650);
+  });
 }
 window.fetch=function(input,init){
  const url=typeof input==='string'?input:(input&&input.url)||'';
@@ -65,7 +68,7 @@ window.fetch=function(input,init){
   const next=Object.assign({},init||{},{headers});
   stopPolling();polling=true;setLabel('searching');
   pollStatus(id);
-  return baseFetch(input,next).then(response=>{setLabel('finalizing');stopPolling();return response;})
+  return baseFetch(input,next).then(response=>{if(!response.ok){setLabel('fallback');stopPolling();}return response;})
    .catch(error=>{setLabel('fallback');stopPolling();throw error;});
  }
  return baseFetch(input,init);
