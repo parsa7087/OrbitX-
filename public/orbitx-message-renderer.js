@@ -52,7 +52,7 @@ md.renderer.rules.link_open=(tokens,idx,options,env,self)=>{
  return defaultLinkOpen(tokens,idx,options,env,self);
 };
 function render(el,raw){
- if(!el||!el.isConnected&&el.parentNode===null)return false;
+ if(!el)return false;
  const text=String(raw??'');
  el.dataset.orbitRaw=text;el.dataset.orbitxRendered='1';el.classList.add('ox-markdown');
  el.innerHTML=md.render(text);return true;
