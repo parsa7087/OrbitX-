@@ -162,6 +162,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
         'X-Accel-Buffering': 'no'
       });
       if (typeof res.flushHeaders === 'function') res.flushHeaders();
+      res.write(': connected\n\n');
       const completion = await client.chat.completions.create({
         model, messages, max_completion_tokens: 1400, stream: true
       });
@@ -170,7 +171,14 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
         if (!requestId && part.id) requestId = part.id;
         if (typeof delta === 'string' && delta) {
           answer += delta;
-          res.write('data: ' + JSON.stringify({ delta }) + '\n\n');
+          if (!res.write('data: ' + JSON.stringify({ delta }) + '\n\n') && !res.destroyed) {
+            await new Promise(resolve => {
+              const ready = () => { res.off('drain', ready); res.off('close', ready); resolve(); };
+              res.once('drain', ready);
+              res.once('close', ready);
+            });
+          }
+          if (res.destroyed) break;
         }
       }
     } else {
