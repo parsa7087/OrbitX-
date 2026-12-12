@@ -2106,7 +2106,7 @@ const normalize=s=>String(s??'')
 .replace(/\b(?:plus)\b/gi,'+').replace(/\b(?:minus)\b/gi,'-')
 .replace(/_/g,'-').replace(/[؛;]/g,' ').replace(/\s+/g,' ').trim();
 function paint(){const t=TXT[lang()];panel.dir=lang()==='en'?'ltr':'rtl';panel.querySelectorAll('[data-bt]').forEach(e=>{const k=e.dataset.bt;if(t[k])e.textContent=t[k];});if(tab){const n=[...tab.childNodes].find(x=>x.nodeType===3);if(n)n.nodeValue=t.tab;else tab.prepend(t.tab);}input.placeholder=t.ph;input.setAttribute('aria-label',t.ph);send.setAttribute('aria-label',t.send);}
-function add(cls,text){const el=document.createElement('div');el.className='obot-msg '+cls;el.textContent=text||'';log.append(el);while(log.children.length>40)log.firstChild.remove();log.scrollTo({top:log.scrollHeight,behavior:document.documentElement.classList.contains('orbitx-reduce-motion')?'auto':'smooth'});return el;}
+function add(cls,text){const el=document.createElement('div');el.className='obot-msg '+cls;const raw=String(text||'');el.dataset.orbitRaw=raw;if(cls.split(/\s+/).includes('bot')&&!cls.split(/\s+/).includes('obot-dots')&&window.ORBITXMessageRenderer)window.ORBITXMessageRenderer.render(el,raw);else el.textContent=raw;log.append(el);while(log.children.length>40)log.firstChild.remove();log.scrollTo({top:log.scrollHeight,behavior:document.documentElement.classList.contains('orbitx-reduce-motion')?'auto':'smooth'});return el;}
 function tokenize(src){
  let s=normalize(src).trim();
  s=s.replace(/(\d|x|\)|pi)\s+(?=(\d|x|\(|pi|sqrt))/gi,'$1*').replace(/\s+/g,'');
@@ -3165,6 +3165,7 @@ window.__obotStream=(...a)=>stream(...a);window.__obotDotsOut=function(w){
  w.classList.add('leaving');setTimeout(()=>w.remove(),240);
 };
 function stream(el){
+ if(el.dataset.orbitxRendered==='1')return;
  if(reduced())return;
  const t=el.textContent;if(!t||t.length>2000)return;
  const parts=t.split(/(\s+)/),n=parts.filter(p=>p.trim()).length;if(!n)return;
@@ -3296,7 +3297,7 @@ function tools(msg){
  const t=L[en()?'en':'fa'],row=document.createElement('div');row.className='obot-tools';
  row.innerHTML='<button type="button" data-a="copy">'+IC.copy+'<span>'+t.copy+'</span></button><button type="button" data-a="redo">'+IC.redo+'<span>'+t.redo+'</span></button>';
  row.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.a==='copy'){const txt=msg.textContent;const done=()=>{b.classList.add('ok');b.innerHTML=IC.ok+'<span>'+t.done+'</span>';setTimeout(()=>{b.classList.remove('ok');b.innerHTML=IC.copy+'<span>'+t.copy+'</span>';},1600);};
+  if(b.dataset.a==='copy'){const txt=msg.dataset.orbitRaw||msg.textContent;const done=()=>{b.classList.add('ok');b.innerHTML=IC.ok+'<span>'+t.done+'</span>';setTimeout(()=>{b.classList.remove('ok');b.innerHTML=IC.copy+'<span>'+t.copy+'</span>';},1600);};
    (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(done).catch(()=>{try{const a=document.createElement('textarea');a.value=txt;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();document.execCommand('copy');a.remove();done();}catch(_){}});}
   else{const me=[...log.querySelectorAll('.obot-msg.me')].pop();if(me){input.value=me.textContent;input.dispatchEvent(new Event('input',{bubbles:true}));send.click();}}
  });
