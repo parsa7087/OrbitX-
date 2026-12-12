@@ -83,6 +83,23 @@ app.post('/api/memory/bootstrap', async (req, res) => {
   try { res.json(await memory.bootstrap(req, res)); }
   catch (error) { console.error('[ORBIT X] memory bootstrap failed:', error?.code || error?.name || 'unknown'); res.status(503).json({ enabled: false }); }
 });
+app.get('/api/memory/conversation', async (req, res) => {
+  if (!memory.enabled) return res.status(503).json({ messages: [] });
+  const conversationId = String(req.query?.conversationId || '');
+  if (!/^[0-9a-f-]{36}$/i.test(conversationId)) return res.status(400).json({ messages: [] });
+  try {
+    await memory.init();
+    const userId = memory.identity(req, res);
+    await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+    const messages = await memory.loadConversation(userId, conversationId, 120);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ messages });
+  } catch (error) {
+    console.error('[ORBIT X] conversation restore failed:', error?.code || error?.name || 'unknown');
+    return res.status(503).json({ messages: [] });
+  }
+});
+
 app.get('/api/memory/export', async (req, res) => {
   if (!memory.enabled) return res.status(503).json({ error: 'ذخیره‌سازی دائمی هنوز فعال نشده است.' });
   try {
