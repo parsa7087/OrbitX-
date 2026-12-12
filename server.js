@@ -128,7 +128,8 @@ let orbitClientHtml = null;
 app.get('/ORBIT_X_v1325_bot_gemini_motion.html', async (_req, res, next) => {
   try {
     if (orbitClientHtml === null) {
-      const file = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1325_bot_gemini_motion.html'), 'utf8');
+      const partNames = Array.from({ length: 6 }, (_, index) => `part-${String(index + 1).padStart(2, '0')}.txt`);
+      const file = (await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1346-parts', name), 'utf8')))).join('');
       const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
       const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
       if (file.split(disabledConfig).length - 1 !== 1) {
