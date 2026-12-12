@@ -180,6 +180,114 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       return res.status(503).json({ error: 'Persian speech provider configuration is invalid.', code: 'TTS_NOT_CONFIGURED' });
     }
   
+    if (req.body?.stream === true) {
+      const task = enqueueCilla(async () => {
+        if (res.destroyed) return { status: 499 };
+        const controller = new AbortController();
+        const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
+        const timeout = setTimeout(() => controller.abort(), 90000);
+        res.once('close', abortOnClose);
+        try {
+          const upstream = await fetch('https://api.oncillaai.com/v1/tts', {
+            method: 'POST',
+            headers: {
+              'x-api-key': cillaApiKey,
+              'Content-Type': 'application/json',
+              'Accept': 'application/x-ndjson'
+            },
+            body: JSON.stringify({
+              model: modelId,
+              voice_id: voiceId,
+              text: input,
+              output_format: 'mp3',
+              stream: true
+            }),
+            signal: controller.signal
+          });
+          if (!upstream.ok) {
+            let detail = null;
+            try { detail = await upstream.json(); } catch (_) {}
+            const retryAfter = Math.max(1, Math.min(30, Number(upstream.headers.get('retry-after') || 5)));
+            if (upstream.status === 401 || upstream.status === 403) {
+              return { status: 503, body: { error: 'Persian speech provider authentication failed.', code: 'TTS_AUTH_INVALID' } };
+            }
+            if (upstream.status === 402) {
+              return { status: 429, body: { error: 'Cilla Persian speech monthly credits are exhausted.', code: 'TTS_CREDITS_REQUIRED' } };
+            }
+            if (upstream.status === 429) {
+              return { status: 429, retryAfter, body: { error: 'Persian speech service is busy. Please retry shortly.', code: 'TTS_BUSY' } };
+            }
+            if (upstream.status === 400 || upstream.status === 413) {
+              return { status: upstream.status, body: { error: 'Persian speech request was rejected.', code: 'TTS_BAD_REQUEST' } };
+            }
+            console.warn('[ORBIT X] Cilla Persian TTS stream rejected:', {
+              status: upstream.status,
+              code: typeof detail?.code === 'string' ? detail.code.slice(0, 40) : undefined
+            });
+            return { status: 502, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
+          }
+          if (!upstream.body) {
+            return { status: 502, body: { error: 'Persian speech stream was empty.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
+          }
+          res.status(200).set({
+            'Content-Type': 'application/x-ndjson; charset=utf-8',
+            'Cache-Control': 'no-store, no-transform',
+            'X-Accel-Buffering': 'no',
+            'X-Content-Type-Options': 'nosniff'
+          });
+          if (typeof res.flushHeaders === 'function') res.flushHeaders();
+          for await (const chunk of upstream.body) {
+            if (res.destroyed || res.writableEnded) {
+              controller.abort();
+              break;
+            }
+            if (!res.write(chunk)) {
+              await new Promise(resolve => {
+                const done = () => {
+                  res.off('drain', done);
+                  res.off('close', done);
+                  resolve();
+                };
+                res.once('drain', done);
+                res.once('close', done);
+              });
+            }
+            if (typeof res.flush === 'function') res.flush();
+          }
+          if (!res.destroyed && !res.writableEnded) res.end();
+          return { streamed: true };
+        } catch (error) {
+          const timedOut = error?.name === 'AbortError';
+          console.warn('[ORBIT X] Cilla Persian TTS stream failed:', {
+            name: String(error?.name || 'Error').slice(0, 40),
+            timeout: timedOut
+          });
+          if (!res.headersSent) {
+            return {
+              status: timedOut ? 504 : 502,
+              body: {
+                error: timedOut ? 'Persian speech generation timed out.' : 'Persian speech provider is temporarily unavailable.',
+                code: timedOut ? 'TTS_TIMEOUT' : 'TTS_PROVIDER_UNAVAILABLE'
+              }
+            };
+          }
+          if (!res.destroyed && !res.writableEnded) res.end();
+          return { streamed: true, interrupted: true };
+        } finally {
+          clearTimeout(timeout);
+          res.off('close', abortOnClose);
+        }
+      });
+      if (!task) {
+        res.set('Retry-After', '5');
+        return res.status(429).json({ error: 'Persian speech queue is full. Please retry shortly.', code: 'TTS_BUSY' });
+      }
+      const result = await task;
+      if (res.destroyed || result.status === 499 || result.streamed) return;
+      if (result.retryAfter) res.set('Retry-After', String(result.retryAfter));
+      return res.status(result.status || 502).json(result.body || { error: 'Persian speech provider is unavailable.' });
+    }
+
     const task = enqueueCilla(async () => {
       if (res.destroyed) return { status: 499 };
       const controller = new AbortController();
