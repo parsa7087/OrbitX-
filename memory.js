@@ -56,14 +56,17 @@ export function createMemoryStore({ databaseUrl, secret }) {
     const done = await pool.query('SELECT 1 FROM orbitx_memory_imports WHERE user_id=$1', [userId]);
     if (done.rowCount) return { imported: false };
     await pool.query('INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [conversationId, userId, 'Imported browser conversation history']);
-    let imported = 0;
-    for (const item of history) {
-      if (!item || !['user','assistant'].includes(item.role) || typeof item.content !== 'string') continue;
-      const content = item.content.trim().slice(0,2400);
-      if (!content) continue;
-      await pool.query('INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) VALUES($1,$2,$3,$4)', [userId, conversationId, item.role, content]);
-      imported++;
+    const rows = history
+      .filter(item => item && ['user','assistant'].includes(item.role) && typeof item.content === 'string')
+      .map(item => ({ role: item.role, content: item.content.trim().slice(0,2400) }))
+      .filter(item => item.content);
+    if (rows.length) {
+      await pool.query(
+        'INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $1,$2,x.role,x.content FROM jsonb_to_recordset($3::jsonb) AS x(role text,content text)',
+        [userId, conversationId, JSON.stringify(rows)]
+      );
     }
+    const imported = rows.length;
     await pool.query('INSERT INTO orbitx_memory_imports(user_id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
     return { imported: true, count: imported };
   }
@@ -72,27 +75,46 @@ export function createMemoryStore({ databaseUrl, secret }) {
     return [...new Set(words)].map(x => x.replace(/[^\p{L}\p{N}_]/gu, '')).filter(Boolean).join(' | ');
   }
   async function loadContext(userId, conversationId, query, history) {
-    const current = await pool.query('SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 10', [userId, conversationId]);
+    const terms = queryTerms(query);
+    // Run independent reads together so database round-trips do not stack on the chat critical path.
+    const recentTask = pool.query(
+      'SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 10',
+      [userId, conversationId]
+    );
+    const oldTask = terms
+      ? pool.query(
+          "SELECT role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id<>$2 AND to_tsvector('simple',content) @@ to_tsquery('simple',$3) ORDER BY ts_rank(to_tsvector('simple',content),to_tsquery('simple',$3)) DESC,created_at DESC LIMIT 7",
+          [userId, conversationId, terms]
+        )
+      : Promise.resolve({ rows: [] });
+    // Prefer matching facts, but fall back to important facts in the same query.
+    const factsTask = pool.query(
+      "SELECT category,content,importance,updated_at FROM orbitx_memory_facts WHERE user_id=$1 ORDER BY CASE WHEN $2 <> '' AND to_tsvector('simple',content) @@ to_tsquery('simple',$2) THEN 0 ELSE 1 END, importance DESC, updated_at DESC LIMIT 8",
+      [userId, terms]
+    );
+    const [current, oldResult, factsResult] = await Promise.all([recentTask, oldTask, factsTask]);
     let recent = current.rows.reverse();
     if (!recent.length && history.length) {
-      await pool.query('INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [conversationId, userId, (history.find(x => x.role === 'user')?.content || 'گفت‌وگو').slice(0,120)]);
-      for (const item of history.slice(-10)) await pool.query('INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) VALUES($1,$2,$3,$4)', [userId, conversationId, item.role, item.content]);
-      recent = history.slice(-10);
+      await pool.query(
+        'INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+        [conversationId, userId, (history.find(x => x.role === 'user')?.content || 'گفت‌وگو').slice(0,120)]
+      );
+      const rows = history.slice(-10).filter(item => item && ['user','assistant'].includes(item.role) && typeof item.content === 'string' && item.content.trim())
+        .map(item => ({ role: item.role, content: item.content.trim().slice(0,2400) }));
+      if (rows.length) {
+        await pool.query(
+          'INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $1,$2,x.role,x.content FROM jsonb_to_recordset($3::jsonb) AS x(role text,content text)',
+          [userId, conversationId, JSON.stringify(rows)]
+        );
+      }
+      recent = rows;
     }
-    const terms = queryTerms(query);
-    let old = [], facts = [];
-    if (terms) {
-      const results = await Promise.all([
-        pool.query("SELECT role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id<>$2 AND to_tsvector('simple',content) @@ to_tsquery('simple',$3) ORDER BY ts_rank(to_tsvector('simple',content),to_tsquery('simple',$3)) DESC,created_at DESC LIMIT 7", [userId, conversationId, terms]),
-        pool.query("SELECT category,content,importance,updated_at FROM orbitx_memory_facts WHERE user_id=$1 AND to_tsvector('simple',content) @@ to_tsquery('simple',$2) ORDER BY importance DESC,updated_at DESC LIMIT 8", [userId, terms])
-      ]);
-      old = results[0].rows; facts = results[1].rows;
-    }
-    if (!facts.length) facts = (await pool.query('SELECT category,content,importance FROM orbitx_memory_facts WHERE user_id=$1 ORDER BY importance DESC,updated_at DESC LIMIT 5', [userId])).rows;
+    const old = oldResult.rows;
+    const facts = factsResult.rows;
     const lines = [];
     if (facts.length) lines.push('یادداشت‌های بلندمدت مرتبط:', ...facts.map(x => '- [' + x.category + '; اهمیت ' + x.importance + '/5] ' + x.content));
     if (old.length) lines.push('بخش‌های مرتبط از گفت‌وگوهای قبلی:', ...old.map(x => '- [' + new Date(x.created_at).toISOString() + '] ' + x.role + ': ' + x.content));
-    return { recent, context: lines.join('\n') };
+    return { recent, context: lines.join('\\n') };
   }
   async function saveMessage(userId, conversationId, role, content) {
     await pool.query('INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET updated_at=now()', [conversationId, userId, role === 'user' ? content.slice(0,120) : 'گفت‌وگو']);
