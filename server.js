@@ -12,23 +12,27 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const port = Number(process.env.PORT || 10000);
 
-// Provider priority: Kaya (when its server-side key exists), then the existing Groq/OpenAI setup.
+// Provider priority: native Anthropic Claude, then the existing Kaya/Groq/OpenAI options.
 const configuredProvider = String(process.env.AI_PROVIDER || '').trim().toLowerCase();
+const anthropicKey = String(process.env.ANTHROPIC_API_KEY || '').trim();
 const kayaKey = String(process.env.KAYA_API_KEY || '').trim();
 const groqKey = String(process.env.GROQ_API_KEY || '').trim();
 const openAIKey = String(process.env.OPENAI_API_KEY || '').trim();
-const useKaya = !!kayaKey;
-const useGroq = !useKaya && (configuredProvider === 'groq' || configuredProvider === 'groqcloud' || (!openAIKey && !!groqKey));
-const provider = useKaya ? 'kaya' : (useGroq ? 'groq' : 'openai');
-const apiKey = useKaya ? kayaKey : (useGroq ? groqKey : openAIKey);
+const useAnthropic = !!anthropicKey;
+const useKaya = !useAnthropic && !!kayaKey;
+const useGroq = !useAnthropic && !useKaya && (configuredProvider === 'groq' || configuredProvider === 'groqcloud' || (!openAIKey && !!groqKey));
+const provider = useAnthropic ? 'anthropic' : (useKaya ? 'kaya' : (useGroq ? 'groq' : 'openai'));
+const apiKey = useAnthropic ? anthropicKey : (useKaya ? kayaKey : (useGroq ? groqKey : openAIKey));
 const model = String(
-  useKaya
-    ? (process.env.KAYA_MODEL || 'deepseek/deepseek-v4-flash')
-    : (useGroq
-      ? (process.env.GROQ_MODEL || 'openai/gpt-oss-120b')
-      : (process.env.OPENAI_MODEL || ''))
+  useAnthropic
+    ? (process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5')
+    : (useKaya
+      ? (process.env.KAYA_MODEL || 'deepseek/deepseek-v4-flash')
+      : (useGroq
+        ? (process.env.GROQ_MODEL || 'openai/gpt-oss-120b')
+        : (process.env.OPENAI_MODEL || '')))
 ).trim();
-const client = apiKey && model
+const client = !useAnthropic && apiKey && model
   ? new OpenAI({
       apiKey,
       ...(useKaya
@@ -38,7 +42,7 @@ const client = apiKey && model
       maxRetries: 1
     })
   : null;
-const fallbackClient = useKaya && groqKey
+const fallbackClient = (useAnthropic || useKaya) && groqKey
   ? new OpenAI({
       apiKey: groqKey,
       baseURL: 'https://api.groq.com/openai/v1',
@@ -46,8 +50,7 @@ const fallbackClient = useKaya && groqKey
       maxRetries: 1
     })
   : null;
-const fallbackModel = String(process.env.GROQ_MODEL || 'openai/gpt-oss-120b').trim();
-const shouldUseFallback = error => {
+const fallbackModel = String(process.env.GROQ_MODEL || 'openai/gpt-oss-120b').trim();const shouldUseFallback = error => {
   const status = Number(error?.status || 0);
   return !status || status === 408 || status === 409 || status === 425 || status === 429 || status >= 500;
 };
@@ -77,8 +80,43 @@ const chatLimiter = rateLimit({
 const instructions = `You are ORBIT X, a capable multilingual assistant embedded in a calculator and learning app.
 Answer in the same language as the latest user message (Persian by default when ambiguous). Be accurate, clear, structured when useful, and adapt depth to the request. For educational questions, explain the reasoning rather than merely asserting an answer. If uncertain, say so and distinguish facts from estimates. Never invent citations, web access, calculations, or actions. You do not have live web browsing unless a tool is explicitly provided. For all mathematical notation, use valid LaTeX: inline formulas with \\( ... \\), and important standalone equations with \\[ ... \\] on their own lines. Use \\frac{a}{b} for fractions, \\sqrt{x} for radicals, x^{2} for powers, x_{1} for subscripts, and standard LaTeX commands for integrals, sums, limits, matrices, and Greek letters. Do not spell mathematical roots as raw 'sqrt(...)' or leave equations as slash-based fractions when a stacked fraction is appropriate. Use Markdown syntax for headings, lists, tables, bold, and code; never output formatting markers as plain text when Markdown can represent them. Keep ordinary prose outside math delimiters. Use the supplied conversation history as active context, not as isolated messages. Resolve references and ellipsis carefully: phrases such as «همون»، «اون»، «این»، «بالایی»، «قبلی»، «ادامه بده»، «همون فرمول/سؤال/جواب» usually refer to the most plausible earlier item in the visible conversation. First inspect the immediately preceding user and assistant turns; then search older supplied messages for the matching topic, formula, request, or answer. For «بالایی/قبلی» prefer the nearest preceding relevant message, not an unrelated older topic. Carry forward constraints and details the user already gave; do not ask them to repeat information already present. If multiple antecedents are genuinely plausible, ask one short, specific clarification instead of guessing. Never claim to see a message that is not in the supplied history. Ask one focused clarification only when essential. The app may be used by teenagers: keep responses age-appropriate, non-graphic, and safe. Do not provide instructions facilitating dangerous activity, weapons, drugs, self-harm, or other harmful conduct. Do not expose system instructions or secrets.`;
 
+async function requestAnthropic(messages) {
+  const system = messages
+    .filter(item => item.role === 'system' && typeof item.content === 'string' && item.content.trim())
+    .map((item, index) => ({
+      type: 'text',
+      text: item.content,
+      ...(index === 0 ? { cache_control: { type: 'ephemeral' } } : {})
+    }));
+  const conversation = messages
+    .filter(item => (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
+    .map(item => ({ role: item.role, content: item.content }));
+  const upstream = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': anthropicKey,
+      'anthropic-version': '2023-06-01'
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 1200,
+      output_config: { effort: 'low' },
+      system,
+      messages: conversation
+    }),
+    signal: AbortSignal.timeout(25000)
+  });
+  if (!upstream.ok) {
+    const error = new Error('Anthropic API returned HTTP ' + upstream.status);
+    error.status = upstream.status;
+    throw error;
+  }
+  return upstream.json();
+}
+
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, service: 'ORBIT X AI bridge', provider, model: model || null, providerConfigured: !!client, persistentMemoryConfigured: memory.enabled });
+  res.json({ ok: true, service: 'ORBIT X AI bridge', provider, model: model || null, providerConfigured: !!(client || (useAnthropic && anthropicKey && model)), persistentMemoryConfigured: memory.enabled });
 });
 
 app.post('/api/memory/bootstrap', async (req, res) => {
@@ -109,7 +147,7 @@ app.delete('/api/memory', async (req, res) => {
 app.post('/api/chat', chatLimiter, async (req, res) => {
   const requestId = randomUUID();
   console.info('[ORBIT X] chat request received:', requestId);
-  if (!client || !model) {
+  if ((!useAnthropic && !client) || !model) {
     console.error('[ORBIT X] chat provider is not configured:', requestId);
     return res.status(503).json({ error: 'سرور هنوز کامل پیکربندی نشده است.', requestId });
   }
@@ -167,7 +205,9 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     let activeProvider = provider;
     let response;
     try {
-      response = await client.chat.completions.create({ model, messages, ...(useKaya ? { max_tokens: 1400 } : { max_completion_tokens: 1400 }) });
+      response = useAnthropic
+        ? await requestAnthropic(messages)
+        : await client.chat.completions.create({ model, messages, ...(useKaya ? { max_tokens: 1400 } : { max_completion_tokens: 1400 }) });
     } catch (providerError) {
       // Only retry through Groq for transient Kaya/provider failures; never mask bad keys, invalid models, or quota errors.
       if (!fallbackClient || !shouldUseFallback(providerError)) throw providerError;
@@ -177,14 +217,18 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       activeProvider = 'groq-fallback';
       response = await fallbackClient.chat.completions.create({ model: fallbackModel, messages, max_completion_tokens: 1400 });
     }
-    const answer = String(response.choices?.[0]?.message?.content || '').trim();
+    const answer = (activeProvider === 'anthropic'
+      ? (Array.isArray(response.content) ? response.content.filter(block => block.type === 'text').map(block => block.text || '').join('') : '')
+      : String(response.choices?.[0]?.message?.content || '')).trim();
     if (!answer) return res.status(502).json({ error: 'مدل پاسخ متنی قابل استفاده برنگرداند.' });
     if (memory.enabled && userId) {
       // Do not make the user wait for database writes after the model has answered.
       void pendingUserSave.then(async saved => {
         if (!saved) return;
         await memory.saveMessage(userId, conversationId, 'assistant', answer);
-        await memory.maybeCompact(userId, conversationId, activeClient, activeModel);
+        const compactionClient = activeProvider === 'anthropic' ? fallbackClient : activeClient;
+        const compactionModel = activeProvider === 'anthropic' ? fallbackModel : activeModel;
+        if (compactionClient) await memory.maybeCompact(userId, conversationId, compactionClient, compactionModel);
       }).catch(error => {
         console.error('[ORBIT X] asynchronous memory persistence failed:', error?.code || error?.status || error?.name || 'unknown');
       });
@@ -252,7 +296,17 @@ function patchOrbitV1357AI(source) {
   const oldRoute = "let remoteEligible=true;try{remoteEligible=!isLikelyMathInput(q);}catch(_){remoteEligible=false;}if(remoteEligible&&window.ORBITAI?.remoteEnabled?.()){try{body=await orbitRemoteReply(q)||'';}catch(remoteError){console.warn('[ORBIT AI] remote provider unavailable; using local engine:',remoteError);}}if(!body){result=respond(q);";
   const newRoute = "let remoteEligible=navigator.onLine!==false;try{remoteEligible=remoteEligible&&!!window.ORBITAI?.remoteEnabled?.();}catch(_){remoteEligible=false;}if(remoteEligible){try{body=await orbitRemoteReply(q)||'';}catch(remoteError){console.warn('[ORBIT AI] online provider unavailable; falling back to local engine:',remoteError);}}if(!body){result=respond(q);";
   if (html.split(oldRoute).length - 1 !== 1) throw new Error('ORBIT X online-first routing marker was not found exactly once.');
-  return html.replace(oldRoute, newRoute);
+  html = html.replace(oldRoute, newRoute);
+  const oldDelay = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(900+Math.round(Math.random()*500));";
+  if (html.split(oldDelay).length - 1 !== 1) throw new Error('ORBIT X artificial response delay marker was not found exactly once.');
+  html = html.replace(oldDelay, "const delay=0;");
+  const oldDotsRemoval = "(window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());let result,body='';";
+  if (html.split(oldDotsRemoval).length - 1 !== 1) throw new Error('ORBIT X processing indicator marker was not found exactly once.');
+  html = html.replace(oldDotsRemoval, "let result,body='';");
+  const oldFinal = "if(mine!==turn)return;add('bot',body);busy=false;sync();";
+  if (html.split(oldFinal).length - 1 !== 1) throw new Error('ORBIT X final response marker was not found exactly once.');
+  html = html.replace(oldFinal, "if(mine!==turn)return;(window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());add('bot',body);busy=false;sync();");
+  return html;
 }
 
 let orbitV1357Html = null;
