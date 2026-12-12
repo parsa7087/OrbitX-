@@ -81,7 +81,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
       'SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 18',
       [userId, conversationId]
     );
-    const isReference = /(همون|همان|همونو|همونی|اونو|اون|این|همین|قبلی|بالایی|پایینی|بالا|پایین|ادامه|مورد|قسمت|بخش|فرمول|سوال|سؤال|جواب|پاسخ|نوشتی|گفتی|حلش|توضیحش|the same|that one|this one|above|previous|earlier|continue|it|that)/iu.test(String(query || ''));
+    const isReference = /(همون|همان|همونو|همونی|اونو|اون|این|همین|قبلی|بالایی|پایینی|بالا|پایین|ادامه|مورد|قسمت|بخش|فرمول|سوال|سؤال|جواب|پاسخ|نوشتی|گفتی|حلش|توضیحش|the same|that one|this one|above|previous|earlier|continue)/iu.test(String(query || ''));
     const sameConversationTask = terms
       ? pool.query(
           "SELECT role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 AND id < COALESCE((SELECT MIN(id) FROM (SELECT id FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 18) AS recent_ids),9223372036854775807) AND to_tsvector('simple',content) @@ to_tsquery('simple',$3) ORDER BY ts_rank(to_tsvector('simple',content),to_tsquery('simple',$3)) DESC,id DESC LIMIT 5",
