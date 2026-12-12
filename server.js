@@ -60,7 +60,10 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     });
     const answer = String(response.output_text || '').trim();
     if (!answer) return res.status(502).json({ error: 'مدل پاسخ متنی قابل استفاده برنگرداند.' });
-    return res.json({ reply: answer, model, requestId: response.id || null });
+    const requestId = response.id || null;
+    // Log only non-sensitive success metadata; never log the prompt or model output.
+    console.info('[ORBIT X] provider request succeeded:', JSON.stringify({ model, requestId }));
+    return res.json({ reply: answer, model, requestId });
   } catch (error) {
     // Safe diagnostics only: never log API keys, prompts, headers, or raw provider messages.
     const providerStatus = Number.isInteger(error?.status) ? error.status : null;
