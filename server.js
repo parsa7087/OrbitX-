@@ -39,7 +39,7 @@ const memory = createMemoryStore({ databaseUrl: process.env.DATABASE_URL || '', 
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
-app.use(express.json({ limit: '160kb', strict: true }));
+app.use(express.json({ limit: '400kb', strict: true }));
 
 const chatLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
