@@ -118,10 +118,13 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       ? memory.saveMessage(userId, conversationId, 'user', message)
       : Promise.resolve();
     const providerStartedAt = performance.now();
-    const [response] = await Promise.all([
+    const [providerResult, userWriteResult] = await Promise.allSettled([
       client.chat.completions.create({ model, messages, max_completion_tokens: 1400 }),
       userMessageWrite
     ]);
+    if (userWriteResult.status === 'rejected') throw userWriteResult.reason;
+    if (providerResult.status === 'rejected') throw providerResult.reason;
+    const response = providerResult.value;
     const providerMs = Math.round(performance.now() - providerStartedAt);
     const answer = String(response.choices?.[0]?.message?.content || '').trim();
     if (!answer) return res.status(502).json({ error: 'مدل پاسخ متنی قابل استفاده برنگرداند.' });
@@ -147,10 +150,8 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     }
     return res.json({ reply: answer, model, provider, requestId: response.id || null, memory: { persistent: !!(memory.enabled && userId) } });
   } catch (error) {
-    // Preserve the user's message when the provider fails before a completed exchange is saved.
-    if (memory.enabled && userId) {
-      try { await memory.saveMessage(userId, conversationId, 'user', message); } catch (_) {}
-    }
+    // The user-message write has settled before control reaches this catch block.
+    // Avoid inserting the same user turn twice when the provider fails.
     console.error('[ORBIT X] provider or memory request failed:', provider, error?.status || error?.code || error?.name || 'unknown');
     return res.status(502).json({ error: memory.enabled ? 'ارتباط با موتور هوش مصنوعی یا حافظه موقتاً ناموفق بود.' : 'ارتباط با موتور هوش مصنوعی موقتاً ناموفق بود.' });
   }
