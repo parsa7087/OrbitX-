@@ -88,7 +88,12 @@ app.delete('/api/memory', async (req, res) => {
 });
 
 app.post('/api/chat', chatLimiter, async (req, res) => {
-  if (!client || !model) return res.status(503).json({ error: 'سرور هنوز کامل پیکربندی نشده است.' });
+  const requestId = randomUUID();
+  console.info('[ORBIT X] chat request received:', requestId);
+  if (!client || !model) {
+    console.error('[ORBIT X] chat provider is not configured:', requestId);
+    return res.status(503).json({ error: 'سرور هنوز کامل پیکربندی نشده است.', requestId });
+  }
   const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
   if (!message || message.length > 6000) return res.status(400).json({ error: 'متن پیام خالی است یا از حد مجاز طولانی‌تر است.' });
   const rawHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-24) : [];
@@ -152,10 +157,11 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
         console.error('[ORBIT X] asynchronous memory persistence failed:', error?.code || error?.status || error?.name || 'unknown');
       });
     }
-    return res.json({ reply: answer, model, provider, requestId: response.id || null, memory: { persistent: !!(memory.enabled && userId) } });
+    console.info('[ORBIT X] chat provider succeeded:', requestId, provider, response.id || 'no-provider-id');
+    return res.json({ reply: answer, model, provider, requestId, memory: { persistent: !!(memory.enabled && userId) } });
   } catch (error) {
-    console.error('[ORBIT X] provider or memory request failed:', provider, error?.status || error?.code || error?.name || 'unknown', String(error?.message || '').slice(0, 180));
-    return res.status(502).json({ error: memory.enabled ? 'ارتباط با موتور هوش مصنوعی یا حافظه موقتاً ناموفق بود.' : 'ارتباط با موتور هوش مصنوعی موقتاً ناموفق بود.' });
+    console.error('[ORBIT X] provider or memory request failed:', requestId, provider, error?.status || error?.code || error?.name || 'unknown', String(error?.message || '').slice(0, 180));
+    return res.status(502).json({ error: memory.enabled ? 'ارتباط با موتور هوش مصنوعی یا حافظه موقتاً ناموفق بود.' : 'ارتباط با موتور هوش مصنوعی موقتاً ناموفق بود.', requestId });
   }
 });
 
