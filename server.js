@@ -150,16 +150,44 @@ const cillaTtsLimiter = rateLimit({
   message: { error: 'درخواست‌های صوتی زیاد است. کمی بعد دوباره تلاش کنید.' }
 });
 
-// Cilla Free permits one in-flight request per account. Serialize calls on this
-// Render instance and bound the queue so concurrent users receive a clear retry.
-let cillaQueueTail = Promise.resolve();
-let cillaQueueDepth = 0;
-function enqueueCilla(task) {
-  if (cillaQueueDepth >= 5) return null;
-  cillaQueueDepth++;
-  const run = cillaQueueTail.then(task, task);
-  cillaQueueTail = run.catch(() => {});
-  return run.finally(() => { cillaQueueDepth = Math.max(0, cillaQueueDepth - 1); });
+// Cilla Free permits one in-flight request per account. Keep one shared provider
+// worker, but allow a newer request from the same browser session to replace its
+// queued predecessor and abort its active upstream request immediately.
+let cillaQueueRunning = false;
+const cillaQueue = [];
+const cillaSessions = new Map();
+
+function pumpCillaQueue() {
+  if (cillaQueueRunning) return;
+  cillaQueueRunning = true;
+  (async () => {
+    while (cillaQueue.length) {
+      const job = cillaQueue.shift();
+      try { job.resolve(await job.task()); }
+      catch (error) { job.resolve({ status: 502, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } }); }
+    }
+  })().finally(() => {
+    cillaQueueRunning = false;
+    if (cillaQueue.length) pumpCillaQueue();
+  });
+}
+
+function enqueueCilla(task, sessionId = null) {
+  // A session only needs its newest pending speech request.
+  if (sessionId) {
+    for (let i = cillaQueue.length - 1; i >= 0; i--) {
+      if (cillaQueue[i].sessionId === sessionId) {
+        const [stale] = cillaQueue.splice(i, 1);
+        stale.resolve({ status: 499 });
+      }
+    }
+  }
+  if (cillaQueue.length >= 5) return null;
+  const promise = new Promise(resolve => {
+    cillaQueue.push({ task, sessionId, resolve });
+  });
+  pumpCillaQueue();
+  return promise;
 }
 
 app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
@@ -179,6 +207,26 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         !['parisa', 'mana', 'mahtab', 'neda', 'milad', 'shahin'].includes(voiceId)) {
       return res.status(503).json({ error: 'Persian speech provider configuration is invalid.', code: 'TTS_NOT_CONFIGURED' });
     }
+
+    // Each page gets a stable opaque session ID. A new click invalidates only
+    // that page's previous TTS request, never another user's active request.
+    const rawTtsSessionId = String(req.get('x-tts-session') || '').trim();
+    const ttsSessionId = /^[a-zA-Z0-9-]{16,80}$/.test(rawTtsSessionId) ? rawTtsSessionId : null;
+    let ttsSession = null;
+    if (ttsSessionId) {
+      const previous = cillaSessions.get(ttsSessionId);
+      if (previous?.controller) {
+        try { previous.controller.abort(); } catch (_) {}
+      }
+      ttsSession = { generation: (previous?.generation || 0) + 1, controller: null };
+      cillaSessions.set(ttsSessionId, ttsSession);
+    }
+    const isCurrentTtsRequest = () => !ttsSessionId || cillaSessions.get(ttsSessionId) === ttsSession;
+    const finishTtsSession = controller => {
+      if (!ttsSessionId || cillaSessions.get(ttsSessionId) !== ttsSession) return;
+      if (!controller || ttsSession.controller === controller) ttsSession.controller = null;
+      cillaSessions.delete(ttsSessionId);
+    };
   
     if (req.body?.stream === true) {
       const task = enqueueCilla(async () => {
@@ -289,8 +337,11 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
     }
 
     const task = enqueueCilla(async () => {
-      if (res.destroyed) return { status: 499 };
+      if (res.destroyed || !isCurrentTtsRequest()) return { status: 499 };
       const controller = new AbortController();
+      if (ttsSession && isCurrentTtsRequest()) ttsSession.controller = controller;
+      const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
+      res.once('close', abortOnClose);
       const timeout = setTimeout(() => controller.abort(), 45000);
       try {
         const upstream = await fetch('https://api.oncillaai.com/v1/tts', {
