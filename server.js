@@ -80,7 +80,7 @@ async function requestKayaAnthropic(messages) {
 }
 
 app.get('/health', (_req, res) => {
-  res.json({ ok: true, service: 'ORBIT X AI bridge', provider, model: model || null, providerConfigured: !!(client || (useAnthropic && anthropicKey && model)), persistentMemoryConfigured: memory.enabled });
+  res.json({ ok: true, service: 'ORBIT X AI bridge', provider, model: model || null, providerConfigured: !!(client || (useKaya && kayaKey && model)), persistentMemoryConfigured: memory.enabled });
 });
 
 app.post('/api/memory/bootstrap', async (req, res) => {
@@ -111,7 +111,7 @@ app.delete('/api/memory', async (req, res) => {
 app.post('/api/chat', chatLimiter, async (req, res) => {
   const requestId = randomUUID();
   console.info('[ORBIT X] chat request received:', requestId);
-  if ((!useAnthropic && !client) || !model) {
+  if ((!useKaya && !client) || !model) {
     console.error('[ORBIT X] chat provider is not configured:', requestId);
     return res.status(503).json({ error: 'سرور هنوز کامل پیکربندی نشده است.', requestId });
   }
@@ -169,9 +169,9 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     let activeProvider = provider;
     let response;
     try {
-      response = useAnthropic
-        ? await requestAnthropic(messages)
-        : await client.chat.completions.create({ model, messages, ...(useKaya ? { max_tokens: 1400 } : { max_completion_tokens: 1400 }) });
+      response = useKaya
+        ? await requestKayaAnthropic(messages)
+        : await client.chat.completions.create({ model, messages, max_completion_tokens: 1200 });
     } catch (providerError) {
       // Only retry through Groq for transient Kaya/provider failures; never mask bad keys, invalid models, or quota errors.
       if (!fallbackClient || !shouldUseFallback(providerError)) throw providerError;
@@ -181,7 +181,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       activeProvider = 'groq-fallback';
       response = await fallbackClient.chat.completions.create({ model: fallbackModel, messages, max_completion_tokens: 1400 });
     }
-    const answer = (activeProvider === 'anthropic'
+    const answer = (activeProvider === 'kaya-anthropic'
       ? (Array.isArray(response.content) ? response.content.filter(block => block.type === 'text').map(block => block.text || '').join('') : '')
       : String(response.choices?.[0]?.message?.content || '')).trim();
     if (!answer) return res.status(502).json({ error: 'مدل پاسخ متنی قابل استفاده برنگرداند.' });
@@ -190,8 +190,8 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       void pendingUserSave.then(async saved => {
         if (!saved) return;
         await memory.saveMessage(userId, conversationId, 'assistant', answer);
-        const compactionClient = activeProvider === 'anthropic' ? fallbackClient : activeClient;
-        const compactionModel = activeProvider === 'anthropic' ? fallbackModel : activeModel;
+        const compactionClient = activeProvider === 'kaya-anthropic' ? fallbackClient : activeClient;
+        const compactionModel = activeProvider === 'kaya-anthropic' ? fallbackModel : activeModel;
         if (compactionClient) await memory.maybeCompact(userId, conversationId, compactionClient, compactionModel);
       }).catch(error => {
         console.error('[ORBIT X] asynchronous memory persistence failed:', error?.code || error?.status || error?.name || 'unknown');
