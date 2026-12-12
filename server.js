@@ -35,7 +35,7 @@ const client = apiKey && model
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
-app.use(express.json({ limit: '32kb', strict: true }));
+app.use(express.json({ limit: '160kb', strict: true }));
 
 const chatLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
