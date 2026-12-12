@@ -103,6 +103,14 @@ export function createMemoryStore({ databaseUrl, secret }) {
     );
     return Number(result.rows[0].id);
   }
+  // Persist both messages in a single database round-trip after a successful model response.
+  async function saveExchange(userId, conversationId, userContent, assistantContent) {
+    const result = await pool.query(
+      'WITH conversation AS (INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET updated_at=now() RETURNING id), user_message AS (INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $2,id,\'user\',$4 FROM conversation RETURNING id), assistant_message AS (INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $2,id,\'assistant\',$5 FROM conversation CROSS JOIN user_message RETURNING id) SELECT id FROM assistant_message',
+      [conversationId, userId, userContent.slice(0,120), userContent, assistantContent]
+    );
+    return Number(result.rows[0].id);
+  }
   async function maybeCompact(userId, conversationId, client, model) {
     const count = await pool.query("SELECT count(*)::int AS n FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 AND role='user'", [userId, conversationId]);
     if (!count.rows[0].n || count.rows[0].n % 8 !== 0) return;
@@ -136,5 +144,5 @@ export function createMemoryStore({ databaseUrl, secret }) {
     return { messages: results[0].rows, memories: results[1].rows };
   }
   async function erase(userId) { await pool.query('DELETE FROM orbitx_memory_conversations WHERE user_id=$1', [userId]); await pool.query('DELETE FROM orbitx_memory_facts WHERE user_id=$1', [userId]); return true; }
-  return { pool, init, identity, bootstrap, loadContext, saveMessage, maybeCompact, exportData, erase, get enabled() { return !!pool; } };
+  return { pool, init, identity, bootstrap, loadContext, saveMessage, saveExchange, maybeCompact, exportData, erase, get enabled() { return !!pool; } };
 }
