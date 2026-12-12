@@ -141,6 +141,72 @@ app.delete('/api/memory', async (req, res) => {
   } catch (error) { console.error('[ORBIT X] memory deletion failed:', errorDetails(error)); res.status(500).json({ error: 'پاک‌سازی حافظه انجام نشد.' }); }
 });
 
+
+const azureTtsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 80,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'درخواست‌های صوتی زیاد است. کمی بعد دوباره تلاش کنید.' }
+});
+
+app.post('/api/tts/persian', azureTtsLimiter, async (req, res) => {
+  const key = String(process.env.AZURE_SPEECH_KEY || '').trim();
+  const region = String(process.env.AZURE_SPEECH_REGION || '').trim().toLowerCase();
+  const requestedVoice = String(process.env.AZURE_SPEECH_VOICE || 'fa-IR-DilaraNeural').trim();
+  const voice = ['fa-IR-DilaraNeural', 'fa-IR-FaridNeural'].includes(requestedVoice)
+    ? requestedVoice : 'fa-IR-DilaraNeural';
+  if (!key || !/^[a-z0-9-]{2,40}$/.test(region)) {
+    return res.status(503).json({ error: 'Persian speech provider is not configured.' });
+  }
+  const input = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  if (!input || input.length > 1200 || !/[\u0600-\u06FF]/.test(input)) {
+    return res.status(400).json({ error: 'Invalid Persian speech text.' });
+  }
+  const escaped = input.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  const ssml = '<speak version="1.0" xml:lang="fa-IR"><voice name="' + voice + '">' +
+    escaped + '</voice></speak>';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 18000);
+  try {
+    const upstream = await fetch('https://' + region + '.tts.speech.microsoft.com/cognitiveservices/v1', {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': key,
+        'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+        'User-Agent': 'ORBIT-X-AI'
+      },
+      body: ssml,
+      signal: controller.signal
+    });
+    if (!upstream.ok) {
+      console.error('[ORBIT X] Persian TTS provider returned status:', upstream.status);
+      return res.status(502).json({ error: 'Persian speech provider is temporarily unavailable.' });
+    }
+    const audio = Buffer.from(await upstream.arrayBuffer());
+    if (!audio.length || audio.length > 8 * 1024 * 1024) {
+      return res.status(502).json({ error: 'Invalid audio response.' });
+    }
+    res.set({
+      'Content-Type': 'audio/mpeg',
+      'Content-Length': String(audio.length),
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    return res.status(200).send(audio);
+  } catch (error) {
+    console.error('[ORBIT X] Persian TTS request failed:', {
+      name: String(error?.name || 'Error').slice(0, 40),
+      code: error?.code ? String(error.code).slice(0, 40) : undefined
+    });
+    if (!res.headersSent) return res.status(502).json({ error: 'Persian speech provider is temporarily unavailable.' });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
 app.post('/api/chat', chatLimiter, async (req, res) => {
   if (!client || !model) return res.status(503).json({ error: 'سرور هنوز کامل پیکربندی نشده است.' });
   const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';

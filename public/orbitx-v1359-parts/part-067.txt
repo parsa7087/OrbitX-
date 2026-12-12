@@ -130,6 +130,12 @@ function setSpeakButton(button,on){
 }
 function stopSpeak(){
  speakToken++;
+ const previousState=speakState;
+ if(previousState){
+  try{previousState.controller&&previousState.controller.abort();}catch(_){}
+  try{if(previousState.audio){previousState.audio.pause();previousState.audio.removeAttribute('src');previousState.audio.load();}}catch(_){}
+  try{if(previousState.objectUrl)URL.revokeObjectURL(previousState.objectUrl);}catch(_){}
+ }
  try{if('speechSynthesis' in window)window.speechSynthesis.cancel();}catch(_){}
  const previous=cur;cur=null;speakState=null;
  if(previous)setSpeakButton(previous,false);
@@ -193,19 +199,61 @@ function speakNext(state){
   window.speechSynthesis.speak(utterance);
  }catch(_){flash(state.button,T().unsupported);stopSpeak();}
 }
+async function speakPersianWithCloud(state){
+ for(let i=0;i<state.chunks.length;i++){
+  if(state.token!==speakToken||cur!==state.button)return;
+  state.index=i;
+  try{
+   state.controller=new AbortController();
+   const response=await fetch('/api/tts/persian',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({text:state.chunks[i]}),credentials:'same-origin',
+    signal:state.controller.signal
+   });
+   if(!response.ok)throw new Error('TTS unavailable');
+   const blob=await response.blob();
+   if(state.token!==speakToken||cur!==state.button)return;
+   if(!blob.size||blob.size>8*1024*1024)throw new Error('Invalid audio');
+   state.objectUrl=URL.createObjectURL(blob);
+   state.audio=new Audio(state.objectUrl);
+   await new Promise((resolve,reject)=>{
+    const audio=state.audio;
+    audio.onended=resolve;
+    audio.onerror=()=>reject(new Error('Audio playback failed'));
+    const playing=audio.play();
+    if(playing&&typeof playing.catch==='function')playing.catch(reject);
+   });
+   try{URL.revokeObjectURL(state.objectUrl);}catch(_){}
+   state.objectUrl='';state.audio=null;state.controller=null;
+  }catch(error){
+   if(state.token!==speakToken||cur!==state.button)return;
+   if(error&&error.name==='AbortError')return;
+   state.objectUrl&&URL.revokeObjectURL(state.objectUrl);
+   state.objectUrl='';state.audio=null;state.controller=null;
+   state.mode='local';
+   if(!('speechSynthesis' in window)||typeof window.SpeechSynthesisUtterance!=='function'){
+    flash(state.button,T().unsupported);stopSpeak();return;
+   }
+   state.index=i;
+   speakNext(state);
+   return;
+  }
+ }
+ if(state.token===speakToken&&cur===state.button)stopSpeak();
+}
 function toggleSpeak(button,message){
  if(cur===button){stopSpeak();return;}
  stopSpeak();
- if(!('speechSynthesis' in window)||typeof window.SpeechSynthesisUtterance!=='function'){
-  flash(button,T().unsupported);return;
- }
- const content=text(message);
- const chunks=speechChunks(content);
+ const content=text(message),chunks=speechChunks(content);
  if(!chunks.length)return;
  const lang=/[\u0600-\u06FF]/.test(content)?'fa-IR':'en-US';
- const state={button,chunks,index:0,lang,voice:chooseSpeechVoice(lang),token:speakToken,timer:0,utterance:null};
+ const state={button,chunks,index:0,lang,voice:null,token:speakToken,timer:0,utterance:null,mode:'local',audio:null,objectUrl:'',controller:null};
  cur=button;speakState=state;setSpeakButton(button,true);
- speakNext(state);
+ if(lang==='fa-IR'){state.mode='cloud';void speakPersianWithCloud(state);return;}
+ if(!('speechSynthesis' in window)||typeof window.SpeechSynthesisUtterance!=='function'){
+  flash(button,T().unsupported);stopSpeak();return;
+ }
+ state.voice=chooseSpeechVoice(lang);speakNext(state);
 }
 /* ---- dislike reasons ---- */
 function closeFb(bar,now){const fb=bar._fb;if(!fb)return;bar._fb=null;clearTimeout(fb._t);if(now){fb.remove();return;}fb.classList.remove('open');setTimeout(()=>fb.remove(),720);}
