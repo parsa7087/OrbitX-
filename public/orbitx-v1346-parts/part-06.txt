@@ -3000,17 +3000,17 @@ function isLikelyMathInput(value){
  const unit=/(?:\b(?:km|cm|mm|m|kg|g|mg|lb|ft|in|m\/s|km\/h|mph|°c|°f|pa|kpa|bar|j|kj|w|kw|hz)\b|متر|سانتی\s*متر|کیلومتر|کیلوگرم|گرم|ثانیه|دقیقه|ساعت)/i.test(n);
  const conversionAction=/(?:تبدیل|معادل|convert|into|to\s+[a-z°]+|به\s+[\p{L}]+)/iu.test(n);
  const matrixLiteral=/\[\s*\[[\s\S]*?\]\s*\]/.test(raw);
+ // Bare expressions are considered local before applying the topic-mention guard.
+ const compact=raw.replace(/[؟?!،,;؛:]/g,' ').trim();
+ const expressionOnly=/^[0-9۰-۹٠-٩a-zA-ZπΠα-ωΑ-Ω\s().,+\-−×÷*/⁄∕／⧸^=<>≤≥≠√%²³⁴⁵⁶⁷⁸⁹]+$/.test(compact);
+ const functionalExpression=/^(?:sin|cos|tan|sqrt|log|ln)\s*\([^)]*\)$/i.test(compact)&&hasDigit;
+ const operands=(compact.match(/[0-9۰-۹٠-٩]+|\b(?:x|y|z|a|b|c|n|m)\b/gi)||[]).length;
+ if((expressionOnly&&hasOperator&&operands>=2)||functionalExpression)return true;
  // Mentioning a mathematical topic or symbol is not a calculation request.
  if(mathTopic&&!action&&!explicitOperation&&!matrixLiteral)return false;
  if(matrixLiteral)return action||/(?:دترمینان|وارون|معکوس|ترانهاده|transpose|inverse|determinant|جمع|ضرب|تفریق|add|multiply|subtract)/i.test(n);
  if(unit&&hasDigit&&conversionAction)return true;
  if(action&&(mathTopic||hasDigit||hasOperator||unit))return true;
- // Bare expressions are local only when the whole input is expression-like,
- // not when an expression is merely quoted inside a natural-language question.
- const compact=raw.replace(/[؟?!،,;؛:]/g,' ').trim();
- const expressionOnly=/^[0-9۰-۹٠-٩a-zA-ZπΠα-ωΑ-Ω\s().,+\-−×÷*/⁄∕／⧸^=<>≤≥≠√%²³⁴⁵⁶⁷⁸⁹]+$/.test(compact);
- const operands=(compact.match(/[0-9۰-۹٠-٩]+|\b(?:x|y|z|a|b|c|n|m)\b/gi)||[]).length;
- if(expressionOnly&&hasOperator&&operands>=2)return true;
  // Natural-language arithmetic requests such as «۲ + ۲ چنده؟».
  if(hasDigit&&hasOperator&&/(?:چقدر|چنده|حاصل|جواب|نتیجه|calculate|compute|what\s+is|equals?)/i.test(n))return true;
  // Specialist operation followed by a concrete symbolic expression.
