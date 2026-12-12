@@ -109,6 +109,6 @@ export function createMemoryStore({ databaseUrl, secret }) {
     ]);
     return { messages: results[0].rows, memories: results[1].rows };
   }
-  async function erase(userId) { await pool.query('DELETE FROM orbitx_memory_users WHERE id=$1', [userId]); return true; }
+  async function erase(userId) { await pool.query('DELETE FROM orbitx_memory_conversations WHERE user_id=$1', [userId]); await pool.query('DELETE FROM orbitx_memory_facts WHERE user_id=$1', [userId]); return true; }
   return { pool, init, identity, bootstrap, loadContext, saveMessage, maybeCompact, exportData, erase, get enabled() { return !!pool; } };
 }
