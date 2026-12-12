@@ -485,6 +485,40 @@ function patchOrbitV1357AI(source) {
   return html.replace(oldHalo, newHalo);
 }
 
+
+function patchOrbitV1360Startup(source) {
+  let html = source;
+  const replaceOnce = (before, after, label) => {
+    const count = html.split(before).length - 1;
+    if (count !== 1) throw new Error('ORBIT X startup optimization marker "' + label + '" expected once; found ' + count + '.');
+    html = html.replace(before, after);
+  };
+
+  // Keep the branded entry scene, but remove its artificial multi-second wait.
+  replaceOnce('const minimum=reduced?460:3600;', 'const minimum=reduced?220:700;', 'entry minimum');
+  replaceOnce('nowMs()-readyAt<1500', 'nowMs()-readyAt<550', 'entry ready grace');
+  replaceOnce('hardStop=setTimeout(()=>finish(false),reduced?1400:3900);',
+    'hardStop=setTimeout(()=>finish(false),reduced?900:2200);', 'entry hard stop');
+
+  // Shorten the canvas intro and exit while retaining the same animation sequence.
+  replaceOnce('var T_FIN=2300,FIN_MS=950,P_END=2150,EXIT_MS=1040;',
+    'var T_FIN=1050,FIN_MS=420,P_END=980,EXIT_MS=560;', 'canvas intro timing');
+  replaceOnce('var D=760,o={duration:D', 'var D=420,o={duration:D', 'canvas exit duration');
+  replaceOnce('setTimeout(done,D+500)', 'setTimeout(done,D+220)', 'canvas exit fallback');
+  replaceOnce('t-start>450', 't-start>260', 'canvas frame readiness');
+
+  // Scale decorative canvas work down on touch/mobile devices only.
+  replaceOnce('var QUALITY=1;',
+    "var QUALITY=1;try{if(window.matchMedia&&window.matchMedia('(max-width:760px), (pointer:coarse)').matches)QUALITY=.62;}catch(_){}",
+    'mobile particle quality');
+  replaceOnce(
+    "function isLow(){return html.classList.contains('orbitx-low-performance')||html.classList.contains('orbitx-adaptive-low-end')||html.classList.contains('orbitx-reduce-motion');}",
+    "function isLow(){return html.classList.contains('orbitx-low-performance')||html.classList.contains('orbitx-adaptive-low-end')||html.classList.contains('orbitx-reduce-motion')||!!(window.matchMedia&&window.matchMedia('(max-width:760px), (pointer:coarse)').matches);}",
+    'mobile 3d canvas quality'
+  );
+  return html;
+}
+
 let orbitV1360Html = null;
 app.get('/ORBIT_X_v1360.html', async (_req, res, next) => {
   try {
@@ -494,7 +528,7 @@ app.get('/ORBIT_X_v1360.html', async (_req, res, next) => {
       const delayNew = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:90;";
       if (originalFile.split(delayOld).length - 1 !== 1) throw new Error('ORBIT X artificial delay marker was not found exactly once.');
       const delayedFile = originalFile.replace(delayOld, delayNew);
-      const file = patchOrbitV1357AI(delayedFile);
+      const file = patchOrbitV1360Startup(patchOrbitV1357AI(delayedFile));
       const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
       const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
       if (file.split(disabledConfig).length - 1 !== 1) throw new Error('ORBIT X v1357 remote config marker was not found exactly once.');
