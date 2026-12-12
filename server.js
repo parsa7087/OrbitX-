@@ -124,14 +124,20 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       // Keep turns ordered while allowing the HTTP response to return immediately.
       let write;
       write = memory.saveExchange(userId, conversationId, message, answer)
-        .then(() => memory.maybeCompact(userId, conversationId, client, model))
+        .then(() => true)
         .catch(error => {
           console.error('[ORBIT X] memory exchange save failed:', error?.code || error?.status || error?.name || 'unknown');
+          return false;
         })
         .finally(() => {
           if (pendingAssistantWrites.get(conversationId) === write) pendingAssistantWrites.delete(conversationId);
         });
       pendingAssistantWrites.set(conversationId, write);
+      // Long-running fact extraction must not block the next chat turn.
+      void write.then(saved => saved ? memory.maybeCompact(userId, conversationId, client, model) : null)
+        .catch(error => {
+          console.error('[ORBIT X] memory compaction failed:', error?.code || error?.status || error?.name || 'unknown');
+        });
     }
     return res.json({ reply: answer, model, provider, requestId: response.id || null, memory: { persistent: !!(memory.enabled && userId) } });
   } catch (error) {
