@@ -446,7 +446,7 @@ app.get('/ORBIT_X_v1360.html', async (_req, res, next) => {
  let renderToken=0;
  const renderHistory=items=>{
   const token=++renderToken;observer.disconnect();
-  log.querySelectorAll('[data-orbit-memory-restored="1"]').forEach(node=>node.remove());
+  log.querySelectorAll('[data-orbit-memory-restored=\"1\"]').forEach(node=>node.remove());
   let index=0;
   const chunk=()=>{
    if(token!==renderToken)return;
