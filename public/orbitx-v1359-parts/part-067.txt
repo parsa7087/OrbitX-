@@ -67,8 +67,8 @@ if(!log||!input||!send)return;
 const root=document.documentElement,en=()=>root.lang==='en';
 const reduced=()=>root.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TT={
- fa:{copy:'کپی',like:'پاسخ خوب بود',dislike:'پاسخ خوب نبود',speak:'خواندن با صدا',stop:'توقف خواندن',unsupported:'خواندن صوتی در این مرورگر در دسترس نیست',credits:'سهمیه درخواست‌های Google برای صدای فارسی به سقف رسیده است؛ پس از بازنشانی سهمیه دوباره امتحان کنید',cloudFailed:'سرویس صدای فارسی فعلاً پاسخ نمی‌دهد؛ صدای انگلیسی جایگزین نمی‌شود',noText:'متن قابل خواندن پیدا نشد',redo:'تولید دوباره',share:'اشتراک‌گذاری',copied:'کپی شد',liked:'ممنون از بازخوردت',shared:'برای اشتراک کپی شد',why:'چه مشکلی داشت؟',r:['نادرست','ناقص','نامرتبط','نامفهوم'],thx:'ممنون! بازخوردت ثبت شد'},
- en:{copy:'Copy',like:'Good response',dislike:'Bad response',speak:'Read aloud',stop:'Stop reading',unsupported:'Read aloud is unavailable in this browser',credits:'Google Persian speech quota has been reached. Try again after the quota resets.',cloudFailed:'Persian speech service is unavailable; English voice will not be used as a fallback',noText:'No readable text was found',redo:'Regenerate',share:'Share',copied:'Copied',liked:'Thanks for the feedback',shared:'Copied to share',why:'What went wrong?',r:['Incorrect','Incomplete','Off-topic','Unclear'],thx:'Thanks! Feedback noted'}};
+ fa:{copy:'کپی',like:'پاسخ خوب بود',dislike:'پاسخ خوب نبود',speak:'خواندن با صدا',stop:'توقف خواندن',unsupported:'خواندن صوتی در این مرورگر در دسترس نیست',credits:'سهمیه ماهانه صدای فارسی Cilla تمام شده است؛ پس از بازنشانی سهمیه دوباره امتحان کنید',cloudBusy:'سرویس صدای فارسی شلوغ است؛ چند لحظه بعد دوباره امتحان کن',cloudFailed:'سرویس صدای فارسی فعلاً پاسخ نمی‌دهد؛ صدای انگلیسی جایگزین نمی‌شود',noText:'متن قابل خواندن پیدا نشد',redo:'تولید دوباره',share:'اشتراک‌گذاری',copied:'کپی شد',liked:'ممنون از بازخوردت',shared:'برای اشتراک کپی شد',why:'چه مشکلی داشت؟',r:['نادرست','ناقص','نامرتبط','نامفهوم'],thx:'ممنون! بازخوردت ثبت شد'},
+ en:{copy:'Copy',like:'Good response',dislike:'Bad response',speak:'Read aloud',stop:'Stop reading',unsupported:'Read aloud is unavailable in this browser',credits:'The monthly Persian speech allowance has been reached. Try again after it resets.',cloudBusy:'Persian speech is busy. Please retry in a few seconds.',cloudFailed:'Persian speech service is unavailable; English voice will not be used as a fallback',noText:'No readable text was found',redo:'Regenerate',share:'Share',copied:'Copied',liked:'Thanks for the feedback',shared:'Copied to share',why:'What went wrong?',r:['Incorrect','Incomplete','Off-topic','Unclear'],thx:'Thanks! Feedback noted'}};
 const T=()=>TT[en()?'en':'fa'];
 const CHK='<svg class="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const IC={
@@ -153,7 +153,7 @@ function stopSpeak(){
  const previous=cur;cur=null;speakState=null;
  if(previous)setSpeakButton(previous,false);
 }
-function speechChunks(value,limit=900){
+function speechChunks(value,limit=1200){
  const source=String(value||'').replace(/[\u200B-\u200D\uFEFF]/g,' ').replace(/\s+/g,' ').trim();
  if(!source)return[];
  const sentences=source.match(/[^.!?؟؛۔]+[.!?؟؛۔]?/gu)||[source],out=[];
@@ -228,7 +228,7 @@ async function speakPersianWithCloud(state){
     if(!response.ok){
      let payload=null;try{payload=await response.json();}catch(_){}
      const error=new Error('Persian TTS request failed');
-     error.userMessage=payload&&payload.code==='TTS_CREDITS_REQUIRED'?T().credits:T().cloudFailed;
+     error.userMessage=payload&&payload.code==='TTS_CREDITS_REQUIRED'?T().credits:payload&&payload.code==='TTS_BUSY'?T().cloudBusy:T().cloudFailed;
      throw error;
     }
     blob=await response.blob();
