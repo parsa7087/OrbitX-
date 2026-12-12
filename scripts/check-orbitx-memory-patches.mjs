@@ -22,8 +22,9 @@ for (const marker of [
   'memory.slice(-MAX).forEach',
   'remember:(role,content)=>remember(role,content)',
   '/api/memory/conversation?conversationId=',
-  'memory.slice(-MAX).forEach'
+  'window.ORBITXMessageRenderer?.render(node,item.content)'
 ]) if (!bridge.includes(marker)) throw new Error('Missing memory marker: ' + marker);
+if (!bridge.includes('window.ORBITXMessageRenderer?.render(node,item.content)')) throw new Error('Math/Markdown rendering on restored messages is missing.');
 if (!submit.includes("ORBITAI_CHAT_MEMORY?.remember?.('assistant',body)")) throw new Error('Final assistant persistence hook is missing.');
 if (!submit.includes("orbitx:answer-complete")) throw new Error('Answer completion event is missing.');
 if (!server.includes("app.get('/api/memory/conversation'")) throw new Error('Authenticated Neon conversation restore endpoint is missing.');
