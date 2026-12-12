@@ -20,6 +20,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
         'CREATE INDEX IF NOT EXISTS orbitx_memory_messages_conversation ON orbitx_memory_messages(conversation_id, id)',
         'CREATE INDEX IF NOT EXISTS orbitx_memory_messages_search ON orbitx_memory_messages USING GIN (to_tsvector(\'simple\', content))',
         'CREATE TABLE IF NOT EXISTS orbitx_memory_facts (id bigserial PRIMARY KEY, user_id uuid NOT NULL REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, category text NOT NULL, content text NOT NULL, importance smallint NOT NULL DEFAULT 3 CHECK (importance BETWEEN 1 AND 5), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(user_id, category, content))',
+        'CREATE TABLE IF NOT EXISTS orbitx_memory_imports (user_id uuid PRIMARY KEY REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, imported_at timestamptz NOT NULL DEFAULT now())',
         'CREATE INDEX IF NOT EXISTS orbitx_memory_facts_search ON orbitx_memory_facts USING GIN (to_tsvector(\'simple\', content))'
       ].join(';');
       ready = pool.query(schema).then(() => true);
@@ -42,8 +43,29 @@ export function createMemoryStore({ databaseUrl, secret }) {
   }
   async function bootstrap(req, res) {
     const userId = identity(req, res);
-    if (pool) { await init(); await pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]); }
+    if (pool) {
+      await init();
+      await pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+      const history = Array.isArray(req.body?.history) ? req.body.history.slice(-120) : [];
+      const conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId) ? req.body.conversationId : randomUUID();
+      if (history.length) await importHistory(userId, conversationId, history);
+    }
     return { enabled: !!pool, scope: 'this-browser' };
+  }
+  async function importHistory(userId, conversationId, history) {
+    const done = await pool.query('SELECT 1 FROM orbitx_memory_imports WHERE user_id=$1', [userId]);
+    if (done.rowCount) return { imported: false };
+    await pool.query('INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [conversationId, userId, 'Imported browser conversation history']);
+    let imported = 0;
+    for (const item of history) {
+      if (!item || !['user','assistant'].includes(item.role) || typeof item.content !== 'string') continue;
+      const content = item.content.trim().slice(0,2400);
+      if (!content) continue;
+      await pool.query('INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) VALUES($1,$2,$3,$4)', [userId, conversationId, item.role, content]);
+      imported++;
+    }
+    await pool.query('INSERT INTO orbitx_memory_imports(user_id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+    return { imported: true, count: imported };
   }
   function queryTerms(text) {
     const words = (String(text || '').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || []).filter(x => !STOP.has(x)).slice(0, 10);
