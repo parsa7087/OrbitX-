@@ -233,7 +233,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
         res.off('close', abortOnClose);
       }
     } else {
-      const response = await client.chat.completions.create({ model, messages, max_completion_tokens: 1400 });
+      const response = await client.chat.completions.create({ model, messages, max_completion_tokens: 1100 });
       answer = String(response.choices?.[0]?.message?.content || '');
       requestId = response.id || null;
     }
