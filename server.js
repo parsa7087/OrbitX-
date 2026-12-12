@@ -62,9 +62,43 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     if (!answer) return res.status(502).json({ error: 'مدل پاسخ متنی قابل استفاده برنگرداند.' });
     return res.json({ reply: answer, model, requestId: response.id || null });
   } catch (error) {
-    // Never log prompt content or credentials.
-    console.error('[ORBIT X] provider request failed:', error?.status || error?.name || 'unknown');
-    return res.status(502).json({ error: 'ارتباط با موتور هوش مصنوعی موقتاً ناموفق بود.' });
+    // Safe diagnostics only: never log API keys, prompts, headers, or raw provider messages.
+    const providerStatus = Number.isInteger(error?.status) ? error.status : null;
+    const providerCode = typeof error?.code === 'string'
+      ? error.code
+      : (typeof error?.error?.code === 'string' ? error.error.code : null);
+    const providerType = typeof error?.type === 'string'
+      ? error.type
+      : (typeof error?.error?.type === 'string' ? error.error.type : null);
+    const requestId = typeof error?.requestID === 'string' ? error.requestID : null;
+    console.error('[ORBIT X] provider request failed:', JSON.stringify({
+      status: providerStatus,
+      code: providerCode,
+      type: providerType,
+      name: typeof error?.name === 'string' ? error.name : 'UnknownError',
+      requestId
+    }));
+
+    let publicError = 'ارتباط با موتور هوش مصنوعی موقتاً ناموفق بود.';
+    if (providerStatus === 401) {
+      publicError = 'احراز هویت ارائه‌دهنده هوش مصنوعی ناموفق است. کلید API باید معتبر، فعال و متعلق به پروژه صحیح باشد.';
+    } else if (providerStatus === 403) {
+      publicError = 'کلید API به این مدل یا منبع دسترسی ندارد.';
+    } else if (providerStatus === 404) {
+      publicError = 'مدل یا مسیر درخواست پیدا نشد؛ نام مدل تنظیم‌شده را بررسی کنید.';
+    } else if (providerStatus === 429 && providerCode === 'insufficient_quota') {
+      publicError = 'سهمیه یا اعتبار API برای این درخواست کافی نیست.';
+    } else if (providerStatus === 429) {
+      publicError = 'محدودیت نرخ درخواست API فعال شده است.';
+    }
+
+    return res.status(502).json({
+      error: publicError,
+      providerStatus,
+      providerCode,
+      providerType,
+      requestId
+    });
   }
 });
 // Automatic ORBIT X remote AI connection
