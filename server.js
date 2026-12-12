@@ -402,11 +402,16 @@ let orbitV1359Html = null;
 app.get('/ORBIT_X_v1359.html', async (_req, res, next) => {
   try {
     if (orbitV1359Html === null) {
-      const originalFile = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
+      const partNames = Array.from({ length: 74 }, (_, index) => `part-${String(index + 1).padStart(3, '0')}.txt`);
+      const originalFile = (await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1359-parts', name), 'utf8')))).join('');
       const delayOld = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(900+Math.round(Math.random()*500));";
       const delayNew = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:90;";
-      if (countOccurrences(originalFile, delayOld) !== 1) throw new Error('ORBIT X artificial delay marker was not found exactly once.');
-      const file = originalFile.replace(delayOld, delayNew);
+      const oldDelayCount = countOccurrences(originalFile, delayOld);
+      const newDelayCount = countOccurrences(originalFile, delayNew);
+      if (oldDelayCount === 1) { /* apply the optimized delay below */ }
+      else if (oldDelayCount === 0 && newDelayCount === 1) { /* uploaded file already contains the optimized delay */ }
+      else throw new Error('ORBIT X artificial delay marker was not found exactly once.');
+      const file = oldDelayCount === 1 ? originalFile.replace(delayOld, delayNew) : originalFile;
       const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
       const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
       if (countOccurrences(file, disabledConfig) !== 1) throw new Error('ORBIT X v1357 remote config marker was not found exactly once.');
@@ -533,8 +538,7 @@ let orbitV1360Html = null;
 app.get('/ORBIT_X_v1360.html', async (_req, res, next) => {
   try {
     if (orbitV1360Html === null) {
-      const partNames = Array.from({ length: 74 }, (_, index) => `part-${String(index + 1).padStart(3, '0')}.txt`);
-      const originalFile = (await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1359-parts', name), 'utf8')))).join('');
+      const originalFile = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
       const delayOld = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(900+Math.round(Math.random()*500));";
       const delayNew = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:90;";
       if (countOccurrences(originalFile, delayOld) !== 1) throw new Error('ORBIT X artificial delay marker was not found exactly once.');
