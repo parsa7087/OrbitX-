@@ -67,8 +67,8 @@ if(!log||!input||!send)return;
 const root=document.documentElement,en=()=>root.lang==='en';
 const reduced=()=>root.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TT={
- fa:{copy:'کپی',like:'پاسخ خوب بود',dislike:'پاسخ خوب نبود',speak:'خواندن با صدا',stop:'توقف خواندن',unsupported:'خواندن صوتی در این مرورگر در دسترس نیست',credits:'سهمیهٔ رایگان صدای فارسی تمام شده یا موقتاً در دسترس نیست؛ تنظیمات سرویس را بررسی کنید',cloudFailed:'سرویس صدای فارسی فعلاً پاسخ نمی‌دهد؛ صدای انگلیسی جایگزین نمی‌شود',noText:'متن قابل خواندن پیدا نشد',redo:'تولید دوباره',share:'اشتراک‌گذاری',copied:'کپی شد',liked:'ممنون از بازخوردت',shared:'برای اشتراک کپی شد',why:'چه مشکلی داشت؟',r:['نادرست','ناقص','نامرتبط','نامفهوم'],thx:'ممنون! بازخوردت ثبت شد'},
- en:{copy:'Copy',like:'Good response',dislike:'Bad response',speak:'Read aloud',stop:'Stop reading',unsupported:'Read aloud is unavailable in this browser',credits:'Persian speech free-tier quota is unavailable; check the provider account',cloudFailed:'Persian speech service is unavailable; English voice will not be used as a fallback',noText:'No readable text was found',redo:'Regenerate',share:'Share',copied:'Copied',liked:'Thanks for the feedback',shared:'Copied to share',why:'What went wrong?',r:['Incorrect','Incomplete','Off-topic','Unclear'],thx:'Thanks! Feedback noted'}};
+ fa:{copy:'کپی',like:'پاسخ خوب بود',dislike:'پاسخ خوب نبود',speak:'خواندن با صدا',stop:'توقف خواندن',unsupported:'خواندن صوتی در این مرورگر در دسترس نیست',credits:'سهمیه درخواست‌های Google برای صدای فارسی به سقف رسیده است؛ پس از بازنشانی سهمیه دوباره امتحان کنید',cloudFailed:'سرویس صدای فارسی فعلاً پاسخ نمی‌دهد؛ صدای انگلیسی جایگزین نمی‌شود',noText:'متن قابل خواندن پیدا نشد',redo:'تولید دوباره',share:'اشتراک‌گذاری',copied:'کپی شد',liked:'ممنون از بازخوردت',shared:'برای اشتراک کپی شد',why:'چه مشکلی داشت؟',r:['نادرست','ناقص','نامرتبط','نامفهوم'],thx:'ممنون! بازخوردت ثبت شد'},
+ en:{copy:'Copy',like:'Good response',dislike:'Bad response',speak:'Read aloud',stop:'Stop reading',unsupported:'Read aloud is unavailable in this browser',credits:'Google Persian speech quota has been reached. Try again after the quota resets.',cloudFailed:'Persian speech service is unavailable; English voice will not be used as a fallback',noText:'No readable text was found',redo:'Regenerate',share:'Share',copied:'Copied',liked:'Thanks for the feedback',shared:'Copied to share',why:'What went wrong?',r:['Incorrect','Incomplete','Off-topic','Unclear'],thx:'Thanks! Feedback noted'}};
 const T=()=>TT[en()?'en':'fa'];
 const CHK='<svg class="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const IC={
@@ -132,6 +132,8 @@ function setRx(bar,kind){bar.querySelectorAll('[data-a=like],[data-a=dislike]').
  bar._m.dataset.rx=kind;if(kind!=='dislike')closeFb(bar);}
 /* ---- speech ---- */
 let cur=null,speakToken=0,speakState=null;
+// Per-page Blob cache avoids spending another provider request when the same text is replayed.
+const speechBlobCache=new Map();
 function setSpeakButton(button,on){
  if(!button)return;
  button.classList.toggle('speaking',!!on);
@@ -151,7 +153,7 @@ function stopSpeak(){
  const previous=cur;cur=null;speakState=null;
  if(previous)setSpeakButton(previous,false);
 }
-function speechChunks(value,limit=185){
+function speechChunks(value,limit=900){
  const source=String(value||'').replace(/[\u200B-\u200D\uFEFF]/g,' ').replace(/\s+/g,' ').trim();
  if(!source)return[];
  const sentences=source.match(/[^.!?؟؛۔]+[.!?؟؛۔]?/gu)||[source],out=[];
@@ -216,20 +218,26 @@ async function speakPersianWithCloud(state){
   state.index=i;state.loading=true;
   try{
    state.controller=new AbortController();
-   const response=await fetch('/api/tts/persian',{
-    method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({text:state.chunks[i]}),credentials:'same-origin',
-    signal:state.controller.signal
-   });
-   if(!response.ok){
-    let payload=null;try{payload=await response.json();}catch(_){}
-    const error=new Error('Persian TTS request failed');
-    error.userMessage=payload&&payload.code==='TTS_CREDITS_REQUIRED'?T().credits:T().cloudFailed;
-    throw error;
+   let blob=speechBlobCache.get(state.chunks[i])||null;
+   if(!blob){
+    const response=await fetch('/api/tts/persian',{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({text:state.chunks[i]}),credentials:'same-origin',
+     signal:state.controller.signal
+    });
+    if(!response.ok){
+     let payload=null;try{payload=await response.json();}catch(_){}
+     const error=new Error('Persian TTS request failed');
+     error.userMessage=payload&&payload.code==='TTS_CREDITS_REQUIRED'?T().credits:T().cloudFailed;
+     throw error;
+    }
+    blob=await response.blob();
    }
-   const blob=await response.blob();
-   if(state.token!==speakToken||cur!==state.button)return;
    if(!blob.size||blob.size>8*1024*1024)throw new Error('Invalid audio');
+   if(!speechBlobCache.has(state.chunks[i])){
+    speechBlobCache.set(state.chunks[i],blob);
+    if(speechBlobCache.size>32)speechBlobCache.delete(speechBlobCache.keys().next().value);
+   }
    state.loading=false;
    state.objectUrl=URL.createObjectURL(blob);
    state.audio=new Audio(state.objectUrl);
