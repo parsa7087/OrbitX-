@@ -1,0 +1,1000 @@
+ function applyHints(){
+  const kind=workspace.dataset.kind||'';
+  if(kind==='date'){
+   document.getElementById('dateInputYear')?.setAttribute('enterkeyhint','next');
+   document.getElementById('dateInputMonth')?.setAttribute('enterkeyhint','next');
+   document.getElementById('dateInputDay')?.setAttribute('enterkeyhint','go');
+   return;
+  }
+  if(kind==='mean'){
+   document.getElementById('meanCountInput')?.setAttribute('enterkeyhint','done');
+   const items=fieldList('.mean-number-input');
+   items.forEach((el,index)=>el.setAttribute('enterkeyhint',index===items.length-1?'search':'next'));
+   return;
+  }
+  if(kind==='stats'){
+   document.getElementById('statsCountInput')?.setAttribute('enterkeyhint','done');
+   const items=fieldList('.stats-number-input');
+   items.forEach((el,index)=>el.setAttribute('enterkeyhint',index===items.length-1?'search':'next'));
+   return;
+  }
+  const items=allWorkspaceFields();
+  items.forEach((el,index)=>el.setAttribute('enterkeyhint',index===items.length-1?'search':'next'));
+ }
+ function cancelPending(){
+  navToken++;
+  if(settleTimer)clearTimeout(settleTimer);
+  if(frameOne)cancelAnimationFrame(frameOne);
+  if(frameTwo)cancelAnimationFrame(frameTwo);
+  settleTimer=frameOne=frameTwo=0;
+ }
+ function getScrollSurface(target){
+  const fullscreen=!!(document.fullscreenElement||document.webkitFullscreenElement||document.body.classList.contains('orbit-fullscreen-fallback'));
+  if(!fullscreen)return null;
+  const app=document.querySelector('body.orbit-fullscreen-fallback .app,body:fullscreen .app,:fullscreen .app,.app');
+  return app&&app.contains(target)?app:null;
+ }
+ function revealResult(target,kind,token){
+  if(token!==navToken||!target||!target.isConnected||workspace.hidden||workspace.dataset.kind!==kind)return;
+  const rect=target.getBoundingClientRect();
+  const viewTop=vv&&Number.isFinite(vv.offsetTop)?vv.offsetTop:0;
+  const viewHeight=vv&&vv.height>0?vv.height:window.innerHeight;
+  const safeTop=viewTop+16;
+  const delta=rect.top-safeTop;
+  if(!Number.isFinite(delta)||Math.abs(delta)<3)return;
+  const behavior=isReduced()?'auto':'smooth';
+  const surface=getScrollSurface(target);
+  if(surface){
+   surface.scrollTo({top:Math.max(0,surface.scrollTop+delta),behavior});
+  }else{
+   window.scrollBy({top:delta,left:0,behavior});
+  }
+ }
+ function scheduleResultReveal(kind){
+  cancelPending();
+  const token=navToken;
+  const target=workspace.querySelector('.workspace-result')||workspace.querySelector('#workspaceResult');
+  if(!target||workspace.hidden)return;
+  
+
+  window.__orbitXSuppressToolAutoScrollUntil=Math.max(Number(window.__orbitXSuppressToolAutoScrollUntil)||0,Date.now()+1900);
+  const start=Date.now();
+  let lastHeight=vv&&vv.height>0?vv.height:window.innerHeight;
+  let lastChange=Date.now();
+  const waitForKeyboard=()=>{
+   if(token!==navToken||workspace.hidden||workspace.dataset.kind!==kind||!target.isConnected)return;
+   const currentHeight=vv&&vv.height>0?vv.height:window.innerHeight;
+   if(Math.abs(currentHeight-lastHeight)>2){lastHeight=currentHeight;lastChange=Date.now();}
+   const elapsed=Date.now()-start,quiet=Date.now()-lastChange;
+   
+
+   if(elapsed<220||(quiet<135&&elapsed<1050)){
+    settleTimer=setTimeout(waitForKeyboard,45);return;
+   }
+   frameOne=requestAnimationFrame(()=>{
+    frameOne=0;
+    frameTwo=requestAnimationFrame(()=>{
+     frameTwo=0;revealResult(target,kind,token);
+     
+
+     setTimeout(()=>{
+      if(token===navToken){
+       const guardUntil=Number(window.__orbitXSuppressToolAutoScrollUntil)||0;
+       if(guardUntil<=Date.now()+2100)window.__orbitXSuppressToolAutoScrollUntil=Math.min(guardUntil,Date.now()+120);
+      }
+     },260);
+    });
+   });
+  };
+  settleTimer=setTimeout(waitForKeyboard,90);
+ }
+ function isImeAction(event){
+  return ['Enter','Search','Go','Done'].includes(event.key)||
+   (event.key==='Unidentified'&&event.keyCode===84)||
+   (event.key==='Enter'&&event.keyCode===13);
+ }
+ document.addEventListener('keydown',event=>{
+  const target=event.target;
+  if(!isTextField(target)||!fieldsHost.contains(target)||!isImeAction(event)||event.isComposing||event.keyCode===229)return;
+  const kind=workspace.dataset.kind||'';
+  
+
+  if(kind==='date'||kind==='stats'||kind==='mean')return;
+  const inputs=allWorkspaceFields();
+  const index=inputs.indexOf(target);
+  if(index<0)return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if(index<inputs.length-1){
+   
+
+   window.__orbitXSuppressToolAutoScrollUntil=Math.max(Number(window.__orbitXSuppressToolAutoScrollUntil)||0,Date.now()+1050);
+   inputs[index+1].focus({preventScroll:true});
+   return;
+  }
+  const activeKind=kind;
+  cancelPending();
+  
+
+  try{target.blur();}catch(_){ }
+  scheduleResultReveal(activeKind);
+ },true);
+ 
+
+ document.addEventListener('click',event=>{
+  if(event.target?.closest?.('#toolsPanel [data-tool],#closeTool'))cancelPending();
+ },true);
+ document.addEventListener('focusin',event=>{
+  if(fieldsHost.contains(event.target)&&event.target!==document.activeElement)return;
+  if(fieldsHost.contains(event.target)&&navToken)cancelPending();
+ },true);
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')cancelPending();},true);
+ applyHints();
+ if('MutationObserver'in window){
+  observer=new MutationObserver(applyHints);
+  observer.observe(fieldsHost,{childList:true,subtree:true});
+  observer.observe(workspace,{attributes:true,attributeFilter:['data-kind','hidden']});
+ }
+ workspace.addEventListener('focusin',applyHints,true);
+})();
+</script>
+
+
+
+<style id="orbitx-v758-main-tools-search-navigation-style">
+#toolsPanel .tool-grid [data-tool]{scroll-margin-block:22px}
+#toolsPanel .tool-search{scroll-margin-block:10px}
+html.orbitx-reduce-motion #toolsPanel .tool-grid [data-tool]{scroll-behavior:auto!important}
+</style>
+
+<script id="orbitx-v758-main-tools-search-navigation">
+(()=>{
+ 'use strict';
+ const panel=document.getElementById('toolsPanel');
+ const search=document.getElementById('toolSearch');
+ const grid=panel?.querySelector('.tool-grid');
+ const status=document.getElementById('toolFilterStatus');
+ if(!panel||!search||!grid)return;
+ const vv=window.visualViewport||null;
+ let actionToken=0,waitTimer=0,handlingSubmit=false;
+ const reduced=()=>!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const isSmall=()=>window.matchMedia('(max-width:700px)').matches;
+ const normalize=value=>String(value||'').normalize('NFKC')
+   .replace(/[يى]/g,'ی').replace(/ك/g,'ک')
+   .replace(/[\u200c\u200f\u202a-\u202e\u2066-\u2069]/g,'')
+   .toLocaleLowerCase().replace(/\s+/g,' ').trim();
+ const allToolButtons=()=>[...grid.querySelectorAll('[data-tool]')];
+ const titleOf=button=>normalize(button.querySelector('.tool-title')?.textContent||button.innerText||'');
+ const getMatches=query=>{
+  const tokens=normalize(query).split(' ').filter(Boolean);
+  if(!tokens.length)return [];
+  return allToolButtons().filter(button=>{
+   const content=normalize((button.dataset.search||'')+' '+button.innerText);
+   return tokens.every(token=>content.includes(token));
+  });
+ };
+ const setAllCategory=()=>{
+  const all=panel.querySelector('.tool-category[data-category="all"]');
+  if(all&&!all.classList.contains('active'))all.click();
+ };
+ const setStatus=message=>{if(status)status.textContent=message;};
+ const numberText=value=>new Intl.NumberFormat(document.documentElement.lang==='en'?'en-US':'fa-IR',{useGrouping:false}).format(value);
+ const clearPending=()=>{actionToken++;if(waitTimer){clearTimeout(waitTimer);waitTimer=0;}return actionToken;};
+ const scrollToCard=card=>{
+  if(!card||!card.isConnected)return;
+  const behavior=reduced()?'auto':'smooth';
+  card.scrollIntoView?.({behavior,block:'center',inline:'nearest'});
+  try{card.focus({preventScroll:true});}catch(_){card.focus?.();}
+ };
+ function waitUntilKeyboardSettles(token,callback){
+  const started=Date.now();
+  let previous=vv&&vv.height>0?vv.height:window.innerHeight;
+  let lastChange=started;
+  const poll=()=>{
+   if(token!==actionToken)return;
+   const current=vv&&vv.height>0?vv.height:window.innerHeight;
+   if(Math.abs(current-previous)>2){previous=current;lastChange=Date.now();}
+   const elapsed=Date.now()-started,quiet=Date.now()-lastChange;
+   const settled=(!isSmall()&&elapsed>=35)||(elapsed>=210&&quiet>=115)||elapsed>=950;
+   if(!settled){waitTimer=setTimeout(poll,40);return;}
+   waitTimer=0;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(token===actionToken)callback();}));
+  };
+  waitTimer=setTimeout(poll,45);
+ }
+ function submitCatalogueSearch(event){
+  if(event.isComposing||event.keyCode===229)return;
+  const imeAction=['Enter','Search','Go','Done'].includes(event.key)||
+   (event.key==='Unidentified'&&(event.keyCode===84||event.keyCode===13))||
+   (event.key==='Enter'&&event.keyCode===13);
+  if(!imeAction)return;
+  const query=search.value.trim();
+  if(!query)return;
+  event.preventDefault();
+  event.stopPropagation();
+  if(typeof event.stopImmediatePropagation==='function')event.stopImmediatePropagation();
+  const token=clearPending();
+   
+  handlingSubmit=true;
+  search.dispatchEvent(new Event('input',{bubbles:true}));
+  let matches=getMatches(query);
+  let visible=matches.filter(button=>!button.hidden);
+  
+
+  if(!visible.length&&matches.length){
+   setAllCategory();
+   search.dispatchEvent(new Event('input',{bubbles:true}));
+   matches=getMatches(query);
+   visible=matches.filter(button=>!button.hidden);
+  }
+  handlingSubmit=false;
+  if(!matches.length){
+   setStatus(document.documentElement.lang==='en'?'No matching tools found.':'ابزاری با این عبارت پیدا نشد.');
+   return;
+  }
+  const exactTitles=visible.filter(button=>titleOf(button)===normalize(query));
+  const destination=exactTitles.length===1?exactTitles[0]:(visible.length===1?visible[0]:null);
+  const candidates=visible.length?visible:matches;
+  if(!destination){
+   const count=candidates.length;
+   setStatus(document.documentElement.lang==='en'
+    ?`${numberText(count)} matching tools — choose one from the list.`
+    :`${numberText(count)} ابزار مرتبط پیدا شد؛ یکی را از فهرست انتخاب کن.`);
+   search.blur();
+   waitUntilKeyboardSettles(token,()=>{
+    if(token!==actionToken)return;
+    scrollToCard(candidates[0]);
+   });
+   return;
+  }
+  const toolTitle=destination.querySelector('.tool-title')?.textContent?.trim()||destination.dataset.tool||'';
+  setStatus(document.documentElement.lang==='en'?`Opening ${toolTitle}…`:`در حال باز کردن ${toolTitle}…`);
+  search.blur();
+  waitUntilKeyboardSettles(token,()=>{
+   if(token!==actionToken||!destination.isConnected||destination.hidden)return;
+   
+
+   destination.click();
+  });
+ }
+ search.setAttribute('enterkeyhint','search');
+ search.addEventListener('keydown',submitCatalogueSearch,true);
+ search.addEventListener('input',()=>{if(!handlingSubmit)clearPending();},true);
+ search.addEventListener('focus',()=>{clearPending();});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')clearPending();},true);
+ document.addEventListener('click',event=>{
+  if(event.target?.closest?.('#toolsPanel [data-tool],#closeTool'))clearPending();
+ },true);
+ window.addEventListener('pagehide',()=>clearPending(),{once:true});
+})();
+</script>
+
+
+
+
+
+
+<script id="orbitx-v776-fraction-ime-navigation">
+(()=>{
+  'use strict';
+  const panel=document.getElementById('mathPanel');
+  if(!panel||panel.dataset.fractionImeNavigationV776==='ready')return;
+
+  const ids=['fN1','fD1','fN2','fD2'];
+  const fields=ids.map(id=>document.getElementById(id));
+  if(fields.some(field=>!field||!panel.contains(field)))return;
+
+  const lastIndex=fields.length-1;
+  let pendingCaret=null;
+  let caretSequence=0;
+  const pendingTimers=new Set();
+  const cancelPendingCaret=()=>{
+    caretSequence++;
+    pendingCaret=null;
+    pendingTimers.forEach(timer=>clearTimeout(timer));
+    pendingTimers.clear();
+  };
+  const applyHints=()=>{
+    fields.forEach((field,index)=>{
+      field.setAttribute('enterkeyhint',index===lastIndex?'done':'next');
+    });
+  };
+  const placeCaretAtValueEnd=field=>{
+    try{
+      if(document.activeElement!==field||typeof field.setSelectionRange!=='function')return false;
+      const end=field.value.length;
+      field.setSelectionRange(end,end,'none');
+      return field.selectionStart===end&&field.selectionEnd===end;
+    }catch{return false;}
+  };
+
+  
+
+  const stabilizeCaretAfterNext=field=>{
+    cancelPendingCaret();
+    const token=caretSequence;
+    const originalValue=field.value;
+    pendingCaret={field,token,originalValue};
+    const place=()=>{
+      if(!pendingCaret||pendingCaret.token!==token)return;
+      if(document.activeElement!==field||field.value!==originalValue){
+        cancelPendingCaret();
+        return;
+      }
+      placeCaretAtValueEnd(field);
+    };
+    place();
+    if(typeof requestAnimationFrame==='function'){
+      requestAnimationFrame(()=>{
+        place();
+        requestAnimationFrame(place);
+      });
+    }
+    [0,45,110,220,360].forEach(delay=>{
+      const timer=setTimeout(()=>{
+        pendingTimers.delete(timer);
+        place();
+      },delay);
+      pendingTimers.add(timer);
+    });
+  };
+
+  applyHints();
+  fields.forEach(field=>{
+    field.addEventListener('focus',applyHints,true);
+     
+     
+    ['beforeinput','input','pointerdown','touchstart','mousedown'].forEach(type=>{
+      field.addEventListener(type,cancelPendingCaret,{capture:true,passive:type==='touchstart'});
+    });
+    field.addEventListener('keydown',event=>{
+      if(event.key==='Backspace'||event.key==='Delete'||event.key==='ArrowLeft'||event.key==='ArrowRight'||event.key==='Home'||event.key==='End'||/^\d$/.test(event.key))cancelPendingCaret();
+    },true);
+  });
+
+  panel.addEventListener('keydown',event=>{
+    const current=event.target;
+    const index=fields.indexOf(current);
+    if(index<0)return;
+    const isImeAction=event.key==='Enter'||event.code==='NumpadEnter'||event.keyCode===13;
+    if(!isImeAction||event.isComposing||event.shiftKey||event.ctrlKey||event.metaKey||event.altKey)return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    if(index<lastIndex){
+      const next=fields[index+1];
+      next.focus({preventScroll:true});
+      stabilizeCaretAfterNext(next);
+    }else{
+      cancelPendingCaret();
+      current.blur();
+    }
+  },true);
+
+  panel.dataset.fractionImeNavigationV776='ready';
+})();
+</script>
+
+
+
+
+<script id="orbitx-v782-solver-ime-next-navigation">
+(()=>{
+ 'use strict';
+ const panel=document.getElementById('mathPanel');
+ if(!panel)return;
+ const byId=id=>document.getElementById(id);
+ const groups={
+  equation:()=>['eqA','eqB','eqC'].map(byId),
+  fraction:()=>['fN1','fD1','fN2','fD2'].map(byId),
+  inequality:()=>['ineqA','ineqB','ineqC'].map(byId),
+  system:()=>['sysA1','sysB1','sysC1','sysA2','sysB2','sysC2'].map(byId),
+  matrix:()=>{
+   const card=byId('matrixOp')?.closest('.solver-card');
+   if(!card)return [];
+   const list=[];
+   const scalar=byId('matrixScalar');
+   if(scalar&&isUsable(scalar))list.push(scalar);
+    
+    
+   for(const selector of ['#matrixAInputs input[data-matrix-r][data-matrix-c]',
+                          '#matrixBInputs input[data-matrix-r][data-matrix-c]']){
+    card.querySelectorAll(selector).forEach(input=>{if(isUsable(input))list.push(input);});
+   }
+   return list;
+  },
+   
+   
+   
+   
+  trigonometric:()=>['trigAmp','trigFreq','trigPhase','trigShift'].map(byId)
+ };
+ function isUsable(field){
+  if(!(field instanceof HTMLElement)||!field.isConnected||field.disabled||field.readOnly)return false;
+  if(field.closest('[hidden],[inert],[aria-hidden="true"]'))return false;
+  if(typeof field.checkVisibility==='function')return field.checkVisibility({visibilityProperty:true});
+  if(!field.getClientRects().length)return false;
+  const style=window.getComputedStyle(field);
+  return style.display!=='none'&&style.visibility!=='hidden';
+ }
+ function groupFor(field){
+  if(field.matches('#eqA,#eqB,#eqC'))return 'equation';
+  if(field.matches('#fN1,#fD1,#fN2,#fD2'))return 'fraction';
+  if(field.matches('#ineqA,#ineqB,#ineqC'))return 'inequality';
+  if(field.matches('#sysA1,#sysB1,#sysC1,#sysA2,#sysB2,#sysC2'))return 'system';
+  if(field.matches('#matrixScalar,#matrixAInputs input[data-matrix-r][data-matrix-c],#matrixBInputs input[data-matrix-r][data-matrix-c]'))return 'matrix';
+  if(field.matches('#trigAmp,#trigFreq,#trigPhase,#trigShift'))return 'trigonometric';
+  return null;
+ }
+ function orderedFields(name){
+  const raw=groups[name]?.()||[];
+  return raw.filter(isUsable);
+ }
+ function applyHints(){
+  for(const name of Object.keys(groups)){
+    
+    
+    
+   const fields=name==='matrix'
+    ?orderedFields(name)
+    :(groups[name]?.()||[]).filter(field=>field instanceof HTMLInputElement&&!field.disabled&&!field.readOnly);
+   fields.forEach((field,index)=>field.setAttribute('enterkeyhint',index===fields.length-1?'done':'next'));
+  }
+ }
+ function placeCaretAtEnd(field){
+  if(!field||document.activeElement!==field)return;
+  try{
+   const end=String(field.value??'').length;
+   field.setSelectionRange(end,end);
+  }catch(_){ }
+ }
+ function focusNext(field){
+   
+   
+  field.focus();
+  placeCaretAtEnd(field);
+   
+   
+  requestAnimationFrame(()=>placeCaretAtEnd(field));
+ }
+ function isImeAction(event){
+  if(event.isComposing||event.ctrlKey||event.metaKey||event.altKey)return false;
+  return event.key==='Enter'||event.key==='Next'||event.key==='Done'||
+   (event.key==='Unidentified'&&(event.keyCode===13||event.which===13));
+ }
+ panel.addEventListener('focusin',event=>{
+  if(event.target instanceof HTMLInputElement&&groupFor(event.target)){
+   applyHints();
+    
+    
+   requestAnimationFrame(()=>placeCaretAtEnd(event.target));
+  }
+ },true);
+ panel.addEventListener('keydown',event=>{
+  const field=event.target;
+  if(!(field instanceof HTMLInputElement)||!isImeAction(event))return;
+  const name=groupFor(field);
+  if(!name)return;
+  const fields=orderedFields(name);
+  const index=fields.indexOf(field);
+  if(index<0)return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+  if(index<fields.length-1){
+   focusNext(fields[index+1]);
+  }else{
+    
+   field.blur();
+  }
+ },true);
+  
+ const observer=new MutationObserver(records=>{
+  if(records.some(record=>record.type==='childList'||
+     ['hidden','aria-hidden','inert'].includes(record.attributeName)))applyHints();
+ });
+ observer.observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','aria-hidden','inert']});
+ panel.addEventListener('change',event=>{
+  if(event.target?.matches?.('#matrixOp,#matrixARows,#matrixACols,#matrixBRows,#matrixBCols'))
+   requestAnimationFrame(applyHints);
+ },true);
+ applyHints();
+})();
+</script>
+
+
+
+<style id="orbitx-v784-matrix-row-column-order">
+ 
+#mathPanel .matrix-dimension-grid{
+  grid-auto-flow:row;
+  align-items:stretch;
+}
+#mathPanel .matrix-dimension-grid>.matrix-dimension-control[data-matrix-dimension="rows"]{
+  grid-column:1!important;
+  grid-row:1!important;
+}
+#mathPanel .matrix-dimension-grid>.matrix-dimension-control[data-matrix-dimension="cols"]{
+  grid-column:2!important;
+  grid-row:1!important;
+}
+html[lang="fa"] #mathPanel .matrix-dimension-grid{direction:rtl!important}
+html[lang="en"] #mathPanel .matrix-dimension-grid{direction:ltr!important}
+#mathPanel .matrix-dimension-control>span{text-align:start}
+#mathPanel .matrix-size-pill[dir="ltr"]{
+  direction:ltr!important;
+  unicode-bidi:isolate!important;
+  writing-mode:horizontal-tb;
+  font-variant-numeric:tabular-nums lining-nums;
+}
+</style>
+
+
+
+<style id="orbitx-v791-matrix-negative-entry">
+#mathPanel .matrix-inputs>.matrix-cell-v790{
+ position:relative;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;
+}
+#mathPanel .matrix-inputs>.matrix-cell-v790>input{
+ display:block;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;
+ direction:ltr!important;unicode-bidi:isolate!important;text-align:center!important;writing-mode:horizontal-tb!important;
+ padding-left:29px!important;padding-right:5px!important;
+}
+#mathPanel .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790{
+ position:absolute;z-index:3;left:4px;top:50%;transform:translateY(-50%);
+ display:inline-flex;align-items:center;justify-content:center;
+ width:22px;height:24px;min-width:22px;min-height:24px;padding:0;margin:0;
+ border:1px solid color-mix(in srgb,var(--a) 34%,var(--line));border-radius:7px;
+ background:color-mix(in srgb,var(--a) 11%,var(--panel));color:var(--a);
+ font:800 14px/1 ui-monospace,monospace;cursor:pointer;touch-action:manipulation;
+ box-shadow:inset 0 1px 0 #ffffff12;transition:background .14s,border-color .14s,transform .14s,box-shadow .14s;
+}
+#mathPanel .matrix-entry-card-b .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790{
+ border-color:color-mix(in srgb,var(--b) 38%,var(--line));background:color-mix(in srgb,var(--b) 11%,var(--panel));color:var(--b);
+}
+#mathPanel .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790[aria-pressed="true"]{
+ background:color-mix(in srgb,var(--a) 20%,var(--panel));border-color:color-mix(in srgb,var(--a) 62%,var(--line));
+}
+#mathPanel .matrix-entry-card-b .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790[aria-pressed="true"]{
+ background:color-mix(in srgb,var(--b) 20%,var(--panel));border-color:color-mix(in srgb,var(--b) 62%,var(--line));
+}
+#mathPanel .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790:focus-visible{
+ outline:2px solid color-mix(in srgb,var(--a) 60%,transparent);outline-offset:2px;
+}
+#mathPanel .matrix-entry-card-b .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790:focus-visible{
+ outline-color:color-mix(in srgb,var(--b) 60%,transparent);
+}
+@media(hover:hover) and (pointer:fine){
+ #mathPanel .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790:hover{filter:brightness(1.12);box-shadow:0 2px 8px color-mix(in srgb,var(--a) 16%,transparent)}
+ #mathPanel .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790:active{transform:translateY(-50%) scale(.94)}
+}
+@media(max-width:420px){
+ #mathPanel .matrix-inputs>.matrix-cell-v790>input{padding-left:26px!important;padding-right:2px!important;font-size:clamp(12px,3.8vw,15px)!important;}
+ #mathPanel .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790{left:3px;width:20px;height:22px;min-width:20px;min-height:22px;border-radius:6px;font-size:13px;}
+}
+html.orbitx-reduce-motion #mathPanel .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790{transition:none!important}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790{background:#e7eff9;border-color:#c5d5e8}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .matrix-entry-card-b .matrix-inputs>.matrix-cell-v790>.matrix-sign-toggle-v790{background:#edf0ff;border-color:#ccd1f0}
+</style>
+
+
+
+
+<style id="orbitx-v797-matrix-notation-typography">
+ 
+#mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797{
+  white-space:normal;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-equals{font-style:normal}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scroll.is-scrollable{overflow-x:auto}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracketed{min-width:100%}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket{user-select:none}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket:before{position:absolute;top:0;bottom:0;left:3px;right:4px;
+  border-left:3px solid color-mix(in srgb,var(--a) 92%,var(--text));
+  border-radius:55% 0 0 55% / 50% 0 0 50%}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket--right:before{
+  left:4px;right:3px;border-left:0;
+  border-right:3px solid color-mix(in srgb,var(--a) 92%,var(--text));
+  border-radius:0 55% 55% 0 / 0 50% 50% 0;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-fraction-bar{background:currentColor}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-message{
+  display:flex;align-items:flex-start;gap:10px;
+  border:0;
+  color:var(--text);font-size:clamp(13px,3.6vw,15px);font-weight:750;line-height:1.75}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-message:before{
+  content:"!";display:grid;place-items:center;flex:0 0 22px;width:22px;height:22px;
+  border-radius:7px;background:color-mix(in srgb,var(--bad,#ef6677) 13%,transparent);
+  color:var(--bad,#ef6677);font-weight:950;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scroll{
+  background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--a) 7%,transparent),transparent 72%);
+}
+@media(max-width:420px){
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-topline{gap:7px;margin-bottom:8px}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-expression{font-size:21px}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket{flex-basis:17px}
+}
+html.orbitx-reduce-motion #mathPanel #matrixOut .matrix-answer-enhanced-v797 *{animation:none!important;transition:none!important}
+</style>
+
+<style id="orbitx-v798-matrix-answer-runtime-style-fix">
+ 
+#mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797 > .matrix-answer-summary{
+  font-family:inherit!important;font-size:inherit!important;line-height:normal!important}
+#mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797 .matrix-result-scroll,
+#mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797 .matrix-result-topline{
+  direction:ltr;unicode-bidi:isolate;
+}
+</style>
+
+
+
+<style id="orbitx-v799-matrix-premium-notation">
+#mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797{
+}
+#mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797:after{position:absolute;z-index:-1;inset:0;border-radius:inherit;pointer-events:none}
+#mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797 > .matrix-answer-summary{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-topline{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-equals{}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-dimension{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scroll{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scroll:before{position:absolute;inset:9px;border-radius:11px;pointer-events:none;opacity:.5}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracketed{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket:before{}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket svg{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket-glow{
+  fill:none!important;stroke-width:7!important;stroke-linecap:round!important;stroke-linejoin:round!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket-stroke{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-cell{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense .matrix-result-cell{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-cell-value{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-sign{margin-right:1px!important}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-fraction{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-numerator,
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-denominator{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-fraction-bar{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-scalar-result{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-scalar-label{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-scalar-value{
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-message{
+}
+@media(max-width:420px){
+ #mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .answer-summary-heading{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scroll{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracketed{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket svg{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-cell{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-approx{font-size:7px!important;}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense .matrix-result-cell{}
+}
+html:not(.orbitx-reduce-motion) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid:not(.matrix-result-grid--dense) .matrix-result-cell{animation:matrixCellRevealV799 .28s var(--om-ease-out) both}html:not(.orbitx-reduce-motion) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid .matrix-result-cell:nth-child(2){animation-delay:25ms}html:not(.orbitx-reduce-motion) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid .matrix-result-cell:nth-child(3){animation-delay:45ms}html:not(.orbitx-reduce-motion) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid .matrix-result-cell:nth-child(4){animation-delay:65ms}
+@keyframes matrixCellRevealV799{from{opacity:.55;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797{
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scroll{
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-cell{border-color:#d9e6ec!important;
+}
+html.orbitx-reduce-motion #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid .matrix-result-cell{}
+</style>
+
+
+<style id="orbitx-v799-matrix-ultra-compact-mobile">
+@media(max-width:360px){
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracketed{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket svg{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense .matrix-result-cell{}
+}
+</style>
+
+<style id="orbitx-v799-matrix-fit-final-tune">
+@media(max-width:420px){
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense .matrix-result-cell{}
+}
+@media(max-width:360px){
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracketed{}
+}
+</style>
+
+<style id="orbitx-v799-matrix-density-balance">
+@media(max-width:420px){
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense .matrix-result-cell{}
+}
+@media(max-width:360px){
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracketed{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket svg{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense{}
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense .matrix-result-cell{}
+}
+</style>
+
+
+<style id="orbitx-v800-matrix-editorial-clean">
+ 
+#mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797{
+  --mx-ink:var(--text);
+  --mx-muted:var(--muted);
+  --mx-rule:color-mix(in srgb,var(--line) 82%,var(--text) 18%);
+  --mx-accent:color-mix(in srgb,var(--a) 38%,var(--text) 62%);
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:visible!important;
+  padding:clamp(16px,3.5vw,22px)!important;
+  margin:0 0 12px!important;
+  border:1px solid var(--mx-rule)!important;
+  border-radius:16px!important;
+  background:color-mix(in srgb,var(--panel) 96%,var(--text) 4%)!important;
+  box-shadow:0 2px 8px rgba(0,0,0,.055)!important;
+  color:var(--mx-ink)!important;
+}
+#mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797:after{
+  content:none!important;display:none!important;background:none!important;box-shadow:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .answer-summary-heading{
+  display:flex!important;align-items:center!important;gap:9px!important;
+  margin:0 0 13px!important;padding:0 0 10px!important;
+  border-bottom:1px solid var(--mx-rule)!important;
+  color:var(--mx-muted)!important;
+  font-size:12px!important;font-weight:650!important;letter-spacing:.15px!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .answer-summary-heading:before{
+  content:""!important;display:block!important;width:15px!important;height:2px!important;
+  flex:0 0 15px;border-radius:2px!important;
+  background:var(--mx-accent)!important;box-shadow:none!important;
+}
+#mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797 > .matrix-answer-summary{
+  display:block!important;max-width:100%!important;min-width:0!important;
+  overflow:visible!important;white-space:normal!important;padding:0!important;margin:0!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-topline{
+  display:flex!important;align-items:baseline!important;justify-content:space-between!important;
+  gap:12px!important;min-width:0!important;margin:0 2px 8px!important;padding:0 0 9px!important;
+  border-bottom:1px solid color-mix(in srgb,var(--mx-rule) 72%,transparent)!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-expression{
+  display:inline-flex!important;align-items:baseline!important;gap:8px!important;
+  min-width:0!important;max-width:100%!important;padding:0!important;margin:0!important;
+  border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;
+  color:var(--mx-ink)!important;
+  font-family:"STIX Two Math","Cambria Math","Times New Roman",serif!important;
+  font-size:clamp(22px,5.5vw,29px)!important;font-weight:560!important;
+  font-style:italic!important;line-height:1.18!important;letter-spacing:0!important;
+  text-shadow:none!important;direction:ltr!important;unicode-bidi:isolate!important;white-space:nowrap;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-equals{
+  color:var(--mx-muted)!important;font-size:.94em!important;font-weight:400!important;
+  opacity:1!important;margin-left:1px!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-dimension{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 auto;min-height:0!important;padding:2px 0 2px 10px!important;
+  border:0!important;border-left:1px solid var(--mx-rule)!important;border-radius:0!important;
+  background:none!important;color:var(--mx-muted)!important;
+  font:550 11px/1.25 ui-monospace,SFMono-Regular,Consolas,monospace!important;
+  font-variant-numeric:tabular-nums;direction:ltr!important;unicode-bidi:isolate!important;
+  white-space:nowrap;box-shadow:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scroll{
+  position:relative!important;display:flex!important;align-items:center!important;justify-content:center!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  min-height:clamp(118px,27vw,170px)!important;box-sizing:border-box!important;
+  padding:14px 4px 16px!important;margin:0!important;
+  overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;scrollbar-width:thin;
+  scrollbar-color:color-mix(in srgb,var(--mx-muted) 35%,transparent) transparent;
+  -webkit-overflow-scrolling:touch!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scroll:before{
+  content:none!important;display:none!important;border:0!important;background:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scroll.is-scrollable{
+  justify-content:flex-start!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracketed{
+  position:relative!important;z-index:1!important;display:grid!important;
+  grid-template-columns:clamp(13px,3.6vw,18px) max-content clamp(13px,3.6vw,18px)!important;
+  align-items:stretch!important;justify-content:center!important;
+  gap:clamp(9px,2.4vw,17px)!important;width:max-content!important;
+  min-width:max-content!important;height:auto!important;max-width:none!important;
+  margin:auto!important;padding:5px 2px!important;box-sizing:border-box!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket{
+  position:relative!important;display:flex!important;align-items:stretch!important;justify-content:center!important;
+  align-self:stretch!important;flex:none!important;width:clamp(13px,3.6vw,18px)!important;
+  min-width:clamp(13px,3.6vw,18px)!important;min-height:72px!important;height:auto!important;
+  padding:0!important;margin:0!important;border:0!important;border-radius:0!important;
+  background:none!important;color:var(--mx-accent)!important;overflow:visible!important;filter:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket:before{
+  content:none!important;display:none!important;box-shadow:none!important;filter:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket svg{
+  display:block!important;width:100%!important;height:100%!important;min-height:72px!important;
+  max-height:none!important;overflow:visible!important;flex:1 1 auto;color:inherit!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket-glow{
+  display:none!important;opacity:0!important;filter:none!important;stroke:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket-stroke{
+  display:block!important;fill:none!important;stroke:var(--mx-accent)!important;
+  stroke-width:1.65!important;stroke-linecap:square!important;stroke-linejoin:miter!important;
+  opacity:.95!important;filter:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid{
+  position:relative!important;display:grid!important;
+  grid-template-columns:repeat(var(--matrix-columns,2),max-content);
+  grid-auto-rows:minmax(42px,auto)!important;align-content:center!important;align-items:center!important;
+  justify-content:center!important;gap:13px clamp(23px,6vw,42px)!important;
+  width:max-content!important;min-width:max-content!important;max-width:none!important;
+  padding:5px 7px!important;margin:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+  direction:ltr!important;unicode-bidi:isolate!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense{
+  grid-auto-rows:minmax(35px,auto)!important;gap:9px clamp(15px,3.5vw,24px)!important;
+  padding:4px 4px!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-cell{
+  position:relative!important;display:flex!important;min-width:2ch!important;min-height:42px!important;
+  box-sizing:border-box!important;align-items:center!important;justify-content:center!important;
+  flex-direction:column;gap:2px!important;padding:2px 5px!important;
+  margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;color:var(--mx-ink)!important;filter:none!important;
+  font-family:"STIX Two Math","Cambria Math","Times New Roman",serif!important;
+  font-size:clamp(27px,6.7vw,35px)!important;font-weight:500!important;
+  line-height:1.08!important;font-variant-numeric:lining-nums tabular-nums;
+  text-align:center!important;white-space:nowrap;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense .matrix-result-cell{
+  min-height:35px!important;padding:1px 3px!important;
+  font-size:clamp(19px,4.8vw,24px)!important;font-weight:500!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-cell-value{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  gap:3px!important;min-height:1.08em!important;margin:0!important;padding:0!important;
+  color:inherit!important;white-space:nowrap!important;line-height:1.06!important;
+  direction:ltr!important;unicode-bidi:isolate!important;text-shadow:none;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-sign{
+  display:inline-block!important;color:var(--mx-muted)!important;font-family:inherit!important;
+  font-size:.94em!important;line-height:1!important;font-weight:450!important;
+  margin:0 1px 0 0!important;text-shadow:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-fraction{
+  display:inline-grid!important;grid-template-rows:auto 1.5px auto!important;
+  align-items:center!important;justify-items:stretch!important;min-width:1.2em!important;
+  vertical-align:middle!important;line-height:1!important;text-align:center!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-numerator,
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-denominator{
+  display:block!important;padding:1px 3px!important;color:inherit!important;
+  font-size:.76em!important;font-weight:500!important;line-height:1.1!important;
+  white-space:nowrap!important;font-variant-numeric:tabular-nums!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-fraction-bar{
+  display:block!important;height:1.5px!important;min-width:100%!important;
+  background:color-mix(in srgb,var(--mx-ink) 72%,var(--mx-muted))!important;
+  opacity:.9!important;border-radius:0!important;box-shadow:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-approx{
+  display:block!important;max-width:100%!important;color:var(--mx-muted)!important;
+  font:450 8px/1.1 ui-monospace,SFMono-Regular,Consolas,monospace!important;
+  white-space:nowrap!important;opacity:.82!important;margin-top:1px!important;letter-spacing:0!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-scalar-result{
+  display:flex!important;align-items:center!important;justify-content:center!important;gap:16px!important;
+  flex-wrap:wrap!important;padding:15px 6px!important;margin:0!important;
+  border:0!important;border-top:1px solid var(--mx-rule)!important;border-bottom:1px solid var(--mx-rule)!important;
+  border-radius:0!important;background:transparent!important;box-shadow:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-scalar-label{
+  color:var(--mx-muted)!important;font:italic 560 clamp(20px,5vw,26px)/1.2 "STIX Two Math","Cambria Math","Times New Roman",serif!important;
+  direction:ltr!important;unicode-bidi:isolate!important;white-space:nowrap!important;text-shadow:none!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-scalar-value{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;color:var(--mx-ink)!important;
+  box-shadow:none!important;font:560 clamp(26px,6.5vw,34px)/1.15 "STIX Two Math","Cambria Math","Times New Roman",serif!important;
+  font-variant-numeric:lining-nums tabular-nums!important;direction:ltr!important;unicode-bidi:isolate!important;
+}
+#mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-message{
+  padding:13px 12px!important;border:1px solid color-mix(in srgb,var(--bad,#ef6677) 22%,var(--line))!important;
+  border-left:3px solid var(--bad,#ef6677)!important;border-radius:10px!important;
+  background:color-mix(in srgb,var(--bad,#ef6677) 4%,var(--panel))!important;box-shadow:none!important;
+}
+@media(max-width:420px){
+ #mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797{
+  padding:13px!important;border-radius:13px!important;box-shadow:0 1px 5px rgba(0,0,0,.045)!important;
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .answer-summary-heading{
+  margin-bottom:10px!important;padding-bottom:8px!important;font-size:11px!important;
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scroll{
+  min-height:112px!important;padding:10px 1px 12px!important;
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracketed{
+  grid-template-columns:13px max-content 13px!important;gap:7px!important;padding:3px 0!important;
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket,
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket svg{
+  width:13px!important;min-width:13px!important;min-height:66px!important;
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid{
+  gap:9px 18px!important;padding:3px 3px!important;grid-auto-rows:minmax(37px,auto)!important;
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense{
+  gap:7px 12px!important;padding:2px 2px!important;grid-auto-rows:minmax(31px,auto)!important;
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-cell{
+  min-height:37px!important;padding:1px 3px!important;font-size:26px!important;
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense .matrix-result-cell{
+  min-height:31px!important;padding:0 2px!important;font-size:19px!important;
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-approx{display:none!important}
+}
+@media(max-width:360px){
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracketed{
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket,
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-bracket svg{
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense{
+ }
+ #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid--dense .matrix-result-cell{
+ }
+}
+html.orbitx-reduce-motion #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-grid .matrix-result-cell{animation:none!important}
+</style>
+
+
+<style id="orbitx-v800-matrix-editorial-theme-lock">
+ 
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #matrixOut > .answer-summary.matrix-answer-enhanced-v797{
+ background:color-mix(in srgb,var(--panel) 96%,var(--text) 4%)!important;
+ border-color:var(--mx-rule)!important;box-shadow:0 1px 5px rgba(25,38,54,.045)!important;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .answer-summary-heading{
+ color:var(--mx-muted)!important;border-bottom-color:var(--mx-rule)!important;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .answer-summary-heading:before{
+ background:var(--mx-accent)!important;box-shadow:none!important;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-expression,
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-cell,
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #matrixOut .matrix-answer-enhanced-v797 .matrix-result-scalar-value{
+ color:var(--mx-ink)!important;text-shadow:none!important;
+}

@@ -1,0 +1,1000 @@
+<script id="orbit-x-v277-length-language-refresh">
+(()=>{'use strict';
+ const refresh=()=>{
+  const workspace=document.getElementById('toolWorkspace');
+  if(['length','area','pressure'].includes(workspace?.dataset.kind)){
+   workspace.querySelectorAll('.workspace-unit-field').forEach(field=>{
+    const select=field.querySelector('select.length-unit-native');if(!select)return;
+    const units=workspace.dataset.kind==='area'?[['mm2','میلی‌متر مربع','square millimeter'],['cm2','سانتی‌متر مربع','square centimeter'],['dm2','دسی‌متر مربع','square decimeter'],['m2','متر مربع','square meter'],['km2','کیلومتر مربع','square kilometer'],['ha','هکتار','hectare'],['a','آر','are'],['in2','اینچ مربع','square inch'],['ft2','فوت مربع','square foot'],['yd2','یارد مربع','square yard'],['acre','ایکر','acre'],['mi2','مایل مربع','square mile']]:workspace.dataset.kind==='pressure'?[['µPa','میکروپاسکال','micropascal'],['Pa','پاسکال','pascal'],['hPa','هکتوپاسکال','hectopascal'],['kPa','کیلوپاسکال','kilopascal'],['MPa','مگاپاسکال','megapascal'],['GPa','گیگاپاسکال','gigapascal'],['bar','بار','bar'],['mbar','میلی‌بار','millibar'],['kbar','کیلوبار','kilobar'],['atm','اتمسفر استاندارد','standard atmosphere'],['at','اتمسفر فنی','technical atmosphere'],['psi','پوند بر اینچ مربع','pound per square inch'],['torr','تور','torr'],['mmHg','میلی‌متر جیوه','millimeter of mercury'],['inHg','اینچ جیوه','inch of mercury'],['mmH2O','میلی‌متر ستون آب','millimeter of water column'],['cmH2O','سانتی‌متر ستون آب','centimeter of water column'],['mH2O','متر ستون آب','meter of water column'],['inH2O','اینچ ستون آب','inch of water column'],['dyn/cm2','دایِن بر سانتی‌متر مربع','dyne per square centimeter'],['kgf/cm2','کیلوگرم‌نیرو بر سانتی‌متر مربع','kilogram-force per square centimeter']]:[['nm','نانومتر','nanometer'],['µm','میکرومتر','micrometer'],['mm','میلی‌متر','millimeter'],['cm','سانتی‌متر','centimeter'],['m','متر','meter'],['km','کیلومتر','kilometer'],['in','اینچ','inch'],['ft','فوت','foot'],['yd','یارد','yard'],['mi','مایل','mile'],['nmi','مایل دریایی','nautical mile']];
+    const en=document.documentElement.lang==='en';
+    [...select.options].forEach(option=>{const u=units.find(item=>item[0]===option.value);if(u)option.textContent=u[0]+' · '+(en?u[2]:u[1]);});
+    const trigger=field.querySelector('.length-unit-trigger'),current=trigger?.querySelector('.length-unit-current');if(!trigger||!current)return;
+    const chosen=units.find(u=>u[0]===select.value)||units[0];current.innerHTML='';const strong=document.createElement('strong');strong.textContent=chosen[0];const small=document.createElement('small');small.textContent=en?chosen[2]:chosen[1];current.append(strong,small);
+    field.querySelectorAll('.length-unit-option').forEach(button=>{const u=units.find(item=>item[0]===button.querySelector('strong')?.textContent)||units.find(item=>button.textContent.trim().startsWith(item[0]));if(!u)return;button.innerHTML='';const s=document.createElement('strong');s.textContent=u[0];const n=document.createElement('small');n.textContent=en?u[2]:u[1];button.append(s,n);const active=u[0]===select.value;button.classList.toggle('is-selected',active);button.setAttribute('aria-selected',String(active));});
+   });
+   if(typeof updateWorkspace==='function')updateWorkspace();
+  }
+ };
+ let lastLanguage=document.documentElement.lang;
+ const syncLanguage=()=>{const next=document.documentElement.lang;if(next===lastLanguage)return;lastLanguage=next;refresh();};
+ const observer=new MutationObserver(records=>{if(records.some(r=>r.attributeName==='lang'))syncLanguage();});
+ observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ document.addEventListener('orbitx:languagechange',syncLanguage);
+ document.addEventListener('click',event=>{if(event.target.closest('#toolsPanel .tool[data-tool="length"],#toolsPanel .tool[data-tool="area"],#toolsPanel .tool[data-tool="pressure"]'))requestAnimationFrame(refresh);});
+ window.addEventListener('pageshow',refresh);
+})();
+</script>
+
+
+
+
+<style id="orbit-x-v278-length-picker-layout-fix">
+ 
+#toolsPanel .workspace-unit-field{position:relative;align-content:start;min-width:0;overflow:visible}
+#toolsPanel .length-unit-picker{position:relative;z-index:4;min-width:0;width:100%;overflow:visible}
+#toolsPanel .length-unit-options{position:relative;inset:auto;z-index:5;width:100%;box-sizing:border-box;margin-block-start:7px;max-height:min(245px,38vh);grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;overflow-x:hidden;overflow-y:auto}
+#toolsPanel .length-unit-option{box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:visible;white-space:normal}
+#toolsPanel .length-unit-option strong{flex:0 0 38px;min-width:0;max-width:38px;box-sizing:border-box;white-space:nowrap}
+#toolsPanel .length-unit-option small{display:block;flex:1 1 0;min-width:0;max-width:100%;white-space:normal;overflow-wrap:break-word;word-break:normal;line-height:1.45}
+#toolsPanel .length-unit-current{flex:1 1 auto;min-width:0;overflow:hidden}
+#toolsPanel .length-unit-current small{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+#toolsPanel .length-unit-trigger{box-sizing:border-box;overflow:hidden}
+@media(max-width:420px){
+ #toolsPanel .length-unit-options{grid-template-columns:minmax(0,1fr);max-height:min(270px,40vh);gap:6px;padding:7px}
+ #toolsPanel .length-unit-option{min-height:42px;padding:7px 9px;gap:9px}
+ #toolsPanel .length-unit-option strong{flex-basis:48px;max-width:48px;font-size:12px}
+ #toolsPanel .length-unit-option small{font-size:12px;line-height:1.5}
+ #toolsPanel .length-unit-current small{font-size:12px}
+}
+@media(max-width:340px){
+ #toolsPanel .length-unit-options{padding:6px}
+ #toolsPanel .length-unit-option{gap:7px;padding:7px}
+ #toolsPanel .length-unit-option strong{flex-basis:43px;max-width:43px}
+ #toolsPanel .length-unit-trigger{gap:5px;padding-inline:7px}
+}
+</style>
+
+
+
+
+
+<style id="orbit-x-v280-unified-tool-selectors">
+#toolsPanel .orbit-tool-select-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+#toolsPanel .orbit-tool-select-picker .length-unit-trigger{text-align:start}
+#toolsPanel .orbit-tool-select-picker .length-unit-current strong{font-size:13px}
+#toolsPanel .orbit-tool-select-picker .length-unit-current small{font-size:12px}
+#toolsPanel .orbit-tool-select-picker .length-unit-option{min-height:42px}
+#toolsPanel .orbit-tool-select-picker .length-unit-option strong{font-size:12px}
+#toolsPanel .orbit-tool-select-picker .length-unit-option small{font-size:11px}
+#toolsPanel .orbit-tool-select-picker .length-unit-option.is-selected strong{color:var(--a)}
+#toolsPanel .orbit-tool-select-picker .length-unit-option.is-selected strong:after{content:none}
+@media(max-width:360px){#toolsPanel .orbit-tool-select-picker .length-unit-options{grid-template-columns:minmax(0,1fr)} }
+html.orbitx-reduce-motion #toolsPanel .orbit-tool-select-picker *{animation:none!important;transition:none!important}
+</style>
+
+
+<script id="orbit-x-v280-unified-tool-selectors-js">
+(()=>{
+ 'use strict';
+ const panel=document.getElementById('toolsPanel');
+ if(!panel)return;
+ const closePicker=(picker,restoreFocus=false)=>{
+  const menu=picker.querySelector('.length-unit-options');
+  const trigger=picker.querySelector('.length-unit-trigger');
+  if(!menu||!trigger)return;
+   
+  if(picker.classList.contains('unit-picker-v452')){
+   if(trigger.getAttribute('aria-expanded')==='true')trigger.click();
+   if(restoreFocus)trigger.focus({preventScroll:true});
+   return;
+  }
+  const token=(Number(picker.dataset.motionToken)||0)+1;picker.dataset.motionToken=String(token);
+  const running=menu.getAnimations?menu.getAnimations():[];
+  const wasVisible=!menu.hidden;
+  const computed=wasVisible&&running.length?window.getComputedStyle(menu):null;
+  const currentFrame=computed?{opacity:computed.opacity,transform:computed.transform==='none'?'translate3d(0,0,0) scale(1)':computed.transform}:null;
+  running.forEach(animation=>{try{animation.cancel();}catch(_){} });
+  menu.style.removeProperty('opacity');menu.style.removeProperty('transform');menu.style.removeProperty('will-change');
+  const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const finish=()=>{if(picker.dataset.motionToken!==String(token))return;menu.hidden=true;menu.style.removeProperty('opacity');menu.style.removeProperty('transform');menu.style.removeProperty('will-change');};
+  trigger.setAttribute('aria-expanded','false');
+  if(menu.hidden){if(restoreFocus)trigger.focus({preventScroll:true});return;}
+  if(reduced||typeof menu.animate!=='function'){finish();if(restoreFocus)trigger.focus({preventScroll:true});return;}
+  menu.style.willChange='opacity, transform';
+  const from=currentFrame||{opacity:1,transform:'translate3d(0,0,0) scale(1)'};
+  const duration=currentFrame?Math.max(75,Math.round(135*Number(currentFrame.opacity||1))):135;
+  const animation=menu.animate([from,{opacity:0,transform:'translate3d(0,-2px,0) scale(.998)'}],{duration:Math.round(duration*1.15),easing:'cubic-bezier(.33,0,.2,1)',fill:'both'});
+  animation.onfinish=()=>{finish();try{animation.cancel();}catch(_){};};
+  if(restoreFocus)trigger.focus({preventScroll:true});
+ };
+ const closeOthers=(except)=>panel.querySelectorAll('.orbit-tool-select-picker,.length-unit-picker').forEach(p=>{if(p!==except){const menu=p.querySelector('.length-unit-options');if(menu&&!menu.hidden)closePicker(p);}});
+ function decorate(select){
+  if(select.classList.contains('length-unit-native')||select.classList.contains('fraction-op-native')||select.classList.contains('orbit-tool-select-native')||!select.options.length)return;
+  select.classList.add('orbit-tool-select-native');
+  select.setAttribute('aria-hidden','true');select.tabIndex=-1;
+  const picker=document.createElement('div');picker.className='length-unit-picker orbit-tool-select-picker';
+  const trigger=document.createElement('button');trigger.type='button';trigger.className='length-unit-trigger';trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
+  const label=select.getAttribute('aria-label')||select.closest('label')?.childNodes?.[0]?.textContent?.trim()||select.id||'Select option';
+  trigger.setAttribute('aria-label',label);
+  const current=document.createElement('span');current.className='length-unit-current';
+  const chevron=document.createElement('span');chevron.className='length-unit-chevron';chevron.setAttribute('aria-hidden','true');chevron.textContent='⌄';trigger.append(current,chevron);
+  const menu=document.createElement('div');menu.className='length-unit-options';menu.setAttribute('role','listbox');menu.hidden=true;
+  const rows=[];
+  const sync=()=>{
+   const chosen=select.options[select.selectedIndex]||select.options[0];
+   current.replaceChildren();const marker=document.createElement('strong');marker.textContent='↔';marker.setAttribute('aria-hidden','true');const name=document.createElement('small');name.textContent=chosen?.textContent?.trim()||'';current.append(marker,name);
+   rows.forEach(({button,option,index})=>{const active=option.value===select.value;button.classList.toggle('is-selected',active);button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;const symbol=button.querySelector('strong');const text=button.querySelector('small');if(symbol)symbol.textContent=active?'✓':String(index+1).padStart(2,'0');if(text)text.textContent=option.textContent.trim();});
+  };
+  [...select.options].forEach((option,index)=>{
+   const button=document.createElement('button');button.type='button';button.className='length-unit-option';button.setAttribute('role','option');
+   const marker=document.createElement('strong');marker.textContent=String(index+1).padStart(2,'0');const text=document.createElement('small');text.textContent=option.textContent.trim();button.append(marker,text);
+   button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));sync();closePicker(picker,true);});
+   menu.append(button);rows.push({button,option,index});
+  });
+  const setGenericPickerOpen=open=>{
+   const token=(Number(picker.dataset.motionToken)||0)+1;picker.dataset.motionToken=String(token);
+   const running=menu.getAnimations?menu.getAnimations():[];
+   const wasVisible=!menu.hidden;
+   const computed=wasVisible&&running.length?window.getComputedStyle(menu):null;
+   const currentFrame=computed?{opacity:computed.opacity,transform:computed.transform==='none'?'translate3d(0,0,0) scale(1)':computed.transform}:null;
+   running.forEach(animation=>{try{animation.cancel();}catch(_){} });
+   menu.style.removeProperty('opacity');menu.style.removeProperty('transform');menu.style.removeProperty('will-change');
+   trigger.setAttribute('aria-expanded',String(open));
+   const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+   if(open){
+    menu.hidden=false;
+    if(reduced||typeof menu.animate!=='function')return;
+    menu.style.willChange='opacity, transform';
+    const from=currentFrame||{opacity:0,transform:'translate3d(0,-3px,0) scale(.998)'};
+    const duration=currentFrame?Math.max(90,Math.round(180*(1-Number(currentFrame.opacity||0)))):180;
+    const animation=menu.animate([from,{opacity:1,transform:'translate3d(0,0,0) scale(1)'}],{duration:Math.round(duration*1.2),easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
+    animation.onfinish=()=>{if(picker.dataset.motionToken!==String(token))return;try{animation.cancel();}catch(_){}menu.style.removeProperty('will-change');menu.style.removeProperty('opacity');menu.style.removeProperty('transform');};
+   }else{
+    if(menu.hidden)return;
+    if(reduced||typeof menu.animate!=='function'){menu.hidden=true;return;}
+    menu.style.willChange='opacity, transform';
+    const from=currentFrame||{opacity:1,transform:'translate3d(0,0,0) scale(1)'};
+    const duration=currentFrame?Math.max(75,Math.round(135*Number(currentFrame.opacity||1))):135;
+    const animation=menu.animate([from,{opacity:0,transform:'translate3d(0,-2px,0) scale(.998)'}],{duration:Math.round(duration*1.15),easing:'cubic-bezier(.33,0,.2,1)',fill:'both'});
+    animation.onfinish=()=>{if(picker.dataset.motionToken!==String(token))return;menu.hidden=true;try{animation.cancel();}catch(_){}menu.style.removeProperty('will-change');menu.style.removeProperty('opacity');menu.style.removeProperty('transform');};
+   }
+  };
+  trigger.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const opening=trigger.getAttribute('aria-expanded')!=='true';closeOthers(picker);setGenericPickerOpen(opening);if(opening){const active=rows.find(row=>row.option.value===select.value)||rows[0];active?.button.focus({preventScroll:true});}});
+  trigger.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){event.preventDefault();closePicker(picker,true);}else if((event.key==='ArrowDown'||event.key==='ArrowUp')&&menu.hidden){event.preventDefault();trigger.click();}});
+  menu.addEventListener('keydown',event=>{const idx=rows.findIndex(row=>row.button===document.activeElement);if(event.key==='Escape'){event.preventDefault();closePicker(picker,true);}else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const delta=event.key==='ArrowDown'?1:-1;rows[(idx+delta+rows.length)%rows.length]?.button.focus({preventScroll:true});}else if(event.key==='Home'||event.key==='End'){event.preventDefault();rows[event.key==='Home'?0:rows.length-1]?.button.focus({preventScroll:true});}});
+  select.addEventListener('change',sync);
+  picker.append(trigger,menu);select.insertAdjacentElement('afterend',picker);sync();
+ }
+ const scan=root=>{(root||panel).querySelectorAll('select').forEach(decorate);};
+ scan();
+ const observer=new MutationObserver(records=>{for(const record of records){for(const node of record.addedNodes){if(node.nodeType===1){if(node.matches?.('select'))decorate(node);scan(node);}}}});
+ observer.observe(panel,{childList:true,subtree:true});
+ document.addEventListener('click',event=>{if(!panel.contains(event.target))return;panel.querySelectorAll('.orbit-tool-select-picker,.length-unit-picker').forEach(picker=>{if(!picker.contains(event.target))closePicker(picker);});});
+ document.addEventListener('keydown',event=>{if(event.key==='Tab')return;if(event.key==='Escape')panel.querySelectorAll('.orbit-tool-select-picker,.length-unit-picker').forEach(picker=>closePicker(picker));});
+})();
+</script>
+
+
+
+
+
+<style id="orbit-x-v281-unified-selector-layout-fix">
+ 
+#toolsPanel .orbit-tool-select-picker{flex:0 0 auto;width:100%;min-width:0}
+#toolsPanel .orbit-tool-select-picker .length-unit-trigger{display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;width:100%;min-width:0;box-sizing:border-box;white-space:normal}
+#toolsPanel .orbit-tool-select-picker .length-unit-current{display:flex;flex-flow:row nowrap;align-items:center;flex:1 1 auto;width:0;min-width:0;overflow:hidden;gap:7px}
+#toolsPanel .orbit-tool-select-picker .length-unit-current strong{flex:0 0 25px;width:25px;min-width:25px;max-width:25px;white-space:nowrap}
+#toolsPanel .orbit-tool-select-picker .length-unit-current small{display:block;flex:1 1 auto;width:0;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;line-height:1.35}
+#toolsPanel .orbit-tool-select-picker .length-unit-chevron{flex:0 0 auto}
+#toolsPanel .orbit-tool-select-picker .length-unit-options{inset-block-start:calc(100% + 7px);inset-inline:0;min-width:0;margin:0;grid-template-columns:minmax(0,1fr);align-content:start;gap:6px;padding:7px;max-height:min(260px,42vh);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+#toolsPanel .orbit-tool-select-picker .length-unit-option{display:flex;flex-flow:row nowrap;align-items:center;width:100%;min-width:0;max-width:100%;box-sizing:border-box;gap:9px;padding:8px 10px;white-space:normal}
+#toolsPanel .orbit-tool-select-picker .length-unit-option strong{flex:0 0 28px;width:28px;min-width:28px;max-width:28px;white-space:nowrap;text-align:center}
+#toolsPanel .orbit-tool-select-picker .length-unit-option small{display:block;flex:1 1 auto;width:0;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.4}
+#toolsPanel .workspace-fields label{position:relative;min-width:0;overflow:visible}
+#toolsPanel .workspace-fields{position:relative;overflow:visible;align-items:start}
+#toolsPanel .tool-workspace{overflow:visible}
+#toolsPanel .orbit-tool-select-picker .length-unit-options[hidden]{}
+@media(max-width:420px){
+ #toolsPanel .orbit-tool-select-picker .length-unit-trigger{min-height:47px;padding-inline:8px;gap:5px}
+ #toolsPanel .orbit-tool-select-picker .length-unit-current{gap:5px}
+ #toolsPanel .orbit-tool-select-picker .length-unit-current strong{flex-basis:21px;width:21px;min-width:21px;max-width:21px;font-size:12px}
+ #toolsPanel .orbit-tool-select-picker .length-unit-current small{font-size:12px}
+ #toolsPanel .orbit-tool-select-picker .length-unit-options{max-width:calc(100vw - 36px);padding:6px;gap:5px}
+ #toolsPanel .orbit-tool-select-picker .length-unit-option{min-height:40px;padding:7px 8px;gap:7px}
+}
+html.orbitx-reduce-motion #toolsPanel .orbit-tool-select-picker .length-unit-options{animation:none!important}
+</style>
+
+
+
+
+
+<style id="orbit-x-v283-natural-flow-selector-panels">
+ 
+#toolsPanel .orbit-tool-select-picker{
+  position:relative!important;
+  display:block!important;
+  height:auto!important;
+  min-height:0!important;
+  padding-block-end:0!important;
+  margin-block-end:0!important;
+  overflow:visible!important;
+  isolation:isolate;
+  z-index:8;
+}
+#toolsPanel .orbit-tool-select-picker .length-unit-options{
+  position:relative!important;
+  inset:auto!important;
+  display:grid;
+  width:100%!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+  margin-block-start:7px!important;
+  margin-block-end:0!important;
+  z-index:9!important;
+  float:none!important;
+  transform:none!important;
+}
+#toolsPanel .orbit-tool-select-picker .length-unit-options[hidden]{display:none!important}
+#toolsPanel .orbit-tool-select-picker .length-unit-options:not([hidden]){
+  background:var(--panel,#171b28)!important;
+  border:1px solid color-mix(in srgb,var(--a) 40%,var(--line))!important;
+  box-shadow:0 12px 28px #0005!important;
+}
+ 
+#toolsPanel .orbit-tool-select-picker[style*="padding-block-end"]{padding-block-end:0!important}
+#toolsPanel .workspace-fields,#toolsPanel .workspace-fields label,#toolsPanel .tool-workspace{overflow:visible!important}
+@media(max-width:420px){
+  #toolsPanel .orbit-tool-select-picker .length-unit-options{max-height:min(245px,40vh)!important}
+}
+</style>
+
+
+<script id="orbit-x-v283-natural-flow-selector-panels-js">
+(()=>{'use strict';
+ const panel=document.getElementById('toolsPanel');if(!panel)return;
+ const reset=()=>panel.querySelectorAll('.orbit-tool-select-picker').forEach(p=>{p.style.setProperty('padding-block-end','0px','important');});
+ reset();
+ new MutationObserver(reset).observe(panel,{attributes:true,attributeFilter:['style'],subtree:true});
+})();
+</script>
+
+
+
+
+
+
+
+<style id="orbit-x-v297-keypad-press-motion-isolation">
+   
+  #calcPanel .keypad .key,
+  #calcPanel .keypad .key:hover,
+  #calcPanel .keypad .key:active,
+  #calcPanel .keypad .key.orbit-pressed,
+  #calcPanel .keypad .key.orbit-key-release {
+    transform: none !important;
+    translate: none !important;
+    rotate: none !important;
+    scale: none !important;
+    backface-visibility: visible !important;
+    will-change: auto !important;
+  }
+
+   
+  #calcPanel .keypad .key:active,
+  #calcPanel .keypad .key.orbit-pressed {
+  }
+  #calcPanel .keypad .key.digit:active,
+  #calcPanel .keypad .key.digit.orbit-pressed {
+    box-shadow: inset 0 2px 5px #00000018, 0 1px 0 color-mix(in srgb, var(--bg) 72%, black) !important;
+  }
+  #calcPanel .keypad .key.op:active,
+  #calcPanel .keypad .key.op.orbit-pressed,
+  #calcPanel .keypad .key.fn:active,
+  #calcPanel .keypad .key.fn.orbit-pressed,
+  #calcPanel .keypad .key.clear:active,
+  #calcPanel .keypad .key.clear.orbit-pressed {
+    box-shadow: inset 0 2px 5px #00000018, 0 1px 0 color-mix(in srgb, var(--bg) 72%, black) !important;
+  }
+  #calcPanel .keypad .key.equal:active,
+  #calcPanel .keypad .key.equal.orbit-pressed {
+    filter: brightness(.99) saturate(1.02) !important;
+  }
+  html.orbitx-reduce-motion #calcPanel .keypad .key,html.orbitx-reduce-motion #calcPanel .keypad .key:active,html.orbitx-reduce-motion #calcPanel .keypad .key.orbit-pressed,html.orbitx-reduce-motion #calcPanel .keypad .key.orbit-key-release{ }
+</style>
+
+
+
+
+
+<style id="orbit-x-v298-3d-keypad-restored-safe-press">
+   
+  #calcPanel .keypad .key {
+    transform:none!important;
+    translate:none!important;
+    rotate:none!important;
+    scale:none!important;
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb,#fff 9%,transparent),
+      0 3px 0 color-mix(in srgb,#000 42%,transparent),
+      0 5px 12px color-mix(in srgb,#000 10%,transparent)!important;
+  }
+
+   
+  @media (hover:hover) and (pointer:fine) {
+    #calcPanel .keypad .key:hover {
+      transform:none!important;
+      box-shadow:
+        inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent),
+        0 4px 0 color-mix(in srgb,#000 42%,transparent),
+        0 7px 16px color-mix(in srgb,var(--a) 10%,transparent)!important;
+      filter:brightness(1.045)!important;
+    }
+  }
+
+   
+  #calcPanel .keypad .key:active,
+  #calcPanel .keypad .key.orbit-pressed,
+  #calcPanel .keypad .key.orbitx-pointer-pressed {
+    box-shadow:
+      inset 0 2px 5px color-mix(in srgb,#000 18%,transparent),
+      0 1px 0 color-mix(in srgb,#000 38%,transparent)!important;
+    filter:brightness(.99) saturate(1.01)!important;
+  }
+
+   
+  #calcPanel .keypad .key.equal:not(:active):not(.orbit-pressed):not(.orbitx-pointer-pressed) {
+    box-shadow:
+      inset 0 1px 0 #ffffff55,
+      0 3px 0 color-mix(in srgb,var(--a) 38%,#000),
+      0 5px 16px var(--glow)!important;
+  }
+  #calcPanel .keypad .key.equal:active,
+  #calcPanel .keypad .key.equal.orbit-pressed,
+  #calcPanel .keypad .key.equal.orbitx-pointer-pressed {
+    box-shadow:
+      inset 0 2px 5px #00423b24,
+      0 1px 0 color-mix(in srgb,var(--a) 28%,#000)!important;
+  }
+
+  html.orbitx-reduce-motion #calcPanel .keypad .key{transition:none!important}
+</style>
+
+
+
+
+
+<style id="orbit-x-v300-original-press-motion-isolated">
+   
+  #calcPanel .keypad .key:active,
+  #calcPanel .keypad .key.orbit-pressed,
+  #calcPanel .keypad .key.orbitx-pointer-pressed {
+    position:relative!important;
+    z-index:2!important;
+    translate:none!important;
+    rotate:none!important;
+    scale:none!important;
+    transform-origin:center center!important;
+  }
+
+   
+  #calcPanel .keypad .key.equal:active,
+  #calcPanel .keypad .key.equal.orbit-pressed,
+  #calcPanel .keypad .key.equal.orbitx-pointer-pressed {
+  }
+
+   
+  #calcPanel .keypad .key.orbit-key-release {
+    transform:none!important;
+  }
+
+  html.orbitx-reduce-motion #calcPanel .keypad .key:active,html.orbitx-reduce-motion #calcPanel .keypad .key.orbit-pressed,html.orbitx-reduce-motion #calcPanel .keypad .key.orbitx-pointer-pressed{
+    }
+</style>
+
+
+
+
+
+<style id="orbit-x-v301-smooth-press-release">
+   
+  #calcPanel .keypad .key {
+  }
+
+   
+  #calcPanel .keypad .key:active,
+  #calcPanel .keypad .key.orbit-pressed,
+  #calcPanel .keypad .key.orbitx-pointer-pressed {
+  }
+
+  #calcPanel .keypad .key.equal:active,
+  #calcPanel .keypad .key.equal.orbit-pressed,
+  #calcPanel .keypad .key.equal.orbitx-pointer-pressed {
+  }
+
+   
+  html.orbitx-reduce-motion #calcPanel .keypad .key,html.orbitx-reduce-motion #calcPanel .keypad .key:active,html.orbitx-reduce-motion #calcPanel .keypad .key.orbit-pressed,html.orbitx-reduce-motion #calcPanel .keypad .key.orbitx-pointer-pressed,html.orbitx-reduce-motion #calcPanel .keypad .key.orbit-key-release{
+    }
+</style>
+
+
+
+
+
+<style id="orbit-x-v302-refined-smooth-motion">
+   
+  #calcPanel .keypad .key {
+    transform-origin: center center;
+  }
+
+   
+  #calcPanel .keypad .key:active,
+  #calcPanel .keypad .key.orbit-pressed,
+  #calcPanel .keypad .key.orbitx-pointer-pressed {
+    transition-property: transform, box-shadow, filter, background-color, border-color, color !important;
+    transition-timing-function:
+      var(--om-ease-out),
+      var(--om-ease-out),
+      ease-out,
+      ease-out,
+      ease-out,
+      ease-out !important;
+  }
+
+   
+  #calcPanel .keypad .key.equal:active,
+  #calcPanel .keypad .key.equal.orbit-pressed,
+  #calcPanel .keypad .key.equal.orbitx-pointer-pressed {
+    transition-duration: 64ms, 72ms, 100ms, 110ms, 110ms, 100ms !important;
+  }
+
+  html.orbitx-reduce-motion #calcPanel .keypad .key,html.orbitx-reduce-motion #calcPanel .keypad .key:active,html.orbitx-reduce-motion #calcPanel .keypad .key.orbit-pressed,html.orbitx-reduce-motion #calcPanel .keypad .key.orbitx-pointer-pressed,html.orbitx-reduce-motion #calcPanel .keypad .key.orbit-key-release{
+      transition: none !important;
+    }
+</style>
+
+
+
+
+
+<style id="orbit-x-v303-tools-keyboard-layout">
+  :root { --orbit-visible-viewport-height: 100dvh; }
+  #toolsPanel .tool-workspace,
+  #toolsPanel .workspace-fields,
+  #toolsPanel .workspace-fields label,
+  #toolsPanel .workspace-fields input,
+  #toolsPanel .workspace-fields select {
+    scroll-margin-block: 14px;
+  }
+   
+  body.orbit-keyboard-open {
+    min-height: var(--orbit-visible-viewport-height, 100dvh);
+    scroll-padding-block: 16px 24px;
+  }
+  body.orbit-keyboard-open .app {
+    overflow: visible !important;
+  }
+  body.orbit-keyboard-open #toolsPanel .tool-workspace {
+    scroll-margin-block-end: 24px;
+  }
+  @media (max-width: 560px) {
+    body.orbit-keyboard-open { padding-bottom: 20px; }
+  }
+</style>
+
+
+<script id="orbit-x-v303-tools-keyboard-sync">
+(function () {
+  'use strict';
+  const toolsPanel = document.getElementById('toolsPanel');
+  const workspace = document.getElementById('toolWorkspace');
+  if (!toolsPanel || !workspace) return;
+
+  const vv = window.visualViewport || null;
+  let frame = 0;
+  let blurTimer = 0;
+  let lastViewportHeight = (vv && vv.height > 0) ? vv.height : window.innerHeight;
+   
+  window.__orbitXSuppressToolAutoScrollUntil = window.__orbitXSuppressToolAutoScrollUntil || 0;
+  function detectKeyboardDismissal() {
+    const height = (vv && vv.height > 0) ? vv.height : window.innerHeight;
+    const expanded = height > lastViewportHeight + 60;
+    lastViewportHeight = height;
+    if (expanded && document.body.classList.contains('orbit-keyboard-open')) {
+      window.__orbitXSuppressToolAutoScrollUntil = Date.now() + 900;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+       
+      document.body.classList.remove('orbit-keyboard-open');
+      window.dispatchEvent(new Event('orbitx:keyboard-dismissed'));
+      return true;
+    }
+    return Date.now() < window.__orbitXSuppressToolAutoScrollUntil;
+  }
+
+  function isRelevantField(el) {
+    if (!(el instanceof HTMLElement) || !toolsPanel.contains(el)) return false;
+    
+
+    if (el.matches('#dateInputYear,#dateInputMonth,#dateInputDay')) return false;
+    if (!el.matches('input, textarea, select, [contenteditable="true"]')) return false;
+    if (el.matches('input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"], input[type="range"]')) return false;
+    return true;
+  }
+
+  function updateViewportVariable() {
+    const height = vv && Number.isFinite(vv.height) ? vv.height : window.innerHeight;
+    if (height > 0) document.documentElement.style.setProperty('--orbit-visible-viewport-height', Math.round(height) + 'px');
+  }
+
+  function keepFocusedFieldVisible() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(function () {
+      if (Date.now() < window.__orbitXSuppressToolAutoScrollUntil) return;
+      updateViewportVariable();
+      const active = document.activeElement;
+      if (!isRelevantField(active) || !workspace.contains(active) || workspace.hidden) return;
+      document.body.classList.add('orbit-keyboard-open');
+
+      const rect = active.getBoundingClientRect();
+      const top = vv ? vv.offsetTop : 0;
+      const bottom = top + (vv && vv.height ? vv.height : window.innerHeight);
+      const safeTop = top + 14;
+      const safeBottom = bottom - 22;
+      let delta = 0;
+      if (rect.bottom > safeBottom) delta = rect.bottom - safeBottom;
+      else if (rect.top < safeTop) delta = rect.top - safeTop;
+      if (Math.abs(delta) > 2) {
+        const fullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement || document.body.classList.contains('orbit-fullscreen-fallback'));
+        if (fullscreen) {
+          const app = document.querySelector('body.orbit-fullscreen-fallback .app, body:fullscreen .app, :fullscreen .app, .app');
+          if (app && app.contains(active)) app.scrollTop += delta;
+        } else {
+          window.scrollBy({ top: delta, left: 0, behavior: 'smooth' });
+        }
+      }
+    });
+  }
+
+  function markKeyboardState() {
+    if (detectKeyboardDismissal()) return;
+    updateViewportVariable();
+    if (isRelevantField(document.activeElement) && workspace.contains(document.activeElement) && !workspace.hidden) {
+      document.body.classList.add('orbit-keyboard-open');
+      keepFocusedFieldVisible();
+    }
+  }
+
+  toolsPanel.addEventListener('focusin', function (event) {
+    if (!isRelevantField(event.target) || !workspace.contains(event.target)) return;
+    clearTimeout(blurTimer);
+    document.body.classList.add('orbit-keyboard-open');
+     
+    keepFocusedFieldVisible();
+    setTimeout(keepFocusedFieldVisible, 100);
+    setTimeout(keepFocusedFieldVisible, 280);
+  }, true);
+
+  toolsPanel.addEventListener('focusout', function () {
+    clearTimeout(blurTimer);
+    blurTimer = setTimeout(function () {
+      if (!isRelevantField(document.activeElement) || !workspace.contains(document.activeElement)) {
+        document.body.classList.remove('orbit-keyboard-open');
+        updateViewportVariable();
+      }
+    }, 180);
+  }, true);
+
+  if (vv) {
+    vv.addEventListener('resize', markKeyboardState, { passive: true });
+    vv.addEventListener('scroll', markKeyboardState, { passive: true });
+  }
+  window.addEventListener('resize', markKeyboardState, { passive: true });
+  window.addEventListener('orientationchange', function () { setTimeout(markKeyboardState, 160); }, { passive: true });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) markKeyboardState();
+  });
+  updateViewportVariable();
+})();
+</script>
+
+
+
+
+
+
+
+<style id="orbit-x-v308-mobile-theme-performance">
+   
+  html.orbitx-theme-switching,
+  html.orbitx-theme-switching body {
+  }
+  html.orbitx-theme-switching *,
+  html.orbitx-theme-switching *::before,
+  html.orbitx-theme-switching *::after {
+  }
+  .orbit-theme-wipe::before {
+    will-change: transform, opacity}
+  .orbit-theme-wipe.is-running::before {
+  }
+  
+  html.orbitx-reduce-motion .orbit-theme-wipe.is-running::before{ }
+</style>
+
+
+<script id="orbit-x-v308-mobile-theme-controller">
+(()=>{
+  'use strict';
+  let activeLayer = null;
+  let cleanupTimer = 0;
+  let sequence = 0;
+  const DURATION = 820;
+  const reducedMotion = () => {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    catch (_) { return false; }
+  };
+  const release = (layer) => {
+    if (layer && layer.isConnected) layer.remove();
+    if (activeLayer === layer) activeLayer = null;
+    document.documentElement.classList.remove('orbitx-theme-switching');
+  };
+  window.orbitXThemeWipe = (color) => {
+    const id = ++sequence;
+    clearTimeout(cleanupTimer);
+    if (activeLayer) { activeLayer.remove(); activeLayer = null; }
+    document.documentElement.classList.remove('orbitx-theme-switching');
+    if (reducedMotion() || !document.body) return;
+
+    
+
+    document.documentElement.classList.add('orbitx-theme-switching');
+    const layer = document.createElement('div');
+    layer.className = 'orbit-theme-wipe';
+    layer.setAttribute('aria-hidden', 'true');
+    layer.style.setProperty('--orbit-theme-wipe-color', (typeof color === 'string' && color) ? color : '#111418');
+
+     
+    const viewport = window.visualViewport;
+    const w = Math.max(1, viewport ? viewport.width : window.innerWidth);
+    const h = Math.max(1, viewport ? viewport.height : window.innerHeight);
+    const diameter = Math.ceil(Math.hypot(w, h) + 8);
+    layer.style.setProperty('--orbit-theme-diameter', diameter + 'px');
+    document.body.appendChild(layer);
+    activeLayer = layer;
+
+    requestAnimationFrame(() => {
+      if (id !== sequence || !layer.isConnected) return;
+       
+      requestAnimationFrame(() => {
+        if (id !== sequence || !layer.isConnected) return;
+        layer.classList.add('is-running');
+        cleanupTimer = window.setTimeout(() => {
+          if (id === sequence) release(layer);
+        }, DURATION + 70);
+      });
+    });
+  };
+  const resizeCircle = () => {
+    if (!activeLayer) return;
+    const viewport = window.visualViewport;
+    const w = Math.max(1, viewport ? viewport.width : window.innerWidth);
+    const h = Math.max(1, viewport ? viewport.height : window.innerHeight);
+    activeLayer.style.setProperty('--orbit-theme-diameter', Math.ceil(Math.hypot(w, h) + 8) + 'px');
+  };
+  window.addEventListener('resize', resizeCircle, { passive: true });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeCircle, { passive: true });
+})();
+</script>
+
+
+
+
+
+
+
+
+<style id="orbit-x-v311-theme-smoothness">
+   
+  .orbit-theme-wipe {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 2147483000 !important;
+    pointer-events: none !important}
+  .orbit-theme-wipe::before {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    width: var(--orbit-theme-diameter, 200vmax) !important;
+    height: var(--orbit-theme-diameter, 200vmax) !important;
+    box-sizing: border-box !important;
+    border-radius: 50% !important;
+    transform: translate3d(-50%,-50%,0) scale(.001);
+    transform-origin: 50% 50% !important;
+    opacity: 1}
+   
+  .orbit-theme-wipe::after {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    width: var(--orbit-theme-diameter, 200vmax) !important;
+    height: var(--orbit-theme-diameter, 200vmax) !important;
+    box-sizing: border-box !important;
+    border-radius: 50% !important;
+    background: transparent !important;
+    transform: translate3d(-50%,-50%,0) scale(.001);
+    transform-origin: 50% 50%;
+    opacity: 0;
+    pointer-events: none;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden}
+  
+  .orbit-theme-wipe.is-running::after {
+    will-change: transform, opacity;
+  }
+  html.orbitx-reduce-motion .orbit-theme-wipe.is-running::before,html.orbitx-reduce-motion .orbit-theme-wipe.is-running::after{ }
+</style>
+
+
+
+<style id="orbit-x-v312-button-feedback">
+  :root { --orbit-button-ease: var(--om-ease-out); }
+  .key, .symbol, .tool, .theme-card, .tab, .tool-category,
+  .angle button, .round-btn, .expression-icon-btn, .history-filter,
+  .history-copy, .solve-btn, .more-toggle, .history-clear,
+  .history-confirm-btn, .history-cancel-btn, .copy, .history-item {
+    transition-property: transform, background-color, border-color, box-shadow, color, filter, opacity !important;
+    transition-duration: 220ms, 240ms, 220ms, 240ms, 180ms, 180ms, 180ms !important;
+    transition-timing-function: var(--orbit-button-ease) !important;
+  }
+   
+  #calcPanel .keypad .key {
+    transition-property: transform, background-color, border-color, color, box-shadow, filter !important;
+    transition-duration: 220ms, 180ms, 180ms, 160ms, 220ms, 160ms !important;
+    transition-timing-function: var(--orbit-button-ease) !important;
+  }
+  #calcPanel .keypad .key:active,
+  #calcPanel .keypad .key.orbit-pressed,
+  #calcPanel .keypad .key.orbitx-pointer-pressed {
+    transform: translateY(1px) scale(.975) !important;
+    transition-duration: 90ms, 140ms, 140ms, 120ms, 90ms, 120ms !important;
+  }
+  #calcPanel .keypad .key.equal:active,
+  #calcPanel .keypad .key.equal.orbit-pressed,
+  #calcPanel .keypad .key.equal.orbitx-pointer-pressed {
+    transform: translateY(1px) scale(.98) !important;
+  }
+   
+  .key:active, .symbol:active, .tool:active, .theme-card:active,
+  .tab:active, .tool-category:active, .angle button:active,
+  .round-btn:active, .expression-icon-btn:active, .history-filter:active,
+  .history-copy:active, .solve-btn:active, .more-toggle:active,
+  .history-clear:active, .history-confirm-btn:active,
+  .history-cancel-btn:active, .copy:active, .history-item:active {
+    transform: translateY(1px) scale(.975);
+    transition-duration: 90ms !important;
+  }
+   
+  .tab, .angle button, .tool-category, .theme-card, .history-filter,
+  .tool, .key, .symbol, .round-btn, .expression-icon-btn {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .tab.active, .angle button.active, .tool-category.active,
+  .theme-card.active, .history-filter.active, .tool.selected {
+    transition-duration: 260ms, 260ms, 240ms, 260ms, 200ms, 180ms, 180ms !important;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .key:hover, .symbol:hover, .tool:hover, .theme-card:hover,
+    .tab:hover, .tool-category:hover, .angle button:hover,
+    .round-btn:hover, .history-filter:hover, .history-copy:hover,
+    .solve-btn:hover {
+      transition-duration: 220ms;
+    }
+  }
+  html.orbitx-reduce-motion #calcPanel .keypad .key{ transition-duration: 1ms !important; }html.orbitx-reduce-motion #calcPanel .keypad .key:active,html.orbitx-reduce-motion #calcPanel .keypad .key.orbit-pressed,html.orbitx-reduce-motion #calcPanel .keypad .key.orbitx-pointer-pressed{ transform: none !important; }html.orbitx-reduce-motion .key,html.orbitx-reduce-motion .symbol,html.orbitx-reduce-motion .tool,html.orbitx-reduce-motion .theme-card,html.orbitx-reduce-motion .tab,html.orbitx-reduce-motion .tool-category,html.orbitx-reduce-motion .angle button,html.orbitx-reduce-motion .round-btn,html.orbitx-reduce-motion .expression-icon-btn,html.orbitx-reduce-motion .history-filter,html.orbitx-reduce-motion .history-copy,html.orbitx-reduce-motion .solve-btn,html.orbitx-reduce-motion .more-toggle,html.orbitx-reduce-motion .history-clear,html.orbitx-reduce-motion .history-confirm-btn,html.orbitx-reduce-motion .history-cancel-btn,html.orbitx-reduce-motion .copy,html.orbitx-reduce-motion .history-item{
+      transition-duration: 1ms !important;
+    }html.orbitx-reduce-motion .key:active,html.orbitx-reduce-motion .symbol:active,html.orbitx-reduce-motion .tool:active,html.orbitx-reduce-motion .theme-card:active,html.orbitx-reduce-motion .tab:active,html.orbitx-reduce-motion .tool-category:active,html.orbitx-reduce-motion .angle button:active,html.orbitx-reduce-motion .round-btn:active,html.orbitx-reduce-motion .expression-icon-btn:active,html.orbitx-reduce-motion .history-filter:active,html.orbitx-reduce-motion .history-copy:active,html.orbitx-reduce-motion .solve-btn:active,html.orbitx-reduce-motion .more-toggle:active,html.orbitx-reduce-motion .history-clear:active,html.orbitx-reduce-motion .history-confirm-btn:active,html.orbitx-reduce-motion .history-cancel-btn:active,html.orbitx-reduce-motion .copy:active,html.orbitx-reduce-motion .history-item:active{
+      transform: none !important;
+    }
+</style>
+
+
+<script id="orbit-x-v311-theme-controller">
+(()=>{
+  'use strict';
+  let activeLayer = null;
+  let fallbackTimer = 0;
+  let sequence = 0;
+  const root = document.documentElement;
+  const duration = 740;
+  const reducedMotion = () => {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    catch (_) { return false; }
+  };
+  const viewportSize = () => {
+    const vv = window.visualViewport;
+    return {
+      w: Math.max(1, vv ? vv.width : window.innerWidth),
+      h: Math.max(1, vv ? vv.height : window.innerHeight)
+    };
+  };
+  const fitCircle = (layer) => {
+    const {w,h} = viewportSize();
+    layer.style.setProperty('--orbit-theme-diameter', (Math.ceil(Math.hypot(w,h)+8))+'px');
+  };
+  const release = (layer, id) => {
+    if (id !== sequence || activeLayer !== layer) return;
+    clearTimeout(fallbackTimer);
+    if (layer && layer.isConnected) layer.remove();
+    activeLayer = null;
+    root.classList.remove('orbitx-theme-switching');
+  };
+  window.orbitXThemeWipe = (color, accent, secondary) => {
+    const id = ++sequence;
+    clearTimeout(fallbackTimer);
+    if (activeLayer && activeLayer.isConnected) activeLayer.remove();
+    activeLayer = null;
+    root.classList.remove('orbitx-theme-switching');
+    if (reducedMotion() || !document.body) return;
+
+    root.classList.add('orbitx-theme-switching');
+    const layer = document.createElement('div');
+    layer.className = 'orbit-theme-wipe';
+    layer.setAttribute('aria-hidden','true');
+    layer.style.setProperty('--orbit-theme-wipe-color', (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) ? color : '#111418');
+    layer.style.setProperty('--orbit-theme-wipe-accent', (typeof accent === 'string' && /^#[0-9a-f]{6}$/i.test(accent)) ? accent : '#65eadb');
+    layer.style.setProperty('--orbit-theme-wipe-secondary', (typeof secondary === 'string' && /^#[0-9a-f]{6}$/i.test(secondary)) ? secondary : '#8da8ff');
+    fitCircle(layer);
+    layer.addEventListener('animationend', (event) => {
+      if (event.animationName === 'orbitThemeCenterExpandV311') release(layer, id);
+    });
+    document.body.appendChild(layer);
+    activeLayer = layer;
+
+    requestAnimationFrame(() => {
+      if (id !== sequence || activeLayer !== layer || !layer.isConnected) return;
+      layer.classList.add('is-running');
+       
+      fallbackTimer = window.setTimeout(() => release(layer, id), duration + 160);
+    });
+  };
+  const resizeCircle = () => { if (activeLayer) fitCircle(activeLayer); };
+  window.addEventListener('resize', resizeCircle, {passive:true});
+  window.addEventListener('orientationchange', resizeCircle, {passive:true});
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeCircle, {passive:true});
+})();
+</script>
+
+
+
+
+<style id="orbit-x-v314-navigation-motion">
+ 
+.app > .controls > .tabs{
+  position:relative; overflow:visible;
+  --orbit-nav-x:0px; --orbit-nav-w:0px}
+.app > .controls > .tabs::before{
+  content:""; position:absolute; z-index:0; left:0; top:4px; bottom:4px;
+  width:var(--orbit-nav-w);
+  border:1px solid color-mix(in srgb,var(--a) 30%,var(--line));
+  border-radius:11px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--a) 17%,var(--panel)),color-mix(in srgb,var(--a) 8%,var(--bg2)) 58%,color-mix(in srgb,var(--panel) 88%,var(--bg)));
+  box-shadow:inset 0 1px 0 #ffffff12,0 3px 10px color-mix(in srgb,var(--a) 10%,transparent),0 1px 3px #00000012;
+  transform:translate3d(var(--orbit-nav-x),0,0);
+  pointer-events:none; will-change:transform,width}
+.app > .controls > .tabs > .tab{
+  position:relative; z-index:1; background:transparent!important; border-color:transparent!important; box-shadow:none!important;
+  -webkit-tap-highlight-color:transparent}
+.app > .controls > .tabs > .tab.active{color:var(--a)!important;font-weight:800}
+.app > .controls > .tabs > .tab:active{transform:scale(.965)}
+@media(hover:hover) and (pointer:fine){.app > .controls > .tabs > .tab:not(.active):hover{color:var(--text);transform:translateY(-1px)}}
+@keyframes orbitNavPanelEnterV314{
+  0%{opacity:0;transform:translate3d(0,7px,0) scale(.996);filter:blur(1.2px)}
+  72%{opacity:1;filter:blur(0)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+.app > .panels > .panel.active{animation:orbitNavPanelEnterV314 300ms var(--om-ease-out) both;transform-origin:top center}
+#calcPanel.orbit-nav-panel-enter{animation:orbitNavPanelEnterV314 300ms var(--om-ease-out) both;transform-origin:top center}
+html.orbitx-reduce-motion .app > .controls > .tabs::before{will-change:auto}html.orbitx-reduce-motion .app > .controls > .tabs > .tab{}html.orbitx-reduce-motion .app > .panels > .panel.active,html.orbitx-reduce-motion #calcPanel.orbit-nav-panel-enter{filter:none!important}
+</style>
+
+
+
+
+<script id="orbit-x-v314-navigation-motion-controller">
+ 
+window.orbitXNavigationMotionV314={refresh(){}};
+</script>
+
+
+
+
+
+
+<style id="orbit-x-v315-navigation-glide">
+html:not(.orbitx-reduce-motion) .app > .controls > .tabs::before{
+    will-change: transform, width;
+  }html:not(.orbitx-reduce-motion) .app > .controls > .tabs > .tab{
+    backface-visibility: hidden;
+  }html:not(.orbitx-reduce-motion) .app > .controls > .tabs > .tab:active{
+    transition-duration: 120ms !important;
+  }html:not(.orbitx-reduce-motion) .app > .panels > .panel.active{
+    transform-origin: top center;
+    backface-visibility: hidden;
+  }html:not(.orbitx-reduce-motion) #calcPanel.orbit-nav-panel-enter{
+    transform-origin: top center;
+    backface-visibility: hidden;
+  }
+
+html.orbitx-reduce-motion .app > .controls > .tabs::before,html.orbitx-reduce-motion .app > .controls > .tabs > .tab,html.orbitx-reduce-motion .app > .panels > .panel.active,html.orbitx-reduce-motion #calcPanel.orbit-nav-panel-enter{
+  }
+</style>
+
+
+
+
+<style id="orbit-x-v323-motion-polish">
+:root {
+  --orbit-motion-standard: var(--om-ease-expo);
+  --orbit-motion-soft: var(--om-ease-expo);
+  --orbit-motion-press: var(--om-ease-out);
+}
+html:not(.orbitx-reduce-motion) .app:where(:not([data-arrived])){ animation: orbitAppArriveV323 .62s var(--orbit-motion-soft) both; }@keyframes orbitAppArriveV323 {
+    from { opacity: 0; transform: translate3d(0, 9px, 0) scale(.994); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }html:not(.orbitx-reduce-motion) .round-btn,html:not(.orbitx-reduce-motion) .expression-icon-btn,html:not(.orbitx-reduce-motion) .tab,html:not(.orbitx-reduce-motion) .tool,html:not(.orbitx-reduce-motion) .solver-card,html:not(.orbitx-reduce-motion) .history-item,html:not(.orbitx-reduce-motion) .theme-card,html:not(.orbitx-reduce-motion) .symbol,html:not(.orbitx-reduce-motion) .key,html:not(.orbitx-reduce-motion) .more-toggle,html:not(.orbitx-reduce-motion) .solve-btn,html:not(.orbitx-reduce-motion) .history-filter,html:not(.orbitx-reduce-motion) .history-copy{
+    transition-timing-function: var(--orbit-motion-press);
+    -webkit-tap-highlight-color: transparent;
+  }html:not(.orbitx-reduce-motion) .round-btn{ transition-duration: .24s; }html:not(.orbitx-reduce-motion) .round-btn:active{ transform: scale(.94); transition-duration: .08s; }html:not(.orbitx-reduce-motion) .expression-icon-btn:hover{ transform: translateY(-1px); }html:not(.orbitx-reduce-motion) .expression-icon-btn:active{ transform: scale(.94); transition-duration: .08s; }html:not(.orbitx-reduce-motion) .language-toggle{
+    min-width: 56px;
+    height: 42px;
+    letter-spacing: .8px;
+    transform-origin: center;
+    transition:
+      transform 360ms var(--orbit-motion-soft),
+      color 300ms ease,
+      background 360ms ease,
+      border-color 300ms ease,
+      box-shadow 360ms var(--orbit-motion-soft);
+    box-shadow: inset 0 1px 0 #ffffff16, 0 3px 12px color-mix(in srgb, var(--a) 10%, transparent);
+  }html:not(.orbitx-reduce-motion) .language-toggle::before{
+    transition: transform 650ms var(--orbit-motion-soft), opacity 250ms ease;
+    opacity: .72;
+  }html:not(.orbitx-reduce-motion) .language-toggle::after{
+    width: 22px;
+    height: 22px;
+    filter: blur(7px);
+    transition: transform 460ms var(--orbit-motion-soft), opacity 300ms ease, background 300ms ease;
+  }html:not(.orbitx-reduce-motion) .language-toggle:hover{ transform: translateY(-2px) scale(1.025); }html:not(.orbitx-reduce-motion) .language-toggle:active{ transform: translateY(0) scale(.94); transition-duration: .09s; }html:not(.orbitx-reduce-motion) .language-toggle.is-switching{ animation: orbitLanguageTapV323 .42s var(--orbit-motion-soft) both !important; }@keyframes orbitLanguageTapV323 {
+    0% { transform: scale(1); }
+    38% { transform: scale(.91); }
+    72% { transform: scale(1.045); }
+    100% { transform: scale(1); }
+  }@keyframes orbitSettingsEnterV323 {
+    from { opacity: 0; transform: translate3d(0,-6px,0) scale(.99); }
+    to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
+  }html:not(.orbitx-reduce-motion) .solver-output.updated,html:not(.orbitx-reduce-motion) .workspace-result.flash{ animation-duration: .34s; animation-timing-function: var(--orbit-motion-soft); }
+.language-toggle:focus-visible {
+  outline: 2px solid var(--a);
+  outline-offset: 3px;
+}
+@media (hover: none) {
+  .language-toggle:hover { transform: none; }
+  .language-toggle:active { transform: scale(.95); }
+}
+html.orbitx-reduce-motion .app,html.orbitx-reduce-motion .language-toggle.is-switching,html.orbitx-reduce-motion .orbit-settings-panel:not([hidden]){
+    animation: none !important;
+  }html.orbitx-reduce-motion .language-toggle,html.orbitx-reduce-motion .language-toggle::before,html.orbitx-reduce-motion .language-toggle::after,html.orbitx-reduce-motion .round-btn,html.orbitx-reduce-motion .expression-icon-btn{
+    transition: none !important;
+  }
+</style>
+
+
+
+
+
+<style id="orbit-x-v326-circle-geometry-visual">
+ 
+#toolsPanel .circle-geometry-visual{position:relative;isolation:isolate;overflow:hidden;width:100%;margin:2px 0 12px;border:1px solid color-mix(in srgb,var(--a) 20%,var(--line));box-sizing:border-box;animation:orbitCircleDrawIn .34s var(--om-ease-out) both}
+#toolsPanel .circle-geometry-svg{display:block;width:100%;height:auto;color:var(--text)}
+#toolsPanel .circle-diagram-grid path{fill:none;stroke:var(--line);vector-effect:non-scaling-stroke}

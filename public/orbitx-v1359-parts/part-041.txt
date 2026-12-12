@@ -1,0 +1,1000 @@
+  function clearAll(){for(const id of activePointers.keys())finishPointer(id);}
+  window.addEventListener('blur',clearAll,{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearAll();},{passive:true});
+})();
+</script>
+
+
+
+<style id="orbitx-v832-language-toggle-panel-anchor">
+body.orbit-fullscreen-fallback .orbit-settings-panel #languageToggle,
+:fullscreen .orbit-settings-panel #languageToggle {
+  position: relative !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  z-index: 1 !important;
+  min-width: 52px !important;
+  height: 38px !important;
+  margin: 0 !important;
+  align-self: center !important;
+  flex: 0 0 auto !important;
+  transform-origin: center !important;
+  box-shadow: inset 0 1px 0 #ffffff12 !important;
+}
+</style>
+
+
+
+
+
+
+
+<style id="orbitx-v838-solver-copy-answer-polish">
+ 
+#mathPanel .solver-copy-answer{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  gap:7px;
+  min-width:96px;
+  min-height:38px;
+  padding:7px 12px;
+  border:1px solid color-mix(in srgb,var(--a) 34%,var(--line));
+  border-radius:12px;
+  box-shadow:inset 0 1px 0 #ffffff0c,0 2px 7px color-mix(in srgb,var(--a) 7%,transparent);
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .2s var(--om-ease-out),
+    border-color .2s ease,background .2s ease,color .2s ease,box-shadow .22s ease}
+#mathPanel .solver-copy-answer::before{
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:1px;
+  border-radius:10px;
+  background:linear-gradient(135deg,#ffffff12,transparent 60%);
+  opacity:.58;
+  pointer-events:none;
+  transition:opacity .2s ease;
+}
+#mathPanel .solver-copy-answer .solver-copy-glyph{
+  position:relative;
+  z-index:1;
+  display:block;
+  flex:0 0 17px;
+  width:17px;
+  height:17px;
+  overflow:visible;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.7;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  transform:translateY(0);
+  transition:transform .2s var(--om-ease-out);
+}
+#mathPanel .solver-copy-answer .solver-copy-label{
+  position:relative;
+  z-index:1;
+  white-space:nowrap;
+}
+#mathPanel .solver-copy-answer:hover:not(.is-copied){
+  border-color:color-mix(in srgb,var(--a) 66%,var(--line));
+  background:linear-gradient(145deg,
+    color-mix(in srgb,var(--a) 17%,var(--panel)),
+    color-mix(in srgb,var(--a) 7%,var(--bg)));
+  color:var(--a);
+  box-shadow:0 4px 12px color-mix(in srgb,var(--a) 14%,transparent),inset 0 1px 0 #ffffff12;
+  transform:translateY(-1px) scale(1.015);
+}
+#mathPanel .solver-copy-answer:hover:not(.is-copied)::before{opacity:.92}
+#mathPanel .solver-copy-answer:hover:not(.is-copied) .solver-copy-glyph{transform:translateY(-.35px) scale(1.045)}
+#mathPanel .solver-copy-answer:active:not(.is-copied){transform:translateY(0) scale(.95);box-shadow:inset 0 2px 4px #00000018}
+#mathPanel .solver-copy-answer:active:not(.is-copied) .solver-copy-glyph{transform:scale(.96)}
+#mathPanel .solver-copy-answer:focus-visible{outline:2px solid color-mix(in srgb,var(--a) 88%,white);outline-offset:3px}
+
+ 
+#mathPanel .solver-copy-answer.is-copied{
+  color:#43d6a0!important;
+  border-color:color-mix(in srgb,#43d6a0 68%,var(--line))!important;
+  background:linear-gradient(145deg,color-mix(in srgb,#43d6a0 15%,var(--panel,#101a29)),color-mix(in srgb,#43d6a0 6%,transparent))!important;
+  box-shadow:0 0 0 2px color-mix(in srgb,#43d6a0 8%,transparent),0 3px 10px color-mix(in srgb,#43d6a0 12%,transparent)!important;
+  animation:orbitxCopySuccess507 380ms var(--om-ease-out) both!important;
+}
+#mathPanel .solver-copy-answer.is-copied .orbit-copy-check{
+  position:relative;
+  z-index:1;
+  display:block;
+  width:17px;
+  height:17px;
+  overflow:visible;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2.25;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  animation:orbitxCheckDraw507 430ms var(--om-ease-out) both!important;
+}
+#mathPanel .solver-copy-answer.is-copy-exiting{
+  pointer-events:none;
+}
+#mathPanel .solver-copy-answer.is-copy-exiting .orbit-copy-check{
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .solver-copy-answer:not(.is-copied){
+  background:linear-gradient(145deg,#ffffff,color-mix(in srgb,var(--a) 7%,#f4f7fb));
+  border-color:color-mix(in srgb,var(--a) 30%,#dce3ed);
+  box-shadow:inset 0 1px 0 #ffffff,0 2px 7px #23344a0c;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .solver-copy-answer:hover:not(.is-copied){
+  background:linear-gradient(145deg,#ffffff,color-mix(in srgb,var(--a) 13%,#f4f7fb));
+}
+@media(hover:none){
+  #mathPanel .solver-copy-answer:hover:not(.is-copied){transform:none;box-shadow:inset 0 1px 0 #ffffff0c,0 2px 6px #0000000a}
+  #mathPanel .solver-copy-answer:hover:not(.is-copied) .solver-copy-glyph{transform:none}
+  #mathPanel .solver-copy-answer:active:not(.is-copied){transform:scale(.95)}
+}
+@media(max-width:560px){
+  #mathPanel .solver-copy-answer{min-width:0}
+  #mathPanel .solver-copy-answer.is-copied{min-width:0}
+}
+html.orbitx-reduce-motion #mathPanel .solver-copy-answer,html.orbitx-reduce-motion #mathPanel .solver-copy-answer::before,html.orbitx-reduce-motion #mathPanel .solver-copy-answer .solver-copy-glyph,html.orbitx-reduce-motion #mathPanel .solver-copy-answer.is-copied,html.orbitx-reduce-motion #mathPanel .solver-copy-answer.is-copied .orbit-copy-check,html.orbitx-reduce-motion #mathPanel .solver-copy-answer.is-copy-exiting,html.orbitx-reduce-motion #mathPanel .solver-copy-answer.is-copy-exiting .orbit-copy-check{
+    animation:none!important;transition:none!important;
+  }
+</style>
+
+
+
+
+<style id="orbit-x-v839-navigation-glide">
+  :root {
+    --orbit-v839-nav-ease: var(--om-ease-expo);
+  }
+   
+  .app > .controls > .tabs::before {
+    transition:
+      transform 560ms var(--orbit-v839-nav-ease),
+      width 520ms var(--orbit-v839-nav-ease),
+      background-color 260ms ease,
+      border-color 260ms ease,
+      box-shadow 320ms ease !important;
+  }
+  .app > .controls > .tabs > .tab {
+    transition:
+      color 300ms ease,
+      transform 330ms var(--orbit-v839-nav-ease),
+      letter-spacing 280ms ease,
+      text-shadow 280ms ease !important;
+    backface-visibility: hidden;
+  }
+  .app > .controls > .tabs > .tab.active {
+    text-shadow: 0 0 12px color-mix(in srgb, var(--a) 13%, transparent);
+  }
+   
+  .app > .panels > .panel.active,
+  #calcPanel.orbit-nav-panel-enter {
+    animation: none !important;
+    transform-origin: top center;
+    backface-visibility: hidden;
+  }
+  .app > .controls > .tabs > .tab:focus-visible {
+    outline: 2px solid color-mix(in srgb, var(--a) 78%, white);
+    outline-offset: 2px;
+  }
+  html.orbitx-reduce-motion .app > .controls > .tabs::before,html.orbitx-reduce-motion .app > .controls > .tabs > .tab,html.orbitx-reduce-motion .app > .panels > .panel.active,html.orbitx-reduce-motion #calcPanel.orbit-nav-panel-enter{
+      animation: none !important;
+      transition: none !important;
+      filter: none !important;
+      transform: none !important;
+      text-shadow: none !important;
+      will-change: auto !important;
+    }
+</style>
+
+<script id="orbit-x-v839-navigation-glide-controller">
+(() => {
+  'use strict';
+  const nav = document.querySelector('.app > .controls > .tabs');
+  if (!nav) return;
+
+  const tabs = Array.from(nav.querySelectorAll('.tab[data-panel]'));
+  const root = document.documentElement;
+  const calcPanel = document.getElementById('calcPanel');
+  if (!tabs.length || !calcPanel) return;
+
+  const reducedMotion = () => {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    catch (_) { return false; }
+  };
+  const lowPerformance = () => root.classList.contains('orbitx-low-performance') ||
+    root.classList.contains('orbitx-adaptive-low-end');
+  const activeTab = () => nav.querySelector('.tab[data-panel].active') ||
+    nav.querySelector('.tab[data-panel][aria-selected="true"]');
+  const getPanel = (name) => name === 'calc' ? calcPanel : document.getElementById(name + 'Panel');
+   
+  const centerCache = new Map();
+  let centerDirty = true;
+  const centerX = (element) => {
+    if (!element) return null;
+    if (centerDirty || !centerCache.has(element)) {
+      centerCache.clear();
+      tabs.forEach(t => {
+        const r = t.getBoundingClientRect();
+        centerCache.set(t, r.width > 0 ? r.left + r.width / 2 : null);
+      });
+      centerDirty = false;
+    }
+    return centerCache.get(element) ?? null;
+  };
+  const markCentersDirty = () => { centerDirty = true; };
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(markCentersDirty);
+    ro.observe(nav); tabs.forEach(t => ro.observe(t));
+  }
+  nav.addEventListener('scroll', markCentersDirty, { passive: true });
+  document.addEventListener('orbitx:languagechange', () => setTimeout(markCentersDirty, 60));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(markCentersDirty).catch(() => {});
+
+  let previousTab = activeTab();
+  let previousCenter = centerX(previousTab);
+  let previousName = previousTab?.dataset.panel || 'calc';
+  let pendingFrame = 0;
+  let sequence = 0;
+  let runningAnimation = null;
+  let runningTarget = null;
+
+  const clearRunning = () => {
+    const animation = runningAnimation;
+    const target = runningTarget;
+    runningAnimation = null;
+    runningTarget = null;
+    if (animation) {
+      animation.onfinish = null;
+      animation.oncancel = null;
+      try { animation.cancel(); } catch (_) {}
+    }
+    if (target && target.isConnected) target.style.willChange = '';
+  };
+
+  function animatePanel(name, tab, fromX) {
+    if (!window.__ORBITX_SILK_OFF) return;
+    const target = getPanel(name);
+    if (!target) return;
+    const id = ++sequence;
+    clearRunning();
+    if (reducedMotion() || typeof target.animate !== 'function') return;
+
+    const compact = window.matchMedia && window.matchMedia('(max-width: 560px)').matches;
+    const duration = lowPerformance() ? 310 : (compact ? 370 : 430);
+    const distance = lowPerformance() ? 5 : (compact ? 7 : 9);
+    const enterX = Number.isFinite(fromX) && Math.abs(fromX) > 0.5
+      ? Math.sign(fromX) * distance : 0;
+    const enterY = lowPerformance() ? 4 : 6;
+
+    target.style.willChange = 'transform, opacity';
+    target.style.transformOrigin = 'top center';
+    try {
+      const animation = target.animate([
+        {
+          opacity: 0.12,
+          transform: `translate3d(${enterX}px, ${enterY}px, 0) scale(.994)`,
+          offset: 0
+        },
+        {
+          opacity: 0.91,
+          transform: `translate3d(${enterX * 0.16}px, 1px, 0) scale(.999)`,
+          offset: 0.76
+        },
+        {
+          opacity: 1,
+          transform: 'translate3d(0, 0, 0) scale(1)',
+          offset: 1
+        }
+      ], {
+        duration,
+        easing: 'cubic-bezier(.16, 1, .3, 1)',
+        fill: 'both'
+      });
+      runningAnimation = animation;
+      runningTarget = target;
+      const finish = () => {
+        if (id !== sequence || runningAnimation !== animation) return;
+        clearRunning();
+      };
+      animation.onfinish = finish;
+      animation.oncancel = () => {
+        if (runningAnimation === animation) {
+          runningAnimation = null;
+          runningTarget = null;
+          if (target.isConnected) target.style.willChange = '';
+        }
+      };
+    } catch (_) {
+      target.style.willChange = '';
+    }
+  }
+
+  function syncActivePanel() {
+    pendingFrame = 0;
+    const nextTab = activeTab();
+    if (!nextTab) return;
+    const nextName = nextTab.dataset.panel;
+    if (!nextName || nextName === previousName) {
+      previousTab = nextTab;
+      previousCenter = centerX(nextTab);
+      return;
+    }
+
+    const nextCenter = centerX(nextTab);
+    let visualDelta = 0;
+    if (Number.isFinite(nextCenter) && Number.isFinite(previousCenter)) {
+      visualDelta = nextCenter - previousCenter;
+    }
+    previousTab = nextTab;
+    previousCenter = nextCenter;
+    previousName = nextName;
+    animatePanel(nextName, nextTab, visualDelta);
+  }
+
+  const observer = new MutationObserver(() => {
+    if (pendingFrame) cancelAnimationFrame(pendingFrame);
+    pendingFrame = requestAnimationFrame(syncActivePanel);
+  });
+  tabs.forEach(tab => observer.observe(tab, {
+    attributes: true,
+    attributeFilter: ['class', 'aria-selected']
+  }));
+
+  window.addEventListener('resize', () => {
+    previousCenter = centerX(previousTab);
+  }, { passive: true });
+  window.addEventListener('orientationchange', () => {
+    previousCenter = centerX(previousTab);
+  }, { passive: true });
+
+   
+  window.orbitXNavigationGlideV839 = Object.freeze({
+    refresh() {
+      if (pendingFrame) cancelAnimationFrame(pendingFrame);
+      pendingFrame = requestAnimationFrame(syncActivePanel);
+    },
+    cancel: clearRunning
+  });
+})();
+</script>
+
+
+
+
+<style id="orbit-x-v840-calculator-live-preview">
+ 
+.display-top{gap:8px;min-width:0}
+.display-top>#modeLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.display-top>.status{
+  flex:0 1 auto;min-width:0;max-width:min(58%,270px);
+  display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;
+  padding:4px 9px;min-height:23px;border:1px solid color-mix(in srgb,var(--a) 24%,var(--line));
+  border-radius:999px;background:linear-gradient(135deg,color-mix(in srgb,var(--a) 8%,var(--panel)),color-mix(in srgb,var(--b) 5%,var(--panel)));
+  box-shadow:inset 0 1px 0 #ffffff08;
+  transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+.display-top>.status #status{
+  display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:10px;font-weight:760;line-height:1.2;letter-spacing:.02em;
+}
+.display-top>.status .dot{width:6px;height:6px;flex:0 0 6px;box-shadow:0 0 9px currentColor}
+.display-top>.status[data-live-state="exact"]{
+  border-color:color-mix(in srgb,#43d6a0 38%,var(--line));
+  background:linear-gradient(135deg,color-mix(in srgb,#43d6a0 12%,var(--panel)),color-mix(in srgb,var(--a) 4%,var(--panel)));
+}
+.display-top>.status[data-live-state="exact"] .dot{background:#43d6a0;color:#43d6a0}
+.display-top>.status[data-live-state="approx"],
+.display-top>.status[data-live-state="live"]{
+  border-color:color-mix(in srgb,var(--a) 34%,var(--line));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--a) 12%,var(--panel)),color-mix(in srgb,var(--b) 7%,var(--panel)));
+}
+.display-top>.status[data-live-state="approx"] .dot,
+.display-top>.status[data-live-state="live"] .dot{background:var(--a);color:var(--a)}
+.display-top>.status[data-live-state="waiting"]{
+  border-color:color-mix(in srgb,#e6b85c 38%,var(--line));
+  background:color-mix(in srgb,#e6b85c 8%,var(--panel));
+}
+.display-top>.status[data-live-state="waiting"] .dot{background:#e6b85c;color:#e6b85c;box-shadow:0 0 8px #e6b85c66}
+.display-top>.status[data-live-state="error"]{
+  border-color:color-mix(in srgb,var(--bad) 42%,var(--line));
+  background:color-mix(in srgb,var(--bad) 9%,var(--panel));
+}
+.display-top>.status[data-live-state="error"] .dot{background:var(--bad);color:var(--bad)}
+.display-top>.status[data-live-state="complete"]{border-color:color-mix(in srgb,var(--a) 23%,var(--line))}
+
+ 
+#answer.preview{
+  color:color-mix(in srgb,var(--a) 72%,var(--text));opacity:.94;
+  text-shadow:0 0 17px color-mix(in srgb,var(--a) 18%,transparent);
+  transition:opacity .18s ease,color .18s ease,text-shadow .2s ease,transform .16s var(--om-ease-out);
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #answer.preview{
+  color:color-mix(in srgb,#087f8c 78%,#26364f);opacity:.96;
+  text-shadow:0 1px 8px #087f8c18;
+}
+
+ 
+.display:has(#answer.preview)::before{
+  content:"";position:absolute;z-index:0;pointer-events:none;left:18px;bottom:0;
+  width:27%;height:2px;border-radius:999px;
+  background:linear-gradient(90deg,transparent,var(--a),var(--b),transparent);
+  opacity:.78;transform-origin:left center;
+  animation:orbitxV840PreviewTrace 2.1s var(--om-ease-standard) infinite alternate;
+}
+@keyframes orbitxV840PreviewTrace{from{transform:scaleX(.42);opacity:.42}to{transform:scaleX(1);opacity:.88}}
+
+ 
+#calcPanel .more-toggle .chevron{display:block;width:16px;height:16px;flex:0 0 16px;font-size:0;overflow:visible}
+#calcPanel .more-toggle[aria-expanded="true"] .chevron{transform:rotate(180deg)}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .more-toggle .chevron{color:var(--a)}
+
+@media(max-width:400px){
+ .display-top>.status{max-width:56%;padding:3px 7px;gap:5px;min-height:21px}
+ .display-top>.status #status{font-size:9px}
+ .display-top>#modeLabel{font-size:9px}
+}
+@media(max-width:340px){
+ .display-top>.status{max-width:60%;}
+ .display-top>.status #status{font-size:8px}
+}
+html.orbitx-reduce-motion .display-top>.status,html.orbitx-reduce-motion #answer.preview{transition:none!important}html.orbitx-reduce-motion .display:has(#answer.preview)::before{animation:none!important;transform:none!important;opacity:.55}html.orbitx-reduce-motion #calcPanel .more-toggle .chevron{transition:none!important}
+</style>
+
+
+
+
+<style id="orbit-x-v841-preview-fade-navigation-icons">
+ 
+#calcPanel #answer.preview {
+  color:var(--muted) !important;
+  opacity:.58 !important;
+  text-shadow:none !important;
+  transition:opacity .18s ease,color .18s ease,transform .16s var(--om-ease-out);
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel #answer.preview {
+  color:#64748b !important;
+  opacity:.68 !important;
+  text-shadow:none !important;
+}
+
+ 
+.app > .controls > .tabs > .tab {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center}
+  .app > .controls > .tabs > .tab[data-panel="calc"]::before {
+    content:"" !important; display:block; flex:0 0 16px; width:16px; height:16px;
+    background:currentColor;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%225%22%20y%3D%222.8%22%20width%3D%2214%22%20height%3D%2218.4%22%20rx%3D%222.4%22%2F%3E%3Cpath%20d%3D%22M8%206.5h8%22%2F%3E%3Cpath%20d%3D%22M8.1%2011h.1M12%2011h.1M15.9%2011h.1M8.1%2015h.1M12%2015h.1M15.9%2015h.1%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%225%22%20y%3D%222.8%22%20width%3D%2214%22%20height%3D%2218.4%22%20rx%3D%222.4%22%2F%3E%3Cpath%20d%3D%22M8%206.5h8%22%2F%3E%3Cpath%20d%3D%22M8.1%2011h.1M12%2011h.1M15.9%2011h.1M8.1%2015h.1M12%2015h.1M15.9%2015h.1%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+  }
+  .app > .controls > .tabs > .tab[data-panel="history"]::before {
+    content:"" !important; display:block; flex:0 0 16px; width:16px; height:16px;
+    background:currentColor;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3.7%2010a8.5%208.5%200%201%201%20.6%205.6%22%2F%3E%3Cpath%20d%3D%22M3.4%204.8v5.7h5.7%22%2F%3E%3Cpath%20d%3D%22M12%207.2v5l3.2%201.8%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3.7%2010a8.5%208.5%200%201%201%20.6%205.6%22%2F%3E%3Cpath%20d%3D%22M3.4%204.8v5.7h5.7%22%2F%3E%3Cpath%20d%3D%22M12%207.2v5l3.2%201.8%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+  }
+  .app > .controls > .tabs > .tab[data-panel="tools"]::before {
+    content:"" !important; display:block; flex:0 0 16px; width:16px; height:16px;
+    background:currentColor;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%206h16M4%2012h16M4%2018h16%22%2F%3E%3Ccircle%20cx%3D%228%22%20cy%3D%226%22%20r%3D%222%22%20fill%3D%22%23000%22%2F%3E%3Ccircle%20cx%3D%2215.5%22%20cy%3D%2212%22%20r%3D%222%22%20fill%3D%22%23000%22%2F%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2218%22%20r%3D%222%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%206h16M4%2012h16M4%2018h16%22%2F%3E%3Ccircle%20cx%3D%228%22%20cy%3D%226%22%20r%3D%222%22%20fill%3D%22%23000%22%2F%3E%3Ccircle%20cx%3D%2215.5%22%20cy%3D%2212%22%20r%3D%222%22%20fill%3D%22%23000%22%2F%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2218%22%20r%3D%222%22%20fill%3D%22%23000%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+  }
+  .app > .controls > .tabs > .tab[data-panel="math"]::before {
+    content:"" !important; display:block; flex:0 0 16px; width:16px; height:16px;
+    background:currentColor;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2012h3l3%207%205-15h7%22%2F%3E%3Cpath%20d%3D%22M15.5%207.2h5%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2012h3l3%207%205-15h7%22%2F%3E%3Cpath%20d%3D%22M15.5%207.2h5%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+  }
+  .app > .controls > .tabs > .tab[data-panel="themes"]::before {
+    content:"" !important; display:block; flex:0 0 16px; width:16px; height:16px;
+    background:currentColor;
+    -webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203a9%209%200%201%200%200%2018h1.2a2%202%200%200%200%201.4-3.4%201.6%201.6%200%200%201%201.2-2.7H18a3%203%200%200%200%203-3A9%209%200%200%200%2012%203Z%22%2F%3E%3Ccircle%20cx%3D%227.5%22%20cy%3D%2210%22%20r%3D%22.9%22%20fill%3D%22%23000%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%227%22%20r%3D%22.9%22%20fill%3D%22%23000%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%228.5%22%20r%3D%22.9%22%20fill%3D%22%23000%22%20stroke%3D%22none%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+    mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203a9%209%200%201%200%200%2018h1.2a2%202%200%200%200%201.4-3.4%201.6%201.6%200%200%201%201.2-2.7H18a3%203%200%200%200%203-3A9%209%200%200%200%2012%203Z%22%2F%3E%3Ccircle%20cx%3D%227.5%22%20cy%3D%2210%22%20r%3D%22.9%22%20fill%3D%22%23000%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2211%22%20cy%3D%227%22%20r%3D%22.9%22%20fill%3D%22%23000%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2215%22%20cy%3D%228.5%22%20r%3D%22.9%22%20fill%3D%22%23000%22%20stroke%3D%22none%22%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+  }
+.app > .controls > .tabs > .tab::before {
+  opacity:.82;
+  transform-origin:center;
+  pointer-events:none}
+@media (hover:hover) and (pointer:fine) {
+}
+@media(max-width:400px) {
+  .app > .controls > .tabs > .tab {gap:3px}
+  .app > .controls > .tabs > .tab::before {flex-basis:14px;width:14px;height:14px}
+}
+@media(max-width:360px) {
+   
+  .app > .controls > .tabs > .tab {gap:2px;padding-inline:2px}
+  .app > .controls > .tabs > .tab::before {flex-basis:12px;width:12px;height:12px}
+}
+@media(max-width:330px) {
+  .app > .controls > .tabs > .tab {gap:1px;padding-inline:1px;font-size:9px}
+  .app > .controls > .tabs > .tab::before {flex-basis:11px;width:11px;height:11px}
+}
+html.orbitx-reduce-motion #calcPanel #answer.preview,html.orbitx-reduce-motion .app > .controls > .tabs > .tab::before{transition:none !important;transform:none !important;filter:none !important}
+</style>
+
+
+
+<style id="orbit-x-v842-neutral-preview-compact-nav-icons">
+ 
+#calcPanel .answer-row > #answer.preview {
+  color:#f5f8ff !important;
+  -webkit-text-fill-color:#f5f8ff !important;
+  opacity:.70 !important;
+  text-shadow:none !important;
+  filter:none !important;
+  mix-blend-mode:normal !important;
+  transition:opacity .18s ease,transform .16s var(--om-ease-out) !important;
+}
+ 
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .answer-row > #answer.preview {
+  color:#53647b !important;
+  -webkit-text-fill-color:#53647b !important;
+  opacity:.72 !important;
+  text-shadow:none !important;
+}
+
+ 
+.app > .controls > .tabs {
+  --orbit-v842-nav-icon-size:clamp(10px, 3.05vw, 12px);
+}
+.app > .controls > .tabs > .tab {
+  gap:clamp(1px, .8vw, 4px);
+}
+.app > .controls > .tabs > .tab::before {
+  display:block !important;
+  flex:0 0 var(--orbit-v842-nav-icon-size) !important;
+  width:var(--orbit-v842-nav-icon-size) !important;
+  height:var(--orbit-v842-nav-icon-size) !important;
+  min-width:var(--orbit-v842-nav-icon-size) !important;
+  min-height:var(--orbit-v842-nav-icon-size) !important;
+  box-sizing:border-box !important;
+  transform:none !important;
+  transition:opacity 200ms ease,filter 220ms ease !important;
+}
+.app > .controls > .tabs > .tab.active::before {
+  opacity:1 !important;
+  transform:none !important;
+  filter:drop-shadow(0 0 2px color-mix(in srgb,var(--a) 30%,transparent)) !important;
+}
+@media (hover:hover) and (pointer:fine) {
+  .app > .controls > .tabs > .tab:not(.active):hover::before {
+    opacity:1 !important;
+    transform:none !important;
+  }
+}
+html.orbitx-reduce-motion .app > .controls > .tabs > .tab::before{
+    transition:none !important;
+    transform:none !important;
+    filter:none !important;
+  }
+</style>
+
+
+
+<style id="orbit-x-v843-live-preview-scale-refinement">
+ 
+#calcPanel .answer-row > #answer.preview:not(.error) {
+  font-size:clamp(30px, 8.6vw, 43px);
+  font-weight:650;
+  line-height:1.16;
+  letter-spacing:-.045em;
+  color:#f5f8ff;
+  -webkit-text-fill-color:#f5f8ff;
+  opacity:.50;
+  text-shadow:none;
+  filter:none;
+  mix-blend-mode:normal;
+  transition:color 150ms ease, opacity 150ms ease, transform 150ms ease;
+}
+ 
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .answer-row > #answer.preview:not(.error) {
+  color:#667085;
+  -webkit-text-fill-color:#667085;
+  opacity:.72;
+  text-shadow:none;
+}
+ 
+html.orbitx-reduce-motion #calcPanel .answer-row > #answer.preview:not(.error){
+    transition:none;
+  }
+</style>
+
+
+
+<style id="orbit-x-v844-answer-preview-state-fix">
+ 
+#answer.preview:not(.error) {
+   
+   
+  font-weight:520;
+  line-height:1.2;
+  letter-spacing:-.025em;
+  color:#f5f8ff !important;
+  -webkit-text-fill-color:#f5f8ff !important;
+  opacity:.48 !important;
+  text-shadow:none !important;
+  filter:none !important;
+  mix-blend-mode:normal !important;
+}
+ 
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #answer.preview:not(.error) {
+  color:#667085 !important;
+  -webkit-text-fill-color:#667085 !important;
+  opacity:.62 !important;
+  text-shadow:none !important;
+}
+ 
+#answer:not(.preview):not(.error) {
+  color:var(--text, #f5f8ff) !important;
+  -webkit-text-fill-color:var(--text, #f5f8ff) !important;
+  opacity:1 !important;
+}
+html.orbitx-reduce-motion #answer.preview:not(.error){ }
+</style>
+
+
+
+
+
+<style id="orbit-x-v845-smooth-preview-no-keypad-reflow">
+ 
+.display .answer-row {
+  min-height: clamp(56px, 15.5vw, 74px) !important;
+}
+
+ 
+#answer {
+  transform: scale(1) !important;
+}
+#answer.preview:not(.error) {
+}
+#answer.preview:has(.orbit-wait-dots) {
+  transform: scale(1) !important;
+}
+#answer.error {
+  transform: none !important;
+}
+
+ 
+#answer:not(.preview):not(.error) {
+}
+</style>
+
+
+
+
+<style id="orbit-x-v846-final-answer-smooth-expand">
+ 
+#answer {
+  transform-origin:right center !important;
+  transition:transform 620ms var(--om-ease-out),
+             opacity 480ms var(--om-ease-out),
+             color 180ms ease !important;
+}
+#answer.preview:not(.error) {
+  transform:scale(.46) !important;
+  transform-origin:right center !important;
+  transition:transform 620ms var(--om-ease-out),
+             opacity 480ms var(--om-ease-out),
+             color 180ms ease !important;
+}
+#answer:not(.preview):not(.error) {
+  transform:scale(1) !important;
+  transform-origin:right center !important;
+}
+html.orbitx-reduce-motion #answer,html.orbitx-reduce-motion #answer.preview:not(.error),html.orbitx-reduce-motion #answer:not(.preview):not(.error){
+    transition:none !important;
+    animation:none !important;
+    transform:none !important;
+  }
+</style>
+
+
+
+
+<style id="orbitx-v847-main-keypad-touch-precision">
+  #calcPanel .keypad,
+  #calcPanel .keypad .key {
+    -webkit-tap-highlight-color: transparent !important;
+    -webkit-touch-callout: none !important;
+  }
+  #calcPanel .keypad .key {
+    touch-action: manipulation !important;
+    pointer-events: auto !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
+  html.orbitx-reduce-motion #calcPanel .keypad .key.orbitx-key-pressed{
+      transition: none !important;
+    }
+</style>
+
+
+
+<style id="orbitx-v848-functional-touch-sensitivity">
+ 
+@media(hover:none),(pointer:coarse) {
+  html #calcPanel .keypad > .key:is(.digit,.op,.clear,.fn,.equal):not(:active):not(.orbit-pressed) {
+    transition-duration:var(--orbit-key-touch-return-duration,220ms)!important;
+  }
+  html #calcPanel .keypad > .key:is(.digit,.op,.clear,.fn,.equal):active,
+  html #calcPanel .keypad > .key:is(.digit,.op,.clear,.fn,.equal).orbit-pressed {
+    transition-duration:var(--orbit-touch-duration,60ms)!important;
+    filter:brightness(var(--orbit-touch-brightness,1.05))!important;
+  }
+   
+  .orbit-key-preview-grid .orbit-key-preview-key {
+    transition-duration:var(--preview-touch-return-duration,220ms)!important;
+  }
+  .orbit-key-preview-grid .orbit-key-preview-key:active {
+    transform:scale(var(--preview-touch-scale,.96))!important;
+    transition-duration:var(--preview-touch-down-duration,60ms)!important;
+  }
+}
+html.orbitx-reduce-motion #calcPanel .keypad > .key,html.orbitx-reduce-motion #calcPanel .keypad > .key:active,html.orbitx-reduce-motion #calcPanel .keypad > .key.orbit-pressed,html.orbitx-reduce-motion[data-orbit-key-studio="1"] #calcPanel .keypad > .key,html.orbitx-reduce-motion .orbit-key-preview-grid .orbit-key-preview-key,html.orbitx-reduce-motion .orbit-key-preview-grid .orbit-key-preview-key:active{
+    transition:none!important;
+    animation:none!important;
+  }
+</style>
+
+
+
+<style id="orbitx-v850-smooth-copy-confirmation-return">
+ 
+#copy.copy.is-copy-exiting,
+.history-copy.is-copy-exiting,
+#mathPanel .solver-copy-answer.is-copy-exiting {
+  animation:none!important;
+  opacity:1!important;
+  transform:none!important;
+  filter:none!important;
+  pointer-events:none;
+}
+
+ 
+#copy.copy.is-copy-exiting .orbit-copy-check,
+.history-copy.is-copy-exiting .orbit-copy-check,
+#mathPanel .solver-copy-answer.is-copy-exiting .orbit-copy-check {
+  animation:orbitxCopyCheckExit850 220ms cubic-bezier(.22,.61,.36,1) both!important;
+}
+@keyframes orbitxCopyCheckExit850 {
+  0% { opacity:1; transform:scale(1) translateY(0); stroke-dasharray:22; stroke-dashoffset:0; }
+  68% { opacity:.42; transform:scale(.93) translateY(.15px); stroke-dasharray:22; stroke-dashoffset:-.5; }
+  100% { opacity:0; transform:scale(.84) translateY(.45px); stroke-dasharray:22; stroke-dashoffset:-1; }
+}
+
+ 
+#copy.copy.is-copy-restoring > svg,
+.history-copy.is-copy-restoring > svg,
+#mathPanel .solver-copy-answer.is-copy-restoring > .solver-copy-glyph,
+#mathPanel .solver-copy-answer.is-copy-restoring > .solver-copy-label {
+  animation:orbitxCopyIdleRestore850 260ms var(--om-ease-expo) both!important;
+}
+@keyframes orbitxCopyIdleRestore850 {
+  0% { opacity:0; transform:translateY(1px) scale(.88); }
+  66% { opacity:1; transform:translateY(-.1px) scale(1.035); }
+  100% { opacity:1; transform:none; }
+}
+
+html.orbitx-reduce-motion #copy.copy.is-copy-exiting,html.orbitx-reduce-motion .history-copy.is-copy-exiting,html.orbitx-reduce-motion #mathPanel .solver-copy-answer.is-copy-exiting{
+    animation:none!important;
+    opacity:1!important;
+    transform:none!important;
+    filter:none!important;
+  }html.orbitx-reduce-motion #copy.copy.is-copy-exiting .orbit-copy-check,html.orbitx-reduce-motion .history-copy.is-copy-exiting .orbit-copy-check,html.orbitx-reduce-motion #mathPanel .solver-copy-answer.is-copy-exiting .orbit-copy-check,html.orbitx-reduce-motion #copy.copy.is-copy-restoring > svg,html.orbitx-reduce-motion .history-copy.is-copy-restoring > svg,html.orbitx-reduce-motion #mathPanel .solver-copy-answer.is-copy-restoring > .solver-copy-glyph,html.orbitx-reduce-motion #mathPanel .solver-copy-answer.is-copy-restoring > .solver-copy-label{
+    animation:none!important;
+    opacity:1!important;
+    transform:none!important;
+  }
+</style>
+
+
+
+
+
+<style id="orbitx-v855-stable-memory-symbol-layout">
+ 
+.app.o-calc.o-calc.o-calc.o-mem:not(#o-s),
+.app.o-calc.o-calc.o-calc.o-more:not(#o-s) {
+  overflow-anchor:none;
+}
+.app.o-calc.o-calc.o-calc #calcPanel,
+.app.o-calc.o-calc.o-calc #calcPanel .keypad,
+.app.o-calc.o-calc.o-calc #calcPanel #moreToggle,
+.app.o-calc.o-calc.o-calc #calcPanel #morePanel {
+  overflow-anchor:none;
+}
+#calcPanel #morePanel {
+  scroll-behavior:auto!important;
+}
+#calcPanel #morePanel.open {
+  animation:orbitXMoreDrawerEnterV855 230ms var(--om-ease-expo) both!important;
+  filter:none!important;
+}
+ 
+#calcPanel #morePanel.open .symbol-grid .symbol {
+  animation:none!important;
+}
+@keyframes orbitXMoreDrawerEnterV855 {
+  from { opacity:0; transform:translate3d(0,-4px,0); }
+  to   { opacity:1; transform:translate3d(0,0,0); }
+}
+html.orbitx-reduce-motion #calcPanel #morePanel.open{ animation:none!important; }
+</style>
+
+
+
+<script id="orbitx-v855-memory-symbol-flip-and-footer-cleanup">
+(()=>{
+  'use strict';
+  const memoryToggle=document.getElementById('memoryHubToggle');
+  const memoryPanel=document.getElementById('memoryHubPanel');
+  const moreToggle=document.getElementById('moreToggle');
+  const keypad=document.querySelector('#calcPanel .keypad');
+  if(!memoryToggle||!memoryPanel||!moreToggle||!keypad)return;
+
+  const reducedMotion=()=>{
+    try{return !!window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
+    catch(_){return false;}
+  };
+  const readRect=element=>{
+    const r=element.getBoundingClientRect();
+    return {top:r.top,left:r.left,width:r.width,height:r.height};
+  };
+  let before=null;
+  let observer=null;
+  let expiry=0;
+  const running=new WeakMap();
+
+   
+   
+  if(false)memoryToggle.addEventListener('click',()=>{
+    if(observer)observer.disconnect();
+    before={hidden:memoryPanel.hidden,scrollX:window.scrollX,scrollY:window.scrollY,
+      toggle:readRect(moreToggle),keypad:readRect(keypad)};
+    observer=new MutationObserver(()=>{
+      if(!before||memoryPanel.hidden===before.hidden)return;
+      const snapshot=before;
+      before=null;
+      observer.disconnect();
+      observer=null;
+      requestAnimationFrame(()=>{
+         
+        const current=[{element:moreToggle,old:snapshot.toggle},{element:keypad,old:snapshot.keypad}];
+        for(const item of current){
+          const now=readRect(item.element);
+          const dy=(item.old.top+snapshot.scrollY)-(now.top+window.scrollY);
+          const dx=(item.old.left+snapshot.scrollX)-(now.left+window.scrollX);
+          if(reducedMotion()||(!Number.isFinite(dx)||!Number.isFinite(dy))||
+             (Math.abs(dx)<1.25&&Math.abs(dy)<1.25)||typeof item.element.animate!=='function')continue;
+          const prior=running.get(item.element);
+          if(prior){try{prior.cancel();}catch(_){}}
+          const animation=item.element.animate([
+            {transform:`translate3d(${dx.toFixed(2)}px,${dy.toFixed(2)}px,0)`},
+            {transform:'translate3d(0,0,0)'}
+          ],{duration:270,easing:'cubic-bezier(.2,.8,.2,1)',fill:'none'});
+          running.set(item.element,animation);
+          animation.onfinish=()=>{if(running.get(item.element)===animation)running.delete(item.element);};
+          animation.oncancel=()=>{if(running.get(item.element)===animation)running.delete(item.element);};
+        }
+      });
+    });
+    observer.observe(memoryPanel,{attributes:true,attributeFilter:['hidden']});
+    window.clearTimeout(expiry);
+    expiry=window.setTimeout(()=>{if(observer){observer.disconnect();observer=null;}before=null;},1200);
+  },{capture:true,passive:true});
+
+  
+
+  const cleanTrailingMarkers=()=>{
+    const footer=document.querySelector('.app .footer');
+    const scope=footer?.closest('.app')?.parentNode||footer?.parentNode;
+    if(!footer||!scope)return;
+    const marker=/^\s*(?:<\s*--|<!--|-->)\s*$/;
+    const walker=document.createTreeWalker(scope,NodeFilter.SHOW_TEXT);
+    const remove=[];
+    let node,afterFooter=false,previousLess=null;
+    while((node=walker.nextNode())){
+      if(node.parentElement?.closest('script,style,textarea,code,pre'))continue;
+      if(node.parentNode===footer||footer.contains(node)){
+        const value=node.nodeValue.trim();
+        if(marker.test(value))remove.push(node);
+        continue;
+      }
+      if(!afterFooter){
+        if(node===footer.nextSibling)afterFooter=true;
+        else if(footer.compareDocumentPosition(node)&Node.DOCUMENT_POSITION_FOLLOWING)afterFooter=true;
+      }
+      if(!afterFooter)continue;
+      const value=node.nodeValue.trim();
+      if(marker.test(value)){remove.push(node);previousLess=null;continue;}
+      if(value==='<'){previousLess=node;continue;}
+      if(value==='--'&&previousLess){remove.push(previousLess,node);previousLess=null;continue;}
+      if(value)previousLess=null;
+    }
+    for(const stray of remove)stray.remove();
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',cleanTrailingMarkers,{once:true});
+  else cleanTrailingMarkers();
+})();
+</script>
+
+
+
+<style id="orbitx-v856-key-studio-preview-arrow-sync">
+ 
+.orbit-key-settings-panel-content #orbitKeyPreviewGrid {
+  gap:clamp(3px,var(--preview-gap,4px),9px)!important;
+}
+.orbit-key-settings-panel-content #orbitKeyPreviewGrid .orbit-key-preview-key {
+  height:var(--preview-key-height,34px)!important;
+  min-height:var(--preview-key-height,34px)!important;
+  font-size:var(--preview-key-font,12px)!important;
+}
+#orbitKeyPreviewGrid {
+  transition:gap 140ms var(--om-ease-out)!important;
+}
+#orbitKeyPreviewGrid .orbit-key-preview-key {
+  transition:height 135ms var(--om-ease-out),
+    min-height 135ms var(--om-ease-out),
+    font-size 135ms var(--om-ease-out),
+    border-radius 190ms var(--om-ease-out),
+    box-shadow 170ms ease,transform 130ms var(--om-ease-out),
+    opacity 130ms ease,outline-color 130ms ease!important;
+}
+.orbit-key-studio.is-adjusting-preview #orbitKeyPreviewGrid .orbit-key-preview-key {
+   
+  transition-property:height,min-height,font-size,border-radius,transform,opacity,outline-color!important;
+  transition-duration:120ms!important;
+}
+
+ 
+#keyLayoutTrigger .layout-caret,
+.orbit-key-settings-panel-content .orbit-key-preview-toggle-chevron {
+  display:grid!important;
+  place-items:center!important;
+  flex:0 0 10px!important;
+  width:10px!important;
+  height:24px!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  color:var(--muted)!important;
+  font-size:0!important;
+  line-height:0!important;
+  transform-origin:center!important;
+  transition:transform 280ms var(--om-ease-out),color 180ms ease!important;
+}
+#keyLayoutTrigger .layout-caret svg,
+.orbit-key-settings-panel-content .orbit-key-preview-toggle-chevron svg {
+  display:block!important;
+  width:10px!important;
+  height:10px!important;
+  overflow:visible;
+}
+#keyLayoutTrigger .layout-caret svg path,
+.orbit-key-settings-panel-content .orbit-key-preview-toggle-chevron svg path {
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2.2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#keyLayoutTrigger[aria-expanded="true"] .layout-caret,
+.orbit-key-settings-panel-content .orbit-key-preview-toggle[aria-expanded="true"] .orbit-key-preview-toggle-chevron {
+  transform:rotate(180deg)!important;
+  color:var(--a)!important;
+}
+#keyLayoutTrigger:hover .layout-caret,
+.orbit-key-settings-panel-content .orbit-key-preview-toggle:hover .orbit-key-preview-toggle-chevron {
+  color:var(--a)!important;
+}
+html.orbitx-reduce-motion #orbitKeyPreviewGrid,html.orbitx-reduce-motion #orbitKeyPreviewGrid .orbit-key-preview-key{

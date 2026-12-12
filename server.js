@@ -533,7 +533,8 @@ let orbitV1360Html = null;
 app.get('/ORBIT_X_v1360.html', async (_req, res, next) => {
   try {
     if (orbitV1360Html === null) {
-      const originalFile = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
+      const partNames = Array.from({ length: 74 }, (_, index) => `part-${String(index + 1).padStart(3, '0')}.txt`);
+      const originalFile = (await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1359-parts', name), 'utf8')))).join('');
       const delayOld = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(900+Math.round(Math.random()*500));";
       const delayNew = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:90;";
       if (countOccurrences(originalFile, delayOld) !== 1) throw new Error('ORBIT X artificial delay marker was not found exactly once.');

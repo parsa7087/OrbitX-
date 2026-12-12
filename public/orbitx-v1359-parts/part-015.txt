@@ -1,0 +1,1000 @@
+  return node;
+ };
+ function appendValue(parent,rawValue){
+  const value=make('span','matrix-result-cell-value');
+  const text=String(rawValue).trim();
+  const fraction=text.match(/^([+\-−]?)(\d+)\/([+\-−]?\d+)(?:\s*\(≈\s*([^)]*)\))?$/);
+  if(fraction){
+   let negative=fraction[1]==='-'||fraction[1]==='−';
+   let denominator=fraction[3];
+   if(denominator.startsWith('-')||denominator.startsWith('−'))negative=!negative;
+   denominator=denominator.replace(/^[+\-−]/,'');
+   if(negative)value.append(make('span','matrix-result-sign','−'));
+   const stacked=make('span','matrix-result-fraction');
+   stacked.append(make('span','matrix-result-numerator',fraction[2]));
+   stacked.append(make('span','matrix-result-fraction-bar'));
+   stacked.append(make('span','matrix-result-denominator',denominator));
+   value.append(stacked);parent.append(value);
+   if(fraction[4]){
+    const approx=make('span','matrix-result-approx');
+    const numericApprox=Number(fraction[4]);
+    const compactApprox=Number.isFinite(numericApprox)?String(Number(numericApprox.toPrecision(4))):fraction[4];
+    approx.textContent='≈ '+compactApprox;
+    approx.title='Full precision: '+fraction[4];
+    approx.setAttribute('aria-label',(en?'Approximate value: ':'مقدار تقریبی: ')+fraction[4]);
+    parent.append(approx);
+   }
+   return;
+  }
+   
+  const sign=text.match(/^[-−]/);
+  if(sign){value.append(make('span','matrix-result-sign','−'));value.append(document.createTextNode(text.slice(1)));}
+  else value.textContent=text;
+  parent.append(value);
+ }
+ function buildMatrix(rows,formula){
+  const fragment=document.createDocumentFragment();
+  const top=make('div','matrix-result-topline');
+  const expression=make('div','matrix-result-expression');
+  expression.append(document.createTextNode(formula));
+  expression.append(make('span','matrix-result-equals','='));
+  top.append(expression);
+  top.append(make('div','matrix-result-dimension',rows.length+' × '+rows[0].length));
+  fragment.append(top);
+  const scroller=make('div','matrix-result-scroll');
+  scroller.setAttribute('role','region');
+  scroller.setAttribute('aria-label',en?'Scrollable final matrix result':'نمایش ماتریس نهایی');
+  scroller.tabIndex=0;
+  const bracketed=make('div','matrix-result-bracketed');
+  const makeBracketV799=(side)=>{
+   const bracket=make('span','matrix-result-bracket matrix-result-bracket--'+side);
+   bracket.setAttribute('aria-hidden','true');
+   const ns='http://www.w3.org/2000/svg';
+   const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 24 100');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('focusable','false');svg.setAttribute('aria-hidden','true');
+   const glow=document.createElementNS(ns,'path');glow.setAttribute('class','matrix-result-bracket-glow');
+   const main=document.createElementNS(ns,'path');main.setAttribute('class','matrix-result-bracket-stroke');
+   const d=side==='left'?'M19 3 H9 Q5 3 5 8 V92 Q5 97 9 97 H19':'M5 3 H15 Q19 3 19 8 V92 Q19 97 15 97 H5';
+   glow.setAttribute('d',d);main.setAttribute('d',d);svg.append(glow,main);bracket.append(svg);return bracket;
+  };
+  const left=makeBracketV799('left');
+  const right=makeBracketV799('right');
+  bracketed.append(left);
+  const dense=rows.length>=4||rows[0].length>=4;
+  const grid=make('div','matrix-result-grid'+(dense?' matrix-result-grid--dense':''));
+  grid.style.setProperty('--matrix-columns',String(rows[0].length));
+  grid.setAttribute('role','table');grid.setAttribute('aria-label',en?'Final matrix':'ماتریس نهایی');
+  rows.forEach((row,r)=>row.forEach((entry,c)=>{
+   const cell=make('div','matrix-result-cell');
+   cell.setAttribute('role','cell');
+   cell.setAttribute('aria-label',(en?'Row ':'سطر ')+(r+1)+(en?', column ':'، ستون ')+(c+1)+': '+entry);
+   appendValue(cell,entry);grid.append(cell);
+  }));
+  bracketed.append(grid);bracketed.append(right);scroller.append(bracketed);fragment.append(scroller);
+  return fragment;
+ }
+ const formulaMatch=lines[0].match(/^(.+?)\s*=\s*$/);
+ const bodyLines=formulaMatch?lines.slice(1):[];
+  
+  
+  
+ const splitMatrixRowCellsV799=(line)=>{
+  const trimmed=String(line).trim();
+  if(trimmed.length<2||trimmed[0]!=='['||trimmed[trimmed.length-1]!==']')return null;
+  const inner=trimmed.slice(1,-1).trim();
+  if(!inner)return null;
+  const cells=[];let start=0,depth=0;
+  for(let i=0;i<inner.length;i++){
+   const ch=inner[i];
+   if(ch==='('){depth++;continue;}
+   if(ch===')'){depth=Math.max(0,depth-1);continue;}
+   if(depth===0&&/[\s\u2009\u202f]/.test(ch)){
+    let j=i+1;while(j<inner.length&&/[\s\u2009\u202f]/.test(inner[j]))j++;
+    if(j-i>=3){const token=inner.slice(start,i).trim();if(token)cells.push(token);start=j;i=j-1;}
+   }
+  }
+  const last=inner.slice(start).trim();if(last)cells.push(last);
+  return cells;
+ };
+ const rows=bodyLines.map(splitMatrixRowCellsV799);
+ const validMatrix=!!formulaMatch&&rows.length>0&&rows.every(row=>Array.isArray(row)&&row.length===rows[0].length&&row.length>0&&row.every(cell=>/^[+\-−]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?$/.test(cell)||/^[+\-−]?\d+\/[+\-−]?\d+(?:\s*\(≈\s*[+\-−]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?\))?$/.test(cell)));
+ summary.classList.add('matrix-answer-enhanced-v797');
+ summary.classList.remove('matrix-answer-enhanced-v796');
+ summary.setAttribute('aria-label',en?'Final answer':'پاسخ نهایی');
+ const heading=summary.querySelector(':scope > .answer-summary-heading');
+ if(heading)heading.textContent=en?'Final answer':'پاسخ نهایی';
+ answer.dataset.matrixEnhancedV798='true';
+ answer.replaceChildren();
+ if(validMatrix){
+  answer.append(buildMatrix(rows,formulaMatch[1].trim()));
+  const syncScroll=()=>{
+   const scroller=answer.querySelector('.matrix-result-scroll');
+   const bracketed=scroller?.querySelector('.matrix-result-bracketed');
+   const grid=bracketed?.querySelector('.matrix-result-grid');
+   if(!scroller||!bracketed||!grid)return;
+    
+    
+   const contentWidth=Math.ceil(Math.max(bracketed.scrollWidth,bracketed.getBoundingClientRect().width));
+   const availableWidth=Math.max(0,scroller.clientWidth-2);
+   const shouldScroll=contentWidth>availableWidth;
+   scroller.classList.toggle('is-scrollable',shouldScroll);
+   scroller.tabIndex=shouldScroll?0:-1;
+   bracketed.classList.toggle('matrix-result-bracketed--fractional',!!grid.querySelector('.matrix-result-fraction'));
+  };
+  if(typeof requestAnimationFrame==='function'){
+   requestAnimationFrame(()=>requestAnimationFrame(syncScroll));
+   if(document.fonts?.ready)document.fonts.ready.then(()=>requestAnimationFrame(syncScroll)).catch(()=>{});
+  }else setTimeout(syncScroll,0);
+  if(window.ResizeObserver){
+   const scroller=answer.querySelector('.matrix-result-scroll');
+   const bracketed=scroller?.querySelector('.matrix-result-bracketed');
+   const grid=bracketed?.querySelector('.matrix-result-grid');
+   if(scroller&&bracketed&&grid){
+    if(matrixAnswerResizeObserverV798)matrixAnswerResizeObserverV798.disconnect();
+    matrixAnswerResizeObserverV798=new ResizeObserver(syncScroll);
+    matrixAnswerResizeObserverV798.observe(scroller);
+    matrixAnswerResizeObserverV798.observe(bracketed);
+    matrixAnswerResizeObserverV798.observe(grid);
+   }
+  }
+  return;
+ }
+ const scalar=raw.match(/^([^\n=]+?)\s*=\s*([^\n]+)$/);
+ if(scalar){
+  const equation=make('div','matrix-scalar-result');
+  equation.append(make('div','matrix-scalar-label',scalar[1].trim()+' ='));
+  const value=make('div','matrix-scalar-value');appendValue(value,scalar[2].trim());equation.append(value);answer.append(equation);return;
+ }
+ const message=make('div','matrix-result-message',raw);
+ message.setAttribute('role','status');message.setAttribute('dir',en?'ltr':'rtl');answer.append(message);
+}
+const matrixShowOutOriginalV798=showOut;
+showOut=function(id,value){
+ const result=matrixShowOutOriginalV798.apply(this,arguments);
+ if(id==='matrixOut')enhanceMatrixFinalAnswerV798();
+ return result;
+};
+ 
+const matrixOutNodeV798=$('matrixOut');
+if(matrixOutNodeV798&&window.MutationObserver){
+ const matrixOutObserverV798=new MutationObserver(()=>{
+  const answer=matrixOutNodeV798.querySelector(':scope > .answer-summary > .matrix-answer-summary');
+  if(answer&&answer.dataset.matrixEnhancedV798!=='true')enhanceMatrixFinalAnswerV798();
+ });
+ matrixOutObserverV798.observe(matrixOutNodeV798,{childList:true,subtree:true});
+}
+if(matrixOutNodeV798)enhanceMatrixFinalAnswerV798();
+const matrixLangObserverV798=new MutationObserver(records=>{
+ if(records.some(record=>record.attributeName==='lang'))enhanceMatrixFinalAnswerV798();
+});
+matrixLangObserverV798.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ 
+ 
+window.addEventListener('resize',()=>{
+ const current=$('matrixOut')?.querySelector('.matrix-result-scroll');
+ if(!current)return;
+ const bracketed=current.querySelector('.matrix-result-bracketed');
+ const grid=bracketed?.querySelector('.matrix-result-grid');
+ if(!bracketed||!grid)return;
+ const contentWidth=Math.ceil(Math.max(bracketed.scrollWidth,bracketed.getBoundingClientRect().width));
+ const shouldScroll=contentWidth>Math.max(0,current.clientWidth-2);
+ current.classList.toggle('is-scrollable',shouldScroll);current.tabIndex=shouldScroll?0:-1;
+},{passive:true});
+
+ 
+document.querySelectorAll('#mathPanel .solve-btn').forEach(button=>{try{button.click();}catch{}});
+
+
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+<script id="orbit-x-v31-layout-controller">
+(()=>{
+ const bar=document.getElementById('keyLayoutBar');
+ const trigger=document.getElementById('keyLayoutTrigger');
+ const menu=document.getElementById('keyLayoutMenu');
+ const current=document.getElementById('keyLayoutCurrent');
+ const keypad=document.querySelector('#calcPanel .keypad');
+ if(!bar||!trigger||!menu||!current||!keypad)return;
+ const slots=Array.from(keypad.querySelectorAll('button.key.digit[data-value]')).filter(b=>/^\d$/.test(b.dataset.value));
+ if(slots.length!==10)return;
+ const layouts={
+  'bottom-up':{label:'از پایین به بالا',values:['7','8','9','4','5','6','1','2','3','0']},
+  'top-down':{label:'از بالا به پایین',values:['0','1','2','3','4','5','6','7','8','9']},
+  'phone':{label:'تلفنی',values:['1','2','3','4','5','6','7','8','9','0']},
+  'columns':{label:'ستونی',values:['1','4','7','2','5','8','3','6','9','0']}
+ };
+ let active='bottom-up';
+ try{const savedLayout=localStorage.getItem('orbitx-key-layout');if(layouts[savedLayout])active=savedLayout;}catch{}
+ let closeTimer=0;
+ const close=()=>{
+  trigger.setAttribute('aria-expanded','false');
+  if(menu.hidden)return;
+  menu.classList.remove('is-closing');
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){menu.hidden=true;return;}
+  menu.classList.add('is-closing');
+  clearTimeout(closeTimer);
+  closeTimer=window.setTimeout(()=>{menu.hidden=true;menu.classList.remove('is-closing');},210);
+ };
+ const open=()=>{
+  clearTimeout(closeTimer);menu.classList.remove('is-closing');menu.hidden=false;
+  trigger.setAttribute('aria-expanded','true');
+ };
+ const apply=(name)=>{
+  const layout=layouts[name];if(!layout)return;
+  active=name;
+  try{localStorage.setItem('orbitx-key-layout',name);}catch{}
+  slots.forEach((button,i)=>{button.dataset.value=layout.values[i];button.textContent=layout.values[i];button.setAttribute('aria-label','عدد '+layout.values[i]);});
+  current.textContent=layout.label;
+  menu.querySelectorAll('[data-key-layout]').forEach(option=>{const selected=option.dataset.keyLayout===name;option.classList.toggle('active',selected);option.setAttribute('aria-pressed',String(selected));});
+  close();
+ };
+ trigger.addEventListener('click',()=>menu.hidden?open():close());
+ menu.querySelectorAll('[data-key-layout]').forEach(option=>option.addEventListener('click',()=>apply(option.dataset.keyLayout)));
+ document.addEventListener('click',event=>{if(!bar.contains(event.target))close();});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){close();trigger.focus();}});
+ apply(active);
+})();
+</script>
+
+
+
+
+
+<script id="orbit-x-v32-result-fit-controller">
+(()=>{
+ const answer=document.getElementById('answer');
+ if(!answer)return;
+ const row=answer.closest('.answer-row');
+ const copy=row&&row.querySelector('.copy');
+ if(!row)return;
+ let queued=false;
+  
+ let lastKey='',lastInline='';
+ const rootEl=document.documentElement;
+ const stateKey=()=>answer.textContent+'|'+answer.className+'|'+answer.clientWidth+'|'+innerWidth+'x'+innerHeight+'|'+(window.devicePixelRatio||1)+'|'+rootEl.className+'|'+rootEl.getAttribute('data-theme')+'|'+rootEl.lang+'|'+rootEl.dir+'|'+document.body.className;
+ const done=()=>{lastKey=stateKey();lastInline=answer.style.fontSize;};
+ try{if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',()=>{lastKey='';});}catch(_){}
+ const fit=()=>{
+  queued=false;
+  if(answer.classList.contains('error')){answer.style.removeProperty('font-size');lastKey='';return;}
+  if(lastKey&&answer.style.fontSize===lastInline&&stateKey()===lastKey)return;
+   
+  answer.style.removeProperty('font-size');
+  const available=answer.clientWidth;
+  if(!available){lastKey='';return;}
+  let size=parseFloat(getComputedStyle(answer).fontSize);
+  if(!Number.isFinite(size)||size<=0)size=48;
+  const floor=10;
+  if(answer.scrollWidth<=available+1){done();return;}
+   
+  let low=floor,high=size,best=floor;
+  for(let i=0;i<12;i++){
+   const mid=(low+high)/2;
+   answer.style.fontSize=mid+'px';
+   if(answer.scrollWidth<=answer.clientWidth+1){best=mid;low=mid;}else{high=mid;}
+  }
+  answer.style.fontSize=Math.max(floor,best)+'px';
+  done();
+ };
+ const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(fit);};
+ const mo=new MutationObserver(schedule);
+ mo.observe(answer,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['class']});
+ if('ResizeObserver' in window){const ro=new ResizeObserver(schedule);ro.observe(row);if(copy)ro.observe(copy);}
+ window.addEventListener('resize',schedule,{passive:true});
+ window.addEventListener('orientationchange',schedule,{passive:true});
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(schedule).catch(()=>{});
+ schedule();
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script id="orbit-x-v86-touch-feedback">
+ 
+(()=>{
+ const selector='button,[role="button"],.key,.symbol,.quick-symbol,.tab,.tool,.tool-category,.theme-card,.history-item,.solve-btn,.solver-utility-btn,.memory-actions button,.memory-display-row>button,.key-layout-trigger,.key-layout-option';
+ const pointerTargets=new Map();
+ const pointersByNode=new Map();
+ const keyboardTargets=new Set();
+ const valid=node=>!!node&&!node.disabled&&node.getAttribute('aria-disabled')!=='true';
+ const sync=node=>{
+  if(!node)return;
+  const active=(pointersByNode.get(node)?.size||0)>0||keyboardTargets.has(node);
+  node.classList.toggle('orbit-pressed',active);
+ };
+ const releasePointer=id=>{
+  const node=pointerTargets.get(id);
+  if(!node)return;
+  pointerTargets.delete(id);
+  const ids=pointersByNode.get(node);
+  if(ids){ids.delete(id);if(!ids.size)pointersByNode.delete(node);}
+  sync(node);
+ };
+ document.addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  if(event.pointerType==='mouse'&&!event.isPrimary)return;
+  const node=event.target?.closest?.(selector);
+  if(!valid(node))return;
+  if(event.pointerId!==undefined){
+   releasePointer(event.pointerId);
+   pointerTargets.set(event.pointerId,node);
+   let ids=pointersByNode.get(node);
+   if(!ids){ids=new Set();pointersByNode.set(node,ids);}
+   ids.add(event.pointerId);
+  }
+  sync(node);
+ },{capture:true,passive:true});
+ const finish=event=>{if(event.pointerId!==undefined)releasePointer(event.pointerId);};
+ document.addEventListener('pointerup',finish,{capture:true,passive:true});
+ document.addEventListener('pointercancel',finish,{capture:true,passive:true});
+ document.addEventListener('lostpointercapture',finish,{capture:true,passive:true});
+ const clearAll=()=>{
+  for(const id of [...pointerTargets.keys()])releasePointer(id);
+  for(const node of [...keyboardTargets]){keyboardTargets.delete(node);sync(node);}
+ };
+ window.addEventListener('blur',clearAll,{passive:true});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearAll();},{passive:true});
+ document.addEventListener('keydown',event=>{
+  if(event.repeat||!(event.key==='Enter'||event.key===' '))return;
+  const node=event.target?.closest?.(selector);
+  if(valid(node)){keyboardTargets.add(node);sync(node);}
+ },true);
+ const releaseKeyboard=node=>{if(node&&keyboardTargets.delete(node))sync(node);};
+ document.addEventListener('keyup',event=>{
+  if(!(event.key==='Enter'||event.key===' '))return;
+  releaseKeyboard(event.target?.closest?.(selector));
+ },true);
+ document.addEventListener('focusout',event=>releaseKeyboard(event.target?.closest?.(selector)),true);
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script id="orbitx-persistent-translation-library-v789">
+(()=>{
+ 'use strict';
+ const HOT_KEY='orbitx-translation-library-hot-v1';
+ const DB_NAME='orbitx-translation-library';
+ const STORE_NAME='phrases';
+ const HOT_LIMIT=1200;
+ const MEMORY_LIMIT=12000;
+ const memory=new Map();
+ let db=null,dbReady=false,flushPending=false;
+ const normalize=value=>String(value||'')
+  .replace(/[\u200c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'')
+  .replace(/\u064a/g,'ی').replace(/\u0643/g,'ک')
+  .replace(/\s+/g,' ').trim();
+ const valid=(source,translated)=>{
+  if(typeof source!=='string'||typeof translated!=='string')return false;
+  const a=source.trim(),b=translated.trim();
+  if(a.length<2||a.length>84||b.length<2||b.length>180||a===b)return false;
+  if(!/[\u0600-\u06ff]/.test(a)||/[\u0600-\u06ff]/.test(b))return false;
+  if(/[A-Za-z0-9۰-۹٠-٩=<>±×÷*/^_{}\[\];]/.test(a))return false;
+  if(/[\u0000-\u001f]/.test(a+b))return false;
+  return true;
+ };
+ function loadHot(){
+  try{
+   const raw=localStorage.getItem(HOT_KEY);if(!raw)return;
+   const parsed=JSON.parse(raw),rows=Array.isArray(parsed?.entries)?parsed.entries:[];
+   for(const row of rows){
+    if(Array.isArray(row)&&valid(row[0],row[1]))memory.set(normalize(row[0]),{source:row[0],translated:row[1]});
+   }
+  }catch(_){ }
+ }
+ function flushHot(){
+  if(flushPending)return;
+  flushPending=true;
+  try{
+   const entries=Array.from(memory.values()).slice(-HOT_LIMIT).map(item=>[item.source,item.translated]);
+   localStorage.setItem(HOT_KEY,JSON.stringify({version:1,entries}));
+  }catch(_){
+    
+   try{
+    const entries=Array.from(memory.values()).slice(-Math.floor(HOT_LIMIT/2)).map(item=>[item.source,item.translated]);
+    localStorage.setItem(HOT_KEY,JSON.stringify({version:1,entries}));
+   }catch(__){}
+  }finally{flushPending=false;}
+ }
+ function lookup(value){
+  if(typeof value!=='string')return null;
+  const leading=(value.match(/^\s*/)||[''])[0],trailing=(value.match(/\s*$/)||[''])[0];
+  const core=value.slice(leading.length,value.length-trailing.length||undefined);
+  const found=memory.get(normalize(core));
+  return found?leading+found.translated+trailing:null;
+ }
+ function persistIndexedDB(item){
+  if(!db)return;
+  try{const tx=db.transaction(STORE_NAME,'readwrite');tx.objectStore(STORE_NAME).put({key:normalize(item.source),source:item.source,translated:item.translated,updatedAt:Date.now()});}catch(_){ }
+ }
+ function save(source,translated){
+  if(!valid(source,translated))return false;
+  const item={source:source.trim(),translated:translated.trim()};
+  const key=normalize(item.source);
+  const prior=memory.get(key);
+  if(prior&&prior.translated===item.translated)return true;
+  if(prior)memory.delete(key);
+  memory.set(key,item);
+  while(memory.size>MEMORY_LIMIT)memory.delete(memory.keys().next().value);
+  flushHot();
+  persistIndexedDB(item);
+  return true;
+ }
+ function openDatabase(){
+  if(!('indexedDB' in window))return;
+  try{
+   const request=indexedDB.open(DB_NAME,1);
+   request.onupgradeneeded=()=>{
+    const database=request.result;
+    if(!database.objectStoreNames.contains(STORE_NAME))database.createObjectStore(STORE_NAME,{keyPath:'key'});
+   };
+   request.onsuccess=()=>{
+    db=request.result;dbReady=true;
+    db.onversionchange=()=>{try{db.close();}catch(_){}db=null;dbReady=false;};
+     
+    try{const writeTx=db.transaction(STORE_NAME,'readwrite'),store=writeTx.objectStore(STORE_NAME);for(const item of memory.values())store.put({key:normalize(item.source),source:item.source,translated:item.translated,updatedAt:Date.now()});}catch(_){}
+    try{
+     const tx=db.transaction(STORE_NAME,'readonly'),get=tx.objectStore(STORE_NAME).getAll();
+     get.onsuccess=()=>{
+      const rows=Array.isArray(get.result)?get.result:[];
+       
+       
+      rows.sort((a,b)=>(a.updatedAt||0)-(b.updatedAt||0));
+      const hot=new Map(memory),merged=new Map();
+      for(const row of rows){
+       if(row&&valid(row.source,row.translated))merged.set(normalize(row.source),{source:row.source,translated:row.translated});
+      }
+      for(const [key,item] of hot){merged.delete(key);merged.set(key,item);}
+      memory.clear();for(const [key,item] of merged)memory.set(key,item);
+      while(memory.size>MEMORY_LIMIT)memory.delete(memory.keys().next().value);
+      flushHot();
+      try{document.dispatchEvent(new CustomEvent('orbitx:translationlibraryready',{detail:{count:memory.size}}));}catch(_){}
+     };
+    }catch(_){}
+   };
+   request.onerror=()=>{db=null;dbReady=false;};
+  }catch(_){db=null;dbReady=false;}
+ }
+ loadHot();
+ window.orbitXTranslationLibrary=Object.freeze({lookup,save,get size(){return memory.size;},get persistent(){return dbReady;},normalize});
+ openDatabase();
+ window.addEventListener('pagehide',flushHot,{capture:true});
+})();
+</script>
+
+
+
+
+
+
+<script id="orbit-language-system">
+(()=>{
+'use strict';
+const button=document.getElementById('languageToggle');
+if(!button)return;
+const T={
+'PRECISION ENGINE • SOLVER LAB':'PRECISION ENGINE • SOLVER LAB',
+'ماشین‌حساب علمی':'Scientific Calculator','آماده':'Ready','✎ ویرایش عبارت':'✎ Edit Expression','اعمال':'Apply','لغو':'Cancel',
+'عبارت را در هر نقطه اصلاح کن':'Edit your expression anywhere','عبارت فعلی؛ برای ویرایش روی نماد مداد بزن':'Current expression; tap the pencil icon to edit','ویرایش عبارت ریاضی؛ مکان‌نما را جابه‌جا کن و بخشی از عبارت را اصلاح کن':'Edit the math expression; move the cursor to modify any part','ویرایش عبارت':'Edit expression','اعمال و محاسبه':'Apply and calculate',
+'حافظه و نمایش':'Memory & Display','حافظه خالی':'Memory empty','حافظهٔ محاسباتی':'Calculation Memory','ذخیره و استفادهٔ دوباره از نتیجه':'Store and reuse results',
+'پاک‌کردن':'Clear','فراخوانی':'Recall','ذخیره':'Store','کسر':'Subtract','درج خط کسر در ماتریس A':'Insert fraction slash in Matrix A','درج خط کسر در ماتریس B':'Insert fraction slash in Matrix B','افزودن':'Add','نمایش عدد':'Number display','فقط ظاهر نتیجه را تغییر می‌دهد':'Changes only how the result is displayed',
+'سریع':'Quick','چینش اعداد':'Keypad Layout','از پایین به بالا':'Bottom to top','چینش صفحه‌کلید':'Keypad layout','پیش‌نمایش را انتخاب کن':'Choose a layout preview',
+'۰ در پایین؛ اعداد رو به بالا':'Zero at bottom; numbers ascend','از بالا به پایین':'Top to bottom','شروع از صفر در ردیف بالا':'Starts with zero on the top row','تلفنی':'Phone','۱ تا ۹ و صفر در پایین':'1–9, with zero at the bottom','ستونی':'Column order','ترتیب اعداد در ستون‌ها':'Numbers arranged by columns',
+'بازخورد کلیدها':'Key feedback','ویبره روشن':'Vibration on','صدا خاموش':'Sound off','آمادهٔ بررسی ویبره':'Ready to test vibration','آزمایش ویبره':'Test vibration',
+'حساب':'Calculator','تاریخچه':'History','ابزارها':'Tools','حل‌گر':'Solver','تم':'Theme','نمادها و ابزارهای بیشتر':'More symbols & tools','پنل نمادهای ریاضی':'Math symbols panel','برای افزودن، لمس کن':'Tap to insert',
+'معکوس':'Inverse','مربع':'Square','جذر':'Square root','ریشه سوم':'Cube root','توان ۱۰':'Power of 10','نمایی':'Exponential','نمای علمی؛ پس از عدد، توان ۱۰':'Scientific notation: power of 10 after the number',
+'کف':'Floor','سقف':'Ceiling','گرد کردن':'Round','باقی‌مانده':'Remainder','پی':'Pi','اویلر':'Euler’s number','جواب قبلی':'Previous answer','پرانتز باز':'Open parenthesis','پرانتز بسته':'Close parenthesis','فاکتوریل':'Factorial','توان':'Power','درصد':'Percent','پایه ۱۰':'Base 10','طبیعی':'Natural',
+'سینوس':'Sine','کسینوس':'Cosine','تانژانت':'Tangent','تغییر علامت':'Change sign','قدر مطلق':'Absolute value',
+'محاسبات اخیر':'Recent calculations','پاک کردن':'Clear','هنوز محاسبه‌ای ثبت نشده.':'No calculations yet.',
+'مرکز ابزارهای محاسباتی':'Calculation Tools','۷ ابزار':'7 tools','۸ ابزار':'8 tools','۹ ابزار':'9 tools','7 ابزار':'7 tools','8 ابزار':'8 tools','9 ابزار':'9 tools','همه':'All','پایه':'Basic','علمی':'Scientific','تبدیل واحد':'Unit conversion','٪ درصد':'% Percentage','محاسبه درصد یک عدد':'Calculate a percentage of a number',
+'معادله درجه‌دو':'Quadratic equation','ریشه‌های ax² + bx + c = 0':'Roots of ax² + bx + c = 0','میانگین':'Mean','میانگین چند عدد':'Mean of several numbers','↗ تبدیل سرعت':'↗ Speed conversion','km/h، mph و m/s':'km/h, mph and m/s','∑ آمار توصیفی':'∑ Descriptive statistics','میانه، دامنه و انحراف معیار':'Median, range and standard deviation','◉ هندسهٔ دایره':'◉ Circle geometry','محیط و مساحت از روی شعاع':'Circumference and area from radius','℃ تبدیل دما':'℃ Temperature conversion','°C، °F و K':'°C, °F and K','◷ تبدیل زمان':'◷ Time conversion','تبدیل زمان':'Time conversion','تبدیل زمان مدت ثانیه دقیقه ساعت روز هفته سال میلی ثانیه میکروثانیه نانوثانیه تبدیل مدت زمان':'time conversion duration seconds minutes hours days weeks years milliseconds microseconds nanoseconds','ps، ns، µs، ms، s، min، h و بیشتر':'ps, ns, µs, ms, s, min, h and more','↔ تبدیل طول':'↔ Length conversion','تبدیل طول':'Length conversion','mm، cm، m، km، in، ft، mi و بیشتر':'mm, cm, m, km, in, ft, mi and more','تبدیل طول مسافت فاصله میلیمتر سانتی متر متر کیلومتر اینچ فوت یارد مایل مایل دریایی میکرومتر نانومتر':'length conversion distance millimeter centimeter meter kilometer inch foot yard mile nautical mile micrometer nanometer','▦ تبدیل مساحت':'▦ Area conversion','تبدیل مساحت':'Area conversion','mm²، cm²، m²، km²، ha، acre و بیشتر':'mm², cm², m², km², ha, acre and more','تبدیل مساحت سطح متر مربع سانتی متر مربع میلی متر مربع کیلومتر مربع هکتار جریب فوت مربع اینچ مربع یارد مربع مایل مربع':'area conversion surface square meter square centimeter square millimeter square kilometer hectare acre square foot square inch square yard square mile','طول، مساحت، آمار':'length, area, statistics','طول، آمار':'length, statistics',
+'ابزار انتخاب‌شده':'Selected tool','نتیجه':'Result','با تغییر ورودی‌ها، نتیجه به‌صورت خودکار به‌روز می‌شود.':'The result updates automatically when inputs change.',
+'حل‌گر ریاضی':'Math Solver','معادله • کسر • نامعادله • ماتریس':'Equation • Fraction • Inequality • Matrix','معادله خطی یا درجه‌دو':'Linear or quadratic equation',
+'ضرایب معادله ax² + bx + c = 0 را وارد کن. برای خطی، a را صفر بگذار.':'Enter the coefficients of ax² + bx + c = 0. For a linear equation, set a to zero.',
+'حل معادله':'Solve equation','پاسخ اینجا نمایش داده می‌شود.':'The solution will appear here.','کپی مراحل':'Copy steps',
+'محاسبات کسرها':'Fraction calculations','صورت و مخرج دو کسر را وارد کن و عمل موردنظر را انتخاب کن.':'Enter the numerators and denominators of two fractions, then choose an operation.',
+'صورت اول':'Numerator 1','مخرج اول':'Denominator 1','صورت کسر اول':'Numerator of fraction 1','مخرج کسر اول':'Denominator of fraction 1','صورت کسر دوم':'Numerator of fraction 2','مخرج کسر دوم':'Denominator of fraction 2','کسر اول':'Fraction 1','کسر دوم':'Fraction 2','عمل':'Operation','صورت دوم':'Numerator 2','مخرج دوم':'Denominator 2','محاسبه کسر':'Calculate fraction',
+'نامعادله خطی':'Linear inequality','نامعادله ax + b (علامت) c را حل می‌کند؛ اگر a منفی باشد جهت نامعادله برمی‌گردد.':'Solves ax + b (sign) c; if a is negative, the inequality sign reverses.','علامت':'Sign','حل نامعادله':'Solve inequality',
+'دستگاه دو معادلهٔ خطی':'System of two linear equations','دستگاه a₁x + b₁y = c₁ و a₂x + b₂y = c₂ را با روش دترمینان حل می‌کند.':'Solves a₁x + b₁y = c₁ and a₂x + b₂y = c₂ using determinants.','حل دستگاه':'Solve system',
+'ماتریس ۲×۲':'2×2 matrix','عملیات ماتریسی را انتخاب کن؛ دترمینان، وارون، ترانهاده، جمع و ضرب را محاسبه کن.':'Choose a matrix operation: determinant, inverse, transpose, addition, or multiplication.','عملیات':'Operation','انتخاب عملیات ماتریس':'Choose matrix operation','گزینه‌های عملیات ماتریس':'Matrix operation options',
+'وارون A⁻¹':'Inverse A⁻¹','دترمینان det(A)':'Determinant det(A)','ترانهاده Aᵀ':'Transpose Aᵀ','رد ماتریس tr(A)':'Trace tr(A)','جمع A + B':'Add A + B','تفاضل A − B':'Subtract A − B','ضرب A × B':'Multiply A × B','ضرب در اسکالر':'Scalar multiplication','اسکالر':'Scalar','ماتریس B (برای جمع، تفاضل و ضرب)':'Matrix B (for addition, subtraction, and multiplication)','محاسبه ماتریس':'Calculate matrix',
+'PERSONALIZE YOUR SPACE':'PERSONALIZE YOUR SPACE','فضای محاسباتی خودت را بساز':'Make your workspace your own','یک پالت انتخاب کن؛ رنگ‌ها و جلوه‌های محیط بلافاصله هماهنگ می‌شوند.':'Choose a palette; the colors and atmosphere update instantly.',
+'تم فعال: Orbit':'Active theme: Orbit','گالری تم‌ها':'Theme gallery','۸ پالت طراحی‌شده برای سلیقه‌های مختلف':'8 palettes designed for different tastes','آبی فیروزه‌ای':'Turquoise blue','بنفش شبانه':'Midnight purple','سبز زمردی':'Emerald green','روشن و مینیمال':'Light and minimal','شفق قطبی':'Aurora borealis','غروب گرم':'Warm sunset','رزگلد و صورتی':'Rose gold and pink','خاکستری حرفه‌ای':'Professional graphite',
+'انتخاب تم به‌صورت خودکار ذخیره می‌شود و در مراجعهٔ بعدی باقی می‌ماند.':'Your theme choice is saved automatically and retained for your next visit.','بازنشانی':'Reset',
+'تم‌ها':'Themes','عبارت فعلی؛ برای ویرایش از دکمهٔ ویرایش استفاده کن':'Current expression; use Edit to make changes','ویرایش عبارت ریاضی':'Edit mathematical expression','لغو ویرایش':'Cancel editing','کپی نتیجه':'Copy result','حافظه و شیوه نمایش عدد':'Memory and number display','عملیات حافظه':'Memory operations','نمادهای پرکاربرد ریاضی':'Frequently used math symbols','جذر':'Square root','توان دوم':'Square','توان دلخواه':'Power','عدد پی':'Pi','سینوس':'Sine','کسینوس':'Cosine','لگاریتم طبیعی':'Natural logarithm','انتخاب چینش اعداد':'Choose keypad layout','تنظیم صدای کلیدها و ویبره':'Key sound and vibration settings','تنظیم بازخورد کلیدها':'Key feedback settings','بستن تنظیمات':'Close settings',
+'بخش‌های برنامه':'App sections','صفحه‌کلید ماشین‌حساب':'Calculator keypad','پاک کردن همه':'Clear all','حذف آخرین نویسه':'Delete last character','تقسیم':'Divide','جمع':'Add','تفریق':'Subtract','ضرب':'Multiply','محاسبه':'Calculate','جست‌وجوی ابزارها':'Search tools','دسته‌بندی ابزارها':'Tool categories','بستن ابزار':'Close tool','عمل روی دو کسر':'Operation on two fractions','درایه‌های ماتریس A دو در دو':'Entries of 2×2 matrix A','A سطر اول ستون اول':'A row 1, column 1','A سطر اول ستون دوم':'A row 1, column 2','A سطر دوم ستون اول':'A row 2, column 1','A سطر دوم ستون دوم':'A row 2, column 2','درایه‌های ماتریس B دو در دو':'Entries of 2×2 matrix B','B سطر اول ستون اول':'B row 1, column 1','B سطر اول ستون دوم':'B row 1, column 2','B سطر دوم ستون اول':'B row 2, column 1','B سطر دوم ستون دوم':'B row 2, column 2',
+'مثلاً 123 یا sin(pi/6)':'e.g. 123 or sin(pi/6)','جست‌وجوی ابزار؛ مثل آمار، دما، هندسه…':'Search tools, e.g. statistics, temperature, geometry…','جست‌وجوی ابزار؛ مثل طول، مساحت، آمار، دما، هندسه…':'Search tools, e.g. length, area, statistics, temperature, geometry…','جست‌وجوی ابزار؛ مثل طول، آمار، دما، هندسه…':'Search tools, e.g. length, statistics, temperature, geometry…',
+'ORBIT X • INTERACTIVE INEQUALITY & NUMBER-LINE EDITION':'ORBIT X • INTERACTIVE INEQUALITY & NUMBER-LINE EDITION','ORBIT X / V110.0':'ORBIT X / V110.0','ORBIT X / V1134.0':'ORBIT X / V1134.0','کپی پاسخ':'Copy answer','محاسبهٔ مجدد':'Recalculate','کسرِ دقیقِ ساده‌شده':'Simplified exact fraction','کسر اول':'Fraction 1','کسر دوم':'Fraction 2','گام ۴ (قاعدهٔ کرامر)':'Step 4 (Cramer’s rule)','انتخاب تم به‌صورت خودکار ذخیره می‌شود و در مراجعهٔ بعدی باقی می‌ماند.':'Your theme choice is saved automatically and retained for your next visit.','7 ابزار':'7 tools','۸ ابزار':'8 tools','ورودی‌های مسئله':'Problem inputs','پاسخ نهایی':'Final answer','دو ریشهٔ حقیقی:':'Two real roots:','مراحل و جزئیات':'Steps and details','بازگردانی ورودی‌ها':'Restore inputs','توضیح راه‌حل':'Explain solution','نمایش مجموعهٔ جواب':'Show solution set','تمام‌صفحه ماشین‌حساب':'Calculator fullscreen','تمام‌صفحه':'Fullscreen','خروج از تمام‌صفحه':'Exit fullscreen','ورود به تمام‌صفحه ممکن نیست':'Unable to enter fullscreen',
+ 
+'حافظه پاک شد':'Memory cleared','حافظه خالی است':'Memory is empty','مقدار حافظه فراخوانی شد':'Memory value recalled','ابتدا یک نتیجه معتبر محاسبه کن':'Calculate a valid result first','این مقدار برای حافظه قابل نمایش نیست':'This value cannot be displayed in memory','به حافظه اضافه شد':'Added to memory','در حافظه ذخیره شد':'Saved to memory','از حافظه کم شد':'Subtracted from memory',
+'این مرورگر امکان ویبره را ارائه نمی‌کند':'Vibration is not supported by this browser','مرورگر درخواست ویبره را نپذیرفت؛ وضعیت دستگاه و صفحه را بررسی کن.':'The browser rejected the vibration request. Check your device and page settings.','درخواست ویبره ارسال شد؛ اگر لرزشی حس نشد، تنظیمات لرزش دستگاه یا محدودیت‌های Chrome را بررسی کن.':'Vibration request sent. If you felt nothing, check device vibration settings or Chrome restrictions.','درخواست ویبره رد شد؛ تنظیمات لرزش دستگاه، حالت بی‌صدا و محیط اجرا را بررسی کن.':'Vibration request was rejected. Check device vibration settings, silent mode, and the runtime environment.','ویبره در این محیط در دسترس نیست':'Vibration is unavailable in this environment',
+'عبارت به سقف طول مجاز رسیده است':'The expression has reached the maximum allowed length','تم تغییر کرد':'Theme changed','حالت رادیان فعال است':'Radian mode is active','حالت درجه فعال است':'Degree mode is active','حالت رادیان فعال شد':'Radian mode enabled','حالت درجه فعال شد':'Degree mode enabled','عبارت خالی است':'The expression is empty','عبارت بیش از حد طولانی است':'The expression is too long','تاریخچه خالی است':'History is empty','تاریخچه پاک شد':'History cleared','نمایش نماد علمی فعال شد':'Scientific notation enabled','نمایش اعشاری فعال شد':'Decimal display enabled','متن کپی شد':'Text copied','کپی خودکار در این مرورگر در دسترس نیست':'Automatic copying is unavailable in this browser','حالت محاسبه بازنشانی شد؛ تاریخچه و حافظه حفظ شدند':'Calculator reset; history and memory were preserved','برای این ورودی توضیحی در دسترس نیست':'No explanation is available for this input','برای کپی پاسخ، ابتدا ورودی‌ها را کامل کن':'Complete the inputs before copying the answer',
+'بستن توضیح':'Close explanation','راهنمای بررسی: فقط عدد وارد کن؛ ارقام فارسی و انگلیسی و ممیز «٫» یا «,» پشتیبانی می‌شوند. واحد و متن را حذف کن.':'Input a number only. Persian and English digits and decimal separators are supported. Remove units and text.',
+'معادله و نامعادلهٔ خطی':'Linear equation and inequality','رابطهٔ ax + b (علامت) c را حل می‌کند؛ برای نامعادله با ضریب منفی، جهت علامت برمی‌گردد و برای معادله، نقطهٔ جواب روی محور نمایش داده می‌شود.':'Solves ax + b (relation sign) c. For an inequality with a negative coefficient, the sign reverses; for an equation, the solution point is shown on the number line.','علامت رابطه را انتخاب کن':'Choose a relation sign','حل رابطه':'Solve relation','کوچک‌تر':'Less than','مساوی':'Equal','کوچک‌تر یا مساوی':'Less than or equal to','بزرگ‌تر':'Greater than','بزرگ‌تر یا مساوی':'Greater than or equal to','منفی یا مثبت کردن ضریب a':'Toggle coefficient a sign','منفی یا مثبت کردن ضریب b':'Toggle coefficient b sign','منفی یا مثبت کردن عدد c':'Toggle number c sign','ضریب a':'Coefficient a','عدد c':'Number c','پاسخ اینجا نمایش داده می‌شود.':'The answer will appear here.','ورودی‌ها را کامل کن':'Complete the inputs','برای دیدن پاسخ به‌روز، ورودی‌ها را کامل کن':'Complete the inputs to see the updated answer','برای جلوگیری از سرریز، ضرایب بر بیشینهٔ قدرمطلقشان مقیاس‌بندی می‌شوند.':'To prevent overflow, coefficients are scaled by their largest absolute value.','چون a = 0 است، معادله درجه‌دو نیست و به bx + c = 0 تبدیل می‌شود.':'Since a = 0, this is not a quadratic equation; it becomes bx + c = 0.','معادله جواب ندارد.':'The equation has no solution.','همهٔ اعداد حقیقی جواب‌اند.':'All real numbers are solutions.','جهت نامعادله برمی‌گردد':'The inequality direction is reversed','جهت نامعادله تغییر نمی‌کند':'The inequality direction does not change',
+'همهٔ اعداد حقیقی جواب‌اند.':'All real numbers are solutions.','معادله جواب ندارد.':'The equation has no solution.','جواب:':'Answer:','جواب یکتا:':'Unique solution:','مجموعهٔ جواب:':'Solution set:','جهت نامعادله تغییر می‌کند.':'The inequality direction is reversed.','جهت نامعادله تغییر نمی‌کند.':'The inequality direction does not change.','چون a منفی است، جهت نامعادله برمی‌گردد.':'Since a is negative, the inequality sign is reversed.','چون a مثبت است، جهت نامعادله تغییر نمی‌کند.':'Since a is positive, the inequality direction does not change.','نامعادله جواب ندارد.':'The inequality has no solution.','همهٔ اعداد حقیقی جواب نامعادله‌اند.':'All real numbers satisfy the inequality.','نقطهٔ توپر':'Closed point','نقطهٔ توخالی':'Open point','جواب نامعادله':'Inequality solution','نمودار مجموعهٔ جواب':'Solution-set graph','محور اعداد':'Number line','کمتر از':'Less than','بیشتر از':'Greater than','کمتر یا مساوی':'Less than or equal to','بیشتر یا مساوی':'Greater than or equal to',
+'دایره‌ای':'Circular','مربع گوشه‌گرد':'Rounded square','مستطیلی':'Rectangular','بیضی / کپسولی':'Oval / pill','تغییر زبان رابط کاربری':'Change the interface language','زبان برنامه':'App language','گزینه‌های تنظیماتی جدید در همین بخش قرار خواهند گرفت.':'New settings options will be added here.','برای انتخاب تم از دکمهٔ تم در نوار بالا استفاده کن.':'Use the theme button in the top bar to choose a theme.',
+ 
+'کسر اول: ':'Fraction 1: ',' ؛ کسر دوم: ':'; Fraction 2: ',
+'برای هم‌مخرج کردن، کوچک‌ترین مخرج مشترک را می‌سازیم: ':'To find a common denominator, we use the least common denominator: ',
+'صورت جدید: ':'New numerator: ','پیش از ضرب، عامل‌های مشترک صورت و مخرج را حذف می‌کنیم تا عددهای میانی کوچک‌تر بمانند.':'Before multiplying, cancel common factors in the numerators and denominators to keep intermediate numbers smaller.',
+'عامل‌های حذف‌شده: ':'Cancelled factors: ','حاصل ضرب: ':'Product: ','تقسیم بر یک کسر یعنی ضرب در همان کسر با جابه‌جایی صورت و مخرج.':'Dividing by a fraction means multiplying by that fraction with its numerator and denominator swapped.',
+'عامل‌های مشترک حذف می‌شوند و حاصل دقیق برابر است با ':'After cancelling common factors, the exact result is ',
+'برای ساده‌سازی، صورت و مخرج را بر بزرگ‌ترین مقسوم‌علیه مشترک تقسیم می‌کنیم.':'To simplify, divide the numerator and denominator by their greatest common divisor.',
+'به زبان ساده: ':'In simple terms: ','حاصل برابر صفر است.':'the result is zero.','حاصل یک عدد صحیح است.':'the result is an integer.','این کسر دیگر صورت و مخرجِ عامل مشترک بزرگ‌تر از ۱ ندارد.':'the fraction has no common factor greater than 1 in its numerator and denominator.',
+'نتیجهٔ نهایی: ':'Final result: ','تقریب اعشاری: ':'Decimal approximation: ','مخرج کسر نمی‌تواند صفر باشد.':'The denominator cannot be zero.','مخرج هر کسر باید عددی غیر از صفر باشد.':'Each denominator must be non-zero.','تقسیم بر کسر صفر ممکن نیست؛ صورت کسر دوم نباید صفر باشد.':'Division by a zero fraction is undefined; the second numerator must not be zero.',
+'خطا: ':'Error: ','صورت کسر اول':'Numerator of fraction 1','مخرج کسر اول':'Denominator of fraction 1','صورت کسر دوم':'Numerator of fraction 2','مخرج کسر دوم':'Denominator of fraction 2',
+'توضیح مراحل حل':'Solution steps','توضیحات حل‌گر':'Solver explanations','گام ۱ — ':'Step 1 — ','گام ۲ — ':'Step 2 — ','گام ۳ — ':'Step 3 — ','گام ۴ — ':'Step 4 — ',
+ 
+'پیش‌نمایش زنده':'Live preview','پیش‌نمایش':'Preview','دقیق':'Exact','تقریبی':'Approximate','در انتظار تکمیل عبارت':'Waiting for expression completion','نتیجهٔ دقیق':'Exact result','محاسبهٔ دقیق':'Exact calculation','نتیجهٔ تقریبی · ممیز شناور':'Approximate result · floating-point arithmetic','تقریب نمایشی · ادامهٔ اعشار تکرارشونده':'Displayed approximation · repeating decimal continues','نیاز به اصلاح':'Needs correction','خطا:':'Error:','پرانتز بسته نشده':'Unclosed parenthesis','نتیجه خارج از محدودهٔ قابل نمایش است.':'The result is outside the displayable range.','نتیجه خارج از محدودهٔ عددی':'The result is outside the numeric range',
+'محاسبه درصد':'Percentage calculation','عدد اصلی':'Base value','درصد':'Percentage','مقدار درصد از عدد اصلی محاسبه می‌شود.':'Calculates the percentage of the base value.','میانگین اعداد':'Mean of numbers','فهرست اعداد':'List of numbers','اعداد را با ویرگول یا فاصله جدا کن؛ از ممیز نقطه استفاده کن.':'Separate numbers with commas or spaces; use a decimal point.','حل‌گر دقیق معادلهٔ درجه‌دو':'Accurate quadratic solver','ضریب a (x²)':'Coefficient a (x²)','ضریب b (x)':'Coefficient b (x)','ضریب c (ثابت)':'Coefficient c (constant)','فقط سه عدد a و b و c را وارد کن. جواب و توضیح سادهٔ مراحل خودکار به‌روز می‌شود. اگر a=0 باشد، برنامه بررسی می‌کند که معادله خطی است یا جواب ندارد/همهٔ عددها جواب‌اند.':'Enter only a, b, and c. The answer and step-by-step explanation update automatically. If a=0, the app checks whether the equation is linear, has no solution, or all numbers are solutions.','تبدیل سرعت':'Speed conversion','سرعت':'Speed','تبدیل از / به':'Convert from / to','تبدیل با ضرایب استاندارد انجام می‌شود و با تغییر ورودی‌ها فوراً به‌روز می‌شود.':'Conversion uses standard factors and updates as inputs change.','آمار توصیفی':'Descriptive statistics','فهرست داده‌ها':'Data list','میانگین، میانه، کمینه، بیشینه، دامنه و انحراف معیار جامعه محاسبه می‌شوند.':'Calculates the mean, median, minimum, maximum, range, and population standard deviation.','محاسبات دایره':'Circle calculations','شعاع (r)':'Radius (r)','محیط = 2πr و مساحت = πr²؛ شعاع باید نامنفی باشد.':'Circumference = 2πr and area = πr²; the radius must be non-negative.','مقدار دما':'Temperature value','تبدیل دما':'Temperature conversion','نتیجه':'Result','رابطهٔ تبدیل':'Conversion relationship','جای‌گذاری عدد ورودی':'Substitute the input value','بررسی بر حسب کلوین':'Kelvin check','صفر مطلق':'Absolute zero','نکته':'Note','خیلی سرد':'Very cold','سرد':'Cold','ملایم':'Mild','گرم':'Warm','خیلی گرم':'Very hot','آبی یخی':'Ice blue','آبی':'Blue','سبزآبی':'Teal','کهربایی':'Amber','قرمز یاقوتی':'Ruby red','تبدیل دما بر اساس رابطه‌های استاندارد سلسیوس، فارنهایت و کلوین انجام می‌شود.':'Temperature conversion uses standard Celsius, Fahrenheit, and Kelvin formulas.',
+'نتیجهٔ آمار توصیفی':'Descriptive statistics result','میانگین: ':'Mean: ','میانه: ':'Median: ','مجموع: ':'Sum: ','کمینه: ':'Minimum: ','بیشینه: ':'Maximum: ','دامنه: ':'Range: ','انحراف معیار جامعه: ':'Population standard deviation: ','مراحل: ':'Steps: ','تعداد داده‌ها: ':'Data count: ','نتیجهٔ هندسهٔ دایره':'Circle geometry result','محیط: ':'Circumference: ','مساحت: ':'Area: ','قطر: ':'Diameter: ','نتیجه: ':'Result: ','دمای معتبر وارد کن.':'Enter a valid temperature.','سرعت معتبر وارد کن.':'Enter a valid speed.','شعاع باید عددی نامنفی باشد.':'The radius must be a non-negative number.','حداقل یک فهرست از اعداد معتبر وارد کن.':'Enter at least one valid number.','حداکثر ۱۰۰۰ عدد وارد کن.':'Enter no more than 1,000 numbers.','فهرست بیش از حد طولانی است؛ حداکثر ۱۰۰۰ عدد وارد کن.':'The list is too long; enter at most 1,000 numbers.','خارج از محدودهٔ عددی':'Outside the numeric range','مراحل: از جمع جبرانی و محاسبات مقیاس‌شده برای کاهش خطای گردکردن و سرریز استفاده شد.':'Steps: compensated summation and scaled calculations were used to reduce rounding error and overflow.','مراحل: محیط = 2πr؛ مساحت = πr²؛ قطر = 2r.':'Steps: circumference = 2πr; area = πr²; diameter = 2r.','مراحل: تبدیل با رابطهٔ استاندارد انجام شد؛ دمای ورودی باید بالاتر یا برابر صفر مطلق باشد.':'Steps: standard conversion formulas were used; the input temperature must be at or above absolute zero.','دمای واردشده پایین‌تر از صفر مطلق است و از نظر فیزیکی معتبر نیست.':'The entered temperature is below absolute zero and is not physically valid.','نتیجهٔ نهایی':'Final result','جواب نهایی':'Final answer','معادلهٔ ورودی':'Input equation','نامعادلهٔ ورودی':'Input inequality','گام ۱ — عدد b را از هر دو طرف کم می‌کنیم؛ توازن رابطه حفظ می‌شود. نتیجه: ':'Step 1 — Subtract b from both sides to preserve equality. Result: ','گام ۲ — دو طرف را بر ضریب ناصفر x تقسیم می‌کنیم: ':'Step 2 — Divide both sides by the non-zero coefficient of x: ','گام ۲ — ضریب x صفر است؛ پس معادله به بررسی برابری دو عدد ثابت تبدیل می‌شود.':'Step 2 — The coefficient of x is zero, so the equation reduces to checking whether two constants are equal.','گام ۲ — ضریب x صفر است؛ بنابراین فقط درست یا نادرست بودن گزاره بررسی می‌شود.':'Step 2 — The coefficient of x is zero, so only the truth of the statement is checked.','گام ۲ — چون ضریب x مثبت است، با تقسیم بر آن جهت علامت تغییر نمی‌کند.':'Step 2 — Since the coefficient of x is positive, dividing by it does not change the inequality direction.','گام ۳ — مقدار مرزی را با تقسیم دو طرف بر ضریب x به‌دست می‌آوریم: ':'Step 3 — Find the boundary by dividing both sides by the coefficient of x: ','تمام اعداد حقیقی جواب‌اند.':'All real numbers are solutions.','معادله جواب حقیقی ندارد.':'The equation has no real solution.','برای تمام xهای حقیقی برقرار است.':'True for all real x.','هیچ جواب حقیقی ندارد.':'There is no real solution.','بی‌نهایت جواب (معادله‌ها وابسته یا هم‌ارزند).':'Infinitely many solutions (the equations are dependent or equivalent).','دستگاه ناسازگار است و جواب مشترک ندارد؛ یک معادله به 0 = عدد ناصفر تبدیل شده است.':'The system is inconsistent and has no common solution; one equation reduces to 0 = a non-zero number.','دستگاه ناسازگار است و جواب مشترک ندارد.':'The system is inconsistent and has no common solution.','جواب معادله خارج از محدودهٔ عددی قابل نمایش است.':'The equation solution is outside the displayable numeric range.','مرز نامعادله خارج از محدودهٔ عددی قابل نمایش است.':'The inequality boundary is outside the displayable numeric range.','حل دستگاه از محدودهٔ عددی قابل نمایش خارج است؛ ضرایب و مقادیر سمت راست را بررسی کن.':'The system solution is outside the displayable numeric range; check the coefficients and right-hand-side values.','ورودی را بررسی کن.':'Check the input.','ورودی معتبر نیست.':'The input is invalid.','عملیات ماتریسی را انتخاب کن':'Choose a matrix operation','عدد معتبر وارد کن':'Enter a valid number','مقدار معتبر وارد کن':'Enter a valid value','انتخاب‌شده':'Selected','همهٔ اعداد حقیقی جواب نامعادله‌اند.':'All real numbers satisfy the inequality.','هیچ عدد حقیقی جواب نامعادله نیست.':'No real number satisfies the inequality.','چون بر عدد منفی':'Because we divide by a negative number','چون ضریب x مثبت است':'Because the coefficient of x is positive','علامت نامعادله حتماً برعکس می‌شود':'the inequality sign must reverse','نتیجه خارج از محدودهٔ قابل نمایش است.':'The result is outside the displayable range.',
+'از':'From','به':'To','افزایش':'Increase','کاهش':'Decrease','درجه':'Degree','رادیان':'Radian','داده‌ها':'Data','فهرست':'List','بازگشت':'Back','ادامه':'Continue','فعال شد':'enabled','غیرفعال شد':'disabled','ابزار':'tools','ابزارها':'Tools','مورد':'items','مورد یافت شد':'items found','مورد از':'of','مورد':'items'
+};
+Object.assign(T,{
+  
+ 'تاریخچه محاسبات':'Calculation history','تاریخچهٔ محاسبات':'Calculation history','سابقه محاسبات':'Calculation history',
+ 'هنوز چیزی در اینجا ثبت نشده':'Nothing here yet','اولین محاسبه‌ات را انجام بده؛ نتیجه‌ها اینجا جمع می‌شوند.':'Perform your first calculation; your results will appear here.',
+ 'موردی پیدا نشد':'No items found','عبارت جست‌وجو یا فیلتر را تغییر بده.':'Change the search query or filter.',
+ 'بارگذاری عبارت ':'Load expression ',' در ماشین‌حساب':' in the calculator','کپی عبارت و جواب':'Copy expression and answer','محاسبه کپی شد':'Calculation copied',
+ 'نتیجهٔ دقیق':'Exact result','نتیجهٔ تقریبی':'Approximate result','پاک کردن تاریخچه':'Clear history','پاک‌کردن تاریخچه':'Clear history',
+ 'جست‌وجو در تاریخچه':'Search history','جست‌وجوی صوتی':'Voice search','پاک‌کردن جست‌وجو':'Clear search','جست‌وجوی تاریخچه':'Search history','همهٔ نتایج':'All results','همه نتایج':'All results',
+ 'دقیق':'Exact','تقریبی':'Approximate','نمایش همه':'Show all','نمایش نتایج':'Show results','نتایج نمایش‌داده‌شده':'Results shown',
+ 'مورد از':'of','مورد یافت شد':'items found','عبارت و جواب':'Expression and answer','عبارت کپی شد':'Expression copied',
+  
+ 'ماتریس A =':'Matrix A =','ماتریس B =':'Matrix B =','نتیجهٔ نهایی:':'Final result:','ماتریس تکین است؛ چون دترمینان دقیقاً صفر است، وارون وجود ندارد.':'The matrix is singular: its determinant is exactly zero, so the inverse does not exist.',
+ 'گام ۱: det(A) = ad − bc؛ تمام عملیات به‌صورت کسر دقیق انجام شده‌اند.':'Step 1: det(A) = ad − bc; all operations were performed using exact fractions.',
+ 'گام ۱: مجموع دقیق درایه‌های قطر اصلی.':'Step 1: Exact sum of the main diagonal entries.',
+ 'گام ۱: سطرها و ستون‌ها جابه‌جا می‌شوند؛ مقادیر بدون گردکردن حفظ شده‌اند.':'Step 1: Rows and columns are swapped; values are preserved without rounding.',
+ 'گام ۱: ':'Step 1: ','گام ۲: ':'Step 2: ','وارون با فرمول adj(A)/det(A) و محاسبات کسر دقیق به‌دست آمد.':'The inverse was computed using adj(A)/det(A) and exact fraction arithmetic.',
+ 'هر درایه در اسکالر دقیق k = ':'Each entry is multiplied by the exact scalar k = ',
+ 'ضرب می‌شود.':' is multiplied.','جمع دقیق درایه‌های هم‌مکان.':'Exact addition of corresponding entries.',
+ 'تفاضل دقیق درایه‌های هم‌مکان.':'Exact subtraction of corresponding entries.',
+ 'ضرب سطر در ستون با جمع و ضرب کسرهای دقیق.':'Row-by-column multiplication using exact fraction addition and multiplication.',
+ 'نوع عملیات ماتریس معتبر نیست.':'The matrix operation is invalid.','همهٔ درایه‌های ماتریس باید عدد معتبر باشند.':'All matrix entries must be valid numbers.',
+ 'ساختار ماتریس معتبر نیست.':'The matrix structure is invalid.','اسکالر':'Scalar','ماتریس ۲×۲':'2×2 matrix',
+ 'محاسبه ماتریس':'Calculate matrix','عملیات جدید انتخاب شد؛ برای مشاهدهٔ پاسخ، «محاسبه ماتریس» را بزن.':'A new operation was selected. Select “Calculate matrix” to see the result.',
+ 'عدد بیش از ظرفیت موتور دقیق ماتریس است.':'The number exceeds the exact matrix engine capacity.',
+ 'عدد واردشده بیش از ظرفیت موتور دقیق ماتریس است.':'The entered number exceeds the exact matrix engine capacity.',
+ 'بستن':'Close','باز کردن':'Open','توضیحات':'Explanations','توضیحات حل':'Solution explanations','مراحل حل':'Solution steps',
+ 'کپی مراحل':'Copy steps','کپی مراحل حل':'Copy solution steps','خطا در نتیجهٔ ابزار':'Tool result error','نتیجهٔ ابزار':'Tool result',
+ 'درایه':'Entry','سطر':'Row','ستون':'Column','مقدار ورودی':'Input value','ورودی نامعتبر':'Invalid input'
+});
+ 
+Object.assign(T,{
+ 'روند محاسبات':'Calculation steps','رد محاسبات':'Calculation steps','مراحل محاسبه':'Calculation steps','جزئیات محاسبات':'Calculation details',
+ 'صورت':'Numerator','مخرج':'Denominator','صورت و مخرج':'numerator and denominator','صورت کسر':'fraction numerator','مخرج کسر':'fraction denominator',
+ 'صورت کسر اول':'Numerator of fraction 1','مخرج کسر اول':'Denominator of fraction 1','صورت کسر دوم':'Numerator of fraction 2','مخرج کسر دوم':'Denominator of fraction 2',
+ 'کسرِ دقیقِ ساده‌شده':'Simplified exact fraction','نتیجهٔ نهایی':'Final result','مراحل و جزئیات':'Steps and details',
+ 'مراحل حل':'Solution steps','توضیح سادهٔ حل':'Simple solution explanation','نتیجهٔ آمار توصیفی':'Descriptive statistics result','نتیجهٔ هندسهٔ دایره':'Circle geometry result',
+ 'مراحل:':'Steps: ','تعداد داده‌ها:':'Data count: ','مجموع اعداد:':'Sum of numbers: ','میانگین:':'Mean: ','میانه:':'Median: ','مجموع:':'Sum: ',
+ 'کمینه:':'Minimum: ','بیشینه:':'Maximum: ','دامنه:':'Range: ','انحراف معیار جامعه:':'Population standard deviation: ','محیط:':'Circumference: ','مساحت:':'Area: ','قطر:':'Diameter: ',
+ 'جواب نهایی':'Final answer','پاسخ نهایی':'Final answer','خطا:':'Error:','عدد معتبر وارد کن':'Enter a valid number',
+ 'موردی پیدا نشد':'No items found','نتیجهٔ دقیق':'Exact result','نتیجهٔ تقریبی':'Approximate result'
+});
+ 
+Object.assign(T,{
+ 'رد محاسبات تو':'Your Calculation History','رد محاسبات':'Calculation history','رَد محاسبات تو':'Your calculation history',
+ 'صدا روشن':'Sound on','صدا خاموش':'Sound off','ویبره روشن':'Vibration on','ویبره خاموش':'Vibration off',
+ 'توضیح سادهٔ حل':'Simple solution explanation','توضیح ساده حل':'Simple solution explanation',
+ '۱) اول به ضریب x² نگاه می‌کنیم:':'1) First, look at the coefficient of x²:',
+ '۲) برای تشخیص تعداد و نوع جواب‌ها، یک عدد راهنما حساب می‌کنیم؛ لازم نیست اسم فرمول را حفظ کنی، فقط مثبت یا منفی یا صفر بودن این عدد مهم است.':'2) To determine the number and type of solutions, calculate a key value. You do not need to memorize the formula name; only whether this value is positive, negative, or zero matters.',
+ '۳) این عدد از رابطهٔ b² − 4ac به دست می‌آید. برای جلوگیری از مشکل عددهای خیلی بزرگ یا کوچک، برنامه محاسبه را با ضرایب هم‌مقیاس انجام می‌دهد؛ عدد نمایش‌داده‌شده مقدارِ هم‌مقیاس‌شده است و برای تشخیص علامت به کار می‌رود: ':'3) This value comes from b² − 4ac. To avoid problems with very large or small numbers, the app calculates using scaled coefficients. The displayed value is scaled and is used to determine the sign: ',
+ '۴) این عدد منفی است؛ پس روی خط اعداد حقیقی جوابی نداریم. دو جواب مختلط داریم که بخش حقیقی‌شان برابر و بخش موهومی‌شان قرینه است.':'4) This value is negative, so there are no solutions on the real number line. There are two complex solutions with equal real parts and opposite imaginary parts.',
+ 'بخش حقیقی هر جواب: ':'Real part of each solution: ','اندازهٔ بخش موهومی: ':'Magnitude of the imaginary part: ',
+ '۴) این عدد صفر است؛ دو جواب دقیقاً روی هم می‌افتند، پس یک جواب حقیقیِ تکراری داریم.':'4) This value is zero, so the two solutions coincide and there is one repeated real solution.',
+ 'جواب: x = −b ÷ (2a) = ':'Solution: x = −b ÷ (2a) = ',
+ '۴) این عدد مثبت است؛ پس دو جواب حقیقی و متفاوت داریم.':'4) This value is positive, so there are two distinct real solutions.',
+ '۵) برنامه برای کم کردن خطای گرد کردن، اول ریشه‌ای را با شکل پایدارتر فرمول حساب می‌کند و جواب دوم را از حاصل‌ضرب دو ریشه به دست می‌آورد؛ سپس جواب‌ها را از کوچک به بزرگ نمایش می‌دهد.':'5) To reduce rounding error, the app first calculates one root using a more stable form of the formula, then obtains the second from the product of the roots. The roots are displayed from smallest to largest.',
+ 'نکته: نمایش چند رقم اعشار به معنی درست بودن قطعی همهٔ آن رقم‌ها نیست؛ رایانه برای عددهای اعشاری گاهی خطای بسیار کوچکی دارد.':'Note: displaying several decimal places does not guarantee that every digit is exact; computers can introduce tiny errors with decimal numbers.',
+ 'چون a برابر صفر است، x² در معادله وجود ندارد؛ بنابراین معادله درجه‌دو نیست و باید مثل یک معادلهٔ خطی یا ثابت حل شود.':'Since a equals zero, there is no x² term, so this is not a quadratic equation and must be solved as a linear equation or a constant statement.',
+ 'چون a صفر نیست، معادله درجه‌دو است و می‌تواند یک یا دو جواب داشته باشد.':'Since a is non-zero, this is a quadratic equation and can have one or two solutions.',
+ 'روشن':'On','خاموش':'Off','ریشه‌های مختلط:':'Complex roots:','دو ریشهٔ حقیقی و متفاوت داریم.':'There are two distinct real roots.',
+ 'نتیجهٔ ابزار':'Tool result','خطا در نتیجهٔ ابزار':'Tool result error','نتیجهٔ درصد':'Percentage result','نتیجهٔ آمار توصیفی':'Descriptive statistics result','نتیجهٔ هندسهٔ دایره':'Circle geometry result',
+ 'مراحل: ':'Steps: ','مراحل محاسبه: ':'Calculation steps: ','توضیح راه‌حل: ':'Solution explanation: '
+});
+ 
+Object.assign(T,{
+ 'رد محاسبات تو':'Your Calculation History','رَد محاسبات تو':'Your calculation history','رد محاسبات':'Calculation history',
+ 'ذخیره‌شده':'Saved','نمایش داده‌شده':'Shown','نمایش داده شده':'Shown','مورد ذخیره‌شده':'Saved item','مورد ذخیره شده':'Saved item',
+ 'جست‌وجوی عبارت یا جواب...':'Search expression or answer...','جستجوی عبارت یا جواب...':'Search expression or answer...',
+ 'پاک کردن همه':'Clear all','پاک‌کردن همه':'Clear all','پاک کردن تاریخچه':'Clear history','همهٔ موارد':'All items','همه موارد':'All items',
+ 'اولین محاسبه‌ات را انجام بده؛ نتیجه‌ها اینجا جمع می‌شوند.':'Perform your first calculation; your results will appear here.',
+ 'بارگذاری عبارت ':'Load expression ',' در ماشین‌حساب':' in the calculator','کپی عبارت و جواب':'Copy expression and answer','محاسبه کپی شد':'Calculation copied',
+ 'توضیح سادهٔ حل':'Simple solution explanation','توضیح ساده حل':'Simple solution explanation','توضیح راه‌حل:':'Solution explanation:',
+ '۱) اول به ضریب x² نگاه می‌کنیم: ':'1) First, look at the coefficient of x²: ',
+ '۲) برای تشخیص تعداد و نوع جواب‌ها، یک عدد راهنما حساب می‌کنیم؛ لازم نیست اسم فرمول را حفظ کنی، فقط مثبت یا منفی یا صفر بودن این عدد مهم است.':'2) To determine the number and type of solutions, calculate a key value. You do not need to memorize the formula name; only whether this value is positive, negative, or zero matters.',
+ '۳) این عدد از رابطهٔ b² − 4ac به دست می‌آید. برای جلوگیری از مشکل عددهای خیلی بزرگ یا کوچک، برنامه محاسبه را با ضرایب هم‌مقیاس انجام می‌دهد؛ عدد نمایش‌داده‌شده مقدارِ هم‌مقیاس‌شده است و برای تشخیص علامت به کار می‌رود: ':'3) This value comes from b² − 4ac. To avoid problems with very large or small numbers, the app calculates using scaled coefficients. The displayed value is scaled and is used to determine the sign: ',
+ '۴) این عدد منفی است؛ پس روی خط اعداد حقیقی جوابی نداریم. دو جواب مختلط داریم که بخش حقیقی‌شان برابر و بخش موهومی‌شان قرینه است.':'4) This value is negative, so there are no real solutions. There are two complex solutions with equal real parts and opposite imaginary parts.',
+ 'بخش حقیقی هر جواب: ':'Real part of each solution: ','اندازهٔ بخش موهومی: ':'Magnitude of the imaginary part: ',
+ '۴) این عدد صفر است؛ دو جواب دقیقاً روی هم می‌افتند، پس یک جواب حقیقیِ تکراری داریم.':'4) This value is zero, so the two roots coincide and there is one repeated real root.',
+ 'جواب: x = −b ÷ (2a) = ':'Solution: x = −b ÷ (2a) = ',
+ '۴) این عدد مثبت است؛ پس دو جواب حقیقی و متفاوت داریم.':'4) This value is positive, so there are two distinct real roots.',
+ '۵) برنامه برای کم کردن خطای گرد کردن، اول ریشه‌ای را با شکل پایدارتر فرمول حساب می‌کند و جواب دوم را از حاصل‌ضرب دو ریشه به دست می‌آورد؛ سپس جواب‌ها را از کوچک به بزرگ نمایش می‌دهد.':'5) To reduce rounding error, the app first calculates one root using a more stable form of the formula, then obtains the second from the product of the roots. The roots are displayed from smallest to largest.',
+ 'نکته: نمایش چند رقم اعشار به معنی درست بودن قطعی همهٔ آن رقم‌ها نیست؛ رایانه برای عددهای اعشاری گاهی خطای بسیار کوچکی دارد.':'Note: displaying several decimal places does not guarantee every digit is exact; computers can introduce tiny errors with decimal numbers.',
+ 'چون a برابر صفر است، x² در معادله وجود ندارد؛ بنابراین معادله درجه‌دو نیست و باید مثل یک معادلهٔ خطی یا ثابت حل شود.':'Since a equals zero, there is no x² term, so this is not a quadratic equation and must be solved as a linear equation or a constant statement.',
+ 'چون a صفر نیست، معادله درجه‌دو است و می‌تواند یک یا دو جواب داشته باشد.':'Since a is non-zero, this is a quadratic equation and can have one or two solutions.',
+ 'همهٔ اعداد حقیقی جواب‌اند.':'All real numbers are solutions.','معادله جواب ندارد.':'The equation has no solution.','ریشهٔ معادله خارج از محدودهٔ عددی قابل نمایش است.':'The root is outside the displayable numeric range.',
+ 'معادلهٔ ورودی: ':'Input equation: ','نتیجهٔ نهایی':'Final result','ریشه‌های مختلط:':'Complex roots:','ریشهٔ مضاعف:':'Repeated root:','دو ریشهٔ حقیقی:':'Two real roots:',
+ 'ضریب x نیز صفر است؛ معادله به ':'The coefficient of x is also zero; the equation becomes ',' تبدیل می‌شود.':' is obtained.',
+ 'صدا روشن':'Sound on','صدا خاموش':'Sound off','روشن':'On','خاموش':'Off',
+ 'نتیجهٔ درصد':'Percentage result','نتیجهٔ آمار توصیفی':'Descriptive statistics result','نتیجهٔ هندسهٔ دایره':'Circle geometry result',
+ 'مراحل: ':'Steps: ','تعداد داده‌ها: ':'Data count: ','مجموع اعداد: ':'Sum of numbers: ','میانگین: ':'Mean: ','میانه: ':'Median: ',
+ 'کمینه: ':'Minimum: ','بیشینه: ':'Maximum: ','دامنه: ':'Range: ','انحراف معیار جامعه: ':'Population standard deviation: ',
+ 'محیط: ':'Circumference: ','مساحت: ':'Area: ','قطر: ':'Diameter: ','شعاع: ':'Radius: ','مقدار درصد از عدد اصلی محاسبه می‌شود.':'The percentage is calculated from the base value.'
+});
+ 
+Object.assign(T,{
+ 'از پاک‌کردن تاریخچه مطمئنی؟':'Are you sure you want to clear the history?',
+ 'همهٔ محاسبات ذخیره‌شده حذف می‌شوند؛ این کار قابل بازگشت نیست.':'All saved calculations will be deleted. This action cannot be undone.',
+ 'همه محاسبات ذخیره‌شده حذف می‌شوند؛ این کار قابل بازگشت نیست.':'All saved calculations will be deleted. This action cannot be undone.',
+ 'بله، پاک کن':'Yes, clear it','انصراف':'Cancel','همهٔ موارد':'All items','✓ دقیق':'✓ Exact','≈ تقریبی':'≈ Approximate',
+ 'ذخیره‌شده':'Saved','نمایش داده‌شده':'Shown','نتیجهٔ دقیق':'Exact result','نتیجهٔ تقریبی':'Approximate result',
+ 'توضیح سادهٔ حل':'Simple solution explanation',
+ 'دمای معتبر وارد کن.':'Enter a valid temperature.',
+ 'دمای واردشده پایین‌تر از صفر مطلق است و از نظر فیزیکی معتبر نیست.':'The entered temperature is below absolute zero and is not physically valid.',
+ 'نتیجه خارج از محدودهٔ قابل نمایش است.':'The result is outside the displayable range.',
+ 'تبدیل دما بر اساس رابطه‌های استاندارد سلسیوس، فارنهایت و کلوین انجام می‌شود.':'Temperature conversion uses the standard relationships between Celsius, Fahrenheit, and Kelvin.',
+ 'مقدار دما':'Temperature value','تبدیل از / به':'Convert from / to','مقدار طول':'Length value','واحد مبدأ':'From unit','واحد مقصد':'To unit','تبدیل بر پایهٔ ضرایب استاندارد SI و تعریف دقیق واحدهای بین‌المللی انجام می‌شود. نتیجه با تغییر ورودی‌ها فوراً به‌روز می‌شود.':'Conversion uses standard SI factors and exact international unit definitions. The result updates instantly as inputs change.','طول باید نامنفی باشد.':'Length must be non-negative.','مقدار طول معتبر وارد کن.':'Enter a valid length.','نتیجهٔ تبدیل طول خارج از محدودهٔ عددی قابل نمایش است.':'The length-conversion result is outside the displayable numeric range.','واحد طول انتخاب‌شده معتبر نیست.':'The selected length unit is invalid.','نانومتر':'nanometer','میکرومتر':'micrometer','میلی‌متر':'millimeter','سانتی‌متر':'centimeter','متر':'meter','کیلومتر':'kilometer','اینچ':'inch','فوت':'foot','یارد':'yard','مایل':'mile','مایل دریایی':'nautical mile','مقدار مساحت':'Area value','تبدیل با ضرایب استاندارد مساحت و بر پایهٔ متر مربع انجام می‌شود؛ هر واحد طول هنگام تبدیل به مساحت به توان دو می‌رسد. نتیجه با تغییر ورودی‌ها فوراً به‌روز می‌شود.':'Area conversion uses standard factors based on square metres; length units are squared for area. The result updates instantly as inputs change.','مساحت باید نامنفی باشد.':'Area must be non-negative.','مقدار مساحت معتبر وارد کن.':'Enter a valid area.','نتیجهٔ تبدیل مساحت خارج از محدودهٔ عددی قابل نمایش است.':'The area-conversion result is outside the displayable numeric range.','واحد مساحت انتخاب‌شده معتبر نیست.':'The selected area unit is invalid.','میلی‌متر مربع':'square millimeter','سانتی‌متر مربع':'square centimeter','دسی‌متر مربع':'square decimeter','متر مربع':'square meter','کیلومتر مربع':'square kilometer','هکتار':'hectare','آر':'are','اینچ مربع':'square inch','فوت مربع':'square foot','یارد مربع':'square yard','ایکر':'acre','مایل مربع':'square mile'
+});
+const attrNames=['aria-label','title','placeholder','data-search'];
+Object.assign(T,{
+ 'عدد اصلی و درصد را وارد کن؛ نتیجه خودکار محاسبه می‌شود.':'Enter the base value and percentage; the result is calculated automatically.',
+ 'تعداد عددها را مشخص کن و مقدارها را وارد کن؛ میانگین خودکار به دست می‌آید.':'Choose how many numbers to enter; the mean is calculated automatically.',
+ 'ضرایب a و b و c را وارد کن؛ جواب و مراحل سادهٔ حل نمایش داده می‌شوند.':'Enter coefficients a, b and c to see the answer and simple solution steps.',
+ 'حل‌گر معادلهٔ درجه‌دو':'Quadratic equation solver',
+ 'سرعت و واحدهای مبدأ و مقصد را انتخاب کن.':'Enter a speed and choose the source and target units.',
+ 'تعداد داده‌ها را مشخص کن و مقدارها را وارد کن؛ آمار و نمودار ساخته می‌شوند.':'Choose the number of data points and enter them to generate the statistics and chart.',
+ 'شعاع را وارد کن تا محیط، مساحت و قطر دایره محاسبه شوند.':'Enter the radius to calculate the circle’s circumference, area and diameter.',
+ 'مقدار دما و واحدهای مبدأ و مقصد را انتخاب کن.':'Enter a temperature and choose the source and target units.',
+ 'مقدار زمان و واحدهای مبدأ و مقصد را انتخاب کن.':'Enter a time value and choose the source and target units.',
+ 'یک تاریخ وارد کن تا معادل آن در تقویم‌های شمسی، قمری و میلادی نمایش داده شود.':'Enter a date to see its Solar Hijri, Hijri and Gregorian equivalents.',
+ 'مقدار طول و واحدهای مبدأ و مقصد را انتخاب کن.':'Enter a length and choose the source and target units.',
+ 'مقدار مساحت و واحدهای مبدأ و مقصد را انتخاب کن.':'Enter an area and choose the source and target units.',
+ 'مقدار فشار و واحدهای مبدأ و مقصد را انتخاب کن.':'Enter a pressure value and choose the source and target units.',
+ 'مقدار حجم و واحدهای مبدأ و مقصد را انتخاب کن.':'Enter a volume and choose the source and target units.',
+ 'مقدار انرژی و واحدهای مبدأ و مقصد را انتخاب کن.':'Enter an energy value and choose the source and target units.',
+ 'مقدار نیرو و واحدهای مبدأ و مقصد را انتخاب کن.':'Enter a force value and choose the source and target units.',
+ 'روش محاسبه: عدد اصلی × درصد ÷ ۱۰۰ = مقدار درصد.':'Method: Base value × percentage ÷ 100 = percentage amount.',
+ 'روش محاسبه: مجموع اعداد ÷ تعداد آن‌ها = میانگین.':'Method: Sum of the numbers ÷ number of values = mean.',
+ 'روش تبدیل: ابتدا طول را به متر تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.':'How it works: Convert the length to metres, then to the selected unit.',
+ 'روش تبدیل: ابتدا حجم را به متر مکعب تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.':'How it works: Convert the volume to cubic metres, then to the selected unit.',
+ 'روش تبدیل: ابتدا انرژی را به ژول تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.':'How it works: Convert the energy to joules, then to the selected unit.',
+ 'روش تبدیل: ابتدا نیرو را به نیوتن تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.':'How it works: Convert the force to newtons, then to the selected unit.',
+ 'روش تبدیل: ابتدا فشار را به پاسکال تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.':'How it works: Convert the pressure to pascals, then to the selected unit.',
+ 'روش تبدیل: ابتدا مساحت را به متر مربع تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.':'How it works: Convert the area to square metres, then to the selected unit.',
+ 'فرمول: ':'Formula: ','جای‌گذاری: ':'Substitute: ','نکته: ':'Note: ',
+ 'روش محاسبه: شعاع را در فرمول‌های محیط، مساحت و قطر قرار می‌دهیم.':'Method: Substitute the radius into the circumference, area and diameter formulas.',
+ '۱) چون a صفر نیست، معادله درجه‌دو است.':'1) Since a is non-zero, this is a quadratic equation.',
+ '۲) دلتا را از رابطهٔ Δ = b² − 4ac حساب می‌کنیم.':'2) Calculate the discriminant using Δ = b² − 4ac.',
+ '۳) چون دلتا منفی است، معادله ریشهٔ حقیقی ندارد و دو ریشهٔ مختلط دارد.':'3) Since Δ is negative, there are no real roots; the two roots are complex.',
+ '۳) چون دلتا صفر است، دو ریشه با هم برابرند و یک ریشهٔ تکراری داریم.':'3) Since Δ is zero, the roots are equal and there is one repeated root.',
+ '۳) چون دلتا مثبت است، دو ریشهٔ حقیقی و متفاوت داریم.':'3) Since Δ is positive, there are two different real roots.',
+ '۴) ریشه‌ها را با فرمول درجه‌دو به دست می‌آوریم: x = (−b ± √Δ) ÷ (2a).':'4) Find the roots with the quadratic formula: x = (−b ± √Δ) / (2a).',
+ 'گام ۱: چون هر سه ضریبِ x² و x و عدد ثابت صفرند، هر عدد حقیقی جواب است.':'Step 1: All coefficients are zero, so every real number is a solution.',
+ 'گام ۱: چون ضریب‌های x² و x صفرند اما عدد ثابت صفر نیست، معادله جواب ندارد.':'Step 1: The x² and x coefficients are zero, but the constant is not; there is no solution.',
+ 'گام ۱: چون a صفر است، جملهٔ x² حذف می‌شود و معادله خطی است.':'Step 1: Since a is zero, the x² term disappears and the equation is linear.',
+ 'مراحل حل':'Solution steps','جواب: ':'Answer: ','نتیجهٔ نهایی':'Final answer',
+ 'گام ۲: عدد ثابت را به طرف دیگر می‌بریم: ':'Step 2: Move the constant to the other side: ',
+ 'گام ۳: بر b تقسیم می‌کنیم: x = −c ÷ b = ':'Step 3: Divide by b: x = −c / b = ',
+ 'نکته: دمای منفی در سلسیوس و فارنهایت طبیعی است؛ فقط دمای کمتر از صفر مطلق (۰ کلوین) معتبر نیست.':'Note: Negative Celsius and Fahrenheit values are valid. A temperature cannot be below absolute zero (0 K).'
+});
+Object.assign(T,{
+  
+ 'ابزار و تم':'Tools & Themes','ابزارها و تم‌ها':'Tools & Themes','ابزار و تم‌ها':'Tools & Themes','ابزار و تم':'Tools & Themes',
+ 'ابزارهای سریع':'Quick Tools','انتخاب تم':'Choose Theme','حالت ابزار':'Tools mode','حالت تم':'Themes mode',
+ 'محور':'Axis','محورها':'Axes','محور x':'x-axis','محور y':'y-axis','محور اعداد':'Number line','محور مختصات':'Coordinate plane','نمودار روی محور':'Plot on the axis',
+ 'نامعادله':'Inequality','نامعادلهٔ خطی':'Linear inequality','حل نامعادله':'Solve inequality','جواب نامعادله':'Inequality solution','نمودار مجموعهٔ جواب':'Solution-set graph','مجموعهٔ جواب':'Solution set','نقطهٔ توپر':'Closed point','نقطهٔ توخالی':'Open point','علامت نامعادله':'Inequality sign','جهت نامعادله برمی‌گردد':'The inequality direction is reversed','جهت نامعادله تغییر نمی‌کند':'The inequality direction does not change','همهٔ اعداد حقیقی جواب نامعادله‌اند.':'All real numbers satisfy the inequality.','هیچ عدد حقیقی جواب نامعادله نیست.':'No real number satisfies the inequality.','نامعادله جواب ندارد.':'The inequality has no solution.',
+ 'میانگین':'Mean','میانگین اعداد':'Mean of numbers','محاسبهٔ میانگین':'Calculate mean','نتیجهٔ میانگین':'Mean result','نتیجه میانگین':'Mean result','میانگین:':'Mean:','میانگین حسابی':'Arithmetic mean','عددهای ورودی':'Input numbers','فهرست اعداد':'List of numbers','اعداد را با ویرگول یا فاصله جدا کن؛ از ممیز نقطه استفاده کن.':'Separate numbers with commas or spaces; use a decimal point.','حداقل یک فهرست از اعداد معتبر وارد کن.':'Enter at least one valid number.','مجموع اعداد:':'Sum of numbers:','تعداد داده‌ها:':'Data count:','مراحل:':'Steps:','نتیجه:':'Result:'
+});
+ 
+Object.assign(T,{
+  'تعاملی':'Interactive',
+  'محور اعداد تعاملی':'Interactive number line',
+  'آمادهٔ بررسی ویبره':'Ready to test vibration',
+  'ویبره فعال است؛ برای بررسی آزمایش کن':'Vibration is on. Use Test vibration to check it.',
+  'ویبره خاموش است':'Vibration is off.',
+  'ویبره در این مرورگر در دسترس نیست':'Vibration is unavailable in this browser.',
+  'این محیط API ویبره را ارائه نمی‌کند؛ Chrome اندروید و صفحهٔ عادی HTTPS را امتحان کن.':'This environment does not provide the Vibration API. Try Chrome on Android on a regular HTTPS page.',
+  'صفحه فعال نیست؛ برای آزمایش، برنامه را در پیش‌زمینه نگه دار.':'The page is not active. Keep the app in the foreground to test vibration.',
+  'Chrome درخواست لرزش را رد کرد؛ تنظیمات لرزش سیستم و حالت ذخیرهٔ انرژی را بررسی کن.':'Chrome rejected the vibration request. Check system vibration settings and battery saver mode.',
+  'درخواست به سیستم ارسال شد؛ اگر گوشی نلرزد، محدودیت دستگاه یا Chrome محتمل است.':'The request was sent to the system. If the phone does not vibrate, the device or Chrome may be restricting it.',
+  'ارسال لرزش با خطا مواجه شد؛ این دستگاه یا محیط اجرا ممکن است پشتیبانی نکند.':'The vibration request failed. This device or runtime environment may not support it.',
+  'این مرورگر امکان ویبره را ارائه نمی‌کند':'Vibration is not supported by this browser',
+  'مرورگر درخواست ویبره را نپذیرفت؛ وضعیت دستگاه و صفحه را بررسی کن.':'The browser rejected the vibration request. Check your device and page settings.',
+  'درخواست ویبره ارسال شد؛ اگر لرزشی حس نشد، تنظیمات لرزش دستگاه یا محدودیت‌های Chrome را بررسی کن.':'Vibration request sent. If you felt nothing, check device vibration settings or Chrome restrictions.',
+  'درخواست ویبره رد شد؛ تنظیمات لرزش دستگاه، حالت بی‌صدا و محیط اجرا را بررسی کن.':'Vibration request was rejected. Check device vibration settings, silent mode, and the runtime environment.',
+  'ویبره در این محیط در دسترس نیست':'Vibration is unavailable in this environment',
+  'این مرورگر امکان ویبره را ارائه نمی‌کند':'Vibration is not supported by this browser'
+});
+ 
+Object.assign(T,{
+ 'تقریب اعشاری':'Decimal approximation',
+ 'برای جابه‌جایی، محور را بکش یا از ← و → استفاده کن. از «مقیاس» یکی از گام‌های 0.01 تا 1000 را انتخاب کن. همهٔ برچسب‌ها از مرکز و گام فعال محاسبه می‌شوند؛ Home مرز را بدون تغییر مقیاس به مرکز برمی‌گرداند.':'Drag the number line or use ← and → to move it. Choose a step from 0.01 to 1000 using Scale. All labels are calculated from the center and the active step; Home recenters the boundary without changing the scale.',
+ 'فاصلهٔ هر درجه: ':'Step size: ',
+ 'فاصلهٔ فعلی بین درجه‌ها: ':'Current interval spacing: ',
+ 'از 0.01 تا 1000 · هر انتخاب، فاصلهٔ واقعی درجه‌ها و جایگاه عددی برچسب‌ها را هم‌زمان تغییر می‌دهد.':'From 0.01 to 1000 · each choice updates both the actual interval spacing and the numeric positions of the labels.',
+ 'انتخاب فاصلهٔ درجه‌های محور از 0.01 تا 1000':'Choose number-line interval spacing from 0.01 to 1000',
+ 'کاهش فاصلهٔ درجه‌ها':'Decrease interval spacing',
+ 'افزایش فاصلهٔ درجه‌ها':'Increase interval spacing',
+ 'مقیاس · ':'Scale · ',
+ 'فاصلهٔ هر درجه ':'Step size ',
+ 'برای جابه‌جایی محور از کلیدهای جهت‌نما استفاده کن.':'Use the arrow keys to move the number line.'
+});
+Object.assign(T,{
+  
+ 'برای نمایش پاسخ، همهٔ ورودی‌های فعال را کامل کن.':'Complete all active inputs to display the answer.',
+ 'شناسه معتبر نیست.':'Invalid identifier.',
+ 'شناسهٔ معتبر نیست.':'Invalid identifier.',
+ 'شناسه نامعتبر است.':'Invalid identifier.',
+ 'شناسهٔ نامعتبر است.':'Invalid identifier.',
+  
+ 'عملیات ۲×۲':'2×2 operations',
+ 'علامت انتخاب شد؛ برای دیدن پاسخ تازه، «حل رابطه» را بزن.':'Sign selected; press “Solve relation” to refresh the answer.',
+ 'عملیات جدید انتخاب شد؛ برای مشاهدهٔ پاسخ، «محاسبه ماتریس» را بزن.':'New operation selected; press “Calculate matrix” to see the result.',
+ 'ساختار ماتریس معتبر نیست.':'The matrix structure is invalid.',
+ 'نوع عملیات ماتریس معتبر نیست.':'The matrix operation type is invalid.',
+ 'تقسیم بر صفر تعریف نشده است.':'Division by zero is undefined.',
+ 'درایهٔ ':'Matrix entry ',
+ ' عدد معتبر نیست: ':' is not a valid number: ',
+ 'از عددی مانند 12، -3.5 یا 2e-4 استفاده کن.':'Use a number such as 12, -3.5, or 2e-4.',
+ 'عدد ':'Number ',
+ ' بیش از ظرفیت موتور دقیق ماتریس است.':' exceeds the exact matrix engine capacity.',
+ 'عدد واردشده بیش از ظرفیت موتور دقیق ماتریس است.':'The entered number exceeds the exact matrix engine capacity.',
+ 'اسکالر':'Scalar',
+ 'ماتریس تکین است؛ چون دترمینان دقیقاً صفر است، وارون وجود ندارد.':'The matrix is singular: its determinant is exactly zero, so the inverse does not exist.'
+});
+ 
+Object.assign(T,{
+ 'حل معادله':'Solve equation','حل رابطه':'Solve relation','حل نامعادله':'Solve inequality',
+ 'حل دستگاه':'Solve system','محاسبه کسر':'Calculate fraction','محاسبه ماتریس':'Calculate matrix','کپی مراحل':'Copy steps',
+ 'پاسخ اینجا نمایش داده می‌شود.':'The solution will appear here.',
+ 'علامت انتخاب شد؛ برای دیدن پاسخ تازه، «حل رابطه» را بزن.':'Sign selected; press “Solve relation” to refresh the answer.',
+ 'عملیات جدید انتخاب شد؛ برای مشاهدهٔ پاسخ، «محاسبه ماتریس» را بزن.':'A new operation was selected; select “Calculate matrix” to see the result.',
+ 'ساختار ماتریس معتبر نیست.':'The matrix structure is invalid.',
+ 'نوع عملیات ماتریس معتبر نیست.':'The matrix operation is invalid.',
+ 'همهٔ درایه‌های ماتریس باید عدد معتبر باشند.':'All matrix entries must be valid numbers.',
+ 'تقسیم بر صفر تعریف نشده است.':'Division by zero is undefined.',
+ 'ماتریس تکین است؛ چون دترمینان دقیقاً صفر است، وارون وجود ندارد.':'The matrix is singular: its determinant is exactly zero, so the inverse does not exist.',
+ 'عدد واردشده بیش از ظرفیت موتور دقیق ماتریس است.':'The entered number exceeds the matrix exact-engine capacity.',
+ 'از عددی مانند 12، -3.5 یا 2e-4 استفاده کن.':'Use a number such as 12, -3.5, or 2e-4.',
+ 'درایهٔ ':'Matrix entry ',' عدد معتبر نیست: ':' is not a valid number: ',
+ 'خطا: ':'Error: ','راهنمای بررسی: ':'Troubleshooting: ',
+ 'حل معادله خطی یا درجه‌دو':'Solve a linear or quadratic equation',
+ 'نامعادله خطی':'Linear inequality','دستگاه دو معادلهٔ خطی':'System of two linear equations',
+ 'ماتریس ۲×۲':'2×2 matrix','عملیات ماتریسی را انتخاب کن؛ دترمینان، وارون، ترانهاده، جمع و ضرب را محاسبه کن.':'Choose a matrix operation: determinant, inverse, transpose, addition, or multiplication.'
+});
+ 
+ 
+Object.assign(T,{
+ 'محاسبات ماتریس تا ۴×۴':'Matrix calculations up to 4×4',
+ 'ابعاد ماتریس A':'Matrix A dimensions',
+ 'ابعاد ماتریس B':'Matrix B dimensions',
+ 'آزمایشگاه سلامت موتور ریاضی':'Math engine health lab',
+ 'آزمون رگرسیون':'Regression test',
+ 'اجرای آزمون‌های خودکار':'Run automated tests',
+ 'هنوز آزمونی اجرا نشده است.':'No tests have been run yet.',
+ 'فاصله بین دکمه‌ها':'Key spacing',
+ 'فاصله یکنواخت افقی و عمودی.':'Uniform horizontal and vertical spacing.',
+ 'شدت افکت سه‌بعدی':'3D effect intensity',
+ 'حساسیت تعامل لمسی':'Touch interaction sensitivity',
+ 'برای دیدن تغییرات، گزینه‌ها را تنظیم کن.':'Adjust the options to preview changes.',
+ 'نمودار توابع مثلثاتی':'Trigonometric function graph',
+ 'سینوس':'Sine','کسینوس':'Cosine','تانژانت':'Tangent','کتانژانت':'Cotangent','سکانت':'Secant','کسکانت':'Cosecant',
+ 'رسم هم‌زمان شش تابع اصلی، با کنترل دامنه، دوره، فاز، انتقال عمودی و واحد زاویه.':'Plot the six basic trigonometric functions with amplitude, frequency, phase, vertical shift and angle-unit controls.',
+ 'توابع قابل رسم':'Functions to plot','واحد زاویه':'Angle unit','رادیان':'Radians','درجه':'Degrees',
+ 'پارامترهای تابع':'Function parameters','دامنه A':'Amplitude A','بسامد B':'Frequency B','فاز C':'Phase C','انتقال D':'Vertical shift D',
+ 'پنجرهٔ نمودار':'Graph window','حداقل x':'Minimum x','حداکثر x':'Maximum x','حداقل y':'Minimum y','حداکثر y':'Maximum y',
+ 'بزرگ‌نمایی +':'Zoom in +','کوچک‌نمایی −':'Zoom out −','نمای پیش‌فرض':'Reset view','مجانب‌ها':'Asymptotes',
+ 'راهنما: روی نمودار بکش تا جابه‌جا شود؛ با چرخ ماوس یا دکمه‌ها بزرگ‌نمایی کن. در موبایل نیز با کشیدن نمودار حرکت کن.':'Tip: Drag the graph to pan; zoom with the mouse wheel or buttons. You can also drag on mobile.',
+ 'در نمودار حرکت کن یا نقطه‌ای را لمس کن تا مختصات نمایش داده شود.':'Move over or tap the graph to inspect coordinates.',
+ 'تابع':'Function','دوره':'Period','بدون دورهٔ متناهی':'No finite period','مقدار ثابت':'Constant',
+ 'ابتدا یک تابع را فعال نگه دار.':'Keep at least one function enabled.',
+ 'بازهٔ x و y باید عدد معتبر باشند و حداقل و حداکثر تفاوت داشته باشند.':'The x and y bounds must be valid numbers with distinct minimum and maximum values.',
+ 'بازه بیش از حد بزرگ است؛ محدوده را کوچک‌تر کن.':'The range is too large; reduce the viewing interval.',
+ 'پارامترها باید عددهای متناهی و قابل نمایش باشند.':'Parameters must be finite, displayable numbers.',
+ 'مجانب‌های عمودی':'Vertical asymptotes','آزمون نمودار مثلثاتی':'Trigonometric graph test',
+ 'برای رسم، دست‌کم یک تابع را انتخاب کن.':'Select at least one function to plot.',
+ 'فرمول':'Formula','مختصات':'Coordinates','آمادهٔ رسم':'Ready to plot',
+ 'رسم نمودار توابع مثلثاتی':'Plot trigonometric functions',
+ 'مقدار تابع خارج از محدودهٔ قابل نمایش است.':'The function value is outside the displayable range.',
+ 'x':'x','y':'y','sin':'sin','cos':'cos','tan':'tan','cot':'cot','sec':'sec','csc':'csc'
+});
+Object.assign(T,{
+ 'محاسبه‌گر حد':'Limit calculator','محاسبهٔ حد':'Limits','بررسی یک‌طرفه و دوطرفه':'One- and two-sided analysis',
+ 'حد تابع را در یک نقطه بررسی کن؛ نزدیک‌شدن از چپ و راست جداگانه تحلیل می‌شود.':'Examine a function limit at a point; left- and right-hand approaches are analysed separately.',
+ 'تابع f(x)':'Function f(x)','نقطهٔ نزدیک‌شدن a':'Approach point a','واحد زاویه در توابع مثلثاتی':'Angle unit for trigonometric functions',
+ 'از x، عددها، پرانتز، توان و توابع sin، cos، tan، sqrt، ln، log، exp و abs استفاده کن.':'Use x, numbers, parentheses, powers, and sin, cos, tan, sqrt, ln, log, exp, and abs functions.',
+ 'جهت نزدیک‌شدن x':'Direction of approach','یک‌طرفه یا دوطرفه':'One-sided or two-sided','دوطرفه':'Both sides','از چپ':'From the left','از راست':'From the right',
+ 'مثال‌های آماده':'Quick examples','برای شروع سریع':'Try a ready-made example','رفع ابهام ۰/۰':'Removable 0/0 form','حد سینوس':'Sine limit','حد بی‌نهایت':'Infinite limit','ریشه و دامنه':'Root and domain',
+ 'محاسبهٔ حد':'Calculate limit','نتیجهٔ بررسی حد اینجا نمایش داده می‌شود.':'The limit result will appear here.',
+ 'آمادهٔ بررسی':'Ready to analyse','جدول نزدیک‌شدن':'Approach table','نمونه‌های عددی در فاصله‌های کوچک‌تر':'Numerical samples at decreasing distances',
+ 'فاصله h':'Distance h','جهت':'Side','کپی نتیجه و مراحل':'Copy result and steps',
+ 'این ابزار از ارزیابی عددی چندمقیاسی استفاده می‌کند؛ نتیجهٔ عددی، جایگزین اثبات نمادین در مسائل حساس نیست. در نزدیکی ناپایداری عددی ممکن است پاسخ «نامطمئن» گزارش شود.':'This tool uses multiscale numerical evaluation. A numerical estimate is not a symbolic proof for sensitive problems; near numerical instability, the result may be reported as inconclusive.',
+ 'محاسبهٔ حد به روش عددی':'Numerical limit analysis','عبارت تابع یا نقطهٔ نزدیک‌شدن معتبر نیست. ورودی‌ها را بررسی کن.':'The function expression or approach point is invalid. Check the inputs.',
+ 'عبارت تابع باید شامل متغیر x و یک عبارت ریاضی معتبر باشد.':'The function must contain x and be a valid mathematical expression.',
+ 'حد متناهی':'Finite limit','حد بی‌نهایت':'Infinite limit','حد دوطرفه وجود ندارد':'The two-sided limit does not exist',
+ 'حد از چپ':'Left-hand limit','حد از راست':'Right-hand limit','از نظر عددی همگرا شد':'Numerically convergent','همگرایی عددی تأیید نشد':'Numerical convergence was not confirmed',
+ 'تابع در این سمت به‌اندازهٔ کافی تعریف‌پذیر نیست.':'The function is not defined sufficiently on this side.',
+ 'رفتار تابع در این سمت به بی‌نهایت مثبت میل می‌کند.':'The function grows without bound on this side (+∞).',
+ 'رفتار تابع در این سمت به بی‌نهایت منفی میل می‌کند.':'The function decreases without bound on this side (−∞).',
+ 'نمونه‌ها نوسانی یا ناپایدارند؛ حد عددی قابل تأیید نیست.':'Samples oscillate or are unstable; a numerical limit cannot be confirmed.',
+ 'مقادیر دو طرف به یک عدد نزدیک می‌شوند.':'Both sides approach the same value.',
+ 'حدهای چپ و راست با هم برابر نیستند.':'The left- and right-hand limits are different.',
+ 'حد فقط از یک سمت قابل بررسی است؛ تابع در سمت دیگر تعریف نشده است.':'The limit can only be examined from one side; the function is undefined on the other side.',
+ 'هر دو سمت به یک بی‌نهایت یکسان میل می‌کنند.':'Both sides approach the same infinity.',
+ 'نتیجهٔ عددی تقریبی است و اثبات نمادین محسوب نمی‌شود.':'The result is a numerical estimate, not a symbolic proof.',
+ 'مرحلهٔ ۱: عبارت تابع و نقطهٔ نزدیک‌شدن بررسی شدند.':'Step 1: The function and approach point were validated.',
+ 'مرحلهٔ ۲: مقدار تابع در فاصله‌های هندسی کوچک‌تر از نقطهٔ موردنظر نمونه‌برداری شد.':'Step 2: The function was sampled at geometrically decreasing distances from the target point.',
+ 'مرحلهٔ ۳: رفتار هر سمت جداگانه از نظر پایداری، رشد نامحدود و نوسان بررسی شد.':'Step 3: Each side was analysed separately for stability, unbounded growth, and oscillation.',
+ 'مرحلهٔ ۴: مقدار تابع در خود نقطه برای تعیین حد لازم نیست؛ فقط رفتار اطراف نقطه بررسی می‌شود.':'Step 4: The function value at the point itself is not required; only nearby behaviour is examined.',
+ 'عدد واردشده معتبر نیست.':'The entered number is invalid.','برای تابع، از نماد x استفاده کن.':'Use x as the function variable.',
+ 'فرم عبارت معتبر نیست.':'The expression format is invalid.','نتیجه در محدودهٔ عددی قابل بررسی نیست.':'The result is outside the numerically examinable range.',
+ 'سمت چپ':'Left','سمت راست':'Right','سمت':'Side','فاصله':'Distance','مقدار تابع':'Function value',
+ 'نمونهٔ کافی برای تحلیل موجود نیست.':'There are not enough valid samples to analyse the limit.',
+ 'یک‌طرفه':'One-sided','دوطرفه':'Two-sided','مقدار تقریبی':'Approximate value','برآورد عددی':'Numerical estimate'
+});
+ 
+Object.assign(T,{
+ 'ورود سریع':'Quick access',
+ 'تنظیمات':'Settings',
+ 'تنظیمات فعلی و گزینه‌های آینده':'Current settings and future options',
+ '۱۶ ابزار':'16 tools','۱۶ ابزار نمایش داده می‌شود':'16 tools shown','۱۵ ابزار':'15 tools','۱۷ ابزار':'17 tools','۱۵ ابزار نمایش داده می‌شود':'15 tools shown','۱۷ ابزار نمایش داده می‌شود':'17 tools shown',
+ '۲۲ پالت طراحی‌شده برای سلیقه‌های مختلف':'22 palettes designed for different preferences',
+ 'عملیات ماتریسی را انتخاب کن؛ ابعاد سطر و ستون را مشخص کن و درایه‌ها را وارد کن.':'Choose a matrix operation, set the row and column dimensions, and enter the matrix values.',
+ 'راهنما: برای انتخاب نقطه یک‌بار لمس کن؛ برای جابه‌جایی، کمی بیشتر از ۸ پیکسل بکش. با دکمه‌ها بزرگ‌نمایی کن.':'Tip: Tap once to select a point. Drag more than 8 pixels to pan, and use the controls to zoom.',
+ 'این آزمون‌ها موتور محاسبات و حل‌گرهای اصلی را با ورودی‌های مرزی بررسی می‌کنند. اجرای آزمون ممکن است خروجی حل‌گرها را موقتاً تغییر دهد؛ پس از پایان، ورودی‌ها و نتایج قبلی بازگردانده می‌شوند.':'These tests check the core calculation engine and solvers with boundary inputs. Running them may temporarily change solver outputs; previous inputs and results are restored when the tests finish.',
+ '16 ابزار':'16 tools','16 ابزار نمایش داده می‌شود':'16 tools shown','15 ابزار':'15 tools','17 ابزار':'17 tools','15 ابزار نمایش داده می‌شود':'15 tools shown','17 ابزار نمایش داده می‌شود':'17 tools shown',
+ 'دسته‌بندی هوشمند':'Smart categories',
+ 'برای دسترسی سریع‌تر، یک گروه را انتخاب کن':'Choose a category for quicker access.',
+ 'همه ابزارها':'All tools','پرتکرار':'Frequently used','ریاضی':'Math','آمار':'Statistics','هندسه':'Geometry','تبدیل‌ها':'Conversions',
+ 'هندسهٔ دایره':'Circle geometry','تبدیل تاریخ':'Date conversion','شمسی، قمری و میلادی · تبدیل سه‌گانه':'Solar Hijri, Hijri and Gregorian · three-calendar conversion',
+ 'تبدیل فشار':'Pressure conversion','تبدیل حجم':'Volume conversion','تبدیل انرژی':'Energy conversion','تبدیل نیرو':'Force conversion','تبدیل چگالی':'Density conversion',
+ 'Pa، kPa، MPa، bar، atm، psi و بیشتر':'Pa, kPa, MPa, bar, atm, psi and more',
+ 'mL، L، m³، gal، cup، ft³ و بیشتر':'mL, L, m³, gal, cup, ft³ and more',
+ 'J، kJ، cal، kWh، eV، BTU و بیشتر':'J, kJ, cal, kWh, eV, BTU and more',
+ 'N، kN، kgf، lbf، dyn و بیشتر':'N, kN, kgf, lbf, dyn and more',
+ 'kg/m³، g/cm³، lb/ft³، g/mL و بیشتر':'kg/m³, g/cm³, lb/ft³, g/mL and more',
+ 'معادله • کسر • نامعادله • ماتریس • توابع مثلثاتی':'Equations • Fractions • Inequalities • Matrices • Trigonometric functions',
+ 'Enter عملیات ماتریسی را انتخاب کن؛ ابعاد سطر و ستون را مشخص کن و درایه‌ها.':'Choose a matrix operation, set its row and column dimensions, and enter the matrix values.',
+ 'سطرها':'Rows','ستون‌ها':'Columns','ماتریس':'Matrix',
+ 'برای جمع و تفریق، ابعاد دو ماتریس باید یکسان باشد؛ در ضرب، ستون‌های A باید با سطرهای B برابر باشند.':'For addition and subtraction, both matrices must have the same dimensions. For multiplication, the columns of A must equal the rows of B.',
+ 'صدای نمودار':'Graph audio',
+ 'راهنما: برای انتخاب نقطه یک‌بار لمس کن؛ برای جابه‌جایی، کمی بیشتر از 8 پیکسل بکش. با دکمه‌ها بزرگ‌نمایی کن.':'Tip: Tap once to select a point. Drag more than 8 pixels to pan, and use the controls to zoom.',
+ 'این آزمون‌ها موتور محاسبات و حل‌گرهای اصلی را با ورودی‌های مرزی بررسی می‌کنند. اجرای آزمون ممکن است خروجی حل‌گرها را موقتاً تغییر دهد؛ There از پایان، ورودی‌ها و نتایج قبلی بازگردانده می‌شوند.':'These tests check the core calculation engine and solvers with boundary inputs. Running them may temporarily change solver outputs; previous inputs and results are restored when the tests finish.',
+ 'آمادهٔ اجرا':'Ready to run','کنتراست متن: —':'Text contrast: —','انتخاب رنگ':'Choose a color',
+ '17 پالت طراحی‌شده برای سلیقه‌های مختلف':'22 palettes designed for different preferences',
+ 'آبی کبالت و یخی':'Cobalt blue and ice','آمتیست و ارغوانی':'Amethyst and violet','مرکباتی و پرانرژی':'Citrus and energy',
+ 'مسی و کهربایی':'Copper and amber','نئون بنفش و فیروزه‌ای':'Violet and cyan neon','اقیانوس ژرف':'Deep ocean',
+ 'طلایی خورشیدی و کهربایی':'Solar gold and amber','قرمز گیلاسی و صورتی':'Cherry red and pink','مشکی خالص و فیروزه‌ای':'Pure black and cyan',
+ 'این تم حذف شود؟':'Delete this theme?','حذف تم':'Delete theme','تم‌های شخصی ذخیره‌شده':'Saved personal themes',
+ 'مساوی':'Equal','نامساوی':'Inequality',
+ 'تنظیمات فعلی و گزینه‌های آینده':'Current settings and future options',
+
+  
+ 'ورود به استودیوی شخصی‌سازی تم':'Open the personal theme studio',
+ 'ورود به استودیوی شخصی‌سازی دکمه‌ها و کلیدها':'Open the button and key studio',
+ 'بستن پنل شخصی‌سازی کلیدها':'Close key customization panel',
+ 'انتخاب شکل دکمه‌ها':'Choose button shape',
+ 'پیش‌نمایش قابل جابه‌جایی همهٔ کلیدهای ماشین‌حساب':'Draggable preview of all calculator keys',
+ 'تغییر چینش اعداد':'Change keypad layout','بازخورد صدا و ویبره':'Sound and vibration feedback',
+ 'روشن یا خاموش کردن ویبره':'Toggle vibration','روشن یا خاموش کردن صدای کلیدها':'Toggle key sounds',
+ 'برای ویرایش عبارت لمس کن':'Tap to edit the expression',
+ 'ویرایش عبارت ریاضی؛ مکان‌نما را جابه‌جا کن و با دکمه‌های ماشین‌حساب عبارت را اصلاح کن':'Edit the mathematical expression. Move the cursor and use the calculator keys to make changes.',
+ 'محل را انتخاب کن و با دکمه‌های ماشین‌حساب اصلاح کن':'Select a position and edit using the calculator keys.',
+ 'پاک کردن حافظه':'Clear memory','فراخوانی حافظه':'Recall memory','ذخیره جواب فعلی در حافظه':'Store the current answer in memory',
+ 'کم کردن جواب از حافظه':'Subtract the answer from memory','افزودن جواب به حافظه':'Add the answer to memory',
+ 'تغییر نمایش جواب به نماد علمی':'Switch the result to scientific notation','پاسخ قبلی':'Previous answer',
+ 'همه ابزارها':'All tools','دسترسی سریع':'Quick access','ریاضی و معادلات':'Math and equations','آمار و داده':'Statistics and data',
+ 'همهٔ تبدیل‌ها':'All conversions',
+ 'تغییر علامت ضریب a':'Change the sign of coefficient a','تغییر علامت ضریب b':'Change the sign of coefficient b',
+ 'تغییر علامت ضریب c':'Change the sign of coefficient c','ورودی دو کسر':'Two-fraction input',
+ 'تغییر علامت کسر اول':'Change the sign of fraction 1','مثبت/منفی کردن کسر اول':'Toggle the sign of fraction 1',
+ 'انتخاب عمل روی کسرها':'Choose a fraction operation','جمع کسرها':'Add fractions','تفریق کسرها':'Subtract fractions',
+ 'ضرب کسرها':'Multiply fractions','تقسیم کسرها':'Divide fractions','ضریب b':'Coefficient b',
+ 'انتخاب علامت رابطه':'Choose the inequality sign','کوچک‌تر از':'Less than','بزرگ‌تر از':'Greater than','علامت رابطه':'Inequality sign',
+ 'تغییر علامت a₁':'Change the sign of a₁','تغییر علامت b₁':'Change the sign of b₁','تغییر علامت c₁':'Change the sign of c₁',
+ 'تغییر علامت a₂':'Change the sign of a₂','تغییر علامت b₂':'Change the sign of b₂','تغییر علامت c₂':'Change the sign of c₂',
+ 'تعداد سطرهای ماتریس A':'Number of rows in matrix A','تعداد ستون‌های ماتریس A':'Number of columns in matrix A',
+ 'تعداد سطرهای ماتریس B':'Number of rows in matrix B','تعداد ستون‌های ماتریس B':'Number of columns in matrix B',
+ 'درایه‌های ماتریس A':'Entries of matrix A','درایه‌های ماتریس B':'Entries of matrix B',
+ 'تغییر علامت دامنه A':'Change the sign of amplitude A','درج خط کسر برای دامنه A':'Insert a fraction bar for amplitude A',
+ 'درج کسر':'Insert fraction','تغییر علامت بسامد B':'Change the sign of frequency B',
+ 'درج خط کسر برای بسامد B':'Insert a fraction bar for frequency B','تغییر علامت فاز C':'Change the sign of phase C',
+ 'درج π در فاز C':'Insert π in phase C','درج π':'Insert π','درج خط کسر برای فاز C':'Insert a fraction bar for phase C',
+ 'تغییر علامت انتقال D':'Change the sign of vertical shift D','درج خط کسر برای انتقال D':'Insert a fraction bar for vertical shift D',
+ 'روشن‌کردن صدای نمودار':'Enable graph audio','شنیدن نمودار هنگام حرکت':'Play graph audio while moving',
+ 'نمودار Interactive توابع مثلثاتی؛ برای جابه‌جایی بکشید و برای دیدن مختصات لمس کنید.':'Interactive trigonometric-function graph. Drag to pan and tap to inspect coordinates.',
+ 'ویرایشگر زندهٔ عبارت حد':'Live limit-expression editor','مثلاً (x^2-1)/(x-1)':'Example: (x^2-1)/(x-1)',
+ 'نقطه‌ای که x به آن نزدیک می‌شود':'Point that x approaches','انتخاب جهت نزدیک‌شدن':'Choose the approach direction',
+ 'کیبورد اختصاصی محاسبه‌گر حد':'Dedicated limit-calculator keypad','محل ورود کلیدها':'Key input area','کلیدهای ریاضی':'Math keys',
+ 'حذف یک نویسه':'Delete one character','درج کسر؛ بار اول صورت و بار دوم مخرج را انتخاب کن':'Insert a fraction; enter the numerator first, then the denominator.',
+ 'پاسخ محاسبه‌گر حد':'Limit-calculator answer','باز و بسته کردن توضیح راه‌حل حد':'Expand or collapse the limit solution explanation',
+
+  
+ 'پیش‌نمایش زندهٔ تم شخصی':'Live preview of your personal theme','پالت‌های آماده':'Preset palettes',
+ 'انتخاب رنگ اصلی':'Choose primary color','انتخاب رنگ دوم':'Choose secondary color','انتخاب رنگ پس‌زمینه':'Choose background color',
+ 'انتخاب رنگ سطح پنل‌ها':'Choose panel-surface color','انتخاب رنگ نوشته‌ها':'Choose text color',
+ 'بستن انتخاب‌گر رنگ':'Close color picker','محدودهٔ انتخاب اشباع و روشنایی':'Saturation and brightness selection area',
+ 'طیف رنگ':'Hue','اشباع رنگ':'Color saturation','روشنایی رنگ':'Brightness','کد رنگ هگز':'Hex color code',
+ 'مثلاً اقیانوس شب':'e.g. Midnight Ocean','تم Orbit':'Orbit theme','تم Midnight':'Midnight theme','تم Emerald':'Emerald theme',
+ 'تم Light':'Light theme','تم Aurora':'Aurora theme','تم Sunset':'Sunset theme','تم Rose':'Rose theme','تم Graphite':'Graphite theme',
+ 'تم Cobalt':'Cobalt theme','تم Amethyst':'Amethyst theme','تم Citrus':'Citrus theme','تم Copper':'Copper theme',
+ 'تم Neon Flux':'Neon Flux theme','تم Ocean Deep':'Ocean Deep theme','تم Solar Flare':'Solar Flare theme',
+ 'تم Cherry Pulse':'Cherry Pulse theme','تم Obsidian Black':'Obsidian Black theme','تم‌های شخصی Saved':'Saved personal themes',
+
+  
+ 'تم‌های شخصی ذخیره‌شده':'Saved personal themes','انتخاب رنگ پس‌زمینه':'Choose background color',
+ 'نمودار تعاملی توابع مثلثاتی؛ برای جابه‌جایی بکشید و برای دیدن مختصات لمس کنید.':'Interactive trigonometric-function graph. Drag to pan and tap to inspect coordinates.'
+});
+ 
+Object.assign(T,{
+ 'از فاصله‌های ساده شروع می‌شود و هر ردیف ۱۰ برابر نزدیک‌تر است':'It starts with simple intervals, and each row is 10 times closer.',
+ 'با کیبورد ریاضی یا صفحه‌کلید، عبارت را وارد کن؛ کسر، توان و رادیکال در پیش‌نمایش به‌شکل ریاضی دیده می‌شوند.':'Enter an expression with the math keypad or keyboard. Fractions, powers, and radicals appear in mathematical notation in the preview.',
+ 'ببینیم چرا به این جواب می‌رسیم':'See why this is the answer',
+ 'برای توابع مثلثاتی':'For trigonometric functions',
+ 'برای ساخت کسر، دکمهٔ a⁄b کنار هر پارامتر را بزن؛ خط کسر در محل مکان‌نما درج می‌شود. نمونه: A=1/2 ، B=3/4 ، C=π/2 و D=−1/3.':'To enter a fraction, tap the a⁄b button beside a parameter. The fraction bar is inserted at the cursor. Example: A=1/2, B=3/4, C=π/2, and D=−1/3.',
+ 'برای وارد کردن عبارت، تابع f(x) را انتخاب کن؛ برای تعیین عددی که x به آن نزدیک می‌شود، گزینهٔ نقطه را بزن.':'To enter an expression, select f(x). To set the value that x approaches, select Point.',
+ 'برای کسر، کلید a⁄b را بزن؛ صورت را وارد کن و دوباره همان کلید را بزن تا مخرج به‌طور خودکار انتخاب شود.':'For a fraction, tap a⁄b, enter the numerator, then tap the same key again to move automatically to the denominator.',
+ 'تابع و نقطه را وارد کن، سپس محاسبه را بزن.':'Enter the function and the point, then calculate.',
+ 'توضیح ساده و مرحله‌به‌مرحلهٔ راه‌حل':'A clear, step-by-step explanation',
+ 'جواب حد':'Limit result',
+ 'درجه (DEG)':'Degrees (DEG)',
+ 'رادیان (RAD)':'Radians (RAD)',
+ 'عبارت تابع را وارد کن':'Enter the function expression',
+ 'علامت − یعنی نزدیک‌شدن از چپ؛ علامت + یعنی نزدیک‌شدن از راست.':'The − sign means approaching from the left; the + sign means approaching from the right.',
+ 'نقطه':'Point',
+ 'نقطهٔ نزدیک‌شدن':'Approach point',
+ 'پاک':'Clear',
+ 'پس از محاسبه، توضیح قابل فهم راه‌حل اینجا نمایش داده می‌شود.':'After calculation, an easy-to-understand explanation of the solution appears here.',
+ 'کلیدها در محل نشانگر وارد می‌شوند':'Keys are inserted at the cursor position',
+ 'کپی توضیح و نتیجه':'Copy explanation and result',
+ 'کیبورد ریاضی':'Math keypad'
+});

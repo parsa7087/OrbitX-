@@ -1,0 +1,113 @@
+   var al=starAlpha*sstep(u1,0,.05)*(1-sstep(u1,.92,1))*(.25+.75*s.d)*(.7+.3*s.seed);
+   if(wSpace<.9)al*=lerp(sstep(rad1,W*.3,W*.62),1,wSpace);    /* در سرعت‌های پایین‌تر فقط حاشیه‌ها خط می‌کشند */
+   al*=sstep(rad1,3,16);
+   var kp=Math.max(0,k1);al=Math.min(1,al*(1+conv*1.1*kp*kp));
+   if(al<.012)continue;
+   var col=mix3(sBase,A,.16+.3*s.seed);
+   if(dop>.01)col=mix3(col,k1>.3?[150,212,255]:[255,118,86],dop*Math.pow(Math.abs(k1),.5));
+   if(sup>.01)col=mix3(col,hsl2rgb(200+s.seed*170+c.time*40+k1*60,.95,.68),sup);
+   ctx.strokeStyle=rgba(col,al);ctx.lineWidth=s.sz*(.5+rad1/W*1.6)*(1+conv*.5);
+   ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+  }
+  ctx.globalCompositeOperation='source-over';
+ }
+
+ /* ۴) هالهٔ ماخ (میعان بخار پراندتل–گلاور) */
+ var halo=Math.exp(-Math.pow((mach-1.03)/.2,2));
+ if(halo>.02){
+  ctx.globalCompositeOperation='lighter';
+  var hg=ctx.createRadialGradient(carX,carY,0,carX,carY,W*.3);
+  hg.addColorStop(0,rgba([255,255,255],.5*halo));hg.addColorStop(.4,rgba(mix3(A,[255,255,255],.55),.2*halo));hg.addColorStop(1,rgba(A,0));
+  ctx.save();ctx.translate(carX,carY);ctx.scale(1.25,.55);ctx.translate(-carX,-carY);ctx.fillStyle=hg;ctx.beginPath();ctx.arc(carX,carY,W*.3,0,TAU);ctx.fill();ctx.restore();
+  ctx.globalCompositeOperation='source-over';
+ }
+ if(side&&mach>.9){                                     /* مخروط ماخ در نمای کناری */
+  var aM=sstep(mach,.9,1.05)*(1-sstep(Math.log10(Math.max(mach,1)),1.5,2.7));
+  if(aM>.01){
+   var mu=Math.asin(1/Math.max(mach,1.0001)),len=W*.9,dx2=Math.cos(mu)*len,dy2=Math.sin(mu)*len,nx=carX+W*.14;
+   ctx.globalCompositeOperation='lighter';
+   var cg=ctx.createLinearGradient(nx,0,nx-dx2,0);cg.addColorStop(0,rgba([235,248,255],.22*aM));cg.addColorStop(1,rgba([235,248,255],0));
+   ctx.fillStyle=cg;ctx.beginPath();ctx.moveTo(nx,carY);ctx.lineTo(nx-dx2,carY-dy2);ctx.lineTo(nx-dx2,carY+dy2);ctx.closePath();ctx.fill();
+   var eg=ctx.createLinearGradient(nx,0,nx-dx2,0);eg.addColorStop(0,rgba([255,255,255],.75*aM));eg.addColorStop(1,rgba([255,255,255],0));
+   ctx.strokeStyle=eg;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(nx-dx2,carY-dy2);ctx.lineTo(nx,carY);ctx.lineTo(nx-dx2,carY+dy2);ctx.stroke();
+   ctx.globalCompositeOperation='source-over';
+  }
+ }
+
+ /* ۵) نزدیکِ سرعت نور: هسته، لنزفلر آنامورفیک و تبدیل خودرو به نور */
+ var fa=sstep(beta,.15,.98);
+ if(fa>.01){
+  var fc=mix3([200,230,255],hsl2rgb(300+Math.sin(c.time)*50,.9,.75),sup);
+  ctx.globalCompositeOperation='lighter';
+  var fg=ctx.createRadialGradient(vx,vy,0,vx,vy,W*.5);
+  fg.addColorStop(0,rgba([255,255,255],.8*fa));fg.addColorStop(.16,rgba(fc,.42*fa));fg.addColorStop(1,rgba(fc,0));
+  ctx.fillStyle=fg;ctx.fillRect(0,0,W,H);
+  var lg=ctx.createLinearGradient(0,0,W,0),sh=.85+.15*Math.sin(c.time*23);
+  lg.addColorStop(0,rgba(fc,0));lg.addColorStop(.5,rgba([255,255,255],.9*fa*sh));lg.addColorStop(1,rgba(fc,0));
+  ctx.fillStyle=lg;ctx.fillRect(0,vy-1.3,W,2.6);
+  var lg2=ctx.createLinearGradient(0,0,W,0);lg2.addColorStop(0,rgba(fc,0));lg2.addColorStop(.5,rgba(fc,.28*fa));lg2.addColorStop(1,rgba(fc,0));
+  ctx.fillStyle=lg2;ctx.fillRect(0,vy-9,W,18);
+  var cgl=ctx.createRadialGradient(carX,carY,0,carX,carY,W*.2);
+  cgl.addColorStop(0,rgba([255,255,255],.45*fa));cgl.addColorStop(.5,rgba(fc,.18*fa));cgl.addColorStop(1,rgba(fc,0));
+  ctx.fillStyle=cgl;ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation='source-over';
+ }
+
+ /* ۶) حلقه‌های شوک و موج‌های فراتر از نور */
+ if(beta>1&&!reduce){
+  c.supT-=dt;
+  if(c.supT<=0){c.supT=.62/(1+.35*Math.log10(beta+1));c.pulses.push({t:0,str:.8,sup:true,hue:Math.random()*360});if(c.pulses.length>8)c.pulses.shift()}
+ }
+ ctx.globalCompositeOperation='lighter';
+ for(var pi=c.pulses.length-1;pi>=0;pi--){
+  var pu=c.pulses[pi];pu.t+=reduce?1:dt/(pu.sup?1.3:.95);
+  if(pu.t>=1){c.pulses.splice(pi,1);continue}
+  var ee=1-Math.pow(1-pu.t,3),pr=ee*W*(pu.sup?.7:.95)*(.5+.5*pu.str),pal=(1-pu.t)*(pu.sup?.5:.72)*pu.str;
+  ctx.lineWidth=(1+2.4*(1-pu.t))*(pu.sup?1.25:1);
+  ctx.strokeStyle=pu.sup?'hsla('+((pu.hue+c.time*80)%360).toFixed(0)+',95%,70%,'+pal.toFixed(3)+')':rgba(mix3(A,[255,255,255],.55),pal);
+  ctx.beginPath();ctx.ellipse(side?carX:vx,side?carY:vy,Math.max(.5,pr),Math.max(.5,pr*.8),0,0,TAU);ctx.stroke();
+ }
+ ctx.globalCompositeOperation='source-over';
+
+ /* ۷) فلاش عبور از مانع صوتی / نور */
+ if(c.flash>.01){
+  var fgl=ctx.createRadialGradient(vx,vy,0,vx,vy,W*.9);
+  fgl.addColorStop(0,rgba([255,255,255],.85*c.flash));fgl.addColorStop(.5,rgba([190,225,255],.3*c.flash));fgl.addColorStop(1,rgba([190,225,255],.05*c.flash));
+  ctx.fillStyle=fgl;ctx.fillRect(0,0,W,H);
+  if(!reduce)c.flash*=Math.exp(-dt*3.2);else c.flash=0;
+ }
+
+ /* ۸) برچسب زندهٔ ماخ / β / γ */
+ if(kmh>=1100){
+  var txt,bC=Math.min(beta,.9985),gam=1/Math.sqrt(Math.max(1e-12,1-bC*bC));
+  if(beta<5e-4)txt='Mach '+(mach<100?mach.toFixed(1):Math.round(mach));
+  else if(beta<.01)txt=(beta*100).toFixed(3)+'% c';
+  else if(beta<1)txt='β '+beta.toFixed(3)+'  ·  γ '+(gam<10?gam.toFixed(2):gam.toFixed(1));
+  else txt='β '+(beta<100?beta.toFixed(1):beta.toExponential(1))+' × c';
+  ctx.font='700 10px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace';
+  var tw=ctx.measureText(txt).width,pw=tw+16,ph=18,px=Math.round(clamp(W*.5-pw/2,Math.min(136,W-pw-4),Math.max(136,W-pw-4))),py=H-ph-8,pa=sstep(kmh,1050,1300);
+  ctx.fillStyle=rgba([4,9,18],.7*pa);ctx.strokeStyle=rgba(mix3(A,[255,255,255],.3),.6*pa);ctx.lineWidth=1;
+  ctx.beginPath();
+  ctx.moveTo(px+9,py);ctx.lineTo(px+pw-9,py);ctx.quadraticCurveTo(px+pw,py,px+pw,py+9);ctx.lineTo(px+pw,py+ph-9);ctx.quadraticCurveTo(px+pw,py+ph,px+pw-9,py+ph);
+  ctx.lineTo(px+9,py+ph);ctx.quadraticCurveTo(px,py+ph,px,py+ph-9);ctx.lineTo(px,py+9);ctx.quadraticCurveTo(px,py,px+9,py);ctx.closePath();
+  ctx.fill();ctx.stroke();
+  ctx.fillStyle=rgba(mix3(A,[255,255,255],.75),.95*pa);ctx.textBaseline='middle';ctx.textAlign='left';
+  ctx.fillText(txt,px+8,py+ph/2+.5);
+ }
+
+ if(reduce&&settled&&!c.pulses.length&&c.flash<.01)return;
+ c.raf=requestAnimationFrame(frame);
+}
+
+/* ---------- راه‌اندازی ---------- */
+function boot(){
+ var ws=document.getElementById('toolWorkspace');
+ new MutationObserver(queueScan).observe(ws||document.body,{childList:true,subtree:true});
+ document.addEventListener('visibilitychange',function(){if(!document.hidden)wake()});
+ scan();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+window.orbitXRealityStretch=Object.freeze({rescan:scan});
+})();
+</script>
+<script id="orbitx-v1359-server-bridge">(()=>{'use strict';try{window.__orbitxNewServerConversation=()=>{if(window.crypto?.randomUUID)return window.crypto.randomUUID();return'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);});};window.__orbitxServerConversationId=window.__orbitxNewServerConversation();if(!window.ORBITAI?.configureRemote)throw new Error('ORBITAI remote bridge was not initialized');window.ORBITAI.configureRemote({endpoint:'/api/chat'});document.documentElement.dataset.orbitxServerBridge='enabled';}catch(error){console.error('[ORBIT X] server bridge initialization failed:',error);}})();</script>

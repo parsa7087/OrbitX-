@@ -1,0 +1,1000 @@
+  
+  
+ const SUPER_TO_ASCII={
+  '⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9',
+  '⁺':'+','⁻':'-','⁽':'(','⁾':')','ˣ':'x','ⁿ':'n','ⁱ':'i',
+  'ᵃ':'a','ᵇ':'b','ᶜ':'c','ᵈ':'d','ᵉ':'e','ʰ':'h','ᵏ':'k','ᵐ':'m','ᵒ':'o','ᵖ':'p','ʳ':'r','ˢ':'s','ᵗ':'t','ᵘ':'u','ᵛ':'v','˙':'.','․':'.'
+ };
+ const ASCII_TO_SUPER={
+  '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹',
+  '+':'⁺','-':'⁻','(':'⁽',')':'⁾','/':'⁄','*':'×','x':'ˣ','n':'ⁿ','i':'ⁱ',
+  'a':'ᵃ','b':'ᵇ','c':'ᶜ','d':'ᵈ','e':'ᵉ','h':'ʰ','k':'ᵏ','m':'ᵐ','o':'ᵒ','p':'ᵖ','r':'ʳ','s':'ˢ','t':'ᵗ','u':'ᵘ','v':'ᵛ','.':'․'
+ };
+ function matchingParen(text,open){let depth=0;for(let i=open;i<text.length;i++){if(text[i]==='(')depth++;else if(text[i]===')'&&--depth===0)return i;}return -1;}
+ function decodeSuperscripts(text){
+  let out='';
+  for(let i=0;i<text.length;){
+   if(text[i]==='⁾'){out+=text[i++];continue;}
+   if(text[i]==='⁽'){
+    let j=i+1,depth=1;while(j<text.length){if(text[j]==='⁽')depth++;else if(text[j]==='⁾'){depth--;if(depth===0)break;}j++;}
+    const body=text.slice(i+1,j).split('').map(ch=>ch==='×'?'*':ch==='⁄'?'/':(SUPER_TO_ASCII[ch]??ch)).join('');
+    out+='^('+body+(j<text.length?')':'');i=j<text.length?j+1:text.length;continue;
+   }
+   if(Object.prototype.hasOwnProperty.call(SUPER_TO_ASCII,text[i])){
+    let j=i,body='';
+    while(j<text.length&&Object.prototype.hasOwnProperty.call(SUPER_TO_ASCII,text[j])&&text[j]!=='⁽'&&text[j]!=='⁾')body+=SUPER_TO_ASCII[text[j++]];
+    out+='^'+body;i=j;continue;
+   }
+   out+=text[i++];
+  }
+  return out;
+ }
+ function canonicalFromDisplay(display){
+  let text=String(display??'');
+  text=text.replace(/log₁₀/g,'log').replace(/√\s*\(/g,'sqrt(').replace(/∛\s*\(/g,'cbrt(').replace(/⌊([^⌋]*)⌋/g,(_,inside)=>`floor(${inside})`).replace(/⌈([^⌉]*)⌉/g,(_,inside)=>`ceil(${inside})`);
+  text=text.replace(/√/g,'sqrt(').replace(/∛/g,'cbrt(');
+   
+   
+  const barRoles=new Map();let absoluteDepth=0,expectsValue=true;
+  for(let i=0;i<text.length;i++){
+   const ch=text[i];
+   if(ch==='|'){
+    if(expectsValue||absoluteDepth===0){barRoles.set(i,'open');absoluteDepth++;expectsValue=true;}
+    else{barRoles.set(i,'close');absoluteDepth--;expectsValue=false;}
+    continue;
+   }
+   if(/\s/.test(ch))continue;
+   if(/[+\-−*/×÷⁄^%]/.test(ch)||ch==='(')expectsValue=true;
+   else if(ch===')'||/[0-9A-Za-z_π.!]/.test(ch))expectsValue=false;
+  }
+  let absoluteCanonical='';
+  for(let i=0;i<text.length;i++){
+   if(text[i]!=='|'){absoluteCanonical+=text[i];continue;}
+   absoluteCanonical+=barRoles.get(i)==='close'?')':'abs(';
+  }
+  text=absoluteCanonical;
+  text=decodeSuperscripts(text);
+  return text.replace(/π/g,'pi').replace(/[×·]/g,'*').replace(/[⁄÷]/g,'/').replace(/−/g,'-');
+ }
+ function mapExponentBody(body){
+  let result='',ok=true;
+  for(const ch of body){
+   if(Object.prototype.hasOwnProperty.call(ASCII_TO_SUPER,ch))result+=ASCII_TO_SUPER[ch];
+   else if(Object.prototype.hasOwnProperty.call(SUPER_TO_ASCII,ch))result+=ch;
+   else{result+=ch;ok=false;}
+  }
+  return {result,ok};
+ }
+ function formatPowerNotation(text){
+  let out='';
+  for(let i=0;i<text.length;){
+   if(text[i]!=='^'){out+=text[i++];continue;}
+   const start=i;i++;
+   if(i>=text.length){out+='^';break;}
+   const prevSuper=out.length>0&&Object.prototype.hasOwnProperty.call(SUPER_TO_ASCII,out[out.length-1]);
+   let body='',grouped=false;
+   if(text[i]==='('){const close=matchingParen(text,i);if(close<0){out+='^(';i++;continue;}body=text.slice(i+1,close);i=close+1;grouped=true;}
+   else if(/[+-]/.test(text[i])&&/[0-9]/.test(text[i+1]||'')){body=text[i++];while(i<text.length&&/[0-9]/.test(text[i]))body+=text[i++];}
+   else if(/[0-9]/.test(text[i])){while(i<text.length&&/[0-9]/.test(text[i]))body+=text[i++];}
+   else if(/[a-zA-Z]/.test(text[i])){body=text[i++];}
+   else{out+='^';continue;}
+   if(prevSuper){out+=text.slice(start,i);continue;}
+   if(grouped&&body.includes('^')){out+='^('+formatPowerNotation(body)+')';continue;}
+   const mapped=mapExponentBody(body);
+   if(!mapped.ok){out+=text.slice(start,i);continue;}
+   const simpleInteger=/^[+-]?\d+$/.test(body),singleSymbol=/^[a-zA-Z]$/.test(body);
+   if(grouped&&!simpleInteger&&!singleSymbol)out+='⁽'+mapped.result+'⁾';
+   else out+=mapped.result;
+  }
+  return out;
+ }
+ function rewriteFunctionNotation(source,depth=0){
+  if(depth>12)return source;
+  const funcs=/^(sqrt|cbrt|abs|exp|log|sin|cos|tan|asin|acos|atan|ln|floor|ceil|round)\s*\(/i;
+  let out='';
+  for(let i=0;i<source.length;){
+   const match=funcs.exec(source.slice(i));
+   if(!match){out+=source[i++];continue;}
+   const name=match[1].toLowerCase(),open=i+match[0].lastIndexOf('('),close=matchingParen(source,open);
+   if(close<0){
+    const prefix=name==='abs'?'|':name==='sqrt'?'√(':name==='cbrt'?'∛(':name==='exp'?'e^(':name==='log'?'log₁₀(':match[0];
+    out+=prefix;i=open+1;continue;
+   }
+   const inside=rewriteFunctionNotation(source.slice(open+1,close),depth+1);
+   if(name==='sqrt')out+='√('+inside+')';
+   else if(name==='cbrt')out+='∛('+inside+')';
+   else if(name==='abs')out+='|'+inside+'|';
+   else if(name==='floor')out+='⌊'+inside+'⌋';
+   else if(name==='ceil')out+='⌈'+inside+'⌉';
+   else if(name==='exp')out+='e^('+inside+')';
+   else if(name==='log')out+='log₁₀('+inside+')';
+   else out+=name+'('+inside+')';
+   i=close+1;
+  }
+  return out;
+ }
+ function formatMathInput(source){
+   
+  let text=String(source??'').replace(/(^|[^A-Za-z_])pi(?![A-Za-z_])/gi,'$1π');
+  text=rewriteFunctionNotation(text);
+  text=formatPowerNotation(text);
+  return text.replace(/\*/g,'×').replace(/\//g,'⁄').replace(/-/g,'−');
+ }
+ function canonicalInput(){return canonicalFromDisplay(input.value).trim();}
+ const targetInputs={expression:input,point:$('calculusDerivativePoint'),lower:$('calculusLowerBound'),upper:$('calculusUpperBound')};
+ const targetButtons=[...card.querySelectorAll('[data-calculus-target]')];
+ const selectionMemory=new WeakMap();
+ let activeTarget='expression',activeInput=input;
+ function rememberSelection(target=activeInput){
+  if(!target)return;
+  try{selectionMemory.set(target,{start:target.selectionStart??target.value.length,end:target.selectionEnd??target.selectionStart??target.value.length});}
+  catch{selectionMemory.set(target,{start:target.value.length,end:target.value.length});}
+ }
+ function restoreSelection(target){
+  const saved=selectionMemory.get(target)||{start:target.value.length,end:target.value.length};
+  const start=Math.max(0,Math.min(target.value.length,saved.start)),end=Math.max(start,Math.min(target.value.length,saved.end));
+  try{target.setSelectionRange(start,end);}catch{}
+ }
+ function targetAllowed(id){return id==='expression'||(id==='point'&&card.dataset.mode==='derivative')||((id==='lower'||id==='upper')&&card.dataset.mode==='integral'&&$('calculusIntegralMode').value==='definite');}
+ function syncTargetChoices(){
+  targetButtons.forEach(choice=>setInlineVisible(choice,targetAllowed(choice.dataset.calculusTarget)));
+  if(!targetAllowed(activeTarget))setActiveTarget('expression');
+ }
+ function setActiveTarget(id){
+  const target=targetInputs[id];if(!target)return;
+  const choice=targetButtons.find(item=>item.dataset.calculusTarget===id);
+  if(choice&&(choice.hidden||choice.inert))return;
+  activeTarget=id;activeInput=target;
+  targetButtons.forEach(item=>{const selected=item.dataset.calculusTarget===id;item.classList.toggle('is-active',selected);item.setAttribute('aria-pressed',String(selected));});
+  try{target.focus({preventScroll:true});restoreSelection(target);}catch{}
+ }
+ function formatInputPreservingSelection(target=input){
+  if(!target)return;
+  const old=target.value,start=target.selectionStart??old.length,end=target.selectionEnd??start;
+  const raw=canonicalFromDisplay(old);
+  const rawStart=canonicalFromDisplay(old.slice(0,start)).length;
+  const rawEnd=canonicalFromDisplay(old.slice(0,end)).length;
+  const display=formatMathInput(raw);
+  target.value=display;
+  const nextStart=formatMathInput(raw.slice(0,rawStart)).length;
+  const nextEnd=formatMathInput(raw.slice(0,rawEnd)).length;
+  try{target.setSelectionRange(nextStart,nextEnd);}catch{}
+  rememberSelection(target);
+ }
+ const cleanNumber=value=>{const n=Number(value);if(!Number.isFinite(n))throw Error(words('مقدار واردشده عدد حقیقی متناهی نیست.','The entered value is not a finite real number.'));return Number(n.toPrecision(12)).toString();};
+ const nice=value=>{if(!Number.isFinite(value))return String(value);if(Math.abs(value)<1e-13)return '0';return Number(value.toPrecision(12)).toString().replace(/e\+?/,'e');};
+ const ruleNames={
+  sum:['قاعدهٔ جمع و تفریق','Sum and difference rule'],product:['قاعدهٔ ضرب','Product rule'],quotient:['قاعدهٔ خارج‌قسمت','Quotient rule'],power:['قاعدهٔ توان','Power rule'],chain:['قاعدهٔ زنجیره‌ای','Chain rule'],
+  constant:['انتگرال تابع ثابت','Integral of a constant'],linearity:['خطی بودن انتگرال','Linearity'],constantFactor:['خارج کردن ضریب ثابت','Constant-factor rule'],substitution:['جای‌گذاری و تغییر متغیر','Substitution'],reciprocal:['انتگرال تابع معکوس','Reciprocal / logarithmic rule'],arctangent:['فرمول انتگرالِ ۱ بر مجموع دو مربع','Arctangent form'],exponential:['انتگرال تابع نمایی','Exponential rule'],trig:['قواعد انتگرال توابع مثلثاتی','Trigonometric rules'],logarithm:['انتگرال لگاریتم','Logarithmic rule'],absoluteValue:['قاعدهٔ انتگرال قدرمطلق تابع خطی','Absolute value of a linear function'],byParts:['انتگرال‌گیری جزء‌به‌جزء','Integration by parts'],rational:['تجزیهٔ کسرها و انتگرال تابع گویا','Rational function / partial fractions'],trigonometric:['اتحادهای مثلثاتی و کاهش توان','Trigonometric identities and power reduction'],radical:['انتگرال عبارت رادیکالی با مربع کامل','Radical form (completing the square)']
+ };
+ function ruleLabel(key){const value=ruleNames[key];return value?words(value[0],value[1]):key;}
+ function setStatus(fa,english,isError=false){status.textContent=words(fa,english);status.classList.toggle('is-error',!!isError);}
+ const MATH_NS='http://www.w3.org/1998/Math/MathML';
+ function mathEl(tag,text){const node=document.createElementNS(MATH_NS,tag);if(text!==undefined)node.textContent=String(text);return node;}
+ function mathRow(...children){const row=mathEl('mrow');children.flat().filter(Boolean).forEach(child=>row.append(child));return row;}
+ function mathToken(tag,text){return mathEl(tag,text);}
+ function mathGroup(node){return mathRow(mathToken('mo','('),node,mathToken('mo',')'));}
+ function mathNumber(value,raw=null){
+  const n=Number(value),sign=n<0?-1:1,v=Math.abs(n);
+  if(raw!==null&&raw!==undefined&&/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+\-]?\d+)?$/i.test(String(raw)))return mathToken('mn',String(raw));
+  if(v>0&&v<1e9){for(let den=2;den<=100;den++){const numerator=Math.round(v*den);if(numerator>0&&Math.abs(v-numerator/den)<=1e-10*Math.max(1,v)){let a=numerator,b=den;while(b){const t=a%b;a=b;b=t;}const gcd=a||1,top=numerator/gcd,bottom=den/gcd;if(bottom>1){const frac=mathEl('mfrac');frac.append(mathToken('mn',top),mathToken('mn',bottom));return sign<0?mathRow(mathToken('mo','−'),frac):frac;}}}}
+  const textValue=String(Number(n.toPrecision(12)));return sign<0?mathRow(mathToken('mo','−'),mathToken('mn',textValue.replace(/^-/,''))):mathToken('mn',textValue);
+ }
+ function mathExpr(node,parent=0,side=''){
+  if(!node)return mathToken('mi','?');
+  const precedence={'+':1,'-':1,mul:2,div:2,neg:3,pow:4,fn:5,x:6,const:6,num:6};
+  const p=precedence[node.t]??6;let result;
+  const child=(n,prec,childSide='')=>mathExpr(n,prec,childSide);
+  switch(node.t){
+   case'num':result=mathNumber(node.v,node.raw);break;
+   case'x':result=mathToken('mi','x');break;
+   case'const':result=mathToken('mi',node.v==='pi'?'π':'e');break;
+   case'neg':result=mathRow(mathToken('mo','−'),child(node.a,2,'right'));break;
+   case'+':result=mathRow(child(node.a,p,'left'),mathToken('mo','+'),child(node.b,p,'right'));break;
+   case'-':result=mathRow(child(node.a,p,'left'),mathToken('mo','−'),child(node.b,p+0.1,'right'));break;
+   case'mul':{
+    const left=(node.a?.t==='+'||node.a?.t==='-')?mathGroup(child(node.a,0)):child(node.a,p,'left');
+    const right=(node.b?.t==='+'||node.b?.t==='-'||node.b?.t==='neg')?mathGroup(child(node.b,0)):child(node.b,p,'right');
+    result=mathRow(left,mathToken('mo','·'),right);break;
+   }
+   case'div':{const frac=mathEl('mfrac');frac.append(child(node.a,0),child(node.b,0));result=frac;break;}
+   case'pow':{
+    let base=child(node.a,0);
+    if(['+','-','mul','div','neg','pow'].includes(node.a?.t)||(node.a?.t==='num'&&node.a.v<0))base=mathGroup(base);
+    const sup=mathEl('msup');sup.append(base,child(node.b,0));result=sup;break;
+   }
+   case'fn':{
+    const arg=node.a;
+    if(node.v==='sqrt'){result=mathEl('msqrt');result.append(child(arg,0));break;}
+    if(node.v==='cbrt'){result=mathEl('mroot');result.append(child(arg,0),mathToken('mn','3'));break;}
+    if(node.v==='abs'){result=mathRow(mathToken('mo','|'),child(arg,0),mathToken('mo','|'));break;}
+    if(node.v==='floor'){result=mathRow(mathToken('mo','⌊'),child(arg,0),mathToken('mo','⌋'));break;}
+    if(node.v==='ceil'){result=mathRow(mathToken('mo','⌈'),child(arg,0),mathToken('mo','⌉'));break;}
+    if(node.v==='exp'){const exp=mathEl('msup');exp.append(mathToken('mi','e'),child(arg,0));result=exp;break;}
+    if(node.v==='log'){
+     const sub=mathEl('msub');sub.append(mathToken('mi','log'),mathToken('mn','10'));
+     result=mathRow(sub,mathToken('mo','⁡'),mathToken('mo','('),child(arg,0),mathToken('mo',')'));break;
+    }
+    const fn=mathToken('mi',node.v);
+    if(node.v==='round')fn.setAttribute('mathvariant','normal');
+    result=mathRow(fn,mathToken('mo','⁡'),mathToken('mo','('),child(arg,0),mathToken('mo',')'));break;
+   }
+   default:result=mathToken('mi','?');
+  }
+  const needs= p<parent || (side==='right'&&p===parent&&['-'].includes(node.t));
+  return needs?mathGroup(result):result;
+ }
+ function mathRoot(content,label){const root=mathEl('math');root.setAttribute('display','inline');root.setAttribute('dir','ltr');if(label)root.setAttribute('aria-label',label);root.append(content);return root;}
+ function derivativeVisual(tree,order,pointValue){
+  const host=document.createElement('div');host.className='calculus-result-math';
+  const fn=order===1?mathToken('mi','f′'):order===2?mathToken('mi','f″'):order===3?mathToken('mi','f‴'):(()=>{const n=mathEl('msup');n.append(mathToken('mi','f'),mathRow(mathToken('mo','('),mathToken('mn','4'),mathToken('mo',')')));return n;})();
+  const left=mathRow(fn,mathToken('mo','('),mathToken('mi','x'),mathToken('mo',')'));
+  const eq=mathRow(left,mathToken('mo','='),mathExpr(tree,0));host.append(mathRoot(eq));
+  if(pointValue!==null&&pointValue!==undefined){const point=mathRow(order===1?mathToken('mi','f′'):order===2?mathToken('mi','f″'):order===3?mathToken('mi','f‴'):(()=>{const n=mathEl('msup');n.append(mathToken('mi','f'),mathRow(mathToken('mo','('),mathToken('mn','4'),mathToken('mo',')')));return n;})(),mathToken('mo','('),mathNumber(pointValue),mathToken('mo',')'),mathToken('mo','='),mathToken('mn',nice(Engine.evaluate(tree,pointValue))));
+   const sub=document.createElement('div');sub.className='calculus-result-secondary';sub.append(mathRoot(point));host.append(sub);}
+  return host;
+ }
+ function indefiniteIntegralVisual(sourceTree,primitive){
+  const host=document.createElement('div');host.className='calculus-result-math';
+  const left=mathRow(mathToken('mo','∫'),mathExpr(sourceTree,0),mathToken('mo','d'),mathToken('mi','x'));
+  const right=mathRow(mathExpr(primitive,0),mathToken('mo','+'),mathToken('mi','C'));
+  host.append(mathRoot(mathRow(left,mathToken('mo','='),right)));return host;
+ }
+ function definiteIntegralVisual(tree,a,b,value,exact){
+  const host=document.createElement('div');host.className='calculus-result-math';
+  const limits=mathEl('munderover');limits.append(mathToken('mo','∫'),mathNumber(a),mathNumber(b));
+  const formula=mathRow(limits,mathExpr(tree,0),mathToken('mo','d'),mathToken('mi','x'),mathToken('mo','≈'),mathNumber(value));
+  host.append(mathRoot(formula));
+  if(exact!==null&&exact!==undefined){const sub=document.createElement('div');sub.className='calculus-result-secondary';const exactLine=mathRow(mathToken('mi','F'),mathToken('mo','('),mathToken('mi','b'),mathToken('mo',')'),mathToken('mo','−'),mathToken('mi','F'),mathToken('mo','('),mathToken('mi','a'),mathToken('mo',')'),mathToken('mo','='),mathNumber(exact));sub.append(mathRoot(exactLine));host.append(sub);}
+  return host;
+ }
+ function setOutput(answer,detailLines=[],error=false,mathVisual=null){
+  const raw=error?`خطا: ${answer}`:`مراحل حل:\n${detailLines.join('\n')}\nنتیجهٔ نهایی:\n${answer}`;
+  output.dataset.rawOutput=raw;output.dataset.solved=String(!error);output.classList.toggle('is-calculus-error',!!error);output.replaceChildren();
+  if(error){const line=document.createElement('span');line.className='result-line error-line';line.textContent=answer;output.append(line);return;}
+  const summary=document.createElement('section');summary.className='answer-summary';summary.setAttribute('aria-label',words('پاسخ نهایی','Final answer'));
+  const heading=document.createElement('div');heading.className='answer-summary-heading';heading.textContent=words('پاسخ نهایی','Final result');summary.append(heading);
+  const value=document.createElement('div');value.className='answer-summary-line';value.setAttribute('dir','ltr');value.style.unicodeBidi='isolate';
+  if(mathVisual){value.setAttribute('aria-label',answer);value.append(mathVisual);}else value.textContent=answer;
+  summary.append(value);output.append(summary);
+  const details=document.createElement('div');details.className='solver-details';details.hidden=true;details.setAttribute('dir',en()?'ltr':'rtl');
+  const title=document.createElement('strong');title.className='result-line';title.textContent=words('مراحل و قواعد استفاده‌شده','Steps and applied rules');details.append(title);
+  detailLines.forEach(text=>{const line=document.createElement('span');line.className='result-line';line.textContent=text;details.append(line);});
+  output.append(details);
+ }
+ function fail(message){
+  let msg=String(message||'');
+  if(en()){
+   if(msg.includes('عبارت تابع را وارد کن'))msg='Enter a function expression.';
+   else if(msg.includes('نماد ناشناخته'))msg='Unknown symbol. Use x, pi, e, numbers, operators, or a supported function.';
+   else if(msg.includes('پرانتز'))msg='Check that every parenthesis is correctly closed.';
+   else if(msg.includes('تقسیم بر صفر'))msg='The function is undefined at a point in the selected interval.';
+   else if(msg.includes('تعریف نشده'))msg='The function is not real-valued or finite at this point.';
+   else if(msg.includes('همگرا نشد'))msg='The integral did not converge reliably on this interval; check for discontinuities or singularities.';
+   else if(msg.includes('پشتیبانی'))msg='This symbolic form is not supported by the current calculus rules.';
+   else if(msg.includes('مرتبهٔ مشتق'))msg='Derivative order must be between 1 and 4.';
+   else msg='Calculation could not be completed: '+msg;
+  }
+  setOutput(msg,[],true);setStatus('ورودی یا دامنهٔ تابع را بررسی کن','Check the expression and its domain',true);
+  input.setAttribute('aria-invalid','true');
+ }
+ function parseConstantField(id,label){
+  const source=canonicalFromDisplay($(id).value).trim();if(!source)throw Error(words(`${label} را وارد کن.`,`Enter ${label}.`));
+  const tree=Engine.parse(source);if(!Engine.isConstantExpression(tree))throw Error(words(`${label} باید یک مقدار ثابت باشد و نباید شامل x باشد.`,`${label} must be a constant and cannot contain x.`));
+  return Engine.evaluate(tree,0);
+ }
+ function derivative(){
+  const source=canonicalInput(),order=Number($('calculusDerivativeOrder').value);
+  const result=Engine.derivative(source,order);
+  const name=order===1?'f′(x)':`f⁽${order}⁾(x)`;
+  const detail=[words('تابع ورودی: ','Input function: ')+source,words('مرتبهٔ مشتق: ','Derivative order: ')+order+'.'];
+  if(result.steps.length)detail.push(words('قواعد به‌کاررفته: ','Applied rules: ')+result.steps.map(ruleLabel).join('، '));
+  else detail.push(words('تابع با قواعد پایهٔ مشتق‌گیری نسبت به x مشتق گرفته شد.','The function was differentiated using the basic derivative rules with respect to x.'));
+  detail.push(words('با ساده‌سازی عبارت، نتیجهٔ نمادین به‌دست آمد.','The symbolic expression was simplified after differentiation.'));
+  let answer=`${name} = ${result.formula}`;
+  const pointText=$('calculusDerivativePoint').value.trim();let pointValue=null;
+  if(pointText){pointValue=parseConstantField('calculusDerivativePoint','مقدار x');const value=Engine.evaluate(result.tree,pointValue);answer+=`\n${name.replace('(x)',`(${nice(pointValue)})`)} = ${nice(value)}`;detail.push(words('مقدار مشتق در نقطهٔ انتخاب‌شده با ارزیابی مستقیم عبارت مشتق محاسبه شد.','The derivative at the selected point was evaluated directly from the derivative expression.'));}
+  detail.push(words('برای توابع مثلثاتی، واحد زاویه رادیان است.','Trigonometric functions are evaluated in radians.'));
+  setOutput(answer,detail,false,derivativeVisual(result.tree,order,pointValue));setStatus('مشتق نمادین با موفقیت محاسبه شد','Symbolic derivative calculated');
+ }
+ function integral(){
+  const source=canonicalInput(),kind=$('calculusIntegralMode').value;
+  const symbolic=Engine.integral(source);
+  if(kind==='indefinite'){
+   if(!symbolic.supported)throw Error(words('برای این عبارت، پادمشتق نمادین در قواعد فعلی موتور موجود نیست. هیچ جواب حدسی جایگزین نشده است؛ برای انتگرال معین می‌توانی کران وارد کنی تا مقدار عددی بررسی شود.','A symbolic antiderivative for this expression is not available in the current rule set. No guessed result was substituted; choose a definite integral to obtain a numerical estimate.'));
+   const detail=[words('تابع ورودی: ','Input function: ')+source];
+   if(symbolic.steps.length)detail.push(words('قواعد به‌کاررفته: ','Applied rules: ')+symbolic.steps.map(ruleLabel).join('، '));
+   detail.push(words('ثابت انتگرال‌گیری C به جواب نامعین افزوده شد.','The arbitrary integration constant C is included.'));
+   detail.push(words('مشتق پادمشتق ارائه‌شده، تابع ورودی را در قواعد نمادین پشتیبانی‌شده بازمی‌سازد.','The derivative of the displayed antiderivative reproduces the input function for the supported symbolic rules.'));
+   setOutput(`∫ ${source} dx = ${symbolic.formula}`,detail,false,indefiniteIntegralVisual(symbolic.tree,symbolic.primitive));setStatus('پادمشتق نمادین محاسبه شد','Symbolic antiderivative calculated');return;
+  }
+  const a=parseConstantField('calculusLowerBound','کران پایین'),b=parseConstantField('calculusUpperBound','کران بالا');
+  const tree=Engine.parse(source),quad=Engine.quadrature(tree,a,b);
+  let answer=`∫[${nice(a)}, ${nice(b)}] ${source} dx ≈ ${nice(quad.value)}`;let exactValue=null;
+  const detail=[words('تابع ورودی: ','Input function: ')+source,words('بازهٔ انتگرال: ','Integration interval: ')+`[${nice(a)}, ${nice(b)}]`,words('روش عددی: انتگرال‌گیری تطبیقی گاوس–کرونرود ۱۵ نقطه‌ای.','Numerical method: adaptive 15-point Gauss–Kronrod quadrature.'),words('برآورد خطای عددی: ','Estimated numerical error: ')+nice(quad.error),words('تعداد ارزیابی تابع: ','Function evaluations: ')+quad.evaluations];
+  if(symbolic.supported){
+   let fa,fb;
+   try{fa=Engine.evaluate(symbolic.primitive,a);fb=Engine.evaluate(symbolic.primitive,b);}catch(_){fa=fb=NaN;}
+   if(Number.isFinite(fa)&&Number.isFinite(fb)){
+    const exact=fb-fa;exactValue=exact;
+    const tolerance=Math.max(2e-8*Math.max(1,Math.abs(quad.value)),20*quad.error);
+    if(Math.abs(exact-quad.value)>tolerance)throw Error(words('بررسی سازگاری پادمشتق و انتگرال عددی موفق نبود؛ احتمال ناپیوستگی یا تکینگی در بازه وجود دارد. نتیجه نمایش داده نشد.','The antiderivative and numerical integral did not agree within tolerance. A discontinuity or singularity may lie in the interval; the result was withheld.'));
+    detail.push(words('کنترل مستقل: مقدار F(b) − F(a) از پادمشتق نمادین با جواب عددی سازگار بود.','Independent check: F(b) − F(a) from the symbolic antiderivative agrees with the numerical result.'));
+    answer+=`\nF(b) − F(a) = ${nice(exact)}`;
+   }else detail.push(words('به‌دلیل تکینگیِ انتهایی، مقدار پادمشتق در کران مستقیماً قابل ارزیابی نبود؛ نتیجه با روش عددی تطبیقی و برآورد خطا گزارش شده است.','The antiderivative could not be evaluated directly at an improper endpoint; the result is reported using adaptive numerical quadrature with an error estimate.'));
+  }else detail.push(words('پادمشتق بسته در قواعد فعلی پیدا نشد؛ فقط مقدار عددی با برآورد خطا گزارش شده است.','No closed-form antiderivative was found in the current rules; only a numerical estimate with an error estimate is reported.'));
+  setOutput(answer,detail,false,definiteIntegralVisual(tree,a,b,quad.value,exactValue));setStatus('انتگرال معین با روش تطبیقی محاسبه شد','Definite integral calculated adaptively');
+ }
+ function calculate(){
+  input.removeAttribute('aria-invalid');
+  try{if(!canonicalInput())throw Error(words('عبارت تابع را وارد کن.','Enter a function expression.'));if(card.dataset.mode==='integral')integral();else derivative();}
+  catch(error){fail(error?.message||words('خطای محاسباتی ناشناخته.','Unknown calculation error.'));}
+ }
+ function refreshChoice(selector,attribute,value){
+  card.querySelectorAll(selector).forEach(choice=>{
+   const active=choice.getAttribute(attribute)===String(value);
+   choice.classList.toggle('is-active',active);
+   choice.setAttribute('aria-checked',String(active));
+  });
+ }
+
+  
+ let booted=false;
+ const EASE_OUT='cubic-bezier(.22,1,.36,1)',EASE_IO='cubic-bezier(.65,0,.35,1)',EASE_SPRING='cubic-bezier(.34,1.45,.55,1)';
+ const reduceMotion=()=>document.documentElement.classList.contains('orbitx-reduce-motion')||!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const canAnimate=el=>!!el&&typeof el.animate==='function'&&!reduceMotion();
+ const ZERO_BOX={height:'0px',marginTop:'0px',marginBottom:'0px',paddingTop:'0px',paddingBottom:'0px',borderTopWidth:'0px',borderBottomWidth:'0px'};
+ const BOX_PROPS=Object.keys(ZERO_BOX);
+ const readBox=el=>{const cs=getComputedStyle(el),box={};BOX_PROPS.forEach(p=>{box[p]=cs[p];});return box;};
+ const gapOf=el=>{const p=el.parentElement;if(!p)return 0;const g=parseFloat(getComputedStyle(p).rowGap);return Number.isFinite(g)?g:0;};
+
+  
+ const gliderRecs=[];
+ function placeGlider(rec,instant){
+  const group=rec.group,el=rec.el;
+  const active=[...group.children].find(c=>c!==el&&c.classList.contains('is-active'));
+  if(!active||active.hidden||!active.offsetWidth)return;
+  const x=active.offsetLeft,y=active.offsetTop,w=active.offsetWidth,h=active.offsetHeight;
+  const sig=x+'|'+y+'|'+w+'|'+h;
+  if(rec.placed&&rec.sig===sig)return;
+  const snap=!!instant||!rec.placed;
+  if(snap)el.classList.add('is-snap');
+  el.style.width=w+'px';el.style.height=h+'px';el.style.transform='translate3d('+x+'px,'+y+'px,0)';
+  if(snap){void el.offsetWidth;el.classList.remove('is-snap');}
+  rec.placed=true;rec.sig=sig;
+ }
+ const placeAllGliders=instant=>gliderRecs.forEach(r=>placeGlider(r,instant));
+ const placeGlidersIn=(root,instant)=>gliderRecs.forEach(r=>{if(root.contains(r.group))placeGlider(r,instant);});
+ function attachGlider(group,kind){
+  if(!group)return null;
+  const el=document.createElement('span');
+  el.className='calculus-glider calculus-glider-'+kind;el.setAttribute('aria-hidden','true');
+  group.insertBefore(el,group.firstChild);group.classList.add('has-glider');
+  const rec={group,el,placed:false,sig:''};gliderRecs.push(rec);
+  let mf=0;new MutationObserver(list=>{if(list.every(m=>m.target===el))return;if(mf)return;mf=requestAnimationFrame(()=>{mf=0;placeGlider(rec,false);});})
+   .observe(group,{subtree:true,attributes:true,attributeFilter:['class','hidden']});
+  if(typeof ResizeObserver==='function'){
+   let rf=0;const ro=new ResizeObserver(()=>{if(rf)return;rf=requestAnimationFrame(()=>{rf=0;placeGlider(rec,true);});});
+   ro.observe(group);[...group.children].forEach(c=>{if(c!==el)ro.observe(c);});
+  }
+  return rec;
+ }
+ window.addEventListener('resize',()=>placeAllGliders(true),{passive:true});
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>placeAllGliders(true)).catch(()=>{});
+
+ 
+
+ const cardBoxPad=()=>{const cs=getComputedStyle(card);return cs.boxSizing==='border-box'?0:(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0)+(parseFloat(cs.borderTopWidth)||0)+(parseFloat(cs.borderBottomWidth)||0);};
+ 
+
+ let flipDepth=0;
+ const FL={anims:[],probe:null,followers:[],prevMin:'',held:false,touched:[],ghosts:[],anchorLock:[],rafId:0};
+ const flipS=()=>{
+  if(!FL.probe)return 0;
+  const t=getComputedStyle(FL.probe).translate;
+  if(!t||t==='none')return 0;
+  const v=parseFloat(t.split(/\s+/)[1]);
+  return Number.isFinite(v)?-v:0;
+ };
+ function flipCollect(anchor){
+  const out=[],stop=document.body;
+  for(let n=anchor;n&&n!==stop;n=n.parentElement){
+   for(let s=n.nextElementSibling;s;s=s.nextElementSibling){
+    const tn=s.tagName;
+    if(tn==='SCRIPT'||tn==='STYLE'||tn==='LINK'||tn==='TEMPLATE'||s.classList.contains('calc-ghost'))continue;
+    const cs=getComputedStyle(s);
+    if(cs.display==='none'||cs.position==='fixed'||cs.position==='absolute'||cs.position==='sticky')continue;
+    out.push(s);
+   }
+  }
+  return out;
+ }
+ function flipCleanup(){
+  cancelAnimationFrame(FL.rafId);FL.rafId=0;
+  FL.anims.forEach(a=>{try{a.cancel();}catch{}});FL.anims=[];
+  if(FL.probe){FL.probe.remove();FL.probe=null;}
+  FL.followers.forEach(el=>{el.style.willChange='';});FL.followers=[];
+  if(FL.held){card.style.minHeight=FL.prevMin;FL.held=false;}
+  FL.anchorLock.forEach(([e,o])=>{e.style.overflowAnchor=o;});FL.anchorLock=[];
+  FL.ghosts.forEach(g=>{try{g.remove();}catch{}});FL.ghosts=[];
+ }
+ function flipGhost(panel,rect){
+  try{
+   const g=panel.cloneNode(true);
+   g.hidden=false;g.removeAttribute('hidden');g.classList.add('calc-ghost');g.setAttribute('aria-hidden','true');g.inert=true;
+   g.style.cssText+=';position:absolute;margin:0;pointer-events:none;box-sizing:border-box;contain:none;';
+   const host=panel.parentElement;if(!host)return;
+   host.appendChild(g);
+   const op=g.offsetParent||card,pr=op.getBoundingClientRect();
+   g.style.left=(rect.left-pr.left-op.clientLeft+op.scrollLeft)+'px';
+   g.style.top=(rect.top-pr.top-op.clientTop+op.scrollTop)+'px';
+   g.style.width=rect.width+'px';g.style.height=rect.height+'px';
+   FL.ghosts.push(g);
+   const an=g.animate([{opacity:1,transform:'translate3d(0,0,0) scale(1)'},{opacity:0,transform:'translate3d(0,-7px,0) scale(.985)'}],{duration:150,easing:'cubic-bezier(.4,0,.8,.4)',fill:'forwards'});
+   an.onfinish=()=>{try{g.remove();}catch{}FL.ghosts=FL.ghosts.filter(x=>x!==g);};
+  }catch{}
+ }
+ function flip(run){
+  if(flipDepth>0){run();return;}
+  if(!booted||!canAnimate(card)||!card.getClientRects().length){run();return;}
+  flipDepth++;FL.touched=[];
+  let V,N;
+  try{
+   const sCur=FL.probe?flipS():0;
+   const L=card.getBoundingClientRect().height;
+   V=L-sCur;                                    
+   flipCleanup();
+   run();
+   N=card.getBoundingClientRect().height;       
+  }finally{flipDepth--;}
+  if(!(Math.abs(N-V)>.5))return;
+  let anchor=card;
+  FL.touched.filter(e=>e&&e.isConnected).forEach(e=>{if(anchor===card||(anchor.compareDocumentPosition(e)&Node.DOCUMENT_POSITION_PRECEDING))anchor=e;});
+  const touchedSet=new Set(FL.touched);
+  const followers=flipCollect(anchor).filter(el=>!touchedSet.has(el));
+  let s0,sEnd;
+  if(N>=V){s0=N-V;sEnd=0;}
+  else{
+   FL.prevMin=card.style.minHeight;FL.held=true;
+   const cs=getComputedStyle(card),pad=cs.boxSizing==='border-box'?0:(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0)+(parseFloat(cs.borderTopWidth)||0)+(parseFloat(cs.borderBottomWidth)||0);
+   card.style.minHeight=(V-pad)+'px';s0=0;sEnd=V-N;
+  }
+  const dist=Math.abs(s0-sEnd),dur=Math.round(Math.max(380,Math.min(620,300+dist*1.05)));
+  const opt={duration:dur,easing:EASE_OUT,fill:'both'};
+  const kf=[{translate:'0px '+(-s0).toFixed(2)+'px'},{translate:'0px '+(-sEnd).toFixed(2)+'px'}];
+  FL.anchorLock=[document.documentElement].map(e=>{const o=e.style.overflowAnchor;e.style.overflowAnchor='none';return [e,o];});
+  const probe=document.createElement('i');probe.setAttribute('aria-hidden','true');
+  probe.style.cssText='position:absolute;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none';
+  document.body.appendChild(probe);FL.probe=probe;
+  const pa=probe.animate(kf,opt);FL.anims.push(pa);
+  FL.followers=followers;
+  
+
+  followers.forEach(el=>{
+   el.style.willChange='translate';
+   let a,b;
+   if(N>=V){a=-s0;b=0;}
+   else if(card.contains(el)){a=sEnd;b=0;}
+   else{a=0;b=-sEnd;}
+   FL.anims.push(el.animate([{translate:'0px '+a.toFixed(2)+'px'},{translate:'0px '+b.toFixed(2)+'px'}],opt));
+  });
+   
+  if(N>=V){
+   FL.touched.forEach(p=>{
+    if(!p||!p.isConnected||p.hidden||!card.contains(p))return;
+    FL.anims.push(p.animate([{clipPath:'inset(0px 0px '+s0.toFixed(2)+'px 0px)'},{clipPath:'inset(0px 0px 0px 0px)'}],opt));
+   });
+  }
+  const rad=(getComputedStyle(card).borderTopLeftRadius||'0px');
+  FL.anims.push(card.animate([{clipPath:'inset(0px 0px '+s0.toFixed(2)+'px 0px round '+rad+')'},{clipPath:'inset(0px 0px '+sEnd.toFixed(2)+'px 0px round '+rad+')'}],opt));
+  pa.onfinish=()=>{if(FL.probe!==probe)return;flipCleanup();};
+ }
+
+ const panelState=new WeakMap();
+ function setPanelVisible(panel,visible,opt={}){
+  if(!panel)return;
+  const st=panelState.get(panel)||{anims:[]};panelState.set(panel,st);
+  st.anims.forEach(x=>{try{x.cancel();}catch{}});st.anims=[];
+  const was=!panel.hidden;
+  panel.classList.remove('is-transitioning');
+  if(flipDepth>0)FL.touched.push(panel);
+  if(was&&!visible&&flipDepth>0&&booted&&canAnimate(panel)&&!opt.instant){const r=panel.getBoundingClientRect();if(r.width>0&&r.height>0)flipGhost(panel,r);}
+  panel.hidden=!visible;
+  if(visible){panel.removeAttribute('aria-hidden');panel.inert=false;}else{panel.setAttribute('aria-hidden','true');panel.inert=true;}
+  if(!visible||was||opt.instant||!booted||!canAnimate(panel))return;
+   
+  st.anims.push(panel.animate([{opacity:0,transform:'translate3d(0,10px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:400,delay:120,easing:EASE_OUT,fill:'backwards'}));
+  if(opt.stagger){
+   const items=[...panel.querySelectorAll(opt.stagger)].slice(0,8);
+   const step=Math.min(opt.step||36,32);
+   items.forEach((k,i)=>st.anims.push(k.animate([{opacity:0,transform:'translate3d(0,8px,0) scale(.97)'},{opacity:1,transform:'translate3d(0,0,0) scale(1)'}],{duration:400,delay:150+i*step,easing:EASE_OUT,fill:'backwards'})));
+  }
+ }
+
+  
+ const inlineState=new WeakMap();
+ function setInlineVisible(btn,visible){
+  const was=!btn.hidden;
+  btn.classList.remove('is-inline-anim');
+  btn.hidden=!visible;btn.inert=!visible;
+  const st=inlineState.get(btn);if(st&&st.anim){try{st.anim.cancel();}catch{}st.anim=null;}
+  if(!visible||was||!booted||!canAnimate(btn))return;
+  inlineState.set(btn,{anim:btn.animate([{opacity:0,transform:'scale(.85)'},{opacity:1,transform:'scale(1)'}],{duration:320,easing:EASE_OUT,fill:'backwards'})});
+ }
+
+  
+ function setNodeText(el,text){
+  const n=el.firstChild;
+  if(n&&n.nodeType===3&&el.childNodes.length===1){if(n.nodeValue!==text)n.nodeValue=text;}
+  else el.textContent=text;
+ }
+ function swapText(el,text){
+  if(!el)return;
+  el._swapTarget=text;
+  if(el.textContent===text&&!el._swapAnim)return;
+  if(!booted||!canAnimate(el)){if(el._swapAnim){try{el._swapAnim.cancel();}catch{}el._swapAnim=null;}setNodeText(el,text);return;}
+  if(el._swapAnim){try{el._swapAnim.cancel();}catch{}}
+  const tok=(el._swapTok||0)+1;el._swapTok=tok;
+  const out=el.animate([{opacity:1,transform:'translate3d(0,0,0)'},{opacity:0,transform:'translate3d(0,-5px,0)'}],{duration:100,easing:'ease-in',fill:'forwards'});
+  el._swapAnim=out;
+  out.onfinish=()=>{
+   if(el._swapTok!==tok)return;
+   setNodeText(el,el._swapTarget);
+   const inn=el.animate([{opacity:0,transform:'translate3d(0,6px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:220,easing:EASE_OUT});
+   out.cancel();el._swapAnim=inn;
+   inn.onfinish=()=>{if(el._swapAnim===inn)el._swapAnim=null;};
+  };
+ }
+
+ function setMode(mode){
+  const derivativeMode=mode!=='integral';
+  card.dataset.mode=derivativeMode?'derivative':'integral';
+  const instant=!booted;
+  const dPanel=$('calculusDerivativeOptions'),iPanel=$('calculusIntegralOptions');
+  flip(()=>{
+   setPanelVisible($('calculusPointRow'),derivativeMode,{instant});
+   setPanelVisible(dPanel,derivativeMode,{instant,stagger:'.calculus-order-choice',step:30});
+   setPanelVisible(iPanel,!derivativeMode,{instant,stagger:'.calculus-integral-choice',step:40});
+   syncTargetChoices();
+   placeGlidersIn(derivativeMode?dPanel:iPanel,true);
+  });
+  $('calculusDerivativeTab').classList.toggle('is-active',derivativeMode);
+  $('calculusIntegralTab').classList.toggle('is-active',!derivativeMode);
+  $('calculusDerivativeTab').setAttribute('aria-selected',String(derivativeMode));
+  $('calculusIntegralTab').setAttribute('aria-selected',String(!derivativeMode));
+  const label=$('calculusSolveLabel'),glyph=$('calculusSolveGlyph');
+  if(label){const fa=derivativeMode?'محاسبهٔ مشتق':'محاسبهٔ انتگرال',enT=derivativeMode?'Calculate derivative':'Calculate integral';label.dataset.fa=fa;label.dataset.en=enT;swapText(label,words(fa,enT));}
+  if(glyph)swapText(glyph,derivativeMode?'∂':'∫');
+ }
+ function setDerivativeOrder(value){
+  const order=Math.max(1,Math.min(4,Number(value)||1));
+  $('calculusDerivativeOrder').value=String(order);
+  refreshChoice('[data-calculus-order]','data-calculus-order',order);
+ }
+ function setIntegralKind(value){
+  const kind=value==='definite'?'definite':'indefinite';
+  $('calculusIntegralMode').value=kind;
+  const optionsPanel=$('calculusIntegralOptions');
+  refreshChoice('[data-calculus-integral]','data-calculus-integral',kind);
+  flip(()=>{
+   setPanelVisible($('calculusIntegralBounds'),kind==='definite',{instant:!booted||optionsPanel.hidden,stagger:'.calculus-control-field',step:40});
+   syncTargetChoices();
+  });
+ }
+ Object.entries(targetInputs).forEach(([id,target])=>{
+  if(!target)return;
+  target.addEventListener('input',()=>formatInputPreservingSelection(target));
+  target.addEventListener('focus',()=>{
+   if(activeInput!==target){activeInput=target;activeTarget=id;targetButtons.forEach(item=>{const selected=item.dataset.calculusTarget===id;item.classList.toggle('is-active',selected);item.setAttribute('aria-pressed',String(selected));});}
+  });
+  ['click','keyup','select'].forEach(type=>target.addEventListener(type,()=>rememberSelection(target)));
+ });
+ function restoreAndEdit(token,mode='insert'){
+  const target=activeInput||input;
+  const display=target.value,length=display.length;
+  const saved=selectionMemory.get(target)||{start:length,end:length};
+  let start=Math.max(0,Math.min(length,saved.start)),end=Math.max(start,Math.min(length,saved.end));
+  if(mode==='backspace'&&start===end&&start>0){
+   const left=display.slice(0,start);
+   const fn=left.match(/(?:√|∛|sin|cos|tan|asin|acos|atan|log₁₀|log|ln|exp|abs|floor|ceil|round)\($/i);
+   if(fn)start-=fn[0].length;
+   else{const chars=Array.from(left);start-=((chars.pop()||'').length||1);}
+  }
+  if(mode==='clear'){start=0;end=length;token='';}
+  if(mode==='insert'&&/^[A-Za-z_]/.test(token)&&/[A-Za-z_π]$/.test(display.slice(0,start)))token='*'+token;
+  const inserted=mode==='insert'?formatMathInput(token):'';
+  const nextDisplay=display.slice(0,start)+inserted+display.slice(end);
+  const caret=start+inserted.length;
+  target.focus({preventScroll:true});target.value=nextDisplay;
+  try{target.setSelectionRange(caret,caret);}catch{}
+  rememberSelection(target);
+  target.dispatchEvent(new Event('input',{bubbles:true}));
+  target.removeAttribute('aria-invalid');
+ }
+ card.querySelectorAll('[data-calculus-mode]').forEach(tab=>{tab.onclick=()=>setMode(tab.dataset.calculusMode);});
+ card.querySelectorAll('[data-calculus-order]').forEach(choice=>{choice.onclick=()=>setDerivativeOrder(choice.dataset.calculusOrder);});
+ card.querySelectorAll('[data-calculus-integral]').forEach(choice=>{choice.onclick=()=>setIntegralKind(choice.dataset.calculusIntegral);});
+ targetButtons.forEach(choice=>{choice.onclick=()=>setActiveTarget(choice.dataset.calculusTarget);});
+ card.querySelectorAll('[data-calculus-insert]').forEach(key=>{
+  key.onpointerdown=()=>rememberSelection(activeInput);
+  key.onclick=()=>restoreAndEdit(key.dataset.calculusInsert,'insert');
+ });
+ const backspace=card.querySelector('[data-calculus-action="backspace"]');
+ if(backspace){backspace.onpointerdown=()=>rememberSelection(activeInput);backspace.onclick=()=>restoreAndEdit('','backspace');}
+ const clear=card.querySelector('[data-calculus-action="clear"]');
+ if(clear){clear.onpointerdown=()=>rememberSelection(activeInput);clear.onclick=()=>restoreAndEdit('','clear');}
+ const moreToggle=card.querySelector('[data-calculus-more-toggle]'),advancedKeys=$('calculusAdvancedKeys');
+ if(moreToggle&&advancedKeys){
+  let moreOpen=false;
+  moreToggle.onclick=()=>{
+   moreOpen=!moreOpen;
+   moreToggle.setAttribute('aria-expanded',String(moreOpen));
+   moreToggle.classList.toggle('is-open',moreOpen);
+   const label=moreToggle.querySelector('span');
+   if(label){const fa=moreOpen?'نمایش کمتر':'نمایش بیشتر',enT=moreOpen?'Show less':'Show more';label.dataset.fa=fa;label.dataset.en=enT;swapText(label,words(fa,enT));}
+   flip(()=>setPanelVisible(advancedKeys,moreOpen,{stagger:'button',step:14}));
+  };
+ }
+ card.querySelectorAll('[data-calculus-example]').forEach(chip=>{
+  chip.onclick=()=>{
+   setActiveTarget('expression');
+   input.value=chip.dataset.calculusExample;
+   formatInputPreservingSelection(input);
+   input.removeAttribute('aria-invalid');input.focus({preventScroll:true});
+   input.setSelectionRange(input.value.length,input.value.length);rememberSelection(input);
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+ });
+ button.onclick=calculate;
+ card.addEventListener('keydown',event=>{
+  if(event.target===input&&event.key==='Enter'){event.preventDefault();calculate();}
+  if((event.target.matches('[role="radio"]'))&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key)){
+   const group=event.target.closest('[role="radiogroup"]');if(!group)return;
+   const choices=[...group.querySelectorAll('[role="radio"]')];const current=choices.indexOf(event.target);let next=current;
+   if(event.key==='Home')next=0;else if(event.key==='End')next=choices.length-1;
+   else if(event.key==='ArrowLeft'||event.key==='ArrowUp')next=(current+choices.length-1)%choices.length;
+   else next=(current+1)%choices.length;
+   event.preventDefault();choices[next].click();choices[next].focus();
+  }
+ });
+ Object.values(targetInputs).filter(Boolean).forEach(target=>{
+  target.setAttribute('inputmode','none');target.setAttribute('virtualkeyboardpolicy','manual');target.setAttribute('enterkeyhint','done');
+  target.value=formatMathInput(target.value);
+  selectionMemory.set(target,{start:target.value.length,end:target.value.length});
+ });
+ setDerivativeOrder($('calculusDerivativeOrder').value||1);
+ setIntegralKind($('calculusIntegralMode').value||'indefinite');
+ attachGlider(card.querySelector('.calculus-mode-tabs'),'tabs');
+ attachGlider(card.querySelector('.calculus-order-choices'),'order');
+ attachGlider(card.querySelector('.calculus-integral-choices'),'integral');
+ attachGlider(card.querySelector('.calculus-keypad-target'),'target');
+ setMode('derivative');
+ placeAllGliders(true);
+ booted=true;
+ requestAnimationFrame(()=>placeAllGliders(true));
+ const selfTest=()=>{
+  const near=(a,b,t=1e-8)=>Math.abs(a-b)<=t*Math.max(1,Math.abs(b));
+  const d1=Engine.derivative('sin(3x)');if(!near(Engine.evaluate(d1.tree,0),3))throw Error('chain-rule self-test');
+  const d2=Engine.derivative('x^3+2x^2',2);if(!near(Engine.evaluate(d2.tree,1),10))throw Error('higher-derivative self-test');
+  const d4=Engine.derivative('e^(2x)',4);if(!near(Engine.evaluate(d4.tree,0),16))throw Error('fourth-derivative self-test');
+  const i1=Engine.integral('2x*exp(x^2)');if(!i1.supported)throw Error('substitution self-test');
+  const ip=Engine.derivative(Engine.text(i1.primitive));if(!near(Engine.evaluate(ip.tree,.7),Engine.evaluate(Engine.parse('2x*exp(x^2)'),.7),2e-7))throw Error('antiderivative verification self-test');
+  const i2=Engine.integral('1/(x^2+1)');if(!i2.supported)throw Error('arctangent self-test');
+  const absSource=canonicalFromDisplay(formatMathInput('abs(x)'));
+  const absPrimitive=Engine.integral(absSource);
+  if(!absPrimitive.supported)throw Error('absolute-value antiderivative self-test');
+  for(const x of [-2,-.5,0,.5,2]){
+   const expected=x*Math.abs(x)/2;
+   if(!near(Engine.evaluate(absPrimitive.primitive,x),expected,2e-9))throw Error('absolute-value primitive value self-test');
+  }
+  const shiftedAbs=Engine.integral('abs(2x-1)');
+  if(!shiftedAbs.supported||!near(Engine.evaluate(shiftedAbs.primitive,1),.25,2e-9))throw Error('shifted absolute-value primitive self-test');
+  const absQuadrature=Engine.quadrature(Engine.parse(absSource),-1,1);
+  if(!near(absQuadrature.value,1,1e-9))throw Error('absolute-value quadrature self-test');
+  const absMultiQuadrature=Engine.quadrature(Engine.parse('abs(x)+abs(x-1)'),-1,2);
+  if(!near(absMultiQuadrature.value,5,1e-9))throw Error('multiple absolute-value breakpoints self-test');
+  const q=Engine.quadrature(Engine.parse('sin(x)'),0,Math.PI);if(!near(q.value,2,1e-9))throw Error('quadrature self-test');
+   
+  const glyphProbe=formatMathInput('2pi+abs(x)');
+  if(glyphProbe!=='2π+|x|'||canonicalFromDisplay(glyphProbe)!=='2pi+abs(x)')throw Error('calculus input glyph self-test');
+  const nestedAbs=canonicalFromDisplay(formatMathInput('abs(abs(x))'));
+  if(nestedAbs!=='abs(abs(x))')throw Error('nested absolute-value glyph self-test');
+  const absPoint=Engine.evaluate(Engine.parse(canonicalFromDisplay(formatMathInput('abs(-2)'))),0);
+  if(!near(absPoint,2))throw Error('absolute-value point-input self-test');
+  const piPoint=Engine.evaluate(Engine.parse(canonicalFromDisplay(formatMathInput('2pi'))),0);
+  if(!near(piPoint,2*Math.PI))throw Error('pi point-input self-test');
+ };
+ try{selfTest();setStatus('موتور آمادهٔ محاسبه است','Engine ready');}
+ catch(error){button.disabled=true;button.setAttribute('aria-disabled','true');fail(words('آزمون داخلی موتور موفق نبود؛ برای جلوگیری از نمایش پاسخ نامطمئن، محاسبه غیرفعال شد.','The engine self-check failed. Calculation has been disabled to avoid an unreliable result.'));}
+ card.dataset.mode='derivative';
+ card.querySelectorAll('input[type="text"]').forEach(field=>{field.setAttribute('inputmode','none');field.setAttribute('virtualkeyboardpolicy','manual');field.setAttribute('enterkeyhint','done');});
+ syncTargetChoices();setActiveTarget('expression');
+ document.addEventListener('orbitx:languagechange',()=>{
+  const placeholder=words('مثلاً: x³ + 2x² − 5x + 1','e.g. x³ + 2x² − 5x + 1');input.placeholder=placeholder;formatInputPreservingSelection(input);rememberSelection(input);
+  if(output.dataset.solved==='true')button.click();else setStatus('موتور آمادهٔ محاسبه است','Engine ready');
+ });
+})();
+</script>
+</div>
+</div>
+<div class="panel" id="botPanel" data-no-i18n>
+<div class="obot">
+ <div class="obot-hero obot-in">
+  <div class="obot-orb" aria-hidden="true"><span class="obot-ring"><i></i></span><span class="obot-face"><b></b><b></b></span></div>
+  <div class="obot-id"><strong data-bt="name"></strong><span data-bt="sub"></span></div>
+  <em class="obot-soon" data-bt="soon"></em>
+ </div>
+ <div class="obot-log" aria-live="polite"><div class="obot-msg bot obot-in" data-bt="hello"></div></div>
+ <div class="obot-chips obot-in"><button type="button" data-bt="c1"></button><button type="button" data-bt="c2"></button><button type="button" data-bt="c3"></button></div>
+ <div class="obot-compose obot-in">
+  <input type="text" maxlength="300" autocomplete="off" dir="auto">
+  <button type="button" class="obot-send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+ </div>
+</div>
+</div>
+<div class="panel" id="themesPanel">
+<section aria-labelledby="themeHeading" class="theme-showcase">
+<div aria-hidden="true" class="theme-showcase-orb"><span>✦</span></div>
+<div class="theme-showcase-copy"><span class="eyebrow">PERSONALIZE YOUR SPACE</span><h2 id="themeHeading">فضای محاسباتی خودت را بساز</h2><p>یک پالت انتخاب کن؛ رنگ‌ها و جلوه‌های محیط بلافاصله هماهنگ می‌شوند.</p><div class="theme-current"><span class="theme-live-dot"></span><span id="themeStatus">تم فعال: Orbit</span><span class="th-strip" aria-hidden="true"><i style="background:var(--bg)"></i><i style="background:var(--panel)"></i><i style="background:var(--text)"></i><i style="background:var(--b)"></i><i style="background:var(--a)"></i></span></div></div>
+</section>
+<section class="orbitx-theme-studio" id="orbitxThemeStudio" aria-labelledby="orbitxThemeStudioTitle">
+ <div class="orbitx-theme-studio-head">
+  <div class="orbitx-theme-studio-icon" aria-hidden="true">
+    <svg class="cts-theme-studio-glyph tsx-emblem" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><g class="cts-theme-icon-orbit tsx-pal"><path class="tsx-body" d="M16 3.6C8.9 3.6 3.4 8.9 3.4 15.6c0 6.3 4.9 11 10.9 11h1.7c1.9 0 3-1.9 2.2-3.5-.8-1.6.3-3.4 2-3.4h2.3c3.6 0 6.1-2.4 6.1-6C28.6 8.1 23.1 3.6 16 3.6Z"/><circle class="tsx-w1" cx="9.4" cy="14.2" r="2.35"/><circle class="tsx-w2" cx="13.4" cy="8.9" r="2.35"/><circle class="tsx-w3" cx="19.9" cy="8.6" r="2.35"/><circle class="tsx-w4" cx="24.1" cy="13.6" r="2.15"/><ellipse class="tsx-hole" cx="11.6" cy="21.4" rx="2.5" ry="2"/></g><g class="tsx-brush"><path class="tsx-brush-h" d="M24 24.6 29 19.6"/><path class="tsx-brush-t" d="M21.4 27.2 23.4 25.2"/></g><path class="tsx-spark" d="M27.2 1.6l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9Z"/><path class="tsx-trail" pathLength="1" d="M21.2 27.7c-2.2 1.8-5.4 2.2-8.4 1"/><path class="tsx-s2" d="M4.4 3.2l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z"/><path class="tsx-s3" d="M28.2 26.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z"/></svg><span class="tsx-fx" aria-hidden="true"><u class="tsx-flash"></u><u class="tsx-ring"></u><i></i><i></i><i></i><i></i><i></i><i></i></span>
+   </div>
+  <div class="orbitx-theme-studio-heading">
+   <span class="orbitx-theme-kicker">YOUR COLOR LAB</span>
+   <h3 id="orbitxThemeStudioTitle" class="cts-i18n" data-fa="استودیوی شخصی‌سازی تم" data-en="Personal Theme Studio">استودیوی شخصی‌سازی تم</h3>
+   <p class="cts-i18n" data-fa="رنگ‌ها و تم‌های مخصوص خودت را بساز." data-en="Create your own colors and themes.">رنگ‌ها و تم‌های مخصوص خودت را بساز.</p>
+  </div>
+  <button type="button" id="ctsStudioToggle" class="cts-studio-toggle" aria-expanded="false" aria-controls="ctsStudioBody"><span class="cts-i18n" data-fa="باز کردن استودیو" data-en="Open studio">باز کردن استودیو</span><i aria-hidden="true">⌄</i></button>
+ </div>
+ <div class="cts-studio-collapse" id="ctsStudioBody" aria-hidden="true" inert>
+  <div class="cts-studio-collapse-inner">
+
+
+ <div class="ptl-a11y" id="ptlA11y" role="group" aria-label="گزارش خوانایی رنگ‌ها">
+  <div class="ptl-chip" data-pair="tp"><span class="ptl-chip-label cts-i18n" data-fa="نوشته روی پنل" data-en="Text on panel">نوشته روی پنل</span><span class="ptl-chip-score"><b class="ptl-chip-ratio">—</b><em class="ptl-chip-grade">—</em></span></div>
+  <div class="ptl-chip" data-pair="tb"><span class="ptl-chip-label cts-i18n" data-fa="نوشته روی زمینه" data-en="Text on background">نوشته روی زمینه</span><span class="ptl-chip-score"><b class="ptl-chip-ratio">—</b><em class="ptl-chip-grade">—</em></span></div>
+  <div class="ptl-chip" data-pair="ab"><span class="ptl-chip-label cts-i18n" data-fa="رنگ اصلی روی زمینه" data-en="Accent on background">رنگ اصلی روی زمینه</span><span class="ptl-chip-score"><b class="ptl-chip-ratio">—</b><em class="ptl-chip-grade">—</em></span></div>
+  <button type="button" id="ptlFix" class="ptl-fix"><span aria-hidden="true">✓</span><span class="cts-i18n" data-fa="اصلاح خودکار خوانایی" data-en="Fix readability">اصلاح خودکار خوانایی</span></button>
+ </div>
+ <div class="orbitx-theme-presets">
+  <div class="cts-subhead"><strong class="cts-i18n" data-fa="شروع سریع" data-en="Quick palettes">شروع سریع</strong><small class="cts-i18n" data-fa="یک حال‌وهوا انتخاب کن" data-en="Pick a mood">یک حال‌وهوا انتخاب کن</small></div>
+  <div class="cts-preset-row" role="group" aria-label="پالت‌های آماده">
+   <button type="button" class="cts-preset" data-custom-preset="ocean"><i style="--preset-a:#49e1cf;--preset-b:#72a9ff"></i><span class="cts-i18n" data-fa="اقیانوس" data-en="Ocean">اقیانوس</span></button>
+   <button type="button" class="cts-preset" data-custom-preset="aurora"><i style="--preset-a:#58e8bf;--preset-b:#b58cff"></i><span class="cts-i18n" data-fa="شفق" data-en="Aurora">شفق</span></button>
+   <button type="button" class="cts-preset" data-custom-preset="ember"><i style="--preset-a:#ffb36b;--preset-b:#f07958"></i><span class="cts-i18n" data-fa="اخگر" data-en="Ember">اخگر</span></button>
+   <button type="button" class="cts-preset" data-custom-preset="violet"><i style="--preset-a:#c69aff;--preset-b:#74c8ff"></i><span class="cts-i18n" data-fa="بنفش" data-en="Violet">بنفش</span></button>
+   <button type="button" class="cts-preset" data-custom-preset="pearl"><i style="--preset-a:#087f8c;--preset-b:#4264cf"></i><span class="cts-i18n" data-fa="مرواریدی" data-en="Pearl">مرواریدی</span></button>
+  </div>
+ </div>
+
+ <div class="ptl-lab" id="ctsLab">
+  <div class="cts-subhead"><strong class="cts-i18n" data-fa="آزمایشگاه هارمونی" data-en="Harmony lab">آزمایشگاه هارمونی</strong><small class="cts-i18n" data-fa="از رنگ اصلی، پالت کامل بساز" data-en="Build a full palette from your accent">از رنگ اصلی، پالت کامل بساز</small></div>
+  <div class="ptl-modes" id="ptlModes" role="group" aria-label="روشنایی پالت">
+   <button type="button" data-ptl-mode="dark" aria-pressed="true"><span aria-hidden="true">☾</span><span class="cts-i18n" data-fa="پالت تیره" data-en="Dark palette">پالت تیره</span></button>
+   <button type="button" data-ptl-mode="light" aria-pressed="false"><span aria-hidden="true">☼</span><span class="cts-i18n" data-fa="پالت روشن" data-en="Light palette">پالت روشن</span></button>
+  </div>
+  <div class="ptl-harmonies" id="ptlHarmonies" role="group" aria-label="نوع هارمونی رنگ">
+   <button type="button" class="ptl-harmony" data-ptl-harmony="complement" aria-pressed="false"><svg class="ptl-wheel" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle class="ptl-ring" cx="16" cy="16" r="10" fill="none"/><line class="ptl-link" x1="16.00" y1="6.00" x2="16.00" y2="26.00"/><circle class="ptl-dot-a" cx="16.00" cy="6.00" r="3.1"/><circle class="ptl-dot-b" cx="16.00" cy="26.00" r="2.7"/></svg><span class="cts-i18n" data-fa="مکمل" data-en="Complement">مکمل</span></button>
+   <button type="button" class="ptl-harmony" data-ptl-harmony="analogous" aria-pressed="false"><svg class="ptl-wheel" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle class="ptl-ring" cx="16" cy="16" r="10" fill="none"/><line class="ptl-link" x1="16.00" y1="6.00" x2="21.59" y2="7.71"/><circle class="ptl-dot-a" cx="16.00" cy="6.00" r="3.1"/><circle class="ptl-dot-b" cx="21.59" cy="7.71" r="2.7"/></svg><span class="cts-i18n" data-fa="مجاور" data-en="Analogous">مجاور</span></button>
+   <button type="button" class="ptl-harmony" data-ptl-harmony="triad" aria-pressed="false"><svg class="ptl-wheel" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle class="ptl-ring" cx="16" cy="16" r="10" fill="none"/><polygon class="ptl-link" points="16.00,6.00 24.66,21.00 7.34,21.00"/><circle class="ptl-dot-a" cx="16.00" cy="6.00" r="3.1"/><circle class="ptl-dot-b" cx="24.66" cy="21.00" r="2.7"/><circle class="ptl-dot-b" cx="7.34" cy="21.00" r="2.7"/></svg><span class="cts-i18n" data-fa="سه‌گانه" data-en="Triad">سه‌گانه</span></button>
+   <button type="button" class="ptl-harmony" data-ptl-harmony="split" aria-pressed="false"><svg class="ptl-wheel" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle class="ptl-ring" cx="16" cy="16" r="10" fill="none"/><polygon class="ptl-link" points="16.00,6.00 21.00,24.66 11.00,24.66"/><circle class="ptl-dot-a" cx="16.00" cy="6.00" r="3.1"/><circle class="ptl-dot-b" cx="21.00" cy="24.66" r="2.7"/><circle class="ptl-dot-b" cx="11.00" cy="24.66" r="2.7"/></svg><span class="cts-i18n" data-fa="مکمل شکافته" data-en="Split">مکمل شکافته</span></button>
+   <button type="button" class="ptl-harmony" data-ptl-harmony="mono" aria-pressed="false"><svg class="ptl-wheel" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle class="ptl-ring" cx="16" cy="16" r="10" fill="none"/><circle class="ptl-dot-a" cx="16.00" cy="6.00" r="3.1"/></svg><span class="cts-i18n" data-fa="تک‌رنگ" data-en="Mono">تک‌رنگ</span></button>
+  </div>
+  <label class="ptl-tint" for="ptlTint"><span class="ptl-tint-head"><span class="cts-i18n" data-fa="رنگ‌دهی زمینه و پنل‌ها" data-en="Background and panel tint">رنگ‌دهی زمینه و پنل‌ها</span><output id="ptlTintValue" for="ptlTint">۵۵٪</output></span><input id="ptlTint" type="range" min="0" max="100" step="1" value="55"><span class="ptl-tint-scale" aria-hidden="true"><span class="cts-i18n" data-fa="خنثی" data-en="Neutral">خنثی</span><span class="cts-i18n" data-fa="رنگی" data-en="Tinted">رنگی</span></span></label>
+  <div class="ptl-actions">
+   <button type="button" id="ptlSurprise" class="ptl-surprise"><span aria-hidden="true">✦</span><span class="cts-i18n" data-fa="غافلگیرم کن" data-en="Surprise me">غافلگیرم کن</span></button>
+   <button type="button" id="ptlUndo" class="ptl-undo" disabled><span aria-hidden="true">↶</span><span class="cts-i18n" data-fa="بازگشت" data-en="Undo">بازگشت</span></button>
+  </div>
+  <details class="ptl-share" id="ptlShare">
+   <summary><span class="cts-i18n" data-fa="کد اشتراک تم" data-en="Theme share code">کد اشتراک تم</span></summary>
+   <div class="ptl-share-body">
+    <input id="ptlShareCode" type="text" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="ORBX1:65EADB,8DA8FF,080C14,111B2A,F5F8FF" aria-label="کد اشتراک تم">
+    <div class="ptl-share-actions"><button type="button" id="ptlShareCopy"><span class="cts-i18n" data-fa="کپی کد این پالت" data-en="Copy this palette">کپی کد این پالت</span></button><button type="button" id="ptlShareLoad"><span class="cts-i18n" data-fa="بارگذاری کد" data-en="Load code">بارگذاری کد</span></button></div>
+    <small class="cts-i18n" data-fa="کد را برای دوستت بفرست یا کد او را اینجا بگذار تا پالتش در استودیو باز شود." data-en="Send the code to a friend, or paste theirs to open their palette in the studio.">کد را برای دوستت بفرست یا کد او را اینجا بگذار تا پالتش در استودیو باز شود.</small>
+   </div>
+  </details>
+ </div>
+ <div class="orbitx-theme-studio-preview" id="orbitxCustomThemePreview" aria-label="پیش‌نمایش زندهٔ تم شخصی">
+  <div class="cts-preview-top"><span class="cts-preview-brand"><i>✦</i> ORBIT X</span><span class="cts-preview-live"><i></i><span class="cts-i18n" data-fa="پیش‌نمایش زنده" data-en="LIVE PREVIEW">پیش‌نمایش زنده</span></span></div>
+  <div class="cts-preview-screen">
+   <div class="cts-preview-expression">248 × 3 + 18</div>
+   <div class="cts-preview-answer">762</div>
+   <div class="cts-preview-keyrow"><span>AC</span><span>÷</span><span>7</span><span class="cts-preview-equal">＝</span></div>
+  </div>
+  <div class="cts-preview-foot"><span class="cts-preview-chip"><i></i><span class="cts-i18n" data-fa="رنگ اصلی" data-en="Primary">رنگ اصلی</span></span><span id="orbitxThemeContrast" class="cts-contrast" role="status" aria-live="polite">کنتراست متن: —</span></div>
+ </div>
+ <div class="cts-subhead cts-colors-heading"><strong class="cts-i18n" data-fa="رنگ‌های دلخواه" data-en="Your colors">رنگ‌های دلخواه</strong><small class="cts-i18n" data-fa="برای تغییر، روی دایرهٔ رنگ بزن" data-en="Tap a color swatch to change it">برای تغییر، روی دایرهٔ رنگ بزن</small></div>
+ <div class="cts-color-grid">
+  <button type="button" class="cts-color-field" id="ctsSwatchPrimary" data-color-key="a" aria-label="انتخاب رنگ اصلی" aria-expanded="false" aria-controls="ctsColorPicker"><span class="cts-color-copy"><strong class="cts-i18n" data-fa="رنگ اصلی" data-en="Primary accent">رنگ اصلی</strong><small class="cts-i18n" data-fa="دکمه‌های مهم و تأکیدها" data-en="Key actions and highlights">دکمه‌های مهم و تأکیدها</small></span><span class="cts-color-control"><span class="cts-color-swatch" aria-hidden="true"><i></i></span><code id="ctsHexA">#65EADB</code></span></button>
+  <button type="button" class="cts-color-field" id="ctsSwatchSecondary" data-color-key="b" aria-label="انتخاب رنگ دوم" aria-expanded="false" aria-controls="ctsColorPicker"><span class="cts-color-copy"><strong class="cts-i18n" data-fa="رنگ دوم" data-en="Secondary accent">رنگ دوم</strong><small class="cts-i18n" data-fa="تکمیل‌کنندهٔ رنگ اصلی" data-en="Complements the primary color">تکمیل‌کنندهٔ رنگ اصلی</small></span><span class="cts-color-control"><span class="cts-color-swatch" aria-hidden="true"><i></i></span><code id="ctsHexB">#8DA8FF</code></span></button>
+  <button type="button" class="cts-color-field" id="ctsSwatchBackground" data-color-key="bg" aria-label="انتخاب رنگ پس‌زمینه" aria-expanded="false" aria-controls="ctsColorPicker"><span class="cts-color-copy"><strong class="cts-i18n" data-fa="پس‌زمینه" data-en="Background">پس‌زمینه</strong><small class="cts-i18n" data-fa="رنگ فضای اصلی برنامه" data-en="Main app canvas">رنگ فضای اصلی برنامه</small></span><span class="cts-color-control"><span class="cts-color-swatch" aria-hidden="true"><i></i></span><code id="ctsHexBg">#080C14</code></span></button>
+  <button type="button" class="cts-color-field" id="ctsSwatchSurface" data-color-key="panel" aria-label="انتخاب رنگ سطح پنل‌ها" aria-expanded="false" aria-controls="ctsColorPicker"><span class="cts-color-copy"><strong class="cts-i18n" data-fa="سطح پنل‌ها" data-en="Panel surface">سطح پنل‌ها</strong><small class="cts-i18n" data-fa="کارت‌ها و بخش‌های داخلی" data-en="Cards and inner surfaces">کارت‌ها و بخش‌های داخلی</small></span><span class="cts-color-control"><span class="cts-color-swatch" aria-hidden="true"><i></i></span><code id="ctsHexPanel">#111B2A</code></span></button>
+  <button type="button" class="cts-color-field cts-color-field-wide" id="ctsSwatchText" data-color-key="text" aria-label="انتخاب رنگ نوشته‌ها" aria-expanded="false" aria-controls="ctsColorPicker"><span class="cts-color-copy"><strong class="cts-i18n" data-fa="رنگ نوشته‌ها" data-en="Text color">رنگ نوشته‌ها</strong><small class="cts-i18n" data-fa="خوانایی متن‌های اصلی" data-en="Readability of primary text">خوانایی متن‌های اصلی</small></span><span class="cts-color-control"><span class="cts-color-swatch" aria-hidden="true"><i></i></span><code id="ctsHexText">#F5F8FF</code></span></button>
+ </div>
+
+ <div class="cts-color-picker" id="ctsColorPicker" hidden role="group" aria-labelledby="ctsPickerTitle">
+  <div class="cts-picker-head"><div><span class="cts-picker-kicker">ORBIT COLOR MIXER</span><strong id="ctsPickerTitle">انتخاب رنگ</strong></div><button type="button" id="ctsPickerClose" class="cts-picker-close" aria-label="بستن انتخاب‌گر رنگ">×</button></div>
+  <div class="cts-picker-layout">
+   <div class="cts-picker-sv-wrap"><div class="cts-picker-sv" id="ctsPickerSV" role="group" tabindex="0" aria-label="محدودهٔ انتخاب اشباع و روشنایی"><span class="cts-picker-cursor" id="ctsPickerCursor"></span></div><div class="cts-picker-sl-hint cts-i18n" data-fa="اشباع و روشنایی" data-en="Saturation and brightness">اشباع و روشنایی</div></div>
+   <div class="cts-picker-controls">
+    <label class="cts-picker-range"><span class="cts-i18n" data-fa="طیف رنگ" data-en="Hue">طیف رنگ</span><input id="ctsPickerHue" type="range" min="0" max="360" value="174" aria-label="طیف رنگ"></label>
+    <label class="cts-picker-range"><span class="cts-i18n" data-fa="اشباع" data-en="Saturation">اشباع</span><input id="ctsPickerSat" type="range" min="0" max="100" value="56" aria-label="اشباع رنگ"></label>
+    <label class="cts-picker-range"><span class="cts-i18n" data-fa="روشنایی" data-en="Brightness">روشنایی</span><input id="ctsPickerVal" type="range" min="0" max="100" value="92" aria-label="روشنایی رنگ"></label>
+    <label class="cts-picker-hex"><span>HEX</span><input id="ctsPickerHex" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="7" value="#65EADB" aria-label="کد رنگ هگز"></label>
+   </div>
+  </div>
+  <div class="cts-picker-foot"><span class="cts-picker-current"><i id="ctsPickerCurrentSwatch"></i><span id="ctsPickerCurrentCode">#65EADB</span></span><button type="button" id="ctsPickerDone" class="cts-picker-done"><span class="cts-i18n" data-fa="ثبت رنگ" data-en="Done">ثبت رنگ</span><span aria-hidden="true">✓</span></button></div>
+ </div>
+ <div class="cts-contrast-tip"><span aria-hidden="true">◉</span><span class="cts-i18n" data-fa="برای خوانایی بهتر، نسبت کنتراست متن با سطح پنل را حداقل ۴٫۵ به ۱ نگه دار." data-en="For comfortable reading, keep text-to-surface contrast at 4.5:1 or higher.">برای خوانایی بهتر، نسبت کنتراست متن با سطح پنل را حداقل ۴٫۵ به ۱ نگه دار.</span><button type="button" id="ctsAutoContrast" class="cts-auto-contrast cts-i18n" data-fa="بهینه‌سازی خودکار" data-en="Auto improve">بهینه‌سازی خودکار</button></div>
+ <label class="cts-theme-name-field"><span class="cts-i18n" data-fa="نام تم جدید" data-en="New theme name">نام تم جدید</span><input id="ctsThemeName" type="text" maxlength="26" autocomplete="off" placeholder="مثلاً اقیانوس شب" data-placeholder-fa="مثلاً اقیانوس شب" data-placeholder-en="e.g. Midnight Ocean" value="" /></label>
+ <div class="cts-actions"><button type="button" id="ctsApply" class="cts-apply"><span aria-hidden="true">✦</span><span class="cts-i18n" data-fa="ذخیره به‌عنوان تم جدید" data-en="Save as a new theme">ذخیره به‌عنوان تم جدید</span></button><button type="button" id="ctsReset" class="cts-reset cts-i18n" data-fa="بازگشت به تم فعال" data-en="Back to active theme">بازگشت به تم فعال</button></div>
+ <div id="ctsSavedNote" class="cts-saved-note" role="status" aria-live="polite"><span>✧</span><span class="cts-i18n" data-fa="انتخاب‌ها فقط پس از فعال‌سازی ذخیره می‌شوند." data-en="Your choices are saved only when you apply them.">انتخاب‌ها فقط پس از فعال‌سازی ذخیره می‌شوند.</span></div>
+
+  </div>
+ </div>
+</section>
+<div class="theme-section-heading"><div><strong>گالری تم‌ها</strong><small>۲۲ پالت طراحی‌شده برای سلیقه‌های مختلف</small></div><span class="theme-count" id="orbitxThemeCount">22 THEMES</span></div>
+<div class="tg-filters" id="themeFilters" role="group" aria-label="فیلتر گالری تم‌ها">
+<button type="button" class="tg-chip" data-tg-filter="all" aria-pressed="true"><svg class="tg-filter-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.3"/></svg><span data-fa="همه" data-en="All">همه</span><b>22</b></button>
+<button type="button" class="tg-chip" data-tg-filter="dark" aria-pressed="false"><svg class="tg-filter-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.2 14.4A8.5 8.5 0 0 1 9.6 3.8 8.8 8.8 0 1 0 20.2 14.4Z"/><path d="M16.8 4.5v3m-1.5-1.5h3"/></svg><span data-fa="تیره" data-en="Dark">تیره</span><b>0</b></button>
+<button type="button" class="tg-chip" data-tg-filter="light" aria-pressed="false"><svg class="tg-filter-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.7"/><path d="M12 2.5v2.1m0 14.8v2.1M2.5 12h2.1m14.8 0h2.1M5.3 5.3l1.5 1.5m10.4 10.4 1.5 1.5m0-13.4-1.5 1.5M6.8 17.2l-1.5 1.5"/></svg><span data-fa="روشن" data-en="Light">روشن</span><b>0</b></button>
+<button type="button" class="tg-chip" data-tg-filter="vivid" aria-pressed="false"><svg class="tg-filter-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="12" r="6.2"/><circle cx="15" cy="12" r="6.2"/><path d="M12 6.1a6.2 6.2 0 0 1 0 11.8"/></svg><span data-fa="دورنگ" data-en="Duo-tone">دورنگ</span><b>0</b></button>
+<button type="button" class="tg-chip" data-tg-filter="custom" aria-pressed="false" hidden><svg class="tg-filter-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6.5h16l-6.2 7v5l-3.6-1.8v-3.2L4 6.5Z"/><path d="M8 6.5 9.5 10h5L16 6.5"/></svg><span data-fa="شخصی" data-en="Mine">شخصی</span><b>0</b></button>
+</div>
+<div class="theme-grid">
+<button aria-pressed="true" class="theme-card active" data-theme="orbit" title="تم Orbit"><span class="theme-card-top"><span class="theme-symbol">✦</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#080c14"></i><i class="swatch" style="background:#65eadb"></i><i class="swatch" style="background:#8da8ff"></i></span><strong>Orbit</strong><small>آبی فیروزه‌ای</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="midnight" title="تم Midnight"><span class="theme-card-top"><span class="theme-symbol">☾</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#080a20"></i><i class="swatch" style="background:#b4a5ff"></i><i class="swatch" style="background:#64c9ff"></i></span><strong>Midnight</strong><small>بنفش شبانه</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="emerald" title="تم Emerald"><span class="theme-card-top"><span class="theme-symbol">❋</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#07140f"></i><i class="swatch" style="background:#70e0a1"></i><i class="swatch" style="background:#b8f28b"></i></span><strong>Emerald</strong><small>سبز زمردی</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="light" title="تم Light"><span class="theme-card-top"><span class="theme-symbol">☼</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#edf2fa"></i><i class="swatch" style="background:#087f8c"></i><i class="swatch" style="background:#4264cf"></i></span><strong>Light</strong><small>روشن و مینیمال</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="aurora" title="تم Aurora"><span class="theme-card-top"><span class="theme-symbol">✧</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#071522"></i><i class="swatch" style="background:#59f0c1"></i><i class="swatch" style="background:#b17cff"></i></span><strong>Aurora</strong><small>شفق قطبی</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="sunset" title="تم Sunset"><span class="theme-card-top"><span class="theme-symbol">◒</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#1b1020"></i><i class="swatch" style="background:#ffad78"></i><i class="swatch" style="background:#ff6f91"></i></span><strong>Sunset</strong><small>غروب گرم</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="rose" title="تم Rose"><span class="theme-card-top"><span class="theme-symbol">✿</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#1b101b"></i><i class="swatch" style="background:#ff8fc7"></i><i class="swatch" style="background:#c4a1ff"></i></span><strong>Rose</strong><small>رزگلد و صورتی</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="graphite" title="تم Graphite"><span class="theme-card-top"><span class="theme-symbol">◈</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#111418"></i><i class="swatch" style="background:#e2e8f0"></i><i class="swatch" style="background:#8da8ff"></i></span><strong>Graphite</strong><small>خاکستری حرفه‌ای</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="cobalt" title="تم Cobalt"><span class="theme-card-top"><span class="theme-symbol">✦</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#071326"></i><i class="swatch" style="background:#5aa7ff"></i><i class="swatch" style="background:#7de3ff"></i></span><strong>Cobalt</strong><small>آبی کبالت و یخی</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="amethyst" title="تم Amethyst"><span class="theme-card-top"><span class="theme-symbol">✧</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#160e25"></i><i class="swatch" style="background:#c69aff"></i><i class="swatch" style="background:#f09bd5"></i></span><strong>Amethyst</strong><small>آمتیست و ارغوانی</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="citrus" title="تم Citrus"><span class="theme-card-top"><span class="theme-symbol">✺</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#171b0b"></i><i class="swatch" style="background:#d7f36a"></i><i class="swatch" style="background:#ffc86b"></i></span><strong>Citrus</strong><small>مرکباتی و پرانرژی</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="copper" title="تم Copper"><span class="theme-card-top"><span class="theme-symbol">❖</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#1e130e"></i><i class="swatch" style="background:#ffb36b"></i><i class="swatch" style="background:#f17d58"></i></span><strong>Copper</strong><small>مسی و کهربایی</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="neonflux" title="تم Neon Flux"><span class="theme-card-top"><span class="theme-symbol">✦</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#0b0714"></i><i class="swatch" style="background:#ff4fd8"></i><i class="swatch" style="background:#45f3ff"></i></span><strong>Neon Flux</strong><small>نئون بنفش و فیروزه‌ای</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="oceandeep" title="تم Ocean Deep"><span class="theme-card-top"><span class="theme-symbol">≋</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#04151c"></i><i class="swatch" style="background:#29e7d1"></i><i class="swatch" style="background:#66a9ff"></i></span><strong>Ocean Deep</strong><small>اقیانوس ژرف</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="solarflare" title="تم Solar Flare"><span class="theme-card-top"><span class="theme-symbol">☼</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#17100a"></i><i class="swatch" style="background:#ffd166"></i><i class="swatch" style="background:#ff7043"></i></span><strong>Solar Flare</strong><small>طلایی خورشیدی و کهربایی</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="cherrypulse" title="تم Cherry Pulse"><span class="theme-card-top"><span class="theme-symbol">♥</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#170912"></i><i class="swatch" style="background:#ff3d71"></i><i class="swatch" style="background:#ff8ab3"></i></span><strong>Cherry Pulse</strong><small>قرمز گیلاسی و صورتی</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="obsidian" title="تم Obsidian Black"><span class="theme-card-top"><span class="theme-symbol">◉</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#000000"></i><i class="swatch" style="background:#00e5ff"></i><i class="swatch" style="background:#a78bfa"></i></span><strong>Obsidian Black</strong><small>مشکی خالص و فیروزه‌ای</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="sakura" title="تم Sakura Mochi"><span class="theme-card-top"><span class="theme-symbol">✿</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#fbeef2"></i><i class="swatch" style="background:#c2185b"></i><i class="swatch" style="background:#7b3fc4"></i></span><strong>Sakura Mochi</strong><small>گلبرگ ساکورا و آلو</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="mintgelato" title="تم Mint Gelato"><span class="theme-card-top"><span class="theme-symbol">◍</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#e8f6ee"></i><i class="swatch" style="background:#08794f"></i><i class="swatch" style="background:#c24a10"></i></span><strong>Mint Gelato</strong><small>ژلاتوی نعنا و هلو</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="saffron" title="تم Saffron Dune"><span class="theme-card-top"><span class="theme-symbol">☀</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#fbecd0"></i><i class="swatch" style="background:#a84b00"></i><i class="swatch" style="background:#0b6f6a"></i></span><strong>Saffron Dune</strong><small>تپه‌ی زعفرانی و واحه</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="lavendermist" title="تم Lavender Mist"><span class="theme-card-top"><span class="theme-symbol">❀</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#eeeaf9"></i><i class="swatch" style="background:#5a3bcf"></i><i class="swatch" style="background:#07698e"></i></span><strong>Lavender Mist</strong><small>مه اطلسی و آسمانی</small></button>
+<button aria-pressed="false" class="theme-card" data-theme="lapisgold" title="تم Lapis & Gold"><span class="theme-card-top"><span class="theme-symbol">✸</span><span class="theme-check">✓</span></span><span class="swatches"><i class="swatch" style="background:#f3f0e4"></i><i class="swatch" style="background:#1a47b0"></i><i class="swatch" style="background:#946300"></i></span><strong>Lapis & Gold</strong><small>لاجورد و زر</small></button>
+<div id="ctsSavedThemes" class="cts-saved-themes" hidden aria-label="تم‌های شخصی ذخیره‌شده"></div>
+</div>
+<div id="ctsDeleteConfirm" class="cts-delete-confirm" hidden role="alertdialog" aria-live="polite" aria-labelledby="ctsDeleteConfirmText">
+ <span id="ctsDeleteConfirmText">این تم حذف شود؟</span>
+ <div><button type="button" id="ctsDeleteCancel" class="cts-delete-cancel">انصراف</button><button type="button" id="ctsDeleteAccept" class="cts-delete-accept">حذف تم</button></div>
+</div>
+<p class="theme-footnote"><span>✦</span> انتخاب تم به‌صورت خودکار ذخیره می‌شود و در مراجعهٔ بعدی باقی می‌ماند.</p>
+</div>
+</section>
+
+<footer class="footer"><span>ORBIT X • SIGNED COEFFICIENTS • LINEAR EQUATION, INEQUALITY & NUMBER-LINE EDITION</span><span>ORBIT X / V1134.0</span><button id="reset">بازنشانی</button></footer>
+</main>
+
+<script id="orbitx-v906-state-classes">
+(()=>{'use strict';
+const app=document.querySelector('main.app');if(!app)return;
+const line=document.getElementById('expressionLine');
+const more=document.getElementById('morePanel'),mem=document.getElementById('memoryHubPanel'),ed=document.getElementById('expressionEditor');
+function sync(){
+ const calc=!!app.querySelector('.tab[data-panel="calc"].active');
+ const om=!!(more&&more.classList.contains('open'));
+ const mm=!!(mem&&!mem.hasAttribute('hidden'));
+ const ex=!!(ed&&!ed.hasAttribute('hidden'));
+ const t=(el,c,v)=>{if(el&&el.classList.contains(c)!==v)el.classList.toggle(c,v);};
+ t(app,'o-calc',calc);t(app,'o-more',om);t(app,'o-mem',mm);t(app,'o-expr',ex);t(line,'o-expr',ex);
+}
+sync();
+const mo=new MutationObserver(sync);
+app.querySelectorAll('.tab[data-panel]').forEach(t=>mo.observe(t,{attributes:true,attributeFilter:['class']}));
+if(more)mo.observe(more,{attributes:true,attributeFilter:['class']});
+if(mem)mo.observe(mem,{attributes:true,attributeFilter:['hidden']});
+if(ed)mo.observe(ed,{attributes:true,attributeFilter:['hidden']});
+window.orbitXSyncStateClasses=sync;
+})();
+</script>
+
+<div class="toast orbit-toast" id="toast" role="status" aria-live="polite" aria-atomic="true" data-kind="default"><span class="toast-icon" aria-hidden="true">✦</span><span class="toast-message"></span></div>
+
+
+
+
+
+<script id="orbit-x-math-engine">
+(()=>{
+'use strict';
+ 
+function fmt(n){
+  
+  
+ if(Object.is(n,-0)||n===0)return'0';
+ if(!Number.isFinite(n))return String(n);
+ return n.toString();
+}
+
+
+
+function rationalPiMultiple(expression){
+ const text=String(expression??'').replace(/π/g,'pi');
+ if(text.length>2048)return null;
+ const re=/\s*(?:(\d+(?:\.\d*)?|\.\d+)(?:[eE]([+-]?\d+))?|([()+\-*/])|([a-zA-Z]+))/gy;
+ const raw=[];let pos=0,m;
+ const fraction=(n,d=1n)=>{if(d===0n)throw Error('pi-fraction-zero');if(d<0n){n=-n;d=-d;}let a=n<0n?-n:n,b=d;while(b){const r=a%b;a=b;b=r;}const g=a||1n,nn=n/g,dd=d/g;if(nn.toString().length>2000||dd.toString().length>2000)throw Error('pi-fraction-size');return[nn,dd];};
+ while(pos<text.length){re.lastIndex=pos;m=re.exec(text);if(!m){if(!text.slice(pos).trim())break;return null;}pos=re.lastIndex;
+  if(m[1]!==undefined){const rawNum=m[1],exp=Number(m[2]||0);if(!Number.isInteger(exp)||Math.abs(exp)>1000)return null;const p=rawNum.split('.'),digits=p.join('');let n=BigInt(digits||'0'),d=10n**BigInt(p[1]?.length||0);if(exp>0)n*=10n**BigInt(exp);else if(exp<0)d*=10n**BigInt(-exp);raw.push({t:'n',v:fraction(n,d)});}
+  else if(m[4]!==undefined){if(m[4].toLowerCase()!=='pi')return null;raw.push({t:'pi'});}
+  else raw.push({t:m[3]});
+  if(raw.length>512)return null;
+ }
+ if(!raw.length)return null;
+ const ends=t=>t&&(['n','pi',')'].includes(t.t));
+ const starts=t=>t&&(['n','pi','('].includes(t.t));
+ const tokens=[];for(const t of raw){if(ends(tokens[tokens.length-1])&&starts(t))tokens.push({t:'*'});tokens.push(t);}
+ const zero=()=>[0n,1n],one=()=>[1n,1n];
+ const add=(a,b)=>fraction(a[0]*b[1]+b[0]*a[1],a[1]*b[1]);
+ const sub=(a,b)=>fraction(a[0]*b[1]-b[0]*a[1],a[1]*b[1]);
+ const mul=(a,b)=>fraction(a[0]*b[0],a[1]*b[1]);
+ const div=(a,b)=>fraction(a[0]*b[1],a[1]*b[0]);
+ const isZero=a=>a[0]===0n;
+ const affineAdd=(a,b,subtract=false)=>({r:subtract?sub(a.r,b.r):add(a.r,b.r),p:subtract?sub(a.p,b.p):add(a.p,b.p)});
+ const affineMul=(a,b)=>{
+  if(!isZero(a.p)&&!isZero(b.p))throw Error('pi-square');
+  return {r:mul(a.r,b.r),p:!isZero(a.p)?mul(a.p,b.r):!isZero(b.p)?mul(b.p,a.r):zero()};
+ };
+ const affineDiv=(a,b)=>{if(!isZero(b.p)||isZero(b.r))throw Error('pi-divisor');return {r:div(a.r,b.r),p:div(a.p,b.r)};};
+ let i=0;const peek=()=>tokens[i],take=()=>tokens[i++];
+ function atom(){const t=take();if(!t)throw Error('pi-incomplete');if(t.t==='n')return {r:t.v,p:zero()};if(t.t==='pi')return {r:zero(),p:one()};if(t.t==='('){const x=sum();if(!peek()||take().t!==')')throw Error('pi-parenthesis');return x;}throw Error('pi-token');}
+ function unary(){if(peek()?.t==='+'){take();return unary();}if(peek()?.t==='-'){take();const x=unary();return {r:[-x.r[0],x.r[1]],p:[-x.p[0],x.p[1]]};}return atom();}
+ function product(){let x=unary();while(peek()&&['*','/'].includes(peek().t)){const op=take().t,y=unary();x=op==='*'?affineMul(x,y):affineDiv(x,y);}return x;}
+ function sum(){let x=product();while(peek()&&['+','-'].includes(peek().t)){const op=take().t;x=affineAdd(x,product(),op==='-');}return x;}
+ try{const result=sum();if(i<tokens.length||!isZero(result.r)||isZero(result.p))return null;return result.p;}catch(_){return null;}
+}
+function exactRadianTrigValue(name,coefficient){
+ const [n,d]=coefficient;
+ const mod=(a,m)=>{const r=a%m;return r<0n?r+m:r;};
+ if(name==='sin'||name==='cos'){
+  const twice=2n*n;
+  if(twice%d===0n){
+   const k=Number(mod(twice/d,4n));
+   return String(name==='sin'?[0,1,0,-1][k]:[1,0,-1,0][k]);
+  }
+  
+
+  if(name==='sin'){
+   const six=6n*n;if(six%d===0n){const k=Number(mod(six/d,12n));if(k===1||k===5)return '0.5';if(k===7||k===11)return '-0.5';}
+  }else{
+   const three=3n*n;if(three%d===0n){const k=Number(mod(three/d,6n));if(k===1||k===5)return '0.5';if(k===2||k===4)return '-0.5';}
+  }
+  return null;
+ }
+ if(name==='tan'){
+  if(n%d===0n)return '0';
+  const four=4n*n,twice=2n*n;
+  if(four%d===0n&&twice%d!==0n){const k=Number(mod(four/d,4n));if(k===1)return '1';if(k===3)return '-1';}
+ }
+ return null;
+}
+function reduceExactRadianTrig(source){
+ let text=String(source??'');
+ for(let pass=0;pass<64;pass++){
+  const re=/(^|[^a-zA-Z])(sin|cos|tan)\s*\(/ig;let match;const calls=[];
+  while((match=re.exec(text))){const start=match.index+match[1].length,open=text.indexOf('(',start);if(open<0)continue;let depth=0,close=-1;
+   for(let i=open;i<text.length;i++){if(text[i]==='(')depth++;else if(text[i]===')'&&--depth===0){close=i;break;}}
+   if(close>=0)calls.push({start,open,close,name:match[2].toLowerCase()});
+  }
+  if(!calls.length)break;
+  calls.sort((a,b)=>(a.close-a.start)-(b.close-b.start));let changed=false;
+  for(const call of calls){const coefficient=rationalPiMultiple(text.slice(call.open+1,call.close));if(!coefficient)continue;const value=exactRadianTrigValue(call.name,coefficient);if(value===null)continue;text=text.slice(0,call.start)+String(value)+text.slice(call.close+1);changed=true;break;}
+  if(!changed)break;
+ }
+ return text;
+}

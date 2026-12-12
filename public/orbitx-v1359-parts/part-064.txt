@@ -1,0 +1,1000 @@
+ }
+ const a=fromHit.unit,b=toHit.unit;
+ if(a.dim!==b.dim)return lang()==='fa'?'این دو واحد هم‌نوع نیستند: «'+a.symbol+'» برای یک کمیت و «'+b.symbol+'» برای کمیت دیگری است.':'These units measure different quantities: '+a.symbol+' and '+b.symbol+'.';
+ let base=n*a.factor+a.offset;
+ let value=(base-b.offset)/b.factor;
+ if(a.dim==='temperature'&&((a.id==='K'&&n<0)||(b.id==='K'&&value<0)))return lang()==='fa'?'دمای کمتر از صفر کلوین از نظر فیزیکی معتبر نیست.':'A temperature below absolute zero is not physically valid.';
+ if(!Number.isFinite(value))throw Error('خروجی تبدیل خارج از محدودهٔ عددی قابل محاسبه است.');
+ const rounded=Number(value.toPrecision(15)).toString();
+ const sourceText=numberMatch[0]+' '+a.symbol;
+ const result=ltr(sourceText+' = '+rounded+' '+b.symbol);
+ const steps=lang()==='fa'
+  ? ['کمیت و واحد مبدأ و مقصد شناسایی شد: مبدأ '+ltr(a.symbol)+'؛ مقصد '+ltr(b.symbol)+'.',a.dim==='temperature'?'تبدیل دما با رابطهٔ آفین و مبدأ مطلق کلوین انجام شد.':'مقدار ابتدا به واحد پایهٔ همان بُعد فیزیکی تبدیل شد.', 'سپس مقدار واحد پایه به واحد مقصد تبدیل شد.']
+  : ['Detected the quantity and source/target units: '+ltr(a.symbol)+' → '+ltr(b.symbol)+'.',a.dim==='temperature'?'Applied the affine temperature conversion through absolute kelvin.':'Converted the value to the base unit of the same physical dimension.','Converted the base-unit value into the target unit.'];
+ return result+'\n\n'+steps.join('\n');
+}
+function runFraction(raw){const m=normalize(raw).replace(/\s/g,'').match(/^(-?\d+)\/(-?\d+)([+*/-])(-?\d+)\/(-?\d+)$/);if(!m)return null;setField('fN1',m[1]);setField('fD1',m[2]);setField('fN2',m[4]);setField('fD2',m[5]);setField('fOp',m[3]);clickId('solveFraction');return readOutput('fractionOut','کسرها');}
+function runStats(raw){if(!/آمار|statistics|stats/i.test(raw))return null;const vals=String(raw).match(/[-+]?\d+(?:\.\d+)?/g)||[];if(vals.length<2)return null;runTool('stats',{});const inputs=[...document.querySelectorAll('#workspaceFields .stats-number-input')];if(vals.length>inputs.length)throw Error('تعداد داده‌ها از ظرفیت فعلی ابزار آمار بیشتر است.');vals.forEach((v,i)=>{inputs[i].value=v;inputs[i].dispatchEvent(new Event('input',{bubbles:true}));});return readOutput('workspaceResult','آمار');}
+function runPercent(raw){if(!/درصد|percent|%/.test(raw))return null;const vals=String(raw).match(/[-+]?\d+(?:\.\d+)?/g)||[];if(vals.length<2)return null;let percent=Number(vals[0]),base=Number(vals[1]);if(/درصد\s*(?:از|of)/i.test(raw)){percent=Number(vals[0]);base=Number(vals[1]);}return runTool('percent',{base,percent});}
+/* ORBIT AI v2.2 — semantic knowledge for symbols, letters, units and number names */
+const ORBIT_KNOWLEDGE={
+ fa:{
+  'π':['عدد پی','ثابت ریاضی نسبت محیط دایره به قطر آن است؛ تقریباً ۳٫۱۴۱۵۹ است. در فرمول‌های دایره، مساحت برابر πr² و محیط برابر ۲πr است.'],
+  '√':['ریشهٔ دوم','علامت ریشهٔ دوم است؛ √a عدد نامنفی‌ای است که مربع آن a می‌شود، به شرط آنکه a نامنفی باشد.'],
+  '∛':['ریشهٔ سوم','ریشهٔ سوم را نشان می‌دهد؛ ∛a عددی است که مکعب آن برابر a است.'],
+  '∑':['سیگما / مجموع','نماد جمع‌زدن چند جمله یا مقدار است. حدود پایین و بالای آن مشخص می‌کنند چه جمله‌هایی باید جمع شوند.'],
+  '∏':['پی بزرگ / حاصل‌ضرب','نماد ضرب متوالی چند جمله یا مقدار است؛ مشابه سیگما که برای جمع به‌کار می‌رود.'],
+  '∫':['انتگرال','نماد انتگرال است. بسته به مسئله می‌تواند برای پادمشتق یا محاسبهٔ مقدار تجمعی مانند مساحت زیر نمودار به‌کار رود.'],
+  '∂':['مشتق جزئی','برای مشتق‌گیری نسبت به یکی از چند متغیر استفاده می‌شود، در حالی که متغیرهای دیگر ثابت در نظر گرفته می‌شوند.'],
+  '∞':['بی‌نهایت','مفهوم بی‌کران بودن را نشان می‌دهد؛ یک عدد حقیقی معمولی نیست.'],
+  'Δ':['دلتا','معمولاً تغییر یا اختلاف یک کمیت را نشان می‌دهد؛ مثلاً Δx یعنی تغییر x. در معادلهٔ درجه‌دو نیز Δ یا نماد مشابه آن برای ممیّز به‌کار می‌رود.'],
+  'θ':['تتا','حرف یونانی تتا است و اغلب برای نمایش زاویه استفاده می‌شود.'],
+  'α':['آلفا','حرف یونانی آلفا؛ در ریاضی و علوم معمولاً برای زاویه، ضریب یا پارامتر به‌کار می‌رود.'],
+  'β':['بتا','حرف یونانی بتا؛ معمولاً نام یک زاویه، ضریب یا پارامتر است.'],
+  'λ':['لامبدا','حرف یونانی لامبدا؛ بسته به زمینه می‌تواند طول موج یا یک مقدار ویژه/پارامتر را نشان دهد.'],
+  'μ':['مو','حرف یونانی مو؛ گاهی برای میانگین جامعه، ضریب اصطکاک یا پیشوند میکرو استفاده می‌شود. معنی دقیق به زمینه بستگی دارد.'],
+  'σ':['سیگما کوچک','در آمار اغلب برای انحراف معیار جامعه و در ریاضی برای یک پارامتر یا مجموعِ مرتبط با نمادگذاری استفاده می‌شود.'],
+  'ω':['اُمگا','حرف یونانی امگا؛ در فیزیک اغلب برای سرعت زاویه‌ای و در ریاضی برای پارامترها استفاده می‌شود.'],
+  'Ω':['اُمگای بزرگ','در فیزیک نماد یکای مقاومت الکتریکی، یعنی اهم، است؛ در ریاضی نیز کاربردهای دیگری دارد.'],
+  '±':['به‌علاوه یا منهای','یعنی هر دو حالت مثبت و منفی باید در نظر گرفته شوند؛ مثلاً x=±2 یعنی x می‌تواند ۲ یا منفی ۲ باشد.'],
+  '×':['ضرب','عملگر ضرب دو مقدار را نشان می‌دهد.'],
+  '÷':['تقسیم','عملگر تقسیم یک مقدار بر مقدار دیگر را نشان می‌دهد؛ تقسیم بر صفر تعریف‌نشده است.'],
+  '^':['توان','در نوشتار متنی، a^b معمولاً یعنی a به توان b.'],
+  '≈':['تقریباً مساوی','یعنی دو مقدار تقریباً برابرند، نه لزوماً دقیقاً برابر.'],
+  '≠':['نامساوی','یعنی دو مقدار با هم برابر نیستند.'],
+  '≤':['کوچک‌تر یا مساوی','یعنی مقدار سمت چپ کمتر از یا برابر مقدار سمت راست است.'],
+  '≥':['بزرگ‌تر یا مساوی','یعنی مقدار سمت چپ بیشتر از یا برابر مقدار سمت راست است.'],
+  '∈':['عضوِ مجموعه','مثلاً x∈A یعنی x عضوی از مجموعهٔ A است.'],
+  '∉':['عضو نبودن','مثلاً x∉A یعنی x عضو مجموعهٔ A نیست.'],
+  '⊂':['زیرمجموعه','در نمادگذاری رایج، A⊂B یعنی هر عضو A در B نیز قرار دارد؛ قرارداد دقیق نماد ممکن است بین کتاب‌ها متفاوت باشد.'],
+  '∪':['اجتماع مجموعه‌ها','A∪B مجموعهٔ عناصری است که دست‌کم در یکی از دو مجموعهٔ A یا B باشند.'],
+  '∩':['اشتراک مجموعه‌ها','A∩B مجموعهٔ عناصری است که هم‌زمان در هر دو مجموعهٔ A و B باشند.'],
+  '∅':['مجموعهٔ تهی','مجموعه‌ای که هیچ عضوی ندارد.'],
+  '∝':['تناسب','یعنی یک کمیت با کمیت دیگر متناسب است؛ مثلاً y∝x یعنی y با x نسبت مستقیم دارد.'],
+  '⊥':['عمود بودن','دو خط یا بردار بر هم عمودند؛ زاویهٔ میان آن‌ها ۹۰ درجه است.'],
+  '∥':['موازی بودن','دو خط موازی‌اند و در صفحهٔ اقلیدسی یکدیگر را قطع نمی‌کنند.'],
+  '∠':['زاویه','برای نشان‌دادن یک زاویه در هندسه استفاده می‌شود.'],
+  '∴':['پس / بنابراین','علامت نتیجه‌گیری در نوشتار ریاضی است.'],
+  '∵':['زیرا','برای بیان دلیل یا علت در استدلال ریاضی استفاده می‌شود.'],
+  '∂':['مشتق جزئی','برای مشتق‌گیری نسبت به یک متغیر در تابع چندمتغیره استفاده می‌شود.'],
+  'e':['عدد اویلر','اگر صریحاً دربارهٔ ثابت ریاضی پرسیده شود، e عدد نپر با مقدار تقریبی ۲٫۷۱۸۲۸ است؛ اما در عبارت‌ها ممکن است متغیر یا نماد دیگری باشد.'],
+  'i':['واحد موهومی','در اعداد مختلط، i ریشهٔ دومِ منفی یک تعریف می‌شود؛ یعنی i²=−1. در بعضی زمینه‌ها i می‌تواند اندیس یا متغیر هم باشد.'],
+  'x':['متغیر یا مجهول','در بسیاری از مسائل x متغیر یا مجهول است؛ معنی دقیق آن را صورت سؤال تعیین می‌کند و همیشه یک مقدار ثابت یا معنی جهانی ندارد.'],
+  'y':['متغیر وابسته یا مختصات','اغلب برای متغیر وابسته یا مختصات عمودی استفاده می‌شود؛ معنی دقیق به مسئله بستگی دارد.'],
+  'z':['متغیر یا مختصات سوم','ممکن است متغیر، مجهول یا مختصات سوم در فضای سه‌بعدی باشد.'],
+  'a':['پارامتر یا ضریب','معمولاً یک پارامتر یا ضریب است؛ برای مثال a ضریب x² در ax²+bx+c است.'],
+  'b':['پارامتر یا ضریب','معمولاً یک پارامتر یا ضریب است؛ برای مثال b ضریب x در ax²+bx+c است.'],
+  'c':['ثابت یا ضریب','در ax²+bx+c، حرف c جملهٔ ثابت است؛ در زمینه‌های دیگر ممکن است معنی متفاوتی داشته باشد.'],
+  'n':['عدد صحیح یا اندیس','اغلب برای یک عدد طبیعی/صحیح یا شمارهٔ جمله و اندیس به‌کار می‌رود؛ معنی دقیق وابسته به تعریف مسئله است.'],
+  'm':['متغیر یا شیب','ممکن است متغیر یا شیب خط باشد؛ در واحدها m نماد متر است. حروف بزرگ و کوچک می‌توانند معنی متفاوتی داشته باشند.'],
+  'kg':['کیلوگرم','نماد کیلوگرم، یکای پایهٔ جرم در دستگاه SI است. هر ۱ kg برابر ۱۰۰۰ g است.'],
+  'g':['گرم','نماد گرم، یکای جرم است؛ هر ۱ g برابر ۰٫۰۰۱ kg است. در فرمول‌ها g ممکن است نماد شتاب گرانش نیز باشد.'],
+  'mg':['میلی‌گرم','یکای جرم؛ هر ۱ mg برابر ۰٫۰۰۱ g یا یک میلیونیم کیلوگرم است.'],
+  'm':['متر','نماد متر، یکای پایهٔ طول در SI است. در متن ریاضی m می‌تواند متغیر یا شیب هم باشد.'],
+  'cm':['سانتی‌متر','یکای طول؛ هر ۱ cm برابر ۰٫۰۱ m یا یک‌صدم متر است.'],
+  'mm':['میلی‌متر','یکای طول؛ هر ۱ mm برابر ۰٫۰۰۱ m است.'],
+  'km':['کیلومتر','یکای طول؛ هر ۱ km برابر ۱۰۰۰ m است.'],
+  's':['ثانیه','نماد ثانیه، یکای پایهٔ زمان در SI است.'],
+  'min':['دقیقه','یکای زمان؛ هر ۱ min برابر ۶۰ ثانیه است.'],
+  'h':['ساعت','یکای زمان؛ هر ۱ h برابر ۳۶۰۰ ثانیه است.'],
+  'A':['آمپر','نماد آمپر، یکای پایهٔ جریان الکتریکی در SI است.'],
+  'K':['کلوین','نماد کلوین، یکای پایهٔ دمای ترمودینامیکی در SI است.'],
+  'mol':['مول','یکای پایهٔ SI برای مقدار ماده است.'],
+  'cd':['کاندلا','یکای پایهٔ SI برای شدت روشنایی است.'],
+  'N':['نیوتن','یکای نیرو در SI است؛ ۱ N برابر ۱ kg·m/s² است.'],
+  'Pa':['پاسکال','یکای فشار در SI است؛ ۱ Pa برابر ۱ N/m² است.'],
+  'J':['ژول','یکای انرژی و کار در SI است؛ ۱ J برابر ۱ N·m است.'],
+  'W':['وات','یکای توان در SI است؛ ۱ W برابر ۱ J/s است.'],
+  'C':['کولن','یکای بار الکتریکی در SI است؛ ۱ C برابر ۱ A·s است.'],
+  'V':['ولت','یکای اختلاف پتانسیل الکتریکی است؛ ۱ V برابر ۱ J/C است.'],
+  'F':['فاراد','یکای ظرفیت خازنی است؛ ۱ F برابر ۱ C/V است.'],
+  'Ω':['اهم','یکای مقاومت الکتریکی است.'],
+  'Hz':['هرتز','یکای بسامد است؛ ۱ Hz یعنی یک چرخه در هر ثانیه.'],
+  'T':['تسلا','یکای چگالی شار مغناطیسی است.'],
+  'L':['لیتر','یکای رایج حجم؛ ۱ L برابر ۱ dm³ یا ۱۰۰۰ mL است.'],
+  '°C':['درجهٔ سلسیوس','مقیاس دماست؛ برای تبدیل به کلوین از رابطهٔ K = °C + 273.15 استفاده می‌شود.'],
+  '°F':['درجهٔ فارنهایت','مقیاس دماست؛ تبدیل آن به سلسیوس با رابطهٔ °C=(°F−32)×5/9 انجام می‌شود.'],
+  'm²':['متر مربع','یکای مساحت؛ مساحت مربعی با ضلع یک متر است.'],
+  'm³':['متر مکعب','یکای حجم؛ حجم مکعبی با ضلع یک متر است.'],
+  '%':['درصد','یعنی به ازای هر صد؛ مثلاً ۲۵٪ برابر ۲۵/۱۰۰ یا ۰٫۲۵ است.'],
+  '°':['درجه','واحد رایج اندازه‌گیری زاویه و همچنین بخشی از مقیاس‌های دماست؛ معنی آن به زمینه بستگی دارد.'],
+  'kilo':['پیشوند کیلو','پیشوند SI به معنی هزار برابر است؛ نماد آن k است، مانند km یعنی هزار متر.'],
+  'centi':['پیشوند سانتی','پیشوند SI به معنی یک‌صدم است؛ نماد آن c است، مانند cm یعنی یک‌صدم متر.'],
+  'milli':['پیشوند میلی','پیشوند SI به معنی یک‌هزارم است؛ نماد آن m است، مانند mm یعنی یک‌هزارم متر.'],
+  'micro':['پیشوند میکرو','پیشوند SI به معنی یک‌میلیونُم است؛ نماد آن µ است.'],
+  'nano':['پیشوند نانو','پیشوند SI به معنی یک‌میلیاردُم است؛ نماد آن n است.']
+ },
+ en:{
+  'π':['pi','The mathematical constant equal to a circle’s circumference divided by its diameter, approximately 3.14159.'],
+  '√':['square root','The square-root symbol. √a is the non-negative number whose square is a, for a≥0.'],
+  '∛':['cube root','The cube-root symbol: ∛a is the number whose cube equals a.'],
+  '∑':['summation','A symbol for adding a sequence of terms. Its bounds specify which terms are included.'],
+  '∏':['product notation','A symbol for multiplying a sequence of terms.'],
+  '∫':['integral','The integral symbol, used for antiderivatives and for accumulated quantities such as area under a curve.'],
+  '∂':['partial derivative','Used to differentiate a multivariable function with respect to one variable while holding the others fixed.'],
+  '∞':['infinity','Represents unboundedness; it is not an ordinary real number.'],
+  'Δ':['delta','Often represents a change or difference, such as Δx. In quadratic equations, delta may also denote the discriminant.'],
+  'θ':['theta','A Greek letter commonly used to represent an angle.'],
+  'α':['alpha','A Greek letter often used for an angle, coefficient, or parameter.'],
+  'β':['beta','A Greek letter often used for an angle, coefficient, or parameter.'],
+  'λ':['lambda','A Greek letter that can represent wavelength, an eigenvalue, or a parameter depending on context.'],
+  'μ':['mu','A Greek letter used for population mean, friction coefficient, or the micro- prefix in different contexts.'],
+  'σ':['lowercase sigma','Often denotes population standard deviation in statistics, or another parameter depending on context.'],
+  'ω':['omega','A Greek letter often used for angular velocity or a parameter.'],
+  'Ω':['ohm / capital omega','The SI symbol for electrical resistance; capital omega also has other mathematical uses.'],
+  '±':['plus or minus','Indicates both the positive and negative possibilities; x=±2 means x can be 2 or −2.'],
+  '×':['multiplication','The multiplication operator.'],
+  '÷':['division','The division operator; division by zero is undefined.'],
+  '^':['exponentiation','In plain-text notation, a^b usually means a raised to the power b.'],
+  '≈':['approximately equal','Indicates that two values are close but not necessarily exactly equal.'],
+  '≠':['not equal','Indicates that two values are not equal.'],
+  '≤':['less than or equal to','The left-hand value is smaller than or equal to the right-hand value.'],
+  '≥':['greater than or equal to','The left-hand value is greater than or equal to the right-hand value.'],
+  '∈':['element of','x∈A means x is an element of set A.'],
+  '∉':['not an element of','x∉A means x is not an element of set A.'],
+  '⊂':['subset','Commonly indicates that every element of one set belongs to another; exact convention can vary by textbook.'],
+  '∪':['union','A∪B contains elements that belong to A, to B, or to both.'],
+  '∩':['intersection','A∩B contains elements common to both sets.'],
+  '∅':['empty set','A set containing no elements.'],
+  '∝':['proportional to','Indicates proportionality between quantities.'],
+  '⊥':['perpendicular','Indicates that lines or vectors meet at a right angle.'],
+  '∥':['parallel','Indicates parallel lines or vectors.'],
+  '∠':['angle','A symbol used to denote an angle in geometry.'],
+  '∴':['therefore','A symbol used to introduce a conclusion.'],
+  '∵':['because','A symbol used to introduce a reason.'],
+  'e':['Euler’s number','When used as a mathematical constant, e≈2.71828. In other contexts it may be a variable or another symbol.'],
+  'i':['imaginary unit','In complex numbers, i²=−1. In other contexts i may be an index or variable.'],
+  'x':['variable or unknown','Often represents a variable or unknown; its exact meaning is defined by the problem.'],
+  'y':['dependent variable or coordinate','Often represents a dependent variable or vertical coordinate, depending on context.'],
+  'z':['variable or third coordinate','May represent a variable, unknown, or third spatial coordinate.'],
+  'a':['parameter or coefficient','Often a parameter or coefficient; in ax²+bx+c it is the coefficient of x².'],
+  'b':['parameter or coefficient','Often a parameter or coefficient; in ax²+bx+c it is the coefficient of x.'],
+  'c':['constant term or coefficient','In ax²+bx+c, c is the constant term; elsewhere its meaning depends on context.'],
+  'n':['integer or index','Often denotes an integer, term number, or index; the problem defines its exact role.'],
+  'm':['variable or slope','May denote a variable or the slope of a line. As a unit symbol, m means metre.'],
+  'kg':['kilogram','The SI base unit of mass. 1 kg = 1000 g.'],
+  'g':['gram','A unit of mass; 1 g = 0.001 kg. In physics, g can also denote gravitational acceleration.'],
+  'mg':['milligram','A unit of mass; 1 mg = 0.001 g.'],
+  'm':['metre','The SI base unit of length. In mathematics, m may also be a variable or slope.'],
+  'cm':['centimetre','A unit of length; 1 cm = 0.01 m.'],
+  'mm':['millimetre','A unit of length; 1 mm = 0.001 m.'],
+  'km':['kilometre','A unit of length; 1 km = 1000 m.'],
+  's':['second','The SI base unit of time.'],
+  'min':['minute','A unit of time; 1 min = 60 seconds.'],
+  'h':['hour','A unit of time; 1 h = 3600 seconds.'],
+  'A':['ampere','The SI base unit of electric current.'],
+  'K':['kelvin','The SI base unit of thermodynamic temperature.'],
+  'mol':['mole','The SI base unit for amount of substance.'],
+  'cd':['candela','The SI base unit of luminous intensity.'],
+  'N':['newton','The SI unit of force; 1 N = 1 kg·m/s².'],
+  'Pa':['pascal','The SI unit of pressure; 1 Pa = 1 N/m².'],
+  'J':['joule','The SI unit of energy and work; 1 J = 1 N·m.'],
+  'W':['watt','The SI unit of power; 1 W = 1 J/s.'],
+  'C':['coulomb','The SI unit of electric charge; 1 C = 1 A·s.'],
+  'V':['volt','The unit of electric potential difference; 1 V = 1 J/C.'],
+  'F':['farad','The unit of capacitance; 1 F = 1 C/V.'],
+  'Hz':['hertz','The unit of frequency; 1 Hz means one cycle per second.'],
+  'T':['tesla','The SI unit of magnetic flux density.'],
+  'L':['litre','A common unit of volume; 1 L = 1 dm³ = 1000 mL.'],
+  '°C':['degree Celsius','A temperature scale; K = °C + 273.15.'],
+  '°F':['degree Fahrenheit','A temperature scale; °C = (°F−32)×5/9.'],
+  'm²':['square metre','A unit of area equal to the area of a square with 1 m sides.'],
+  'm³':['cubic metre','A unit of volume equal to the volume of a cube with 1 m sides.'],
+  '%':['percent','Means per hundred; for example, 25% = 25/100 = 0.25.'],
+  '°':['degree','A common unit for angles and part of temperature-scale notation; context matters.'],
+  'kilo':['kilo prefix','The SI prefix meaning one thousand times; symbol k, as in kilometre.'],
+  'centi':['centi prefix','The SI prefix meaning one hundredth; symbol c, as in centimetre.'],
+  'milli':['milli prefix','The SI prefix meaning one thousandth; symbol m, as in millimetre.'],
+  'micro':['micro prefix','The SI prefix meaning one millionth; symbol µ.'],
+  'nano':['nano prefix','The SI prefix meaning one billionth; symbol n.']
+ }
+};
+const KNOWLEDGE_PROMPT=/معنی|معنا|مفهوم|یعنی|چیست|چیه|چه\s+معنی|چه\s+مفهومی|نماد|علامت|حرف|واحد|مخفف|تعریف|منظور|what\s+(?:is|does)|meaning|means|symbol|letter|unit|abbreviation|define|stands\s+for/i;
+function orbitKnowledgeKey(raw){
+ let s=String(raw||'').trim().normalize('NFKC');
+ const explicit=/(?:نماد|علامت|حرف|واحد|مخفف|symbol|letter|unit)\s*(?:ریاضی|واحدی)?\s*[:：]?\s*([A-Za-z]{1,4}\d?\s*(?:²|³)?|[π√∛∑∏∫∂∞ΔθαβλμσωΩ≈≠≤≥∈∉⊂∪∩∅∝⊥∥∠∴∵±×÷^%°]+)/i.exec(s);
+ if(explicit){let k=explicit[1].replace(/\s/g,'');if(ORBIT_KNOWLEDGE.fa[k]||ORBIT_KNOWLEDGE.en[k])return k;}
+ const single=/(?:what\s+does|meaning\s+of|what\s+is|معنی(?:ِ)?|مفهوم|یعنی)\s*([A-Za-z])(?:\s+(?:mean|means|stand|stands|چیست|چیه|یعنی))?/i.exec(s);
+ if(single){const k=single[1];if(ORBIT_KNOWLEDGE.fa[k]||ORBIT_KNOWLEDGE.en[k])return k;}
+ const alias={
+  'pi':'π','عدد پی':'π','پای':'π','square root':'√','ریشه دوم':'√','cube root':'∛','ریشه سوم':'∛',
+  'summation':'∑','جمع سیگما':'∑','product notation':'∏','انتگرال':'∫','integral':'∫','partial derivative':'∂',
+  'infinity':'∞','بی نهایت':'∞','delta':'Δ','دلتا':'Δ','theta':'θ','تتا':'θ','alpha':'α','آلفا':'α','beta':'β','بتا':'β',
+  'lambda':'λ','لامبدا':'λ','mu':'μ','مو':'μ','omega':'ω','اومگا':'ω','approximately equal':'≈','not equal':'≠',
+  'less than or equal':'≤','greater than or equal':'≥','element of':'∈','union':'∪','اشتراک':'∩','intersection':'∩',
+  'empty set':'∅','perpendicular':'⊥','parallel':'∥','angle':'∠','plus or minus':'±','multiplication':'×','division':'÷',
+  'kilogram':'kg','کیلوگرم':'kg','gram':'g','گرم':'g','metre':'m','meter':'m','متر':'m','second':'s','ثانیه':'s',
+  'newton':'N','نیوتن':'N','pascal':'Pa','پاسکال':'Pa','joule':'J','ژول':'J','watt':'W','وات':'W','hertz':'Hz','هرتز':'Hz',
+  'kilo prefix':'kilo','centi prefix':'centi','milli prefix':'milli','micro prefix':'micro','nano prefix':'nano'
+ };
+ const cleaned=s.toLowerCase().replace(/[؟?!.,:؛،()\[\]{}]/g,' ').replace(/\s+/g,' ').trim();
+ for(const [word,key] of Object.entries(alias))if(cleaned===word||cleaned.includes(' '+word+' ')||cleaned.startsWith(word+' ')||cleaned.endsWith(' '+word))return key;
+ const keys=Object.keys(ORBIT_KNOWLEDGE.fa).sort((a,b)=>b.length-a.length);
+ for(const k of keys){
+  if(k.length===1&&/[A-Za-z]/.test(k))continue;
+  const escaped=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  if(new RegExp('(^|[^A-Za-z0-9])'+escaped+'($|[^A-Za-z0-9])').test(s))return k;
+ }
+ const lower=s.toLowerCase();
+ for(const k of ['kg','mg','cm','mm','km','min','mol','cd','pa','hz','m2','m3'])if(new RegExp('(^|[^a-z0-9])'+k+'($|[^a-z0-9])','i').test(lower))return k;
+ const bare=s.replace(/[؟?!.,:؛،()\[\]{}]/g,' ').trim().split(/\s+/).filter(Boolean);
+ if(bare.length===1&&ORBIT_KNOWLEDGE.fa[bare[0]])return bare[0];
+ if(bare.length===1&&ORBIT_KNOWLEDGE.en[bare[0]])return bare[0];
+ return null;
+}
+function numberWords(n,language){
+ if(!Number.isSafeInteger(n)||Math.abs(n)>999999999)return null;
+ if(n===0)return language==='fa'?'صفر':'zero';
+ const fa1=['','یک','دو','سه','چهار','پنج','شش','هفت','هشت','نه','ده','یازده','دوازده','سیزده','چهارده','پانزده','شانزده','هفده','هجده','نوزده'];
+ const faT=['','','بیست','سی','چهل','پنجاه','شصت','هفتاد','هشتاد','نود'];
+ const faH=['','یکصد','دویست','سیصد','چهارصد','پانصد','ششصد','هفتصد','هشتصد','نهصد'];
+ const en1=['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen'];
+ const enT=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+ const chunks=[];let x=Math.abs(n);
+ while(x){chunks.push(x%1000);x=Math.floor(x/1000)}
+ const faScale=['','هزار','میلیون'];const enScale=['','thousand','million'];
+ function chunk(v){let a=[];if(language==='fa'){if(v>=100){a.push(faH[Math.floor(v/100)]);v%=100}if(v>=20){a.push(faT[Math.floor(v/10)]);v%=10}if(v>0)a.push(fa1[v]);return a.join(' و ')}if(v>=100){a.push(en1[Math.floor(v/100)],'hundred');v%=100}if(v>=20){a.push(enT[Math.floor(v/10)]);v%=10}if(v>0)a.push(en1[v]);return a.join(' ')}
+ const parts=[];for(let i=chunks.length-1;i>=0;i--)if(chunks[i])parts.push(chunk(chunks[i])+(language==='fa'?(faScale[i]?' '+faScale[i]:''):(enScale[i]?' '+enScale[i]:'')));
+ return (n<0?(language==='fa'?'منفی ':'minus '):'')+parts.join(language==='fa'?' و ':' ');
+}
+function runNumberKnowledge(raw){
+ const s=String(raw||'');
+ const m=s.match(/[-+]?[۰-۹٠-٩\d][۰-۹٠-٩\d,٬]*/);if(!m)return null;
+ const token=m[0].replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[,٬]/g,'');
+ const n=Number(token);if(!Number.isSafeInteger(n))return null;
+ const fa=lang()==='fa';const abs=Math.abs(n);
+ if(/زوج|فرد|even|odd/i.test(s)&&/(?:زوج|فرد|even|odd)/i.test(s)){
+  const v=n%2===0?(fa?'زوج':'even'):(fa?'فرد':'odd');return fa?'عدد '+fmt(n)+' یک عدد '+v+' است.':' '+n+' is '+v+'.';
+ }
+ if(/اول|prime/i.test(s)){
+  if(n<2)return fa?'عدد '+fmt(n)+' اول نیست؛ اعداد اول باید بزرگ‌تر از ۱ باشند.':n+' is not prime; prime numbers must be greater than 1.';
+  if(abs>1e12)return fa?'برای بررسی اول‌بودن این عدد بسیار بزرگ، محدودیت محاسباتی این نسخه اجازهٔ نتیجهٔ مطمئن نمی‌دهد.':'This number is too large for a reliable primality check in this version.';
+  let prime=true;for(let d=2;d*d<=abs;d+=(d===2?1:2)){if(abs%d===0){prime=false;break;}}
+  return fa?'عدد '+fmt(n)+(prime?' اول است؛ فقط بر ۱ و خودش بخش‌پذیر است.':' اول نیست و دست‌کم یک مقسوم‌علیه غیر از ۱ و خودش دارد.'):(n+(prime?' is prime; its only positive divisors are 1 and itself.':' is not prime; it has a positive divisor other than 1 and itself.'));
+ }
+ if(/مجموع\s*(?:ارقام|رقم)|sum\s+of\s+digits/i.test(s)){
+  const sum=token.replace(/^-/,'').split('').reduce((a,c)=>a+Number(c),0);return fa?'مجموع رقم‌های عدد '+fmt(n)+' برابر '+fmt(sum)+' است.':'The sum of the digits of '+n+' is '+sum+'.';
+ }
+ if(/مربع\s*(?:کامل)?|perfect\s+square/i.test(s)){
+  const r=Math.floor(Math.sqrt(abs)),yes=r*r===abs;return fa?(yes?'عدد '+fmt(n)+' مربع کامل است؛ '+fmt(r)+'² = '+fmt(abs)+'.':'عدد '+fmt(n)+' مربع کامل نیست.'):(yes?n+' is a perfect square: '+r+'² = '+abs+'.':n+' is not a perfect square.');
+ }
+ if(/مکعب\s*(?:کامل)?|perfect\s+cube/i.test(s)){
+  const r=Math.round(Math.cbrt(n)),yes=r*r*r===n;return fa?(yes?'عدد '+fmt(n)+' مکعب کامل است؛ '+fmt(r)+'³ = '+fmt(n)+'.':'عدد '+fmt(n)+' مکعب کامل نیست.'):(yes?n+' is a perfect cube: '+r+'³ = '+n+'.':n+' is not a perfect cube.');
+ }
+ if(/(?:مقسوم.?علیه|عامل(?:های)?\s+(?:اول|عدد)?|divisors|factors)/i.test(s)){
+  if(abs===0)return fa?'صفر بی‌نهایت مقسوم‌علیه صحیح دارد؛ فهرست محدودی از آن‌ها وجود ندارد.':'Zero has infinitely many integer divisors.';
+  if(abs>1e9)return fa?'برای جلوگیری از محاسبهٔ بیش‌ازحد، فهرست مقسوم‌علیه این عدد بزرگ در این نسخه ساخته نمی‌شود.':'Divisor listing is limited to numbers up to 1,000,000,000 in this version.';
+  const ds=[];for(let d=1;d*d<=abs;d++)if(abs%d===0){ds.push(d);if(d*d!==abs)ds.push(abs/d);}ds.sort((a,b)=>a-b);
+  const shown=ds.slice(0,40).join(fa?'، ':', ')+(ds.length>40?(fa?' ... (':' ... (')+ds.length+(fa?' مقسوم‌علیه)':' divisors)'):'');
+  return fa?'مقسوم‌علیه‌های مثبت '+fmt(abs)+': '+shown+'.':'Positive divisors of '+abs+': '+shown+'.';
+ }
+ return null;
+}
+
+function runSemanticKnowledge(raw){
+ const s=String(raw||'').trim();if(!s)return null;
+ const isFa=lang()==='fa';
+ const wordsIntent=/(?:به\s+حروف|با\s+حروف|حروفی\s+بنویس|in\s+words|spell\s+out|write\s+out)/i.test(s);
+ if(wordsIntent){
+  const m=s.match(/[-+]?[۰-۹٠-٩\d,٬]+/);if(m){const n=Number(m[0].replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[,٬]/g,''));const w=numberWords(n,isFa?'fa':'en');if(w)return isFa?'عدد '+fmt(n)+' به حروف: '+w+'.':'In words: '+w+'.';}
+ }
+ const numericAnswer=runNumberKnowledge(s);if(numericAnswer)return numericAnswer;
+ if(!KNOWLEDGE_PROMPT.test(s)&&!/[π√∛∑∏∫∂∞ΔθαβλμσωΩ≈≠≤≥∈∉⊂∪∩∅∝⊥∥∠∴∵±×÷^]/.test(s))return null;
+ const k=orbitKnowledgeKey(s);if(!k)return null;
+ const entry=(isFa?ORBIT_KNOWLEDGE.fa:ORBIT_KNOWLEDGE.en)[k]||(isFa?ORBIT_KNOWLEDGE.en:ORBIT_KNOWLEDGE.fa)[k];if(!entry)return null;
+ const title=entry[0],desc=entry[1];
+ const caution=(['x','y','z','a','b','c','n','m','g','e','i'].includes(k))?(isFa?'\n\nنکته: معنی حروف لاتین به‌تنهایی قطعی نیست و باید با متن سؤال مشخص شود.':'\n\nNote: Latin letters are context-dependent; the surrounding problem determines their exact meaning.') :'';
+ return (isFa?'**'+k+' — '+title+'**\n'+desc:'**'+k+' — '+title+'**\n'+desc)+caution;
+}
+
+
+function runPolynomialRelation(raw){
+ const original=String(raw||'').trim();
+ const relationMatch=original.match(/(<=|>=|≤|≥|<|>|=|≠)/);
+ if(!relationMatch)return null;
+ let op=relationMatch[1],parts=original.split(relationMatch[1]);if(parts.length!==2)return null;if(op==='>=')op='≥';else if(op==='<=')op='≤';
+ let left=parts[0].replace(/(?:حل\s*کن|حل\s*معادله|حل\s*نامعادله|نامعادله|معادله|solve|solve\s+for|find|answer)\s*/gi,' ').trim();
+ let right=parts[1].replace(/(?:را\s*حل\s*کن|حل\s*کن|را\s*بیاب|را\s*پیدا\s*کن)/gi,' ').replace(/[؟?!.،,]/g,' ').trim();
+ const norm=x=>normalize(x).replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)>=0?'۰۱۲۳۴۵۶۷۸۹'.indexOf(d):'٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\s+/g,'');
+ left=norm(left);right=norm(right);
+ const vars=[...new Set((left+right).match(/[A-Za-zα-ωΑ-Ω]/g)||[])].filter(v=>!['e','E'].includes(v));
+ if(vars.length!==1)return null;
+ const variable=vars[0];
+ const tokenize=e=>{const a=[];let i=0;while(i<e.length){const z=e.slice(i);let m;if((m=z.match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i))){a.push({t:'n',v:Number(m[0])});i+=m[0].length;}else if((m=z.match(/^[A-Za-zα-ωΑ-Ω]/))){a.push({t:'v'});i++;}else if('+-*/^()'.includes(e[i])){a.push({t:e[i]});i++;}else throw Error('نماد نامعتبر در رابطه: '+e[i]);}return a;};
+ const add=(a,b)=>Array.from({length:Math.max(a.length,b.length)},(_,i)=>(a[i]||0)+(b[i]||0));
+ const neg=a=>a.map(x=>-x),sub=(a,b)=>add(a,neg(b));
+ const mul=(a,b)=>{const r=Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>r[i+j]+=x*y));return r;};
+ const div=(a,b)=>{if(b.length!==1||Math.abs(b[0])<1e-14)throw Error('تقسیم بر عبارت متغیر یا صفر در این حل‌گر پشتیبانی نمی‌شود.');return a.map(x=>x/b[0]);};
+ function parsePoly(expr){const ts=tokenize(expr);let i=0;const peek=()=>ts[i],take=()=>ts[i++];
+  function primary(){const q=take();if(!q)throw Error('عبارت ناقص است.');if(q.t==='n')return[q.v];if(q.t==='v')return[0,1];if(q.t==='('){const v=expression();if(peek()?.t!==')')throw Error('پرانتز بسته نشده است.');take();return v;}throw Error('ساختار عبارت نامعتبر است.');}
+  function power(){let a=primary();if(peek()?.t==='^'){take();let n=take();if(n?.t==='('){n=take();if(peek()?.t!==')')throw Error('توان باید عدد صحیح باشد.');take();}if(!n||n.t!=='n'||!Number.isInteger(n.v)||n.v<0||n.v>2)throw Error('در این مرحله توان مجهول باید عدد صحیح ۰، ۱ یا ۲ باشد.');let r=[1];for(let k=0;k<n.v;k++)r=mul(r,a);a=r;}return a;}
+  function unary(){if(peek()?.t==='+'){take();return unary();}if(peek()?.t==='-'){take();return neg(unary());}return power();}
+  function product(){let a=unary();while(peek()&&(peek().t==='*'||peek().t==='/'||peek().t==='n'||peek().t==='v'||peek().t==='(')){if(peek().t==='*'){take();a=mul(a,unary());}else if(peek().t==='/'){take();a=div(a,unary());}else a=mul(a,unary());}return a;}
+  function expression(){let a=product();while(peek()?.t==='+'||peek()?.t==='-'){const o=take().t,b=product();a=o==='+'?add(a,b):sub(a,b);}return a;}
+  const r=expression();if(i!==ts.length)throw Error('بخشی از عبارت قابل‌خواندن نیست.');while(r.length>1&&Math.abs(r.at(-1))<1e-12)r.pop();if(r.length>3)throw Error('فعلاً معادلات و نامعادلات تا درجهٔ دوم پشتیبانی می‌شوند.');return r;
+ }
+ const A=parsePoly(left),B=parsePoly(right),c=sub(A,B);while(c.length>1&&Math.abs(c.at(-1))<1e-12)c.pop();
+ const a=c[2]||0,b=c[1]||0,d=c[0]||0,eps=1e-12;
+ const roots=[];if(Math.abs(a)<eps){if(Math.abs(b)>=eps)roots.push(-d/b);}else{const disc=b*b-4*a*d;if(disc>=-eps){if(Math.abs(disc)<=eps)roots.push(-b/(2*a));else{const q=-.5*(b+Math.sign(b||1)*Math.sqrt(disc));roots.push(q/a,d/q);roots.sort((x,y)=>x-y);}}}
+ const fmtN=x=>Number(x.toPrecision(12)).toString();
+ const fa=lang()==='fa',varName=variable;
+ if(op==='='){
+  if(Math.abs(a)<eps&&Math.abs(b)<eps)return Math.abs(d)<eps?(fa?'همهٔ مقادیر حقیقی جواب‌اند.':'Every real value is a solution.'):(fa?'معادله جواب حقیقی ندارد.':'The equation has no real solution.');
+  if(!roots.length)return fa?'معادله جواب حقیقی ندارد.':'The equation has no real solution.';
+  return (fa?'جواب معادله: ':'Equation solution: ')+roots.map(x=>varName+' = '+fmtN(x)).join(fa?' ، ':'; ');
+ }
+ if(op==='≠')return fa?'نامعادلهٔ نابرابریِ غیرمساوی به‌صورت بازه‌ای در این نسخه پشتیبانی نمی‌شود.':'The not-equal relation is not yet rendered as intervals.';
+ const strict=op==='<'||op==='>',positive=op==='>'||op==='≥';
+ const test=x=>{const y=(a*x*x+b*x+d);return positive?(strict?y>0:y>=-eps):(strict?y<0:y<=eps);};
+ if(!roots.length){if(test(0))return (fa?'مجموعهٔ جواب نامعادله برای ':'Inequality solution set for ')+varName+': (−∞, ∞)';return fa?'مجموعهٔ جواب نامعادله تهی است.':'The inequality solution set is empty.';}
+ let cuts=[-Infinity,...roots.filter(Number.isFinite),Infinity],intervals=[];
+ for(let i=0;i<cuts.length-1;i++){const l=cuts[i],r=cuts[i+1],sample=!Number.isFinite(l)?r- Math.max(1,Math.abs(r)+1):!Number.isFinite(r)?l+Math.max(1,Math.abs(l)+1):(l+r)/2;if(test(sample))intervals.push([l,r]);}
+ const includeRoots=!strict; if(includeRoots)for(const x of roots){if(test(x)||Math.abs(a*x*x+b*x+d)<1e-9){let found=intervals.some(([l,r])=>x>=l-1e-10&&x<=r+1e-10);if(!found)intervals.push([x,x]);}}
+ intervals.sort((u,v)=>u[0]-v[0]);
+ if(!strict&&intervals.length>1){const merged=[];for(const cur of intervals){const last=merged[merged.length-1];if(last&&Math.abs(last[1]-cur[0])<1e-10)last[1]=cur[1];else merged.push(cur.slice());}intervals=merged;}
+ const bound=(x,isLeft)=>!Number.isFinite(x)?(x<0?'−∞':'∞'):fmtN(x);
+ const rendered=intervals.length?intervals.map(([l,r])=>l===r?'['+fmtN(l)+']':(Number.isFinite(l)?(strict?'(':'['):'(')+bound(l,true)+', '+bound(r,false)+(Number.isFinite(r)?(strict?')':']'):')')).join(' ∪ '):(fa?'مجموعهٔ جواب تهی است.':'The solution set is empty.');
+ return (fa?'مجموعهٔ جواب نامعادله برای ':'Inequality solution set for ')+varName+': '+rendered+'\n\n'+(fa?'با بررسی علامت چندجمله‌ای در بازه‌های جداشده به‌وسیلهٔ ریشه‌ها محاسبه شد.':'Computed by sign analysis across the intervals separated by the polynomial roots.');
+}
+
+/* v1315 — expanded everyday conversation intent engine.
+   High-confidence social matching only; specialist math/unit requests always pass through. */
+const CHAT_WORDS_FA=['سلام','درود','خوبی','چطوری','حالت','چه','خبر','ممنون','مرسی','سپاس','خداحافظ','فعلا','بدرود','خسته','نباشی','صبح','بخیر','شب','عصر','روز','اسم','کی','هستی','چی','میتونی','میتوانی','کمک','لطفا','ببخشید','متاسفم','عالی','خوب','بد','آره','بله','باشه','خوبم','دمت','گرم','ربات','بات','هوش','مصنوعی','متشکرم','خوشحالم','امروز','چطوره','اسمت','چیه','کمکم','میشه','رفیق','عزیز','من','تو'];
+const CHAT_WORDS_EN=['hello','hi','hey','how','are','you','thanks','thank','please','goodbye','bye','morning','afternoon','evening','night','who','what','your','name','help','sorry','welcome','great','fine','good','doing','there','bot','assistant'];
+function chatClean(v){return normalize(v).toLowerCase().normalize('NFKC').replace(/[\u200c\u200d\u200e\u200f\uFEFF]/g,' ').replace(/[ًٌٍَُِّْٰـ]/g,'').replace(/[إأٱآ]/g,'ا').replace(/ؤ/g,'و').replace(/ئ/g,'ی').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/ة/g,'ه').replace(/[ۀ]/g,'ه').replace(/[!?؟،,؛;:.…٬ـ]+/g,' ').replace(/(.)\1{2,}/gu,'$1$1').replace(/\s+/g,' ').trim();}
+function chatDistance(a,b){const A=[...a],B=[...b];if(Math.abs(A.length-B.length)>Math.max(2,Math.floor(Math.max(A.length,B.length)*.35)))return 99;let p=Array.from({length:B.length+1},(_,i)=>i);for(let i=1;i<=A.length;i++){const q=[i];for(let j=1;j<=B.length;j++)q[j]=Math.min(q[j-1]+1,p[j]+1,p[j-1]+(A[i-1]===B[j-1]?0:1));p=q;}return p[B.length];}
+const CHAT_ALIASES={
+ greet:['سلام','درود','سلام خوبی','سلام چطوری','سلام حالت چطوره','سلام عزیز','سلام دوست من','درود بر شما','سلام علیکم','علیک سلام','سلام به همگی','سلام دوست من','hello','hi','hey','hiya','good day','whats up'],
+ mood:['خوبی','چطوری','حالت چطوره','حالت چطوری','چه خبر','اوضاع چطوره','خوب هستی','how are you','how r u','how are things','how is it going','you good'],
+ thanks:['ممنون','ممنون ازت','ممنونم','خیلی ممنون','مرسی','مرسی ازت','سپاس','سپاسگزارم','متشکرم','دمت گرم','دستت درد نکنه','thank you','thanks','thx','ty','many thanks'],
+ bye:['خداحافظ','فعلا','فعلاً','بدرود','تا بعد','بعدا میبینمت','شب بخیر','روز بخیر','bye','goodbye','see you','see ya','talk later'],
+ identity:['تو کی هستی','اسمت چیه','نامت چیه','تو چی هستی','تو چیکار میکنی','who are you','what is your name','whats your name','your name'],
+ capabilities:['چه کارهایی بلدی','چه کار میکنی','چه کمکی میکنی','قابلیت هات چیه','قابلیت های تو چیه','چه کارهایی انجام میدی','what can you do','your capabilities','what do you do'],
+ help:['کمک','کمکم کن','راهنمایی کن','راهنماییم کن','میشه کمکم کنی','لطفا کمک','help','help me','can you help me','i need help'],
+ sorry:['ببخشید','معذرت میخوام','معذرت','شرمنده','پوزش میخوام','sorry','my apologies','excuse me'],
+ compliment:['عالی هستی','آفرین','دمت گرم','کارت عالیه','کارت خوبه','خیلی خوبی','تو فوق العاده ای','you are great','great job','nice work','awesome','well done'],
+ morning:['صبح بخیر','صبحت بخیر','صبح شما بخیر','good morning'],
+ evening:['عصر بخیر','وقت بخیر','روز بخیر','شبت بخیر','good afternoon','good evening'],
+ wellbeing:['خوبم','من خوبم','من عالی ام','عالی ام','حالم خوبه','خوبم ممنون','im fine','i am fine','i am good','im good','doing well'],
+ agreement:['باشه','باش','اوکی','اوکیه','حتما','حتماً','چشم','قبوله','درسته','آره','بله','yes','yeah','yep','okay','ok','sure','alright'],
+ disagreement:['نه','خیر','نه ممنون','موافق نیستم','درست نیست','اشتباهه','no','nope','not really','i disagree'],
+ wait:['صبر کن','یک لحظه','یه لحظه','فعلا صبر کن','وایسا','منتظر بمون','wait','one moment','hold on','just a second'],
+ repeat:['دوباره بگو','تکرار کن','متوجه نشدم','نفهمیدم','واضح تر بگو','یکم ساده تر بگو','repeat that','say that again','i dont understand','i didnt get it'],
+ clarify:['منظورت چیه','یعنی چی','بیشتر توضیح بده','توضیح بده','میشه واضح تر بگی','what do you mean','explain that','could you clarify'],
+ frustration:['این کار نمیکنه','کار نمیکنه','خراب شد','اشتباه جواب دادی','جوابت غلطه','این چه جوابه','کلافه شدم','اعصابم خورد شد','this is not working','that is wrong','you are wrong','that did not work'],
+ praise:['ممنون بابت کمکت','خیلی کمک کردی','عالی بود','فوق العاده بود','دمت گرم عالی بود','that was helpful','very helpful','that was great'],
+ ask_joke:['یه جوک بگو','جوک بگو','منو بخندون','یه چیزی بامزه بگو','tell me a joke','make me laugh','say something funny'],
+ ask_riddle:['معما بگو','یه معما بگو','چیستان بگو','give me a riddle','tell me a riddle'],
+ ask_motivation:['یه جمله انگیزشی بگو','انگیزه بده','یه کم بهم انرژی بده','motivate me','give me motivation'],
+ ask_language:['فارسی جواب بده','به فارسی حرف بزن','انگلیسی جواب بده','speak persian','speak english','answer in persian','answer in english']
+};
+const CHAT_REPLY={
+ greet:{fa:'سلام! خوش اومدی 🌟 هر طور راحتی بنویس؛ محاوره‌ای، کوتاه یا حتی با غلط تایپی. اگر درخواستت محاسباتی باشه، مستقیم به ابزار تخصصی ORBIT X می‌فرستم.',en:'Hello! Welcome 🌟 Write naturally, even informally or with typos. Supported calculations will still be routed to the right ORBIT X tool.'},
+ mood:{fa:'ممنون که پرسیدی! من احساس انسانی ندارم، اما آماده‌ام دقیق کمکت کنم. تو چطوری؟',en:'Thanks for asking! I do not have human feelings, but I am ready to help. How are you?'},
+ thanks:{fa:'خواهش می‌کنم! خوشحالم که تونستم کمک کنم. هر سؤال یا کاری داشتی بگو.',en:'You’re welcome! I’m glad I could help. Feel free to ask whenever you need.'},
+ bye:{fa:'فعلاً! روز خوبی داشته باشی. هر وقت خواستی می‌تونی دوباره ادامه بدی.',en:'Goodbye! Take care, and you can pick this up whenever you like.'},
+ identity:{fa:'من ORBIT AI هستم؛ دستیار محاسباتی داخل ORBIT X. درخواست‌های پشتیبانی‌شدهٔ ریاضی، حساب، معادله، مشتق، حد، ماتریس و تبدیل واحد را به موتورهای مربوط می‌فرستم.',en:'I’m ORBIT AI, the assistant inside ORBIT X. I route supported arithmetic, equations, derivatives, limits, matrices and unit conversions to their specialist engines.'},
+ capabilities:{fa:'می‌تونم در محاسبات، معادلات و نامعادلات پشتیبانی‌شده، مشتق و انتگرال، حد، ماتریس، کسر، آمار، درصد، هندسهٔ دایره، شناخت نمادها و تبدیل واحد کمک کنم. اگر موضوعی هنوز پشتیبانی نشه، باید صریح بگم.',en:'I can help with supported calculations, equations and inequalities, derivatives and integrals, limits, matrices, fractions, statistics, percentages, circle geometry, symbol meanings and unit conversions. I’ll be clear when something is not supported.'},
+ help:{fa:'حتماً. مسئله یا هدفت رو همون‌طور که به ذهنت می‌رسه بنویس. لازم نیست رسمی یا بی‌غلط باشه؛ اگر درخواست مبهم باشه، سؤال دقیق‌تری می‌پرسم.',en:'Of course. Describe the problem or goal naturally; it does not need to be formal or typo-free. If it is ambiguous, I’ll ask a focused follow-up.'},
+ sorry:{fa:'اشکالی نداره؛ پیش میاد. بگو چطور می‌تونم کمکت کنم.',en:'No worries. It happens. Tell me how I can help.'},
+ compliment:{fa:'ممنون از لطفت! مهم‌تر از تعریف، اینه که جواب‌هام درست و کاربردی باشن؛ اگر ایرادی دیدی حتماً بگو.',en:'Thanks! What matters most is that my answers are accurate and useful. Please point out anything that seems wrong.'},
+ morning:{fa:'صبح بخیر! امیدوارم روز خوبی پیش رو داشته باشی. چه کاری از دستم برمیاد؟',en:'Good morning! Hope you have a good day. What can I help with?'},
+ evening:{fa:'وقتت بخیر! امیدوارم روزت خوب پیش رفته باشه. چه کمکی از دستم برمیاد؟',en:'Good day! Hope things are going well. What can I help you with?'},
+ wellbeing:{fa:'خوبه که حالت خوبه! هر موضوعی داری، راحت مطرح کن.',en:'Glad to hear you’re doing well. What would you like to work on?'},
+ agreement:{fa:'باشه، حتماً.',en:'Okay, sounds good.'},
+ disagreement:{fa:'متوجه شدم. اگر دوست داری بگو کدوم بخش رو قبول نداری تا دقیق‌تر بررسیش کنیم.',en:'Understood. Tell me which part you disagree with and we can check it carefully.'},
+ wait:{fa:'حتماً، منتظرم. هر وقت آماده بودی ادامه بده.',en:'Sure. Take your time; continue whenever you’re ready.'},
+ repeat:{fa:'حتماً. کدوم بخش رو دوباره یا ساده‌تر توضیح بدم؟',en:'Of course. Which part should I repeat or explain more simply?'},
+ clarify:{fa:'منظورم رو می‌تونم روشن‌تر توضیح بدم. بگو کدوم جمله یا بخش برات مبهمه.',en:'I can clarify. Which sentence or part is unclear?'},
+ frustration:{fa:'متوجه‌ام؛ وقتی نتیجه درست درنمیاد واقعاً آزاردهنده‌ست. ورودی یا بخشی که مشکل داشته رو بفرست تا مرحله‌به‌مرحله بررسی کنم و حدس بی‌پایه نزنم.',en:'I understand; incorrect results are frustrating. Share the input or the part that failed, and I’ll inspect it step by step rather than guessing.'},
+ praise:{fa:'خوشحالم که مفید بوده! اگر نکته‌ای جا مونده یا می‌خوای عمیق‌تر بررسی کنیم، بگو.',en:'I’m glad it was useful! Let me know if you want to explore anything further.'},
+ ask_joke:{fa:'چرا برنامه‌نویس‌ها از طبیعت خوششون میاد؟ چون پر از باگ‌هاییه که هنوز کسی گزارش نکرده! 😄',en:'Why do programmers like nature? It has plenty of bugs nobody has reported yet! 😄'},
+ ask_riddle:{fa:'چی همیشه جلو می‌ره، اما هیچ‌وقت برنمی‌گرده؟ زمان. اگر خواستی معمای سخت‌تری هم می‌گم.',en:'What keeps moving forward but never goes backward? Time. I can give you a harder riddle too.'},
+ ask_motivation:{fa:'لازم نیست همهٔ مسیر رو یک‌جا طی کنی؛ فقط قدم بعدی رو روشن کن و همون رو با تمرکز انجام بده.',en:'You do not need to finish the whole journey at once. Identify the next step and focus on doing that well.'},
+ ask_language:{fa:'حتماً؛ از این به بعد در همین گفت‌وگو فارسی پاسخ می‌دم. اگر زبان دیگری خواستی، بگو.',en:'Sure. I’ll answer in English in this conversation. Tell me if you prefer another language.'}
+};
+const CHAT_REPLY_VARIANTS={
+ greet:{fa:['درود! 🌌 ORBIT AI آماده‌ست. هر طور راحتی پیام بده؛ از گفت‌وگوی ساده تا محاسبات ریاضی.','سلام، خوش اومدی! ✨ بگو امروز سراغ چه چیزی بریم؟ می‌تونی کاملاً خودمونی بنویسی.','سلام! من اینجام تا کمکت کنم؛ سؤال کوتاه، توضیح مفصل یا حتی یک پیام با چند غلط تایپی، همگی قابل امتحان‌اند.'],en:['Hi! 🌌 ORBIT AI is ready. Ask naturally, from casual chat to supported math.','Welcome! ✨ What would you like to explore today?','Hello! You can write casually, ask a quick question, or work through a detailed problem.']},
+ mood:{fa:['مرسی از احوال‌پرسی! من احساس انسانی ندارم، ولی برای کمک دقیق آماده‌ام. تو چه خبر؟','من خوب‌بودن رو مثل انسان تجربه نمی‌کنم؛ اما آماده‌ام با تمرکز سراغ سؤال تو بریم. حالت چطوره؟','ممنون که پرسیدی! وضعیت من آماده‌به‌کاره؛ امیدوارم تو هم روز خوبی داشته باشی.'],en:['Thanks for asking! I do not have feelings, but I am ready to help. How are you?','I do not experience moods like a person, but I am here and ready to work through your question.','Appreciate you asking! I am ready to assist. How is your day going?']},
+ thanks:{fa:['خواهش می‌کنم! خوشحالم که به کارت اومد.','قابلی نداشت؛ هرجا لازم بود با هم دقیق‌تر بررسی می‌کنیم.','خواهش می‌کنم 🌟 اگر نکته‌ای باقی مونده، بگو تا کاملش کنیم.'],en:['You’re welcome! Glad it helped.','My pleasure. We can examine anything further if needed.','Anytime! Let me know if there is another detail to work through.']},
+ bye:{fa:['فعلاً! امیدوارم ادامهٔ روزت خوب پیش بره.','به امید گفت‌وگوی بعدی؛ مراقب وقت و انرژی‌ات باش!','خدانگهدار! هر زمان برگشتی می‌تونیم از همین‌جا ادامه بدیم.'],en:['Take care! Hope the rest of your day goes well.','Goodbye for now. Take care!','See you next time. You can continue whenever you are ready.']},
+ identity:{fa:['من ORBIT AI هستم؛ دستیار محاسباتی ORBIT X که درخواست‌های پشتیبانی‌شده رو به ابزارهای تخصصی برنامه هدایت می‌کنه.','اسم من ORBIT AI است؛ برای کمک در محاسبات و گفت‌وگوهای مرتبط با امکانات ORBIT X طراحی شده‌ام.','من دستیار داخل ORBIT X هستم؛ تلاش می‌کنم هم پیام رو درست بفهمم و هم ابزار مناسب رو انتخاب کنم.'],en:['I’m ORBIT AI, the assistant in ORBIT X. I route supported requests to the app’s specialist tools.','My name is ORBIT AI. I help with supported calculations and questions about ORBIT X.','I’m the built-in ORBIT X assistant, designed to understand requests and select the appropriate available tool.']},
+ capabilities:{fa:['از حساب و معادله تا مشتق، حد، ماتریس، آمار و تبدیل واحدهای پشتیبانی‌شده می‌تونم کمک کنم؛ اگر قابلیتی در دسترس نباشه، شفاف می‌گم.','می‌تونیم محاسبات، مشتق و انتگرال، حد، ماتریس، کسر، درصد، آمار و چندین تبدیل واحد رو بررسی کنیم.','امکانات من به موتورهای موجود ORBIT X وابسته است؛ درخواستت رو بفرست تا مشخص کنم کدام بخش قابل انجامه.'],en:['I can help with supported arithmetic, equations, calculus, limits, matrices, statistics and unit conversions.','We can work on supported derivatives, integrals, fractions, percentages, matrices and more.','My abilities depend on the tools available in ORBIT X. Send a request and I’ll identify what is supported.']},
+ help:{fa:['حتماً؛ مسئله رو با هر زبانی که راحتی بنویس. اگر بخشی مبهم باشه، به‌جای حدس‌زدن سؤال می‌پرسم.','با کمال میل. از هرجایی که گیر کردی شروع کن؛ لازم نیست متن رو رسمی یا بی‌غلط بنویسی.','حتماً، قدم‌به‌قدم جلو می‌ریم. فقط بگو دقیقاً چه چیزی رو می‌خوای حل یا روشن کنی.'],en:['Of course. Describe it naturally; if something is ambiguous, I’ll ask rather than guess.','Absolutely. Start wherever you got stuck. Your wording does not need to be formal.','Sure. Tell me what you want to solve or understand, and we’ll take it step by step.']},
+ sorry:{fa:['اشکالی نداره؛ لازم نیست عذرخواهی کنی. بگو چطور ادامه بدیم.','نگران نباش، پیش میاد. هرجا لازم بود از نو بررسی می‌کنیم.','موردی نیست! اگر چیزی اشتباه پیش رفته، بگو تا اصلاحش کنیم.'],en:['No worries. Tell me how you would like to continue.','It’s okay; these things happen. We can review it again.','No problem. If something went wrong, let me know and we’ll correct it.']},
+ compliment:{fa:['ممنون از لطفت! معیار اصلی، درستی و مفیدبودن جواب‌هاست؛ ایرادها رو هم حتماً گوشزد کن.','لطف داری! امیدوارم کیفیت پاسخ‌ها هم در عمل همین حس رو حفظ کنه.','سپاس! بازخورد دقیق تو کمک می‌کنه اشکال‌ها بهتر مشخص بشن.'],en:['Thanks! Accuracy and usefulness matter most, so please flag anything that seems off.','That’s kind of you. I hope the answers keep proving useful in practice.','Appreciate it! Specific feedback helps identify issues.']},
+ morning:{fa:['صبح بخیر! ☀️ امیدوارم روزت با انرژی و اتفاق‌های خوب شروع شده باشه.','صبح تو هم بخیر! امروز چه کاری رو با هم پیش ببریم؟','روزت روشن! اگر کاری داری، از همین‌جا شروع کنیم.'],en:['Good morning! ☀️ Hope your day is off to a good start.','Morning! What shall we work on today?','Wishing you a bright day. How can I help?']},
+ evening:{fa:['عصر یا شبت بخیر! امیدوارم روزت خوب گذشته باشه.','وقتت بخیر! برای یک سؤال یا کار تازه آماده‌ام.','درود در این ساعت! بگو ببینم چه کمکی لازمه.'],en:['Good evening! Hope your day has gone well.','Hello! I’m ready for a new question or task.','Good to hear from you. What can I help with?']},
+ wellbeing:{fa:['چه خوب! امیدوارم همین‌طور پرانرژی بمونی. امروز چه خبر؟','عالیه، خوشحالم که اوضاع خوبه. کاری هست با هم انجام بدیم؟','خوبه که حالت خوبه! هر موضوعی مدنظرت هست مطرح کن.'],en:['Glad to hear it! What would you like to do today?','That’s good news. Is there anything we can work on?','Great! Feel free to bring up whatever is on your mind.']},
+ agreement:{fa:['حتماً؛ بریم سراغش.','باشه، همین مسیر رو ادامه می‌دیم.','قبوله! هر وقت آماده‌ای مرحلهٔ بعد رو بفرست.'],en:['Sure, let’s do it.','Okay, we’ll continue that way.','Sounds good. Send the next step when ready.']},
+ disagreement:{fa:['متوجه شدم. دقیقاً کدوم بخش با نظرت سازگار نیست؟','باشه؛ بیایم دلیلش رو بررسی کنیم تا چیزی از قلم نیفته.','ممنون که گفتی. بخش مورد اختلاف رو مشخص کن تا دوباره ارزیابی کنم.'],en:['Understood. Which part do you disagree with?','Let’s examine the reasoning so we don’t miss anything.','Thanks for saying so. Point out the disputed part and I’ll reassess it.']},
+ wait:{fa:['حتماً، عجله‌ای نیست. هر وقت آماده بودی ادامه بده.','باشه؛ منتظر پیام بعدی‌ات می‌مونم.','چشم، مکث می‌کنیم. هر زمان خواستی ادامه بده.'],en:['Of course. Take your time.','Okay, I’ll wait for your next message.','No rush. Continue whenever you’re ready.']},
+ repeat:{fa:['حتماً؛ کدوم قسمت رو دوباره بگم؟ می‌تونم ساده‌تر یا مرحله‌به‌مرحله توضیح بدم.','باشه، از نو و روشن‌تر توضیح می‌دم. فقط مشخص کن کدوم بخش مدنظرت بود.','با کمال میل. دوست داری توضیح کوتاه‌تر باشه یا با جزئیات بیشتر؟'],en:['Of course. Which part should I repeat? I can make it simpler or more detailed.','Sure, I can explain it again more clearly. Which part do you mean?','Happy to. Would you prefer a shorter explanation or more detail?']},
+ clarify:{fa:['حتماً روشنش می‌کنم؛ کدوم جمله یا اصطلاح برات مبهمه؟','بیا دقیق‌ترش کنیم. به کدام بخش اشاره می‌کنی؟','می‌تونم با یک مثال توضیح بدم؛ فقط بگو کجاش نامفهوم بود.'],en:['I can clarify. Which sentence or term is unclear?','Let’s make it precise. Which part are you referring to?','I can explain with an example. What felt unclear?']},
+ frustration:{fa:['می‌فهمم؛ جواب اشتباه یا عملکرد خراب واقعاً آزاردهنده‌ست. متن ورودی و نتیجه رو بفرست تا علت رو بررسی کنم.','حق داری ایراد رو مطرح کنی. بیایم ورودی، مسیر پردازش و خروجی رو جداگانه بررسی کنیم.','متوجه‌ام. به‌جای حدس، نمونه‌ای که مشکل داشته رو بررسی می‌کنم و دقیق می‌گم ایراد از کجاست.'],en:['I understand. Incorrect results are frustrating. Share the input and output so I can investigate.','That feedback is fair. Let’s inspect the input, processing path and result separately.','I hear you. Rather than guessing, I’ll examine the failing example and identify the issue.']},
+ praise:{fa:['خوشحالم که مفید بود! اگر بخشی نیاز به تکمیل داره، با هم بهترش می‌کنیم.','عالیه که به کارت اومده. می‌تونیم سراغ مرحلهٔ بعد هم بریم.','ممنون از بازخوردت! هرجا لازم باشه عمیق‌تر بررسی می‌کنیم.'],en:['Glad it was useful! We can improve any part that still needs work.','Great to hear it helped. We can move on to the next step.','Thanks for the feedback. We can dig deeper wherever needed.']},
+ ask_joke:{fa:['چرا ریاضی‌دان‌ها از باغبانی خوششون میاد؟ چون با ریشه‌ها سروکار دارن! 😄','به کامپیوتر گفتن چرا دیر جواب می‌دی؟ گفت داشتم فکر می‌کردم، نه هنگ!','یک عدد به صفر گفت: بدون تو هیچم؛ صفر گفت: حداقل من نقطهٔ شروعم! 😄'],en:['Why do mathematicians enjoy gardening? They love finding roots! 😄','Why did the computer take a break? It needed to clear its cache.','Why was the equal sign humble? It knew it wasn’t greater or less than anyone.']},
+ ask_riddle:{fa:['چی هرچه بیشتر ازش برداری، بزرگ‌تر می‌شه؟ جواب: چاله. دوست داری یکی سخت‌تر بگم؟','آن چیست که کلید دارد اما قفل باز نمی‌کند؟ جواب: صفحه‌کلید.','چی مال توست اما دیگران بیشتر از تو ازش استفاده می‌کنند؟ جواب: نامت.'],en:['What gets bigger the more you take away? A hole. Want a harder one?','What has keys but opens no locks? A keyboard.','What belongs to you but others use it more? Your name.']},
+ ask_motivation:{fa:['پیشرفت همیشه جهشی نیست؛ گاهی یک قدم کوچکِ پیوسته از یک شروع بزرگِ ناتمام ارزشمندتره.','قرار نیست همه‌چیز همین امروز حل بشه. قدم بعدی رو مشخص کن و همون رو درست انجام بده.','اشتباه‌کردن بخشی از یادگیریه؛ مهم اینه که از هر بار، یک چیز روشن‌تر بشه.'],en:['Progress is not always dramatic. One steady step can matter more than a big unfinished start.','You do not have to solve everything today. Identify the next step and do it well.','Mistakes are part of learning. What matters is understanding a little more each time.']},
+ ask_language:{fa:['حتماً؛ پاسخ‌ها رو فارسی ادامه می‌دم.','باشه، از اینجا به بعد فارسی می‌نویسم.','چشم؛ زبان پاسخ رو فارسی نگه می‌دارم.'],en:['Sure. I’ll continue in English.','Absolutely. I’ll use English from here.','Got it. I’ll keep my replies in English.']}
+};
+
+/* ORBIT AI v3.0 — expanded everyday conversation, emotional intent and response handling.
+   Taxonomy informed by public dialogue/NLU research; examples below are original and compact. */
+const CHAT_ALIASES_EXTRA={
+ chat_open:['بیا گپ بزنیم','بیا حرف بزنیم','میخوام گپ بزنم','می خواهم گپ بزنم','حوصله گپ داری','میشه یکم صحبت کنیم','فقط اومدم حرف بزنم','دلم میخواد صحبت کنم','lets chat','lets talk','talk with me','can we talk','chat with me'],
+ small_talk:['چه خبر جدید','چه خبرها','خب چه خبر','از چه خبر','بیا یکم صحبت کنیم','یه کم گپ بزنیم','حرف بزنیم','گپ دوستانه','just chatting','whats new','what is new','small talk'],
+ ask_topic:['چی بگیم','از چی حرف بزنیم','یه موضوع بده','موضوعی برای صحبت داری','درباره چی صحبت کنیم','what should we talk about','give me a topic'],
+ ask_opinion:['نظرت چیه','چه نظری داری','نظرت درباره چیه','به نظرت چطور میاد','تو چی فکر میکنی','نظر تو چیه','what do you think','whats your opinion','your thoughts'],
+ ask_recommendation:['پیشنهاد بده','پیشنهاد کن','توصیه کن','چی پیشنهاد میدی','پیشنهادی داری','یه چیزی پیشنهاد بده','چه چیزی پیشنهاد میکنی','پیشنهادت چیه','any suggestions','what do you recommend','recommend something'],
+ ask_fun_fact:['یه دانستنی بگو','دانستنی جالب بگو','یه حقیقت جالب بگو','فکت جالب بگو','چیز جالبی بگو','tell me a fun fact','interesting fact','random fact'],
+ ask_story:['داستان بگو','یه داستان کوتاه بگو','قصه بگو','یه قصه تعریف کن','داستان کوتاه تعریف کن','tell me a story','short story please'],
+ ask_game:['بیا بازی کنیم','یه بازی کلامی بکنیم','بازی با کلمات','بازی کلمه ای','یه بازی شروع کن','lets play a word game','play a game'],
+ ask_hobby:['سرگرمی تو چیه','چه سرگرمی هایی داری','به چی علاقه داری','چه چیزهایی دوست داری','علاقه مندی هات چیه','what are your hobbies','what do you like'],
+ daily_day:['روزت چطور بود','امروزت چطور گذشت','امروز چه خبر','روز خوبی داشتی','how was your day','how is your day going'],
+ ask_ai_feelings:['احساس داری','احساسات داری','خوشحال میشی','ناراحت میشی','تو احساس داری','do you have feelings','can you feel'],
+ mood_sad:['ناراحتم','خیلی ناراحتم','غمگینم','دلم گرفته','حالم بده','حالم خوب نیست','روز سختی داشتم','احساس خوبی ندارم','i am sad','im sad','i feel down','i feel upset'],
+ mood_worried:['نگرانم','خیلی نگرانم','دلشوره دارم','میترسم','نگران یه چیزی هستم','فکرم مشغوله','ذهنم درگیره','i am worried','im worried','i feel anxious','im nervous'],
+ mood_stressed:['استرس دارم','خیلی استرس دارم','تحت فشارم','فشار رومه','کلافه شدم','ذهنم خسته شده','همه چی روی سرم ریخته','i am stressed','im stressed','under pressure'],
+ mood_angry:['عصبانی ام','خیلی عصبانی ام','اعصابم خورده','حرصم گرفته','جوش آوردم','از دستش عصبانی ام','i am angry','im angry','im annoyed'],
+ mood_tired:['خسته ام','خیلی خسته ام','بی انرژی ام','انرژی ندارم','خوابم میاد','دیگه خسته شدم','امروز خیلی خسته بودم','i am tired','im exhausted','i feel drained'],
+ mood_bored:['حوصله ام سر رفته','حوصلم سر رفته','حوصله ندارم','کسل شدم','حوصله هیچ کاری ندارم','بیکارم','im bored','i am bored','nothing to do'],
+ mood_happy:['خوشحالم','خیلی خوشحالم','حالم خوبه','سرحالم','امروز عالی ام','امروز روز خوبیه','i am happy','im happy','i feel great'],
+ mood_excited:['هیجان دارم','خیلی هیجان زده ام','ذوق دارم','از خوشحالی هیجان زده ام','بی صبرانه منتظرم','im excited','i am excited','cant wait'],
+ mood_proud:['به خودم افتخار میکنم','از خودم راضیم','بالاخره تونستم','موفق شدم','تلاشم نتیجه داد','i am proud of myself','i did it'],
+ mood_disappointed:['ناامید شدم','خیلی ناامیدم','ضدحال خوردم','انتظارم بیشتر بود','نتیجه اون چیزی نشد که میخواستم','i am disappointed','im disappointed','that was disappointing'],
+ mood_confused:['گیج شدم','سردرگمم','قاتی کردم','متوجه نمیشم','اصلا نمیفهمم','ذهنم قفل کرده','i am confused','im confused','im lost'],
+ congratulate:['تولدمه','امروز تولدمه','امروز روز تولدمه','تولدم مبارک','قبول شدم','خبر خوب دارم','یه موفقیت به دست آوردم','امتحانم رو عالی دادم','تبریک میخوام','congratulate me','its my birthday','i got accepted'],
+ condolence:['یکی از نزدیکانم رو از دست دادم','عزیزی رو از دست دادم','فوت کرده','خبر فوت شنیدم','تسلیت میگم','یکی فوت شده','someone passed away','i lost someone'],
+ request_simple:['ساده تر بگو','ساده توضیح بده','خیلی ساده بگو','به زبان ساده توضیح بده','روون تر توضیح بده','explain simply','make it simpler','in simple terms'],
+ request_detail:['بیشتر توضیح بده','کامل تر توضیح بده','با جزئیات بگو','توضیح مفصل بده','بیشتر بازش کن','explain in detail','give me more detail','elaborate'],
+ request_short:['خلاصه بگو','کوتاه جواب بده','مختصر بگو','فقط جواب کوتاه','خلاصه ترش کن','be brief','keep it short','short answer'],
+ request_examples:['مثال بزن','با مثال توضیح بده','یه نمونه بگو','چند مثال بزن','نمونه بیشتری بده','give an example','show me examples'],
+ request_continue:['ادامه بده','بقیه اش رو بگو','ادامه شو بگو','بعدش چی','برو مرحله بعد','continue','go on','keep going','next step'],
+ request_stop:['بس کن','دیگه کافیه','همین کافیه','موضوع رو عوض کن','بیخیال این موضوع','stop','thats enough','change the subject'],
+ acknowledge:['آها','آهان','فهمیدم','گرفتم','متوجه شدم','درسته','دقیقا','آره فهمیدم','got it','i see','understood','makes sense'],
+ surprise:['جدی','جدی میگی','واقعا','باورم نمیشه','چه جالب','عجب','وای','really','seriously','no way','thats interesting'],
+ uncertainty:['نمیدونم','نمی دونم','شاید','مطمئن نیستم','هنوز تصمیم نگرفتم','دو دل هستم','i dont know','not sure','maybe'],
+ no_problem:['اشکالی نداره','مهم نیست','عیبی نداره','مشکلی نیست','بیخیال مهم نیست','no problem','thats okay','its alright'],
+ ask_ai_preference:['تو کدوم رو ترجیح میدی','سلیقه تو چیه','کدوم رو بیشتر دوست داری','انتخاب خودت چیه','which do you prefer','what is your favorite'],
+ ask_repeat_context:['چی گفتی','منظورت رو نگرفتم','یه بار دیگه بگو','دوباره توضیح بده','say that again','what was that'],
+ welcome:['خوش اومدی','خوش آمدی','welcome','you are welcome'],
+ ask_thanks_reply:['قربانت','خواهش میکنم','قابلی نداشت','خواهش','no worries','youre welcome'],
+ check_presence:['هستی','آنلاینی','هستى','کسی هست','are you there','you there'],
+ feedback_bad:['جوابت خوب نبود','این پاسخ ضعیف بود','از جوابت راضی نیستم','این جواب به دردم نخورد','not helpful','that was unhelpful'],
+ feedback_good:['جوابت عالی بود','پاسخت مفید بود','خیلی خوب توضیح دادی','دقیق و کامل بود','great explanation','that helped a lot']
+};
+Object.assign(CHAT_ALIASES,CHAT_ALIASES_EXTRA);
+const CHAT_REPLY_EXTRA={
+ chat_open:{fa:'حتماً؛ می‌تونیم راحت و خودمونی گپ بزنیم. دوست داری از اتفاق‌های امروز شروع کنیم؟',en:'Sure. We can have a relaxed chat. What has been on your mind today?'},
+ small_talk:{fa:'گپ بزنیم! می‌تونیم درباره روزت، چیزهای جالب، تکنولوژی یا یک موضوع کاملاً اتفاقی صحبت کنیم.',en:'Sounds good. We can chat about your day, interesting ideas, technology, or a completely random topic.'},
+ ask_topic:{fa:'یک موضوع جالب: اگر می‌توانستی یک مهارت تازه را در یک روز یاد بگیری، چه مهارتی را انتخاب می‌کردی؟',en:'Here is a topic: if you could learn one new skill in a single day, what would you choose?'},
+ ask_opinion:{fa:'حتماً؛ موضوع یا دو گزینه‌ای که می‌خوای درباره‌شون نظر بدم رو بگو تا دلیل‌دار بررسی‌شون کنیم.',en:'Sure. Tell me the topic or the options, and I’ll give you a reasoned assessment.'},
+ ask_recommendation:{fa:'حتماً؛ برای اینکه پیشنهاد بی‌ربط ندم، بگو دنبال پیشنهاد در چه زمینه‌ای هستی؟',en:'Sure. What area are you looking for a recommendation in?'},
+ ask_fun_fact:{fa:'یک دانستنی: عسل در شرایط نگهداری مناسب می‌تواند مدت بسیار طولانی پایدار بماند؛ رطوبت کم و اسیدیتهٔ آن از عوامل مهم این پایداری‌اند.',en:'A fun fact: honey can remain stable for a very long time when stored properly; its low moisture and acidity help explain why.'},
+ ask_story:{fa:'یک داستانک: نقشه‌کشی هر روز یک خط به دفترش اضافه می‌کرد، حتی وقتی مقصد را نمی‌دانست. چند ماه بعد، همان خط‌ها مسیر تازه‌ای ساختند. گاهی پیشرفت اول خودش را به شکل یک مسیر واضح نشان نمی‌دهد.',en:'A tiny original story: a mapmaker added one line to a notebook every day, even without knowing the destination. Months later, those lines formed a new route. Progress does not always look like a clear path at first.'},
+ ask_game:{fa:'بازی کلمه‌ای شروع شد: من می‌گم «دریا»؛ تو اولین کلمه‌ای رو بگو که به ذهنت می‌رسه. بعد از روی همون ادامه می‌دیم.',en:'Let’s play a word-association game: my word is “ocean.” Reply with the first word that comes to mind, and we’ll continue from there.'},
+ ask_hobby:{fa:'من سرگرمی یا علاقهٔ شخصی مثل انسان‌ها ندارم؛ اما می‌تونم دربارهٔ موضوع‌های متنوع همراهت گفت‌وگو کنم. این روزها چه چیزی برات جذابه؟',en:'I do not have personal hobbies like a person, but I can explore many topics with you. What has been interesting to you lately?'},
+ daily_day:{fa:'من روز انسانی یا تجربهٔ شخصی ندارم، اما آماده‌ام گفت‌وگو کنیم. روز خودت چطور گذشت؟',en:'I do not have a human day or personal experiences, but I’m ready to chat. How has your day been?'},
+ ask_ai_feelings:{fa:'من احساسات انسانی رو تجربه نمی‌کنم؛ می‌تونم دربارهٔ احساسات حرف بزنم و پیام تو رو با دقت و احترام پاسخ بدم، بدون اینکه وانمود کنم احساس انسانی دارم.',en:'I do not experience human emotions. I can still discuss feelings and respond thoughtfully without pretending to have human experiences.'},
+ mood_sad:{fa:'متأسفم که این‌طور می‌گذره. لازم نیست همه‌چیز رو یک‌باره توضیح بدی؛ دوست داری بگی چی بیشتر از همه ناراحتت کرده؟',en:'I’m sorry things feel this way. You do not have to explain everything at once. What has been weighing on you most?'},
+ mood_worried:{fa:'نگرانی می‌تونه ذهن رو حسابی درگیر کنه. کدوم بخش ماجرا بیشتر نگرانت کرده؟ می‌تونیم قدم‌به‌قدم روشنش کنیم.',en:'Worry can make it hard to think clearly. What part is concerning you most? We can sort through it one step at a time.'},
+ mood_stressed:{fa:'به نظر میاد فشار زیادی رو تجربه می‌کنی. شاید کمک کنه فعلاً فقط مهم‌ترین مسئله رو جدا کنیم؛ الان کدوم مورد فوری‌تره؟',en:'It sounds like you have a lot on your plate. It may help to identify just the most important issue first. What feels most urgent right now?'},
+ mood_angry:{fa:'به نظر میاد چیزی واقعاً ناراحتت کرده. اگر مایل هستی، بگو چه اتفاقی افتاده تا بدون قضاوت بررسیش کنیم.',en:'It sounds like something has really upset you. Tell me what happened, if you’re comfortable, and we can look at it without judgment.'},
+ mood_tired:{fa:'خستگی می‌تونه همه‌چیز رو سخت‌تر کنه. شاید یک مکث کوتاه و سبک‌کردن کار بعدی کمک‌کننده باشه؛ دوست داری کار فعلی رو به قدم‌های کوچک‌تر تقسیم کنیم؟',en:'Being tired can make everything feel harder. A short pause and a smaller next step may help. Would you like to break the task into easier pieces?'},
+ mood_bored:{fa:'می‌فهمم؛ بیا حال‌وهوا رو عوض کنیم. یک بازی کلمه‌ای، یک معمای کوتاه یا یک موضوع جالب می‌تونه شروع خوبی باشه.',en:'Let’s switch things up. A word game, a short riddle, or an interesting topic could be a good start.'},
+ mood_happy:{fa:'چه خوب! خوشحالم که خبرهای خوبی داری. چه چیزی باعث شده امروز این‌قدر حس خوبی داشته باشی؟',en:'That’s great to hear. What has made today feel especially good?'},
+ mood_excited:{fa:'چه هیجان‌انگیز! امیدوارم نتیجه همون چیزی بشه که انتظارش رو داری. منتظر چه اتفاقی هستی؟',en:'That sounds exciting. I hope it goes the way you want. What are you looking forward to?'},
+ mood_proud:{fa:'حق داری از تلاش و پیشرفتت خوشحال باشی. دقیقاً کدوم بخش موفقیتت برات ارزشمندتره؟',en:'You have every reason to recognize your effort. Which part of that achievement means the most to you?'},
+ mood_disappointed:{fa:'متأسفم که نتیجه مطابق انتظارت نبوده. اگر دوست داری، می‌تونیم ببینیم چه چیزی تحت کنترلته و قدم بعدی واقع‌بینانه چیه.',en:'I’m sorry the result did not meet your expectations. We can look at what is still within your control and identify a realistic next step.'},
+ mood_confused:{fa:'اشکالی نداره؛ لازم نیست از اول همه‌چیز روشن باشه. کدوم قسمت بیشتر گیج‌کننده است؟ از همون‌جا شروع کنیم.',en:'That’s okay. You do not need to have it all figured out. Which part is most confusing? We can start there.'},
+ congratulate:{fa:'چه خبر خوبی! تبریک می‌گم 🌟 امیدوارم از لحظه‌اش لذت ببری. چی شده که این خبر رو داری؟',en:'That is wonderful news. Congratulations! 🌟 What happened?'},
+ condolence:{fa:'متأسفم که با چنین فقدانی روبه‌رو شدی. لازم نیست الان چیزی رو توضیح بدی یا خودت رو مجبور به حرف‌زدن کنی؛ اگر مایل باشی می‌تونی ازش بگی.',en:'I’m sorry you are facing such a loss. You do not have to explain anything or force yourself to talk. I can listen if you would like to share.'},
+ request_simple:{fa:'حتماً؛ از این به بعد ساده‌تر و با جمله‌های کوتاه‌تر توضیح می‌دم. کدوم بخش رو ساده‌سازی کنم؟',en:'Absolutely. I’ll use simpler wording and shorter steps. Which part should I simplify?'},
+ request_detail:{fa:'حتماً؛ موضوع یا بخش موردنظرت رو مشخص کن تا با جزئیات و مرحله‌به‌مرحله بازش کنم.',en:'Sure. Point me to the topic or section, and I’ll expand it step by step.'},
+ request_short:{fa:'حتماً؛ پاسخ‌ها رو کوتاه‌تر و مستقیم‌تر می‌نویسم.',en:'Sure. I’ll keep the replies shorter and more direct.'},
+ request_examples:{fa:'حتماً؛ موضوع رو بفرست تا با یک مثال روشن و مرتبط توضیحش بدم.',en:'Of course. Send the topic and I’ll explain it with a clear, relevant example.'},
+ request_continue:{fa:'حتماً، ادامه می‌دم. بخش یا مرحلهٔ بعدی رو پیش می‌بریم.',en:'Sure, I’ll continue with the next part.'},
+ request_stop:{fa:'باشه، همین‌جا متوقف می‌کنیم. موضوع دیگه‌ای مدنظرت هست؟',en:'Okay, we can stop here. Is there another topic you have in mind?'},
+ acknowledge:{fa:'خوبه؛ پس تا اینجا روشن شد. هرجا نکته‌ای مبهم موند، همون رو جدا بررسی می‌کنیم.',en:'Good. That part is clear, then. We can examine any remaining detail separately.'},
+ surprise:{fa:'آره، جالبه! دوست داری بیشتر درباره‌ش بدونی؟',en:'It is interesting, isn’t it? Would you like to explore it further?'},
+ uncertainty:{fa:'لازم نیست همین الان تصمیم قطعی بگیری. می‌تونیم گزینه‌ها و دلیل‌های هرکدوم رو کنار هم بررسی کنیم.',en:'You do not need to decide immediately. We can compare the options and the reasons for each.'},
+ no_problem:{fa:'ممنون که گفتی؛ پس ازش عبور می‌کنیم و ادامه می‌دیم.',en:'Thanks for letting me know. We can leave that aside and move on.'},
+ ask_ai_preference:{fa:'من سلیقه یا ترجیح شخصی ندارم، اما می‌تونم بر اساس معیارهایی که برات مهمه گزینه‌ها رو مقایسه کنم. چه چیزهایی برات اولویت دارن؟',en:'I do not have personal preferences, but I can compare options using the criteria that matter to you. What matters most?'},
+ ask_repeat_context:{fa:'حتماً؛ می‌تونم دوباره بگم. کدوم بخش رو می‌خوای تکرار کنم؟',en:'Of course. Which part would you like me to repeat?'},
+ welcome:{fa:'ممنون! خوش اومدی؛ هر طور راحتی ادامه بده.',en:'Thanks! You’re welcome here. Continue in whatever way feels natural.'},
+ ask_thanks_reply:{fa:'خواهش می‌کنم! خوشحالم که گفتی؛ هر وقت لازم بود ادامه می‌دیم.',en:'You’re welcome! Glad to help whenever you need to continue.'},
+ check_presence:{fa:'بله، پیام تو رو دریافت کردم و آماده‌ام پاسخ بدم. چه کاری داری؟',en:'Yes, I received your message and am ready to respond. What can I help with?'},
+ feedback_bad:{fa:'ممنون که صریح گفتی. کدوم بخش پاسخ مفید نبود یا اشتباه بود؟ همون قسمت رو اصلاح می‌کنم.',en:'Thanks for being direct. Which part was unhelpful or incorrect? I’ll focus on fixing that.'},
+ feedback_good:{fa:'ممنون از بازخوردت! خوبه که توضیح به کارت اومده. هرجا لازم باشه می‌تونیم دقیق‌ترش کنیم.',en:'Thanks for the feedback. I’m glad the explanation helped. We can refine any part further.'}
+};
+const CHAT_REPLY_VARIANTS_EXTRA={
+ chat_open:{fa:['حتماً، گپ می‌زنیم. چه چیزی این روزها بیشتر ذهنت رو مشغول کرده؟','پایه‌ام برای یک گفت‌وگوی متنی! از هر موضوعی که دوست داری شروع کن.'],en:['Sure, let’s chat. What has been on your mind lately?','I’m ready for a text conversation. Pick any topic you like.']},
+ small_talk:{fa:['خوبه؛ یک گفت‌وگوی راحت داشته باشیم. امروزت چطور گذشت؟','از یک موضوع ساده شروع کنیم: این روزها چه چیزی برات جالب بوده؟'],en:['Sounds good. How has your day been?','Let’s start with something simple: what has interested you lately?']},
+ mood_sad:{fa:['متأسفم که روز سختی داری. دوست داری درباره اتفاقی که افتاده حرف بزنی؟','می‌تونیم آروم و بدون عجله درباره‌اش صحبت کنیم؛ چه چیزی بیشتر آزارت می‌ده؟'],en:['I’m sorry you are having a hard time. Would talking about what happened help?','We can take this slowly. What part has been hardest for you?']},
+ mood_worried:{fa:['می‌فهمم که نگرانی ذهنت رو مشغول کرده. دقیقاً از چه چیزی بیشتر می‌ترسی یا نگرانی؟','بیا موضوع رو به بخش‌های کوچک‌تر تقسیم کنیم؛ اولین نگرانی چیه؟'],en:['I understand that this is weighing on you. What is worrying you most?','Let’s break it into smaller parts. What is the first concern?']},
+ mood_stressed:{fa:['وقتی چند موضوع هم‌زمان جمع می‌شن، شروع‌کردن سخت می‌شه. کدوم کار رو می‌تونیم اولویت اول کنیم؟','بیایم فقط قدم بعدی رو انتخاب کنیم، نه کل مسیر رو. الان مهم‌ترین کار چیه؟'],en:['When many things pile up, starting can be difficult. What should come first?','Let’s choose only the next step, not the whole plan. What matters most right now?']},
+ mood_bored:{fa:['بیا یک تنوع کوچیک ایجاد کنیم؛ معما دوست داری یا یک گفت‌وگوی عجیب‌وغریب؟','می‌تونیم یک بازی کلمه‌ای شروع کنیم یا یک واقعیت جالب مرور کنیم.'],en:['Let’s change the mood a little. Would you rather try a riddle or an unusual topic?','We can play a word game or explore a fun fact.']},
+ mood_happy:{fa:['چه عالی! امیدوارم این حس خوب ادامه داشته باشه. خبر خوب چی بوده؟','این انرژی خوب رو حفظ کن! چه اتفاقی افتاده؟'],en:['That’s great. I hope the good feeling lasts. What is the good news?','Wonderful! What happened?']},
+ mood_tired:{fa:['شاید بهتر باشه کار بعدی رو سبک‌تر کنیم. چه چیزی رو می‌شه فعلاً به تعویق انداخت؟','به خودت فرصت مکث بده؛ بعد می‌تونیم فقط یک قدم کوچک برداریم.'],en:['Maybe we can make the next task lighter. What can wait for now?','Give yourself room for a pause; then we can take one small step.']},
+ request_simple:{fa:['حتماً؛ ساده و بی‌اصطلاح جلو می‌ریم. کدوم قسمت رو دوباره توضیح بدم؟','باشه، توضیح رو روان‌تر می‌کنم و مثال کوتاه می‌زنم.'],en:['Absolutely. I’ll avoid jargon and keep it simple. Which part should I explain again?','Sure. I’ll make it clearer and use a short example.']},
+ ask_opinion:{fa:['با کمال میل؛ موضوع رو بگو تا هم مزایا رو ببینیم هم محدودیت‌ها رو.','حتماً؛ درباره چه چیزی نظر می‌خوای؟ سعی می‌کنم دلیل پاسخ رو هم روشن کنم.'],en:['Of course. Tell me the topic and I’ll consider both strengths and limitations.','Sure. What would you like my opinion on? I’ll explain the reasoning.']},
+ feedback_bad:{fa:['متوجه شدم؛ ممنون که تعارف نمی‌کنی. یک نمونه از بخش مشکل‌دار بفرست تا دقیق اصلاحش کنم.','حق داری پاسخ بی‌فایده رو گوشزد کنی. دقیقاً چه چیزی باید بهتر می‌شد؟'],en:['Understood, and thanks for being candid. Share the problematic part so I can correct it.','It is fair to flag an unhelpful answer. What specifically should have been better?']},
+ ask_game:{fa:['یک بازی سریع: با آخرین حرف کلمه‌ای که می‌گم، یک کلمه تازه بساز. «کتاب»؛ نوبت تو با «ب».','بازی تداعی کلمات: «فضا». اولین کلمه‌ای که به ذهنت رسید چیه؟'],en:['Quick word game: make a new word starting with the last letter of mine. “Book” — your turn with “K.”','Word association: “space.” What is the first word that comes to mind?']}
+};
+Object.assign(CHAT_REPLY,CHAT_REPLY_EXTRA);
+Object.assign(CHAT_REPLY_VARIANTS,CHAT_REPLY_VARIANTS_EXTRA);
+const CHAT_ADVANCED_PATTERNS=[
+ ['feedback_bad',/(?:این )?(?:پاسخ|جواب)(?:ت)? (?:اصلا )?(?:مفید نبود|خوب نبود|بد بود|اشتباه بود|به درد نخورد|قانع کننده نبود)|(?:جوابت|پاسخت) (?:مفید نبود|خوب نبود|اشتباه بود)|not helpful|wrong answer|that was unhelpful/i],
+ ['feedback_good',/(?:این )?(?:پاسخ|جواب)(?:ت)? (?:خیلی )?(?:مفید بود|خوب بود|عالی بود|درست بود)|(?:جوابت|پاسخت) (?:خیلی )?(?:مفید بود|عالی بود)|that helped a lot|great explanation/i],
+ ['condolence',/(?:عزیزی را از دست دادم|یکی (?:از نزدیکانم )?را از دست دادم|فوت کرده|خبر فوت|someone passed away|i lost someone)/i],
+ ['congratulate',/(?:تولدمه|امروز تولدم|قبول شدم|خبر خوب دارم|به موفقیت رسیدم|امتحانم را عالی دادم|it's my birthday|its my birthday|i got accepted)/i],
+ ['mood_sad',/(?:حالم (?:خیلی )?(?:بد|گرفته|خوب نیست)|دلم گرفته|دلم می گیره|(?:خیلی )?(?:ناراحتم|غمگینم|دلگیرم)|روز سختی داشتم|احساس خوبی ندارم|i am sad|i'm sad|im sad|i feel down|i feel upset)/i],
+ ['mood_worried',/(?:نگرانم|دلشوره دارم|می ترسم|میترسم|ذهنم درگیره|فکرم مشغوله|i am worried|i'm worried|im worried|i feel anxious|im nervous)/i],
+ ['mood_stressed',/(?:استرس دارم|تحت فشارم|فشار رومه|کلافه شدم|ذهنم خسته شده|همه چی روی سرم ریخته|i am stressed|i'm stressed|im stressed|under pressure)/i],
+ ['mood_angry',/(?:عصبانی ام|عصبانی هستم|اعصابم خورده|حرصم گرفته|جوش آوردم|i am angry|i'm angry|im angry|im annoyed)/i],
+ ['mood_tired',/(?:خسته ام|خسته هستم|بی انرژی ام|انرژی ندارم|خوابم میاد|دیگه خسته شدم|i am tired|i'm tired|im exhausted|i feel drained)/i],
+ ['mood_bored',/(?:حوصله ام سر رفته|حوصلم سر رفته|حوصله ندارم|کسل شدم|بیکارم|im bored|i am bored|nothing to do)/i],
+ ['mood_excited',/(?:هیجان زده ام|هیجان دارم|ذوق دارم|بی صبرانه منتظرم|im excited|i am excited|cant wait)/i],
+ ['mood_proud',/(?:به خودم افتخار می کنم|به خودم افتخار میکنم|از خودم راضیم|بالاخره تونستم|تلاشم نتیجه داد|i am proud of myself|i did it)/i],
+ ['mood_disappointed',/(?:ناامید شدم|خیلی ناامیدم|ضدحال خوردم|انتظارم بیشتر بود|im disappointed|i am disappointed)/i],
+ ['mood_confused',/(?:گیج شدم|سردرگمم|قاتی کردم|متوجه نمیشم|متوجه نمی شم|ذهنم قفل کرده|im confused|i am confused|im lost)/i],
+ ['mood_happy',/(?:خوشحالم|حالم خوبه|سرحالم|امروز عالی ام|امروز روز خوبیه|im happy|i am happy|i feel great)/i],
+ ['chat_open',/(?:بیا (?:گپ|حرف) بزنیم|می خوام (?:گپ|حرف) بزنم|میخوام (?:گپ|حرف) بزنم|میشه (?:یکم|کمی) صحبت کنیم|فقط اومدم حرف بزنم|lets chat|let's chat|lets talk|let's talk|can we talk)/i],
+ ['daily_day',/(?:روزت چطور (?:بود|گذشت)|امروزت چطور گذشت|how was your day|how is your day going)/i],
+ ['ask_ai_feelings',/(?:احساسات داری|احساس داری|تو احساس داری|do you have feelings|can you feel)/i],
+ ['ask_ai_preference',/(?:سلیقه تو چیه|کدوم رو ترجیح میدی|کدوم رو بیشتر دوست داری|what is your favorite|which do you prefer)/i],
+ ['small_talk',/(?:چه خبر(?:ها)?|خبر تازه چیه|چه می کنی|چیکار می کنی|مشغول چی هستی|امروز چه خبر|اوضاع چطوره|چه خبر ازت|what.s new|what have you been up to|whats happening)/i],
+ ['mood',/(?:خوبی(?:\s*\?)?|خوب هستی|چطوری(?:\s*\?)?|حالت چطوره|اوضاعت چطوره|how are ya|how are you doing|you alright)/i],
+ ['chat_open',/(?:یه کم حرف بزنیم|یکم حرف بزنیم|حرف بزنیم|گپ دوستانه|حوصله گپ داری|می خوام درد دل کنم|میخوام درد دل کنم|can i talk|i need to talk|let me vent)/i],
+ ['request_simple',/(?:ساده تر بگو|ساده‌تر بگو|روون تر توضیح بده|روان تر توضیح بده|نفهمیدم|متوجه نشدم|یعنی چی|منظورت چیه|explain more simply|make it clearer|i don.t understand)/i],
+ ['ask_opinion',/(?:نظرت درباره|نظرت راجع به|به نظرت|چه نظری داری|ارزشش رو داره|ارزشش را دارد|what do you think|your opinion on|is it worth it)/i],
+ ['ask_game',/(?:بازی کنیم|یه بازی|یک بازی|معما بگو|چیستان بگو|حوصلم سر رفته.*(?:بازی|معما)|let.s play|tell me a riddle)/i],
+ ['feedback_bad',/(?:اشتباه گفتی|این درست نیست|جوابت غلطه|پاسخت غلطه|دوباره بررسی کن|that is incorrect|that.s wrong|you got it wrong)/i],
+ ['feedback_good',/(?:درست گفتی|عالی توضیح دادی|خیلی کمک کردی|دمت گرم|that is correct|you are helpful)/i],
+ ['bye',/(?:good night|goodnight|see you soon|talk to you later)/i]
+];
+function chatAdvancedIntent(text){for(const [intent,pattern] of CHAT_ADVANCED_PATTERNS){if(pattern.test(text))return intent;}return null;}
+
+const CHAT_REPLY_TURN={};
+function pickChatReply(intent,fa){const langKey=fa?'fa':'en',pool=CHAT_REPLY_VARIANTS[intent]?.[langKey]||[],fallback=CHAT_REPLY[intent]?.[langKey];if(!pool.length)return fallback;const k=intent+':'+langKey,n=CHAT_REPLY_TURN[k]||0;CHAT_REPLY_TURN[k]=n+1;return pool[n%pool.length];}
+function chatPhraseScore(text,phrase){
+ const t=chatClean(text),p=chatClean(phrase);if(!t||!p)return 0;if(t===p)return 1;
+ if((' '+t+' ').includes(' '+p+' '))return .99;
+ const a=t.split(' ').filter(Boolean),b=p.split(' ').filter(Boolean);if(!a.length||!b.length)return 0;
+ let matched=0;const used=new Set();
+ for(const target of b){let bi=-1,bd=99;for(let i=0;i<a.length;i++){if(used.has(i))continue;const d=chatDistance(a[i],target),m=Math.max(a[i].length,target.length),lim=m<4?0:(m>=9?2:1);if(d<=lim&&d<bd){bi=i;bd=d;}}if(bi>=0){used.add(bi);matched++;}}
+ const coverage=matched/b.length,extras=Math.max(0,a.length-b.length),penalty=Math.min(.22,extras*.045);
+ const score=coverage-penalty;return coverage>=.86&&extras<=4?score:0;
+}
+function chatIntent(text){const advanced=chatAdvancedIntent(text);if(advanced)return advanced;let best=null,score=0;for(const [intent,phrases] of Object.entries(CHAT_ALIASES)){for(const phrase of phrases){const v=chatPhraseScore(text,phrase);if(v>score){score=v;best=intent;}}}return score>=.79?best:null;}
+function chatReply(raw){
+ const original=String(raw||'').trim();if(!original||original.length>320)return null;
+ // Keep every numeric, symbolic, specialist and unit request on the calculation route.
+ if(/[0-9۰-۹٠-٩=+*/^%√∫∑<>≤≥≠]/.test(original)||/(مشتق|انتگرال|معادله|نامعادله|ماتریس|دترمینان|وارون|ترانهاده|تبدیل|کیلومتر|متر|سانتی|میلی.?متر|واحد|حد\b|درصد|میانگین|کسر|آمار|دایره|مساحت|derivative|integral|matrix|equation|inequality|convert|average|percent|fraction|\bkm\b|\bcm\b|\bm\/s\b)/i.test(original))return null;
+ const clean=chatClean(original),fa=/[\u0600-\u06FF]/.test(original)?true:/[A-Za-z]/.test(original)?false:lang()==='fa';
+ // Filler removal is deliberately conservative so meaningful context is not erased.
+ const fillers=new Set(['لطفا','لطفاً','خواهشا','میشه','میشود','ممنون','ازت','بهم','یه','یک','را','رو','تو','من','please','kindly','can','you','could','would','hey','just']);
+ const compact=clean.split(' ').filter((w,i,a)=>!(fillers.has(w)&&a.length>2)).join(' ').trim()||clean;
+ const intent=chatAdvancedIntent(clean)||chatIntent(compact)||chatIntent(clean);
+ if(!intent)return null;
+ if(intent==='ask_language'){if(/انگلیسی|english/i.test(clean))return CHAT_REPLY_VARIANTS.ask_language.en[0];if(/فارسی|persian|farsi/i.test(clean))return CHAT_REPLY_VARIANTS.ask_language.fa[0];}
+ return pickChatReply(intent,fa);
+}
+/* ORBIT AI v3.0 — math normalization and operator recognition */
+function orbitMathDistance(a,b){const A=[...a],B=[...b];if(Math.abs(A.length-B.length)>2)return 99;let p=Array.from({length:B.length+1},(_,i)=>i);for(let i=1;i<=A.length;i++){const q=[i];for(let j=1;j<=B.length;j++)q[j]=Math.min(q[j-1]+1,p[j]+1,p[j-1]+(A[i-1]===B[j-1]?0:1));p=q;}return p[B.length];}
+function orbitMathClean(raw){
+ let s=String(raw||'').trim();try{s=s.normalize('NFC')}catch(_){}
+ return s.replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[ۀة]/g,'ه').replace(/[\u064B-\u065F\u0670\u0640]/g,'')
+  .replace(/[\u200c\u200d\u200e\u200f\uFEFF]/g,' ').replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776)).replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632))
+  .replace(/[⁄∕／⧸]/g,'/').replace(/[÷]/g,'/').replace(/[×✕✖]/g,'*').replace(/[−–﹣－]/g,'-').replace(/[٫]/g,'.').replace(/[٬،]/g,',').toLowerCase();
+}
+function orbitMathFixVocabulary(value){
+ const targets=['تقسیم','ضربدر','ضرب','جمع','منهای','تفریق','بعلاوه','توان','جذر','ریشه','مشتق','انتگرال','ماتریس','دترمینان','معادله','نامعادله','درصد','میانگین','کسر','حد','divide','divided','division','multiply','multiplied','times','plus','minus','subtract','derivative','integral','matrix','determinant','equation','inequality','fraction','percent','average','limit'];
+ const aliases={تقسسم:'تقسیم',تقسیمم:'تقسیم',تقسییم:'تقسیم',تقسم:'تقسیم',تقسیمب:'تقسیم',مشتک:'مشتق',مشتقک:'مشتق',انتگرل:'انتگرال',ماترس:'ماتریس',میانگن:'میانگین',درصذ:'درصد',دترمیننت:'دترمینان',divison:'division',divded:'divided',divid:'divide',divied:'divide',multply:'multiply',derivitive:'derivative',integrall:'integral',averge:'average'};
+ return String(value).replace(/[A-Za-z\u0600-\u06FF]+/g,word=>{
+  if(aliases[word])return aliases[word];
+  if(word.length<5)return word;
+  let best=word,score=99;
+  for(const target of targets){if(target.length<5||word.slice(0,2)!==target.slice(0,2))continue;const d=orbitMathDistance(word,target),limit=Math.max(word.length,target.length)>=9?2:1;if(d<=limit&&d<score){score=d;best=target;}}
+  return best;
+ });
+}
+function orbitMathNumberWords(tokens,start){
+ const fa={صفر:0,یک:1,یه:1,دو:2,سه:3,چهار:4,پنج:5,شش:6,شیش:6,هفت:7,هشت:8,نه:9,ده:10,یازده:11,دوازده:12,سیزده:13,چهارده:14,پانزده:15,شانزده:16,هفده:17,هجده:18,نوزده:19,بیست:20,سی:30,چهل:40,پنجاه:50,شصت:60,هفتاد:70,هشتاد:80,نود:90,صد:100,یکصد:100,دویست:200,سیصد:300,چهارصد:400,پانصد:500,ششصد:600,هفتصد:700,هشتصد:800,نهصد:900,هزار:1000,میلیون:1000000,میلیارد:1000000000};
+ const en={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100,thousand:1000,million:1000000,billion:1000000000};
+ const map=Object.assign({},fa,en);let total=0,current=0,any=false,j=start;
+ while(j<tokens.length){const w=tokens[j];if(Object.prototype.hasOwnProperty.call(map,w)){
+   const v=map[w];if(v===100){current=(current||1)*100;}else if(v>=1000){total+=(current||1)*v;current=0;}else{if(any&&current>0){const composeOnes=current>=20&&current%10===0&&v<20;const composeTens=current>=100&&current%100===0&&v>=20&&v<100;if(!composeOnes&&!composeTens)break;}current+=v;}any=true;j++;continue;
+  }
+  if(any&&(w==='و'||w==='and')&&j+1<tokens.length&&Object.prototype.hasOwnProperty.call(map,tokens[j+1])){j++;continue;}
+  break;
+ }
+ return any?{value:total+current,next:j}:null;
+}
+function orbitMathNormalizeInput(raw){
+ const original=String(raw||'').trim();if(!original)return null;
+ let s=orbitMathClean(original);
+ // Separate attached Persian/English words and numerals: «۱۲تقسیم‌بر۳» -> «12 تقسیم بر 3».
+ s=s.replace(/(\d)(?=[a-z\u0600-\u06FF])/gi,'$1 ').replace(/([a-z\u0600-\u06FF])(?=\d)/gi,'$1 ');
+ const numberWordSource='(?:صفر|یک|یه|دو|سه|چهار|پنج|شش|شیش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد|یکصد|دویست|سیصد|چهارصد|پانصد|ششصد|هفتصد|هشتصد|نهصد|هزار|میلیون|میلیارد|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)';
+ const numberPhraseSource=numberWordSource+'(?:\\s+(?:و|and)\\s+'+numberWordSource+')*';
+ const operandSource='(?:\\d+(?:\\.\\d+)?|'+numberPhraseSource+')';
+ // Verb-first natural forms: «حاصل تقسیم دوازده بر سه» / «divide 12 by 3».
+ const operandGroup='('+operandSource+')';
+ s=s.replace(new RegExp('(?:حاصل\\s+)?(?:تقسیم|قسمت)\\s+'+operandGroup+'\\s+(?:بر|به)\\s+'+operandGroup,'gi'),'$1 / $2')
+  .replace(new RegExp('(?:حاصل\\s+)?ضرب\\s+'+operandGroup+'\\s+(?:در|و)\\s+'+operandGroup,'gi'),'$1 * $2')
+  .replace(new RegExp('(?:حاصل\\s+)?(?:جمع|مجموع)\\s+'+operandGroup+'\\s+(?:و|با)\\s+'+operandGroup,'gi'),'$1 + $2')
+  .replace(new RegExp('(?:divide|divided|division)\\s+'+operandGroup+'\\s+(?:by|into)\\s+'+operandGroup,'gi'),'$1 / $2')
+  .replace(new RegExp('(?:multiply|multiplied|multiplication)\\s+'+operandGroup+'\\s+by\\s+'+operandGroup,'gi'),'$1 * $2')
+  .replace(new RegExp('(?:sum|add)\\s+'+operandGroup+'\\s+(?:and|to)\\s+'+operandGroup,'gi'),'$1 + $2');
+ const bareDivision=new RegExp('(?:^|\\s)(?:\\d+(?:\\.\\d+)?|'+numberPhraseSource+')\\s+(?:بر|روی)\\s+(?:\\d+(?:\\.\\d+)?|'+numberPhraseSource+')(?:\\s|$)','i').test(s);
+ const mathContext=/[0-9+*/^=<>≤≥≠]/.test(s)||/(مشتق|انتگرال|حد|ماتریس|دترمینان|معادله|نامعادله|کسر|درصد|میانگین|تقسیم|ضرب|ضربدر|تفریق|منهای|منها|منفی|جمع|بعلاوه|علاوه|توان|جذر|ریشه|deriv|integr|matrix|equation|fraction|percent|average|mean|divid|multip|subtract|plus|minus|negative|over|times|\badd\b)/i.test(s)||bareDivision;
+ if(!mathContext)return null;
+ s=orbitMathFixVocabulary(s);
+ // Re-run verb-first patterns after spelling correction (e.g. «تقسسم ۱۲ بر ۳»).
+ s=s.replace(new RegExp('(?:حاصل\\s+)?(?:تقسیم|قسمت)\\s+'+operandGroup+'\\s+(?:بر|به)\\s+'+operandGroup,'gi'),'$1 / $2')
+  .replace(new RegExp('(?:حاصل\\s+)?ضرب\\s+'+operandGroup+'\\s+(?:در|و)\\s+'+operandGroup,'gi'),'$1 * $2')
+  .replace(new RegExp('(?:حاصل\\s+)?(?:جمع|مجموع)\\s+'+operandGroup+'\\s+(?:و|با)\\s+'+operandGroup,'gi'),'$1 + $2')
+  .replace(new RegExp('(?:divide|divided|division)\\s+'+operandGroup+'\\s+(?:by|into)\\s+'+operandGroup,'gi'),'$1 / $2')
+  .replace(new RegExp('(?:multiply|multiplied|multiplication)\\s+'+operandGroup+'\\s+by\\s+'+operandGroup,'gi'),'$1 * $2')
+  .replace(new RegExp('(?:sum|add)\\s+'+operandGroup+'\\s+(?:and|to)\\s+'+operandGroup,'gi'),'$1 + $2');
+ // Canonicalize spoken operations before number words are tokenized.
+ s=s.replace(/(?:تقسیم\s*(?:بر|به)?|قسمت\s*(?:بر|به)|divide(?:d)?\s+by|division\s+by|divided|divide|divison|over)/gi,' / ')
+  .replace(/(?:ضرب\s*در|ضربدر|multiply(?:ied|ied)?\s+by|multiplied\s+by|multiply\s+by|times)/gi,' * ')
+  .replace(/(?:به\s*علاوه|بعلاوه|جمع\s+با|جمع|plus|add(?:ed)?)/gi,' + ')
+  .replace(/(?:منهای|منها|تفریق|minus|subtract(?:ed)?)/gi,' - ')
+  .replace(/(?:به\s*توان|توان\s*به|to\s+the\s+power(?:\s+of)?|power\s+of)/gi,' ^ ')
+  .replace(/(^|\s)(?:منفی|negative)\s+/gi,'$1 - ');
+ // Parse spoken number phrases only in math-like requests, preserving ordinary prose.
+ const numberSignal=/(?:\/|\*|\+|\-|\^|تقسیم|ضرب|ضربدر|جمع|علاوه|بعلاوه|منها|منهای|منفی|تفریق|درصد|میانگین|plus|minus|negative|times|over|divid|multipl|power|percent|average|mean|\badd\b)/i.test(s)||bareDivision;
+ let tokens=s.match(/[\p{L}]+|\d+(?:\.\d+)?|[^\s\p{L}\d]+/gu)||[];
+ if(numberSignal){const out=[];for(let i=0;i<tokens.length;){const n=orbitMathNumberWords(tokens,i);if(n){out.push(String(n.value));i=n.next;}else{out.push(tokens[i]);i++;}}tokens=out;}
+ s=tokens.join(' ');
+ // «۱۲ بر ۳» and «۱۲ روی ۳» are common plain-text ways to write division.
+ s=s.replace(/(\d+(?:\.\d+)?)\s+(?:را\s+)?بر\s+(\d+(?:\.\d+)?)\s+\/\s*(?:کن|کنی|کنید)?(?=\s|$)/gi,'$1 / $2');
+ s=s.replace(/(^|\s)(\d+(?:\.\d+)?|[xyz])\s+(?:بر|روی)\s+(\d+(?:\.\d+)?|[xyz])(?=\s|$)/gi,'$1$2 / $3');
+ s=s.replace(/(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)/g,'$1 / $2');
+ // Remove conversational wrappers, not mathematical operands or units.
+ s=s.replace(/(?:لطفاً|لطفا|خواهشاً|میشه|می\s*شه|می\s*شود|میشود|میتونی|می\s*تونی|برام|برای\s*من|بهم|حاصل(?:ش)?|جواب(?:ش)?|نتیجه|عدد|مقدار|محاسبه|حساب|از|کنی|کنید|کن|بگو|بده|را|رو|چقدر|چند|است|میشه|please|kindly|calculate|compute|what|is|the|result|of|can|you|tell|me|equals?|equal)/gi,' ');
+ s=s.replace(/[؟?!،,;؛:]+/g,' ').replace(/\s+/g,' ').trim();
+ // Return an expression only when the remaining text is genuinely parseable math.
+ const candidate=s.replace(/\s*([()+\-*/^])\s*/g,' $1 ').replace(/\s+/g,' ').trim();
+ const alpha=[...candidate.matchAll(/[A-Za-z]+/g)].map(m=>m[0].toLowerCase());
+ const allowed=alpha.every(w=>['x','y','z','a','b','c','n','m','e','pi'].includes(w));
+ const operands=(candidate.match(/\d+(?:\.\d+)?|\b(?:x|y|z)\b/gi)||[]).length;
+ const hasOp=/[+*/^]|\s-\s/.test(candidate);
+ if(numberSignal&&allowed&&hasOp&&operands>=2&&/^[0-9A-Za-zπ\s().,+\-*/^]+$/.test(candidate))return candidate;
+ // A corrected specialist keyword can still help the downstream calculator route.
+ return s!==orbitMathClean(original)?s:null;
+}
+function isLikelyMathInput(value){
+ const raw=String(value||'');
+ const n=orbitMathClean(raw).toLowerCase();
+ const command=/(?:مشتق|مشتقات|انتگرال|حد\b|لیمیت|ماتریس|دترمینان|وارون|ترانهاده|معادله|نامعادله|حل\s*کن|حل\s*معادله|کسر|درصد|میانگین|انحراف\s*معیار|آمار|ریشه|جذر|توان|تقسیم|ضرب|تفریق|\bsin\b|\bcos\b|\btan\b|\bsqrt\b|derivative|differentiat|integral|integrat|\blimit\b|matrix|determinant|inverse|transpose|equation|inequality|fraction|\bpercent\b|\baverage\b|\bmean\b|\bstatistics\b|\bdivid(?:e|ed)?\b|\bmultipl(?:y|ied)\b|\btimes\b|\bplus\b|\bminus\b)/i.test(n);
+ const hasDigit=/[0-9۰-۹٠-٩]/.test(raw);
+ const hasOperator=/(?:[+×÷*/⁄∕／⧸^=<>≤≥≠]|(?<!\w)-(?!\w)|\b(?:plus|minus|times|divided\s+by|to\s+the\s+power|over)\b|جمع|تفریق|ضرب|تقسیم|به\s*توان)/i.test(n);
+ const hasVariable=/[a-zA-Z][\s]*[0-9²³⁴⁵⁶⁷⁸⁹^]/.test(raw)||/[xXyYzZα-ωΑ-Ω]/.test(raw)&&hasDigit;
+ const hasUnitConversion=/(?:\b(?:km|cm|mm|m|kg|g|mg|lb|ft|in|m\/s|km\/h|mph|°c|°f|pa|kpa|bar|j|kj|w|kw|hz)\b|متر|سانتی\s*متر|کیلومتر|کیلوگرم|گرم|ثانیه|دقیقه|ساعت|متر\s*بر\s*ثانیه|کیلومتر\s*بر\s*ساعت)/i.test(n)&&hasDigit;
+ return command||hasUnitConversion||(hasDigit&&hasOperator)||hasVariable;
+}
+/* ORBIT AI v3.2 — broad multilingual intent recovery and optional remote model bridge.
+   Local mode never claims to be a generative model; remote mode requires the user's own HTTPS proxy. */
+const ORBIT_BROAD_INTENTS=[
+ ['greeting',/(?:^|\b)(?:سلام|درود|صبحت بخیر|صبح بخیر|عصر بخیر|شب بخیر|hi|hello|hey|good morning|good afternoon|good evening)(?:$|\b)/i,['سلام! خوش اومدی. دوست داری درباره چی صحبت کنیم؟','درود! چه موضوعی ذهنت رو مشغول کرده؟']],
+ ['thanks',/(?:ممنون|مرسی|سپاس|متشکرم|دمت گرم|خیلی لطف کردی|thank you|thanks|thx|much appreciated)/i,['خواهش می‌کنم. اگر بخش دیگری هم هست، بگو تا با هم بررسی کنیم.','قابلی نداشت؛ خوشحالم که پاسخ به کارت اومد.']],
+ ['apology',/(?:ببخشید|معذرت میخوام|معذرت خواهی|شرمنده|sorry|my apologies|i apologize)/i,['اشکالی نداره. بگو چه اتفاقی افتاده تا از همون‌جا ادامه بدیم.','نیازی به نگرانی نیست؛ چطور می‌تونم کمک کنم؟']],
+ ['identity',/(?:تو کی هستی|خودتو معرفی کن|اسمت چیه|درباره خودت بگو|who are you|what are you|introduce yourself)/i,['من دستیار ORBIT X هستم. می‌تونم در محاسبات، توضیح مفاهیم و گفت‌وگوی عمومی کمک کنم؛ در حالت محلی، توانایی‌هام به قابلیت‌های تعبیه‌شده در برنامه محدود است.']],
+ ['capability',/(?:چه کار(?:هایی)? میتونی|چه کمکی ازت برمیاد|قابلیت هات|توانایی هات|what can you do|your capabilities|how can you help)/i,['می‌تونم محاسبات و تبدیل واحدها رو انجام بدم، مفاهیم ریاضی رو توضیح بدم و درباره موضوعات روزمره گفت‌وگو کنم. برای پاسخ‌های دانشی گسترده‌تر باید سرویس هوش مصنوعی بیرونی به برنامه متصل باشه.']],
+ ['weather',/(?:هوا(?:ی)? امروز|وضعیت هوا|آب و هوا|بارون میاد|هوا چطوره|weather|is it raining|forecast)/i,['برای وضعیت دقیق و لحظه‌ای هوا به داده زنده نیاز دارم و در حالت محلی به اینترنت یا سرویس هواشناسی متصل نیستم. نام شهر و اتصال سرویس هواشناسی لازم است.']],
+ ['time',/(?:ساعت چنده|الان چه ساعتی|تاریخ امروز|امروز چندمه|what time is it|what is the date|today.s date)/i,['برای اعلام دقیق ساعت یا تاریخ باید از ساعت دستگاه استفاده کنم؛ اگر ساعت دستگاه در دسترس نباشه، نمی‌خوام زمان حدسی اعلام کنم.']],
+ ['learning',/(?:یاد(?:م)? بده|آموزش بده|از صفر توضیح بده|میخوام یاد بگیرم|teach me|help me learn|explain from scratch)/i,['حتماً. موضوع رو مشخص کن؛ از تعریف ساده شروع می‌کنم، بعد مثال می‌زنم و در پایان یک تمرین کوتاه می‌دم.']],
+ ['recommend',/(?:پیشنهاد(?:ت)? چیه|چی پیشنهاد میکنی|کدوم بهتره|راهنمایی(?:م)? کن|what do you recommend|which is better|any advice)/i,['برای پیشنهاد دقیق، اول باید هدف و محدودیت اصلیت رو بدونم. دنبال چه نتیجه‌ای هستی و چه چیزهایی برات مهم‌تره؟']],
+ ['opinion',/(?:نظرت(?: چیه| راجع بهش چیه)?|به نظرت|ارزشش رو داره|what do you think|your opinion|is it worth it)/i,['می‌تونم بی‌طرفانه بررسیش کنم. موضوع یا گزینه‌ها رو بفرست تا مزایا، معایب و نکات نامطمئن رو جدا کنم.']],
+ ['explain',/(?:یعنی چی|معنیش چیه|منظورش چیه|ساده تر بگو|واضح تر توضیح بده|explain|what does .* mean|meaning of)/i,['حتماً؛ عبارت یا بخش موردنظرت رو مشخص کن تا با زبان ساده‌تر و یک مثال توضیحش بدم.']],
+ ['repeat',/(?:تکرار کن|دوباره بگو|از اول بگو|نفهمیدم|متوجه نشدم|say that again|repeat that|i don.t understand)/i,['حتماً. کدام قسمت نامفهوم بود؟ می‌تونم پاسخ رو کوتاه‌تر، مرحله‌به‌مرحله یا با مثال بازنویسی کنم.']],
+ ['plan',/(?:برنامه ریزی|برنامه بچین|از کجا شروع کنم|چطور شروع کنم|make a plan|help me plan|where do i start)/i,['بیایم کار رو به قدم‌های کوچک تقسیم کنیم. هدفت چیه و تا چه زمانی می‌خوای بهش برسی؟']],
+ ['coding',/(?:کدنویسی|برنامه نویسی|باگ|خطا(?:ی)? کد|دیباگ|کد من|code|coding|programming|debug|bug)/i,['کد یا متن خطا رو بفرست. اول علت احتمالی رو مشخص می‌کنم، بعد راه‌حل کم‌ریسک و روش آزمونش رو پیشنهاد می‌دم.']],
+ ['translation',/(?:ترجمه کن|به انگلیسی|به فارسی|معادل انگلیسی|translate|translation|in english|in persian)/i,['متن رو بفرست و زبان مقصد رو مشخص کن؛ ترجمه رو با حفظ لحن و معنی انجام می‌دم.']],
+ ['creative',/(?:داستان بگو|یه داستان|شعر بگو|ایده بده|اسم پیشنهاد بده|write a story|creative idea|brainstorm|give me ideas)/i,['حتماً. موضوع، حال‌وهوا و محدودیت طول رو بگو تا چند پیشنهاد متفاوت و متناسب بسازم.']],
+ ['news',/(?:خبر(?:های)? امروز|اخبار|چه خبر(?:ی)?|خبر جدید|latest news|what.s new|current news)/i,['برای خبرهای تازه به جست‌وجوی زنده و منبع معتبر نیاز دارم؛ در حالت محلی نباید خبر روز رو حدس بزنم.']],
+ ['privacy',/(?:اطلاعاتم امنه|حریم خصوصی|پیام هام ذخیره|privacy|is my data safe|are my messages private)/i,['میزان حریم خصوصی به نحوه اجرای برنامه و سرویس متصل‌شده بستگی داره. در اتصال بیرونی، متن پیام ممکنه برای پردازش به سرور ارائه‌دهنده ارسال بشه؛ قبل از استفاده باید سیاست نگهداری داده‌ها بررسی بشه.']],
+ ['farewell',/(?:خداحافظ|فعلا|فعلاً|شب خوش|بعدا میبینمت|bye|goodbye|see you|talk later)/i,['خدانگهدار! هر وقت خواستی می‌تونی از همین‌جا ادامه بدی.']],
+ ['feedback',/(?:جوابت اشتباهه|اشتباه پاسخ دادی|این درست نیست|دوباره بررسی کن|wrong answer|that is wrong|check again)/i,['ممنون که تذکر دادی. لطفاً بخش موردنظر یا پاسخ درست مدنظرت رو مشخص کن تا دوباره بررسی کنم و اگر خطا از من بوده اصلاحش کنم.']],
+ ['personal_context',/(?:یادت هست|قبلا گفتم|دفعه قبل|حرف قبلیمون|remember when|as i said before|last time)/i,['در این حالت محلی فقط به سابقه‌ای دسترسی دارم که خود برنامه در همین نشست نگه داشته باشد. اگر متن یا جزئیات قبلی در دسترس نباشه، لطفاً همون بخش رو دوباره بفرست.']],
+ ['clarify',/(?:کمک میخوام|یه سوال دارم|یه چیزی بپرسم|میشه کمکم کنی|i need help|i have a question|can you help)/i,['حتماً. سوالت رو هرطور راحتی بنویس؛ لازم نیست رسمی یا بی‌غلط باشه. اگر چند بخش داره، یکی‌یکی بررسی می‌کنیم.']]
+];
+function orbitBroadIntent(text){const clean=chatClean(String(text||''));if(!clean)return null;for(const [intent,re] of ORBIT_BROAD_INTENTS){if(re.test(clean))return intent;}return null;}
+function orbitBroadReply(text){const intent=orbitBroadIntent(text);if(!intent)return null;const item=ORBIT_BROAD_INTENTS.find(x=>x[0]===intent);const replies=item?.[2]||[];if(!replies.length)return null;const fa=/[\u0600-\u06FF]/.test(text);return replies[(Math.abs(chatClean(text).length+intent.length))%replies.length];}
+function orbitUnknownReply(text){const fa=/[\u0600-\u06FF]/.test(text)||(!/[A-Za-z]/.test(text)&&lang()==='fa');const words=String(text||'').trim().split(/\s+/).filter(Boolean);if(fa){if(words.length<=2)return 'پیامت رو دریافت کردم. کمی بیشتر توضیح می‌دی منظورت چیه یا چه کمکی ازم می‌خوای؟';return 'برداشت اولیه‌ام اینه که درباره «'+String(text).slice(0,100)+'» صحبت می‌کنی، اما برای اینکه پاسخ ساختگی یا بی‌ربط ندم، لطفاً هدفت رو روشن‌تر کن: توضیح می‌خوای، راه‌حل، مقایسه یا انجام یک کار مشخص؟';}return words.length<=2?'I got your message. Could you add a little context or tell me what you want to do?':'I can see your message is about “'+String(text).slice(0,100)+'”, but I need the goal to avoid giving an unrelated or invented answer. Do you want an explanation, a solution, a comparison, or help completing a task?';}
+function orbitRunLanguageRecognitionTests(){
+ const cases=[
+  {name:'Persian greeting',text:'سلام',allow:['greet']},
+  {name:'Repeated-letter casual greeting',text:'سلااام',allow:['greet']},
+  {name:'Persian mood question',text:'سلام خوبی',allow:['greet','mood']},
+  {name:'Persian thanks',text:'مرسی ازت',allow:['thanks']},
+  {name:'Arabic-script spelling variant',text:'سلام علیکم',allow:['greet']},
+  {name:'English greeting',text:'hello',allow:['greet']},
+  {name:'English morning greeting',text:'good morning',allow:['morning']},
+  {name:'English help request',text:'can you help me',allow:['help']},
+  {name:'English repeat request',text:'repeat that please',allow:['repeat']},
+  {name:'Persian frustration',text:'این کار نمیکنه',allow:['frustration']},
+  {name:'Persian joke request',text:'یه جوک بگو',allow:['ask_joke']},
+  {name:'Persian riddle request',text:'لطفا یه معما بگو',allow:['ask_riddle']},
+  {name:'Persian apology',text:'ببخشید',allow:['sorry']},
+  {name:'English thanks',text:'thank you',allow:['thanks']}
+ ];
+ const results=cases.map(c=>{let actual=null,error='';try{actual=chatIntent(c.text)}catch(e){error=String(e&&e.message||e)}return{name:c.name,text:c.text,actual,passed:c.allow.includes(actual),error}});
+ return{total:results.length,passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length,results};
+}
+let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};
+function orbitSetRemote(config){const endpoint=String(config?.endpoint||'').trim();if(endpoint){let u;try{u=new URL(endpoint,location.href);}catch(_){throw new Error('نشانی سرویس معتبر نیست.');}if(u.protocol!=='https:'&&u.hostname!=='localhost'&&u.hostname!=='127.0.0.1')throw new Error('برای اتصال بیرونی فقط HTTPS مجاز است.');}ORBIT_REMOTE_CONFIG={endpoint,model:String(config?.model||''),enabled:!!endpoint};return {enabled:!!endpoint,endpoint:endpoint?new URL(endpoint,location.href).origin:'',note:'کلید API را در فایل HTML قرار ندهید؛ آن را فقط در سرور واسط نگه دارید.'};}
+async function orbitRemoteReply(message){if(!ORBIT_REMOTE_CONFIG.enabled||!ORBIT_REMOTE_CONFIG.endpoint)return null;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),18000);try{const response=await fetch(ORBIT_REMOTE_CONFIG.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,model:ORBIT_REMOTE_CONFIG.model||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X'}),signal:controller.signal});if(!response.ok)throw new Error('سرویس هوش مصنوعی پاسخگو نبود ('+response.status+').');const data=await response.json();const answer=typeof data==='string'?data:(data.reply||data.answer||data.output_text||data.choices?.[0]?.message?.content||data.response||'');if(typeof answer!=='string'||!answer.trim())throw new Error('پاسخ سرویس خالی یا با قالب ناشناخته بود.');return answer.trim();}finally{clearTimeout(timer);}}
+function respond(raw){
+ let text=String(raw||'').trim();if(!text)return TXT[lang()].error;
+ // Social messages are evaluated before the optional natural-language math normalizer.
+ // A failure in one classifier must never turn an ordinary greeting into a processing error.
+ let rawMathPriority=false;try{rawMathPriority=isLikelyMathInput(text);}catch(e){rawMathPriority=false;}
+ if(!rawMathPriority){try{const conversational=chatReply(text);if(typeof conversational==='string'&&conversational.trim())return conversational;}catch(e){console.warn('[ORBIT AI] social intent fallback:',e);}}
+ let normalizedMath=null;try{normalizedMath=orbitMathNormalizeInput(text);}catch(e){console.warn('[ORBIT AI] math normalization skipped:',e);}
+ if(typeof normalizedMath==='string'&&normalizedMath.trim())text=normalizedMath;
+ let mathPriority=rawMathPriority;try{mathPriority=mathPriority||isLikelyMathInput(text)||!!normalizedMath;}catch(e){}
+ if(!mathPriority){try{text=correctIntentTypos(text);}catch(e){console.warn('[ORBIT AI] typo correction skipped:',e);}}
+ let low=normalize(text).toLowerCase();
+ let r=runMatrix(text);if(r)return r;r=runLimit(text);if(r)return r;r=runPolynomialRelation(text);if(r)return r;r=runFraction(text);if(r)return r;r=runStats(text);if(r)return r;r=runPercent(text);if(r)return r;r=runUnits(text);if(r)return r;r=runSemanticKnowledge(text);if(r)return r;
+ let cm=low.match(/(?:مشتق|derivative|differentiate)\s*(?:(اول|دوم|سوم|چهارم|مرتبه\s*[1-4])\s*)?(?:تابع)?\s*[:：]?\s*(.+)$/i);if(cm){let order=/دوم|2/.test(cm[1]||'')?2:/سوم|3/.test(cm[1]||'')?3:/چهارم|4/.test(cm[1]||'')?4:1;return runCalcEngine(cm[2],'derivative',order);}cm=low.match(/(?:انتگرال|integral|integrate)\s*معین\s+(.+?)\s+از\s+(.+?)\s+تا\s+(.+)$/i);if(cm)return runCalcEngine(cm[1],'definite',1,[cm[2],cm[3]]);cm=low.match(/(?:انتگرال|integral|integrate)\s*(?:نامعین)?\s*(?:تابع)?\s*[:：]?\s*(.+)$/i);if(cm)return runCalcEngine(cm[1],'integral');
+ if(text.includes('='))return runPolynomialRelation(text)||null;
+ if(/دایره|circle/.test(low)){const m=low.match(/([-+]?\d+(?:\.\d+)?)/);if(m)return runTool('circle',{radius:m[1]});}
+ if(/میانگین|average|mean/.test(low)){const vals=low.match(/[-+]?\d+(?:\.\d+)?/g)||[];if(vals.length>1){runTool('mean',{});const fields=[...document.querySelectorAll('#workspaceFields .mean-number-input')];if(vals.length>fields.length)throw Error('تعداد داده‌ها از ظرفیت این ابزار بیشتر است.');vals.forEach((v,i)=>{fields[i].value=v;fields[i].dispatchEvent(new Event('input',{bubbles:true}));});return readOutput('workspaceResult','میانگین');}}
+ if(/[\d۰-۹٠-٩]/.test(text)&&!/\bx\b/i.test(low)){const expr=normalize(text).replace(/(?:حاصل|جواب|محاسبه کن|حساب کن)/g,'').replace(/\s+/g,'');const engine=window.OrbitMathEngine;if(!engine)throw Error('موتور اصلی حسابگر بارگذاری نشده است.');const angle=document.getElementById('angleMode')?.value||'DEG';return 'نتیجه: '+fmt(engine.evaluate(expr,angle))+'\n\nمحاسبه با موتور اصلی حسابگر ORBIT X انجام شد.';}
+ if(/مشتق|derivative|انتگرال|integral/.test(low))throw Error('تابع را بعد از دستور بنویس؛ نمونه: مشتق x^3+2x.');if(/حد|limit/.test(low))throw Error('نمونه: حد (x^2-1)/(x-1) وقتی x به 1 نزدیک می‌شود.');if(/ماتریس|matrix|دترمینان|وارون/.test(low))throw Error('نمونه: دترمینان ماتریس [[1,2],[3,4]].');const broad=orbitBroadReply(text);if(broad)return broad;return orbitUnknownReply(text);}
+
+let busy=false,turn=0;function sync(){send.disabled=busy||!input.value.trim();}
+window.__oxBotAbort=()=>{turn++;busy=false;sync();};window.__oxBotHello=()=>TXT[lang()].hello;
+function submit(value){let q=String(value||'').trim();if(!q||busy)return;busy=true;const mine=++turn;add('me',q);input.value='';sync();const wait=add('bot obot-dots');wait.innerHTML='<i></i><i></i><i></i>';const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:90;setTimeout(async()=>{if(mine!==turn)return;(window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());let result,body='';try{let remoteEligible=true;try{remoteEligible=!isLikelyMathInput(q);}catch(_){remoteEligible=false;}if(remoteEligible&&window.ORBITAI?.remoteEnabled?.()){try{body=await orbitRemoteReply(q)||'';}catch(remoteError){console.warn('[ORBIT AI] remote provider unavailable; using local engine:',remoteError);}}if(!body){result=respond(q);body=typeof result==='string'?result:(result&&typeof result.answer==='string'?result.answer:'');if(result&&Array.isArray(result.steps)&&result.steps.length)body+='\n\n'+(lang()==='fa'?'مراحل حل:':'Steps:')+'\n'+result.steps.map((x,i)=>(i+1)+'. '+String(x)).join('\n');}if(!body.trim())body=orbitUnknownReply(q);}catch(e){console.warn('[ORBIT AI] recovered request:',e);body=orbitUnknownReply(q);}if(mine!==turn)return;add('bot',body);busy=false;sync();},delay);}
+input.addEventListener('input',sync);input.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit(input.value);}});send.addEventListener('click',()=>submit(input.value));panel.querySelectorAll('.obot-chips button').forEach(b=>b.addEventListener('click',()=>submit(b.textContent)));new MutationObserver(()=>setTimeout(paint,50)).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});paint();sync();
+window.ORBITAI={version:'3.3.0-speech-and-language-recognition',respond,normalize,tokenize,runLanguageRecognitionTests:orbitRunLanguageRecognitionTests,runSpeechRecognitionTests:()=>window.ORBITXSpeechQA?.run?.(),configureRemote:orbitSetRemote,remoteEnabled:()=>ORBIT_REMOTE_CONFIG.enabled,remoteReply:orbitRemoteReply,capabilities:['unicode-digit-normalization','arabic-persian-letter-normalization','unicode-operator-normalization','superscript-and-root-normalization','decimal-and-grouping-separator-normalization','expanded-bilingual-unit-aliases','mixed-script-unit-input','unit-intent-without-operators','extended-dimensional-unit-catalog','dimensional-consistency-validation','affine-temperature-conversion','longest-alias-unit-matching','unicode-minus-normalization','persian-minus-words','underscore-minus-alias','implicit-multiplication','operator-precedence','arithmetic-engine-bridge','equation-solver-bridge','matrix-solver-bridge','limit-solver-bridge','symbolic-calculus-engine','unit-conversion-engine','mean-tool-bridge','statistics-tool-bridge','percent-tool-bridge','fraction-solver-bridge','circle-tool-bridge','hidden-panel-textcontent-reader','non-empty-response-guard','visible-routing-errors','math-symbol-definition-qa','greek-letter-recognition','si-unit-symbol-definition-qa','context-aware-latin-letter-explanations','integer-to-words-fa-en','ordered-source-target-unit-conversion','fuzzy-unit-alias-recognition','spoken-number-unit-conversion','persian-casual-conversation-intents','english-small-talk-intents','conservative-typo-tolerance-for-chat','repeat-letter-and-zwnj-normalization','math-and-unit-routing-protection','helpful-unknown-intent-fallback','conservative-persian-math-command-typo-correction','expanded-persian-english-everyday-intents','fuzzy-phrase-level-conversation-matching','polite-filler-tolerant-chat-routing','clarification-repeat-feedback-and-social-response-intents','rotating-contextual-reply-variants','expanded-everyday-smalltalk-taxonomy','multi-turn-friendly-conversation-categories','emotion-aware-supportive-responses','conversational-style-and-depth-requests','out-of-scope-social-intent-fallback','input-language-aware-social-replies','social-first-safe-routing','fault-isolated-chat-classifier','fault-tolerant-math-normalization','expanded-colloquial-smalltalk-patterns','clarification-and-rephrase-intents','conversation-processing-error-recovery','math-first-intent-routing','numeric-expression-priority-guard','unit-conversion-priority-guard','no-social-interception-of-math-requests','arabic-persian-character-canonicalization','conservative-longer-word-typo-tolerance','nonrepeating-consecutive-intent-replies','spoken-persian-number-phrase-parsing','spoken-english-number-phrase-parsing','natural-language-addition-subtraction-multiplication-division','verb-first-arithmetic-phrase-recognition','division-with-or-without-spacing','unicode-division-slash-variants','colon-style-numeric-division','common-math-command-typo-recovery','natural-language-exponent-phrases','negative-number-word-recognition','mean-and-percent-word-number-recognition','unit-ratio-protection-during-math-normalization','expanded-bilingual-conversational-intent-taxonomy','broad-colloquial-persian-english-phrase-coverage','contextual-unknown-message-recovery','non-error-clarification-fallback','optional-openai-compatible-proxy-bridge','remote-provider-timeout-and-local-fallback','no-client-side-api-key-storage','multilingual-whisper-auto-language-detection','adaptive-whisper-small-webgpu-high-memory','whisper-base-webgpu-wasm-fallback','higher-beam-speech-decoding','persian-transcript-canonicalization','speech-transcript-normalization-qa','bilingual-conversation-recognition-qa']};
+})();
+</script>
+<style id="orbitx-bot-fluid-motion">
+#botPanel .obot-log{position:relative}
+/* orb */
+#botPanel .obot-orb::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--a) 42%,transparent),transparent 68%);opacity:.32;animation:obotBreath 4s ease-in-out infinite;pointer-events:none}
+#botPanel .obot-face b{animation:obotBlink 4.2s infinite,obotLook 8s ease-in-out infinite}
+#botPanel.obot-thinking .obot-orb::before{animation:obotBreath 1.2s ease-in-out infinite;opacity:.6}
+#botPanel.obot-thinking .obot-ring{animation-duration:2.4s}
+#botPanel.obot-thinking .obot-face{animation:obotFloat 3.6s ease-in-out infinite,obotPulse 1.1s ease-in-out infinite}
+#botPanel.obot-thinking .obot-face b{animation:obotBlink 4.2s infinite,obotScan 1.3s ease-in-out infinite}
+#botPanel .obot-orb.obot-nod .obot-face{animation:obotFloat 3.6s ease-in-out infinite,obotNod .75s cubic-bezier(.3,1.5,.5,1)}
+/* messages */
+#botPanel .obot-msg.me{transform-origin:100% 100%;animation:obotMeIn .48s cubic-bezier(.2,1.25,.3,1) backwards}
+#botPanel[dir=rtl] .obot-msg.me{transform-origin:0 100%}
+#botPanel .obot-msg.bot{transform-origin:0 0}
+#botPanel[dir=rtl] .obot-msg.bot{transform-origin:100% 0}
+#botPanel .obot-msg.bot:not(.obot-dots){animation:obotBotIn .55s cubic-bezier(.16,1,.3,1) backwards,obotGlow 1.3s ease-out}
+.obot-w{display:inline-block;animation:obotWord .6s cubic-bezier(.2,.8,.2,1) var(--d,0ms) backwards}
+/* typing bubble */
+#botPanel .obot-msg.obot-dots{align-items:center;gap:6px;padding:12px 15px;overflow:hidden;animation:obotBotIn .4s cubic-bezier(.16,1,.3,1) backwards;transition:opacity .18s ease,transform .18s ease}
+#botPanel .obot-dots i{width:7px;height:7px;background:linear-gradient(135deg,var(--a),var(--b,var(--a)));animation:obotWave 1.25s cubic-bezier(.45,0,.55,1) infinite}
+#botPanel .obot-dots i:nth-child(2){animation-delay:.14s}#botPanel .obot-dots i:nth-child(3){animation-delay:.28s}
+#botPanel .obot-dots::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--a) 15%,transparent) 50%,transparent 70%);transform:translateX(-100%);animation:obotSweep 1.9s ease-in-out infinite;pointer-events:none}
+#botPanel .obot-dots.leaving{position:absolute;margin:0;opacity:0;transform:scale(.93);pointer-events:none}
+.obot-think-txt{font-size:11px;color:transparent;background:linear-gradient(100deg,var(--muted) 35%,var(--a) 50%,var(--muted) 65%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;animation:obotIn .5s 1.1s ease backwards,obotShimmer 2s linear infinite}
+/* compose */
+#botPanel .obot-send{transition:transform .4s cubic-bezier(.34,1.6,.5,1),opacity .25s,box-shadow .35s,filter .3s}
+#botPanel .obot-send:not(:disabled){box-shadow:0 6px 18px -5px color-mix(in srgb,var(--a) 70%,transparent)}
+#botPanel .obot-send:disabled{filter:saturate(.4);transform:scale(.92)}
+#botPanel .obot-send.fire svg{animation:obotFly .55s cubic-bezier(.5,0,.2,1)}
+#botPanel.obot-thinking .obot-compose{border-color:color-mix(in srgb,var(--a) 50%,var(--line));animation:obotComposeBreath 1.6s ease-in-out infinite}
+/* chips */
+#botPanel.active .obot-chips button{animation:obotIn .55s cubic-bezier(.16,1,.3,1) backwards}
+#botPanel.active .obot-chips button:nth-child(1){animation-delay:.2s}#botPanel.active .obot-chips button:nth-child(2){animation-delay:.27s}#botPanel.active .obot-chips button:nth-child(3){animation-delay:.34s}
+@media(hover:hover){#botPanel .obot-chips button:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--a) 60%,var(--line))}}
+@keyframes obotBreath{50%{opacity:.75;transform:scale(1.14)}}
+@keyframes obotLook{0%,30%,100%{translate:0 0}40%,55%{translate:-2px 0}70%,85%{translate:2px 0}}
+@keyframes obotScan{0%,100%{translate:-2.5px 0}50%{translate:2.5px 0}}
+@keyframes obotPulse{50%{scale:1.08;box-shadow:0 8px 30px color-mix(in srgb,var(--a) 65%,transparent)}}
+@keyframes obotNod{0%{rotate:0deg;scale:1}30%{rotate:-8deg;scale:1.13}60%{rotate:5deg;scale:.97}100%{rotate:0deg;scale:1}}
+@keyframes obotMeIn{from{opacity:0;transform:translateY(16px) scale(.88)}}
+@keyframes obotBotIn{from{opacity:0;transform:translateY(10px) scale(.95);filter:blur(3px)}}
+@keyframes obotGlow{0%{box-shadow:0 0 0 0 transparent}30%{box-shadow:0 0 24px -4px color-mix(in srgb,var(--a) 55%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes obotWord{from{opacity:0;transform:translateY(5px);filter:blur(5px)}}
+@keyframes obotWave{0%,60%,100%{transform:translateY(0) scale(.85);opacity:.5}30%{transform:translateY(-5px) scale(1.15);opacity:1}}
+@keyframes obotSweep{to{transform:translateX(100%)}}
+@keyframes obotShimmer{to{background-position:-250% 0}}
+@keyframes obotFly{0%{transform:translateY(0);opacity:1}40%{transform:translateY(-15px);opacity:0}41%{transform:translateY(15px);opacity:0}100%{transform:translateY(0);opacity:1}}
+@keyframes obotComposeBreath{50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--a) 12%,transparent)}}
+html.orbitx-reduce-motion #botPanel *,html.orbitx-reduce-motion #botPanel *::before,html.orbitx-reduce-motion #botPanel *::after{animation:none!important;transition:none!important}
+</style>
+<script id="orbitx-bot-fluid-motion-js">
+(()=>{
+const panel=document.getElementById('botPanel');if(!panel)return;
+const log=panel.querySelector('.obot-log'),orb=panel.querySelector('.obot-orb'),send=panel.querySelector('.obot-send'),input=panel.querySelector('.obot-compose input');
+if(!log)return;
+const reduced=()=>document.documentElement.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion:reduce)').matches;
+const en=()=>document.documentElement.lang==='en';
+function nod(){if(!orb)return;orb.classList.remove('obot-nod');void orb.offsetWidth;orb.classList.add('obot-nod');setTimeout(()=>orb.classList.remove('obot-nod'),800);}
+function dotsIn(el){panel.classList.add('obot-thinking');const V=en()?['Thinking…','Calculating…','Checking the details…','Shaping the answer…']:['در حال فکر کردن…','در حال محاسبه…','بررسی جزئیات…','آماده‌سازی پاسخ…'];const t=document.createElement('span');t.className='obot-think-txt';t.textContent=V[0];el.append(t);let i=0;const iv=setInterval(()=>{if(!el.isConnected){clearInterval(iv);return;}i=(i+1)%V.length;t.classList.add('swap');setTimeout(()=>{t.textContent=V[i];t.classList.remove('swap');},180);},1000);}
+window.__obotStream=(...a)=>stream(...a);window.__obotDotsOut=function(w){
+ panel.classList.remove('obot-thinking');
+ if(!w||!w.isConnected)return;
+ if(reduced()){w.remove();return;}
+ w.style.top=w.offsetTop+'px';w.style.left=w.offsetLeft+'px';w.style.width=w.offsetWidth+'px';
+ w.classList.add('leaving');setTimeout(()=>w.remove(),240);
+};
+function stream(el){
+ if(reduced()||window.__oxRestoring)return;
+ const t=el.textContent;if(!t||t.length>2000)return;
+ const parts=t.split(/(\s+)/),n=parts.filter(p=>p.trim()).length;if(!n)return;
+ const base=Math.min(46,1700/n);let acc=0;const ds=[];const frag=document.createDocumentFragment();
+ parts.forEach(p=>{if(!p.trim()){frag.append(p);return;}const s=document.createElement('span');s.className='obot-w';s.style.setProperty('--d',Math.round(acc)+'ms');ds.push(acc);s.textContent=p;frag.append(s);acc+=base*(.55+Math.random()*.9)+(/[.!؟?:؛،,]$/.test(p)?base*3:0);});
+ el.textContent='';el.append(frag);
+ const total=acc;
+ if(!window.__ob7Anchor&&el.offsetHeight>log.clientHeight-24){
+  const ws=el.querySelectorAll('.obot-w'),t0=performance.now();log.style.scrollBehavior='auto';
+  (function tick(now){
+   let i=ds.findIndex(d=>d>now-t0);i=i<0?ws.length-1:Math.max(0,i-1);const w=ws[i];
+   log.scrollTop=Math.max(el.offsetTop-8,w.offsetTop+w.offsetHeight+16-log.clientHeight);
+   if(now-t0<total+120&&el.isConnected)requestAnimationFrame(tick);else log.style.scrollBehavior='';
+  })(t0);
+ }
+ setTimeout(()=>{if(el.isConnected&&el.querySelector('.obot-w'))el.textContent=t;},total+800);
+}
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){
+ if(n.nodeType!==1||!n.classList.contains('obot-msg'))continue;
+ if(n.classList.contains('obot-dots'))dotsIn(n);
+ else if(n.classList.contains('bot')){panel.classList.remove('obot-thinking');stream(n);nod();}
+}}).observe(log,{childList:true});
+if(send&&input){
+ const fire=()=>{send.classList.remove('fire');void send.offsetWidth;send.classList.add('fire');};
+ send.addEventListener('click',fire);
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&input.value.trim())fire();});
+ send.addEventListener('animationend',e=>{if(e.target.tagName==='svg')send.classList.remove('fire');},true);
+}
+})();
+</script>
+<style id="orbitx-bot-premium-ui">
+@property --obang{syntax:'<angle>';inherits:false;initial-value:0deg}
+/* hero */
+#botPanel .obot-hero{position:relative;overflow:hidden;isolation:isolate;flex-wrap:wrap;padding:16px;border-radius:22px;gap:12px 13px;box-shadow:0 18px 40px -26px color-mix(in srgb,var(--a) 60%,#000),inset 0 1px 0 color-mix(in srgb,#fff 7%,transparent)}
+#botPanel .obot-hero::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(150px circle at var(--px,85%) var(--py,0%),color-mix(in srgb,var(--a) 22%,transparent),transparent 70%);transition:background .2s}
+#botPanel .obot-aurora{position:absolute;inset:0;z-index:-1;pointer-events:none}
+#botPanel .obot-aurora i{position:absolute;border-radius:50%;filter:blur(30px);opacity:.42;will-change:transform}
+#botPanel .obot-aurora i:nth-child(1){width:130px;height:130px;background:var(--a);top:-60px;right:-30px;animation:obotDriftA 11s ease-in-out infinite alternate}
+#botPanel .obot-aurora i:nth-child(2){width:120px;height:120px;background:var(--b,var(--a));bottom:-70px;left:8%;animation:obotDriftB 13s ease-in-out infinite alternate}
+#botPanel .obot-aurora i:nth-child(3){width:70px;height:70px;background:var(--a);top:25%;left:48%;opacity:.2;animation:obotDriftA 9s ease-in-out infinite alternate-reverse}
+#botPanel .obot-orb{flex:0 0 64px;height:64px}
+#botPanel .obot-orb::after{content:"";position:absolute;inset:6px;border-radius:50%;border:1px solid color-mix(in srgb,var(--b,var(--a)) 38%,transparent);animation:obotSpin 15s linear infinite reverse}
+#botPanel .obot-face{position:relative;width:46px;height:46px;border-radius:17px;transition:rotate .45s cubic-bezier(.34,1.6,.5,1)}
+#botPanel .obot-face::after{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(circle at 28% 22%,#ffffff55,transparent 55%);pointer-events:none}
+#botPanel .obot-face b{transition:height .3s cubic-bezier(.34,1.6,.5,1)}
+#botPanel.obot-typing .obot-face{rotate:-5deg}#botPanel.obot-typing .obot-face b{height:14px}
+#botPanel .obot-id{flex:1 1 120px}#botPanel .obot-id strong{font-size:16px;letter-spacing:.3px}
+#botPanel .obot-soon{display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--a) 28%,transparent);backdrop-filter:blur(6px)}
+#botPanel .obot-soon::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--a);box-shadow:0 0 0 0 color-mix(in srgb,var(--a) 60%,transparent);animation:obotPing 2s ease-out infinite}
+#botPanel .obot-caps{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:6px}
+#botPanel .obot-caps span{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);padding:4px 10px 4px 8px;border-radius:99px;border:1px solid color-mix(in srgb,var(--a) 20%,var(--line));background:color-mix(in srgb,var(--panel) 65%,transparent);backdrop-filter:blur(8px);animation:obotIn .6s cubic-bezier(.16,1,.3,1) calc(.3s + var(--i)*70ms) backwards}
+#botPanel .obot-caps b{color:var(--a);font-size:11px}
+/* log */
+#botPanel .obot-logwrap{position:relative}
+#botPanel .obot-log{gap:10px;padding:14px 12px;border-radius:22px;transition:height .65s cubic-bezier(.16,1,.3,1);background:radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--a) 15%,transparent) 1px,transparent 0) 0 0/18px 18px,linear-gradient(180deg,color-mix(in srgb,var(--bg2) 75%,transparent),color-mix(in srgb,var(--bg2) 45%,transparent))}
+#botPanel.obot-started .obot-log{height:clamp(190px,36vh,360px)}
+#botPanel .obot-msg{font-size:12.5px;border-radius:18px;border-start-start-radius:6px;box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 6%,transparent),0 8px 18px -12px #000a}
+#botPanel .obot-msg.bot{position:relative;margin-inline-start:32px;max-width:calc(100% - 46px);border-inline-start:1px solid color-mix(in srgb,var(--a) 22%,var(--line));border-color:color-mix(in srgb,var(--a) 22%,var(--line));background:linear-gradient(160deg,color-mix(in srgb,var(--a) 8%,var(--panel)),var(--panel))}
+#botPanel .obot-msg.bot::before{content:"✦";position:absolute;inset-inline-start:-32px;top:1px;width:24px;height:24px;display:grid;place-items:center;border-radius:9px;font-size:11px;color:#fff;background:linear-gradient(140deg,var(--a),var(--b,var(--a)));box-shadow:0 4px 12px -2px color-mix(in srgb,var(--a) 60%,transparent)}
+#botPanel .obot-msg.obot-dots::before{animation:obotPulse 1.1s ease-in-out infinite}
+#botPanel .obot-msg.me{border-end-end-radius:6px;border-start-start-radius:18px;background:linear-gradient(140deg,color-mix(in srgb,var(--a) 32%,var(--panel)),color-mix(in srgb,var(--b,var(--a)) 20%,var(--panel)));border-color:color-mix(in srgb,var(--a) 42%,var(--line))}
+#botPanel .obot-msg[data-t]:not(.obot-dots)::after{content:attr(data-t);display:block;margin-top:2px;font-size:9px;color:var(--muted);opacity:.75;text-align:end}
+#botPanel .obot-dots::after{clip-path:inset(0 round 18px)}
+#botPanel .obot-tools{align-self:flex-start;display:flex;gap:6px;margin:-3px 0 0 32px;margin-inline:32px 0;animation:obotIn .45s cubic-bezier(.16,1,.3,1) backwards}
+#botPanel .obot-tools button{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:99px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 80%,transparent);color:var(--muted);font:inherit;font-size:10px;cursor:pointer;transition:transform .35s cubic-bezier(.34,1.6,.5,1),color .2s,border-color .2s}
+#botPanel .obot-tools button:hover{color:var(--a);border-color:color-mix(in srgb,var(--a) 50%,var(--line))}
+#botPanel .obot-tools button.ok{color:var(--a);border-color:var(--a)}
+#botPanel .obot-tools svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#botPanel .obot-tools button.ok svg{animation:obotPop .5s cubic-bezier(.34,1.8,.5,1)}
+#botPanel .obot-fab{position:absolute;inset-inline-end:10px;bottom:10px;width:34px;height:34px;display:grid;place-items:center;border-radius:12px;border:1px solid color-mix(in srgb,var(--a) 40%,var(--line));background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(10px);color:var(--a);cursor:pointer;opacity:0;transform:translateY(10px) scale(.8);pointer-events:none;transition:opacity .25s,transform .45s cubic-bezier(.34,1.6,.5,1);box-shadow:0 8px 20px -8px #000a}
+#botPanel .obot-fab.show{opacity:1;transform:none;pointer-events:auto}
+#botPanel .obot-logwrap>.obot-fab{z-index:8;width:38px;height:38px;background:color-mix(in srgb,var(--panel) 94%,var(--a));border-color:color-mix(in srgb,var(--a) 55%,var(--line));box-shadow:0 8px 22px -6px #000c,0 0 0 4px color-mix(in srgb,var(--a) 10%,transparent);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#botPanel .obot-fab.show:hover{transform:translateY(-2px)}#botPanel .obot-fab.show:active{transform:scale(.92)}
+/* v1340: the hero / chips / composer never get squeezed by a long chat — only the log scrolls */
+#botPanel .obot-hero,#botPanel .obot-chips,#botPanel .obot-compose{flex-shrink:0}
+@media (max-height:600px){#botPanel .obot-caps{display:none}}
+#botPanel .obot-fab svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+/* chips */
+#botPanel .obot-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:1px}
+#botPanel .obot-chips::-webkit-scrollbar{display:none}
+#botPanel .obot-chips button{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:7px 14px;background:linear-gradient(160deg,color-mix(in srgb,var(--a) 7%,var(--panel)),var(--panel))}
+#botPanel .obot-chips button::before{content:"=";color:var(--a);font-weight:800}
+#botPanel .obot-chips button:nth-child(2)::before{content:"⇄"}#botPanel .obot-chips button:nth-child(3)::before{content:"ƒ′"}
+/* compose */
+#botPanel .obot-compose{position:relative;border-radius:23px;padding:7px;box-shadow:0 14px 30px -22px #000,inset 0 1px 0 color-mix(in srgb,#fff 6%,transparent)}
+#botPanel .obot-compose::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;background:conic-gradient(from var(--obang),var(--a),var(--b,var(--a)),transparent 38%,transparent 62%,var(--a));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:0;transition:opacity .45s;animation:obotAng 3.4s linear infinite;pointer-events:none}
+#botPanel .obot-compose:focus-within::before,#botPanel.obot-thinking .obot-compose::before{opacity:1}
+#botPanel .obot-send{flex:0 0 42px;height:42px;border-radius:16px}
+#botPanel .obot-count{align-self:center;font-size:10px;color:var(--muted);opacity:0;transform:scale(.8);transition:opacity .25s,transform .35s cubic-bezier(.34,1.6,.5,1);font-variant-numeric:tabular-nums}
+#botPanel .obot-count.show{opacity:1;transform:none}#botPanel .obot-count.warn{color:var(--bad,#e5484d)}
+@keyframes obotDriftA{to{transform:translate(-40px,34px) scale(1.25)}}
+@keyframes obotDriftB{to{transform:translate(46px,-30px) scale(1.2)}}
+@keyframes obotPing{70%,100%{box-shadow:0 0 0 7px transparent}}
+@keyframes obotAng{to{--obang:360deg}}
+@keyframes obotPop{0%{transform:scale(.4) rotate(-20deg)}100%{transform:none}}
+</style>
+<script id="orbitx-bot-premium-ui-js">
+(()=>{
+const panel=document.getElementById('botPanel');if(!panel)return;
+const log=panel.querySelector('.obot-log'),hero=panel.querySelector('.obot-hero'),send=panel.querySelector('.obot-send'),compose=panel.querySelector('.obot-compose'),input=panel.querySelector('.obot-compose input');
+if(!log||!input)return;
+const en=()=>document.documentElement.lang==='en';
+const IC={copy:'<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',ok:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',redo:'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>',down:'<svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>'};
+const L={fa:{copy:'کپی',done:'کپی شد',redo:'تلاش دوباره'},en:{copy:'Copy',done:'Copied',redo:'Retry'}};
+const stamp=el=>{try{el.dataset.t=new Date().toLocaleTimeString(en()?'en-US':'fa-IR',{hour:'2-digit',minute:'2-digit'});}catch(_){}};
+/* hero */
+if(hero){
+ const au=document.createElement('span');au.className='obot-aurora';au.setAttribute('aria-hidden','true');au.innerHTML='<i></i><i></i><i></i>';hero.prepend(au);
+ const caps=document.createElement('div');caps.className='obot-caps';hero.append(caps);
+ const C={fa:[['∑','جبر'],['ƒ′','مشتق'],['▦','ماتریس'],['⇄','واحدها'],['∞','حد']],en:[['∑','Algebra'],['ƒ′','Derivatives'],['▦','Matrices'],['⇄','Units'],['∞','Limits']]};
+ const rc=()=>{caps.innerHTML=C[en()?'en':'fa'].map((c,i)=>'<span style="--i:'+i+'"><b>'+c[0]+'</b>'+c[1]+'</span>').join('');};
+ rc();new MutationObserver(rc).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ hero.addEventListener('pointermove',e=>{const r=hero.getBoundingClientRect();hero.style.setProperty('--px',(e.clientX-r.left)+'px');hero.style.setProperty('--py',(e.clientY-r.top)+'px');},{passive:true});
+}
+/* scroll-to-bottom button */
+const wrap=document.createElement('div');wrap.className='obot-logwrap';log.before(wrap);wrap.append(log);
+const fab=document.createElement('button');fab.type='button';fab.className='obot-fab';fab.innerHTML=IC.down;fab.setAttribute('aria-label','↓');wrap.append(fab);
+const upd=()=>fab.classList.toggle('show',log.scrollHeight-log.scrollTop-log.clientHeight>70);
+log.addEventListener('scroll',upd,{passive:true});
+fab.addEventListener('click',()=>log.scrollTo({top:log.scrollHeight,behavior:'smooth'}));
+/* typing state + counter */
+const cnt=document.createElement('span');cnt.className='obot-count';send.before(cnt);
+const onIn=()=>{const n=input.value.length;panel.classList.toggle('obot-typing',n>0);cnt.textContent=n+'/300';cnt.classList.toggle('show',n>200);cnt.classList.toggle('warn',n>270);};
+input.addEventListener('input',onIn);input.addEventListener('blur',()=>panel.classList.remove('obot-typing'));
+new MutationObserver(()=>{if(!input.value)onIn();}).observe(send,{attributes:true,attributeFilter:['disabled']});
+/* message hooks */
+function tools(msg){
+ if(!msg.isConnected||msg.nextElementSibling)return;
+ const t=L[en()?'en':'fa'],row=document.createElement('div');row.className='obot-tools';
+ row.innerHTML='<button type="button" data-a="copy">'+IC.copy+'<span>'+t.copy+'</span></button><button type="button" data-a="redo">'+IC.redo+'<span>'+t.redo+'</span></button>';
+ row.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.a==='copy'){const txt=msg.textContent;const done=()=>{b.classList.add('ok');b.innerHTML=IC.ok+'<span>'+t.done+'</span>';setTimeout(()=>{b.classList.remove('ok');b.innerHTML=IC.copy+'<span>'+t.copy+'</span>';},1600);};
+   (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(done).catch(()=>{try{const a=document.createElement('textarea');a.value=txt;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();document.execCommand('copy');a.remove();done();}catch(_){}});}
+  else{const me=[...log.querySelectorAll('.obot-msg.me')].pop();if(me){input.value=me.textContent;input.dispatchEvent(new Event('input',{bubbles:true}));send.click();}}
+ });
+ msg.after(row);if(!window.__ob7Anchor)log.scrollTo({top:log.scrollHeight,behavior:'smooth'});
+}
+stamp(log.querySelector('.obot-msg.bot')||document.body);
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){
+ if(n.nodeType!==1)continue;
+ if(n.classList.contains('obot-tools'))continue;
+ if(!n.classList.contains('obot-msg'))continue;
+ log.querySelectorAll('.obot-tools').forEach(x=>x.remove());
+ if(n.classList.contains('me')){panel.classList.add('obot-started');stamp(n);}
+ else if(n.classList.contains('bot')&&!n.classList.contains('obot-dots')){
+  stamp(n);let tries=0;const iv=setInterval(()=>{if(++tries>40||!n.isConnected){clearInterval(iv);return;}if(!n.querySelector('.obot-w')){clearInterval(iv);tools(n);}},150);
+ }
+}}).observe(log,{childList:true});
+})();
+</script>
+<style id="orbitx-bot-gemini-motion">
+#botPanel{--gem:linear-gradient(100deg,var(--a),var(--b,var(--a)),color-mix(in srgb,var(--a) 45%,#fff),var(--a));--star:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C12.6 6.6 17.4 11.4 24 12C17.4 12.6 12.6 17.4 12 24C11.4 17.4 6.6 12.6 0 12C6.6 11.4 11.4 6.6 12 0Z'/%3E%3C/svg%3E")}
+/* Gemini sparkle avatar */
+#botPanel .obot-msg.bot::before{content:"";display:block;width:24px;height:24px;border-radius:0;font-size:0;box-shadow:none;background:var(--gem) 0 0/300% 100%;-webkit-mask:var(--star) center/contain no-repeat;mask:var(--star) center/contain no-repeat;filter:drop-shadow(0 3px 6px color-mix(in srgb,var(--a) 55%,transparent));animation:obotGemFlow 5s linear infinite}
+#botPanel .obot-msg.obot-dots::before{animation:obotGemFlow 2.4s linear infinite,obotSparkSpin 1.9s cubic-bezier(.6,0,.3,1) infinite}
+#botPanel .obot-msg.bot:not(.obot-dots)::before{animation:obotGemFlow 5s linear infinite,obotSparkHello .9s cubic-bezier(.34,1.6,.5,1) backwards}
+/* orbiting stars */
+#botPanel .obot-star{position:absolute;width:13px;height:13px;background:var(--gem) 0 0/300% 100%;-webkit-mask:var(--star) center/contain no-repeat;mask:var(--star) center/contain no-repeat;pointer-events:none;animation:obotStar 3.4s ease-in-out infinite,obotGemFlow 4s linear infinite}
+#botPanel .obot-star.s1{top:-4px;inset-inline-end:-3px}
+#botPanel .obot-star.s2{bottom:1px;inset-inline-start:-5px;width:9px;height:9px;animation-delay:-1.6s,0s}
+/* flowing name */
+#botPanel .obot-id strong{background:linear-gradient(100deg,var(--text) 0,var(--a) 30%,var(--b,var(--a)) 55%,var(--text) 100%) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:obotShimmer 7s linear infinite}
+#botPanel .obot-aurora i{transition:opacity .7s}
+#botPanel.obot-typing .obot-aurora i{opacity:.65}#botPanel.obot-thinking .obot-aurora i{opacity:.75}
+/* ambient edge glow */
+#botPanel .obot-logwrap::after{content:"";position:absolute;inset-inline:8%;bottom:-7px;height:26px;border-radius:50%;background:var(--gem) 0 0/300% 100%;filter:blur(16px);opacity:0;transition:opacity .7s ease;pointer-events:none;z-index:2;animation:obotGemFlow 3s linear infinite}
+#botPanel.obot-typing .obot-logwrap::after{opacity:.28}#botPanel.obot-thinking .obot-logwrap::after{opacity:.8}
+/* composer twinkles + sparks */
+#botPanel .obot-twinkles{position:absolute;inset:-9px;pointer-events:none;opacity:0;transition:opacity .5s}
+#botPanel .obot-compose:focus-within .obot-twinkles,#botPanel.obot-thinking .obot-twinkles{opacity:1}
+#botPanel .obot-twinkles s{position:absolute;left:var(--x);top:var(--y);width:var(--z,3px);height:var(--z,3px);border-radius:50%;background:var(--a);box-shadow:0 0 7px var(--a);opacity:0;animation:obotTwinkle 2.6s ease-in-out var(--d) infinite}
+#botPanel .obot-spark{position:absolute;left:var(--sx);top:var(--sy);width:var(--w,5px);height:var(--w,5px);margin:-3px 0 0 -3px;border-radius:50%;background:linear-gradient(135deg,var(--a),var(--b,var(--a)));box-shadow:0 0 8px var(--a);pointer-events:none;z-index:3;animation:obotSpark .8s cubic-bezier(.2,.8,.3,1) forwards}
+#botPanel .obot-send{overflow:visible}
+/* word reveal with colour settle (Gemini-like) */
+@keyframes obotWord{from{opacity:0;transform:translateY(6px);filter:blur(6px);color:var(--a)}55%{color:var(--b,var(--a));filter:blur(0)}}
