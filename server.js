@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit';
 import OpenAI from 'openai';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -64,6 +65,25 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     // Never log prompt content or credentials.
     console.error('[ORBIT X] provider request failed:', error?.status || error?.name || 'unknown');
     return res.status(502).json({ error: 'ارتباط با موتور هوش مصنوعی موقتاً ناموفق بود.' });
+  }
+});
+
+let orbitClientHtml = null;
+app.get('/ORBIT_X_v1325_bot_gemini_motion.html', async (_req, res, next) => {
+  try {
+    if (orbitClientHtml === null) {
+      const file = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1325_bot_gemini_motion.html'), 'utf8');
+      const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
+      const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
+      if (file.split(disabledConfig).length - 1 !== 1) {
+        throw new Error('ORBIT X remote bridge config marker was not found exactly once.');
+      }
+      orbitClientHtml = file.replace(disabledConfig, activeConfig);
+    }
+    res.set('Cache-Control', 'no-store');
+    res.type('html').send(orbitClientHtml);
+  } catch (error) {
+    next(error);
   }
 });
 
