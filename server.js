@@ -23,7 +23,7 @@ const provider = useKaya ? 'kaya' : (useGroq ? 'groq' : 'openai');
 const apiKey = useKaya ? kayaKey : (useGroq ? groqKey : openAIKey);
 const model = String(
   useKaya
-    ? (process.env.KAYA_MODEL || 'google/gemini-2.5-flash')
+    ? (process.env.KAYA_MODEL || 'deepseek/deepseek-v4-flash')
     : (useGroq
       ? (process.env.GROQ_MODEL || 'openai/gpt-oss-120b')
       : (process.env.OPENAI_MODEL || ''))
