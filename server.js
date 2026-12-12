@@ -183,8 +183,14 @@ app.post('/api/tts/persian', elevenLabsTtsLimiter, async (req, res) => {
     });
     if (!upstream.ok) {
       console.error('[ORBIT X] Persian TTS provider returned status:', upstream.status);
-      return res.status(upstream.status === 401 || upstream.status === 402 || upstream.status === 422 ? 503 : 502)
-        .json({ error: 'Persian speech provider is temporarily unavailable.' });
+      if (upstream.status === 402) {
+        return res.status(402).json({ error: 'Persian speech credits are unavailable.', code: 'TTS_CREDITS_REQUIRED' });
+      }
+      if (upstream.status === 401) {
+        return res.status(503).json({ error: 'Persian speech provider authentication failed.', code: 'TTS_AUTH_INVALID' });
+      }
+      return res.status(upstream.status === 422 ? 503 : 502)
+        .json({ error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' });
     }
     const chunks = [];
     let total = 0;
