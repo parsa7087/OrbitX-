@@ -150,14 +150,30 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   let pendingUserSave = Promise.resolve(false);
   try {
     if (memory.enabled) {
-      await memory.init();
       userId = memory.identity(req, res);
-      await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
-      const loaded = await memory.loadContext(userId, conversationId, message, history);
-      chatHistory = loaded.recent;
-      memoryContext = loaded.context;
+      const setupTask = (async () => {
+        await memory.init();
+        await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+        return memory.loadContext(userId, conversationId, message, history);
+      })();
+      let setupTimer = 0;
+      const setupResult = await Promise.race([
+        setupTask.then(loaded => ({ loaded }), error => ({ error })),
+        new Promise(resolve => { setupTimer = setTimeout(() => resolve({ timeout: true }), 2200); })
+      ]);
+      if (setupTimer) clearTimeout(setupTimer);
+      if (setupResult.loaded) {
+        chatHistory = setupResult.loaded.recent;
+        memoryContext = setupResult.loaded.context;
+      } else {
+        // Do not let a slow Neon read block a new chat request; the recent client transcript remains available.
+        chatHistory = history;
+        memoryContext = '';
+        if (setupResult.error) console.error('[ORBIT X] memory context unavailable; continuing with recent history:', setupResult.error?.code || setupResult.error?.name || 'unknown');
+      }
       setProgress('thinking');
-      pendingUserSave = memory.saveMessage(userId, conversationId, 'user', message)
+      pendingUserSave = setupTask
+        .then(() => memory.saveMessage(userId, conversationId, 'user', message))
         .then(() => true)
         .catch(error => {
           console.error('[ORBIT X] user message persistence failed:', error?.code || error?.name || 'unknown');
@@ -229,17 +245,26 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       return res.status(502).json({ error: 'مدل پاسخ متنی قابل استفاده برنگرداند.' });
     }
     if (memory.enabled && userId) {
-      const userSaved = await pendingUserSave;
-      if (userSaved) {
-        try {
-          await memory.saveMessage(userId, conversationId, 'assistant', answer);
-          void memory.maybeCompact(userId, conversationId, client, model).catch(error => {
-            console.error('[ORBIT X] memory compaction failed:', error?.code || error?.status || error?.name || 'unknown');
-          });
-        } catch (error) {
-          console.error('[ORBIT X] assistant message persistence failed:', error?.code || error?.status || error?.name || 'unknown');
-        }
-      }
+      const persistenceTask = (async () => {
+        const userSaved = await pendingUserSave;
+        if (!userSaved) return;
+        await memory.saveMessage(userId, conversationId, 'assistant', answer);
+        void memory.maybeCompact(userId, conversationId, client, model).catch(error => {
+          console.error('[ORBIT X] memory compaction failed:', error?.code || error?.status || error?.name || 'unknown');
+        });
+      })().catch(error => {
+        console.error('[ORBIT X] assistant message persistence failed:', error?.code || error?.status || error?.name || 'unknown');
+      });
+      let persistenceTimer = 0;
+      await Promise.race([
+        persistenceTask,
+        new Promise(resolve => {
+          persistenceTimer = setTimeout(resolve, 1300);
+          persistenceTimer.unref?.();
+        })
+      ]);
+      if (persistenceTimer) clearTimeout(persistenceTimer);
+      // A slow Neon write continues in the background; it must not hold the chat stream open indefinitely.
     }
     setProgress('complete');
     if (wantsStream) {
@@ -412,7 +437,7 @@ function patchOrbitV1357AI(source) {
   if (html.split(oldRemote).length - 1 !== 1) throw new Error('ORBIT X remote reply function marker is missing or duplicated.');
   html = html.replace(oldRemote, newRemote);
   const oldSubmit = "function submit(value){let q=String(value||'').trim();if(!q||busy)return;busy=true;const mine=++turn;add('me',q);input.value='';sync();const wait=add('bot obot-dots');wait.innerHTML='<i></i><i></i><i></i>';const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:90;setTimeout(async()=>{if(mine!==turn)return;(window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());let result,body='';try{let remoteEligible=navigator.onLine!==false;try{remoteEligible=remoteEligible&&!!window.ORBITAI?.remoteEnabled?.();}catch(_){remoteEligible=false;}if(remoteEligible){try{body=await orbitRemoteReply(q)||'';}catch(remoteError){console.warn('[ORBIT AI] online provider unavailable; falling back to local engine:',remoteError);}}if(!body){result=respond(q);body=typeof result==='string'?result:(result&&typeof result.answer==='string'?result.answer:'');if(result&&Array.isArray(result.steps)&&result.steps.length)body+='\\n\\n'+(lang()==='fa'?'مراحل حل:':'Steps:')+'\\n'+result.steps.map((x,i)=>(i+1)+'. '+String(x)).join('\\n');}if(!body.trim())body=orbitUnknownReply(q);}catch(e){console.warn('[ORBIT AI] recovered request:',e);body=orbitUnknownReply(q);}if(mine!==turn)return;add('bot',body);busy=false;sync();},delay);}";
-  const newSubmit = "function submit(value){\n let q=String(value||'').trim();if(!q||busy)return;\n busy=true;const mine=++turn;add('me',q);input.value='';sync();\n const wait=add('bot obot-dots');wait.innerHTML='<i></i><i></i><i></i>';\n const delay=0;\n setTimeout(async()=>{\n  if(mine!==turn)return;\n  let result,body='',live=false,latest='',frame=0;\n  const showPartial=partial=>{\n   latest=String(partial||'');\n   if(!live){live=true;wait.classList.remove('obot-dots');wait.classList.add('obot-streaming');wait.replaceChildren();}\n   if(frame)return;\n   frame=requestAnimationFrame(()=>{\n    frame=0;if(mine!==turn||!wait.isConnected)return;\n    if(window.ORBITXMessageRenderer?.render)window.ORBITXMessageRenderer.render(wait,latest);else wait.textContent=latest;\n    log.scrollTo({top:log.scrollHeight,behavior:'auto'});\n   });\n  };\n  try{\n   let remoteEligible=navigator.onLine!==false;try{remoteEligible=remoteEligible&&!!window.ORBITAI?.remoteEnabled?.();}catch(_){remoteEligible=false;}\n   if(remoteEligible){\n    try{body=await orbitRemoteReply(q,showPartial)||'';}\n    catch(remoteError){\n     console.warn('[ORBIT AI] remote stream failed; preserving any received text:',remoteError);\n     if(latest.trim())body=latest.trim()+'\\n\\n'+(lang()==='fa'?'اتصال هنگام دریافت پاسخ قطع شد؛ بخش دریافت‌شده حفظ شده است. برای دریافت پاسخ کامل، دوباره تلاش کنید.':'The connection ended early; the received text has been preserved. Please retry for the complete answer.');\n    }\n   }\n   if(!body){\n    result=respond(q);body=typeof result==='string'?result:(result&&typeof result.answer==='string'?result.answer:'');\n    if(result&&Array.isArray(result.steps)&&result.steps.length)body+='\\n\\n'+(lang()==='fa'?'مراحل حل:':'Steps:')+'\\n'+result.steps.map((x,i)=>(i+1)+'. '+String(x)).join('\\n');\n   }\n   if(!body.trim())body=orbitUnknownReply(q);\n  }catch(e){console.warn('[ORBIT AI] recovered request:',e);body=latest.trim()||orbitUnknownReply(q);}\n  if(mine!==turn)return;\n  if(live){\n   if(frame){cancelAnimationFrame(frame);frame=0;}\n   if(window.ORBITXMessageRenderer?.render)window.ORBITXMessageRenderer.render(wait,body);else wait.textContent=body;\n   wait.dataset.orbitRaw=body;wait.classList.remove('obot-streaming');\n  }else{\n   (window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());add('bot',body);\n  }\n  try{window.ORBITAI_CHAT_MEMORY?.remember?.('assistant',body);}catch(_){}\n  document.dispatchEvent(new Event('orbitx:answer-complete'));\n  busy=false;sync();\n },delay);\n}";
+  const newSubmit = "function submit(value){\n let q=String(value||'').trim();if(!q||busy)return;\n busy=true;const mine=++turn;add('me',q);input.value='';sync();\n const wait=add('bot obot-dots');wait.innerHTML='<i></i><i></i><i></i>';\n let result,body='',live=false,latest='',frame=0;\n const showPartial=partial=>{\n  latest=String(partial||'');\n  if(!live){live=true;wait.classList.remove('obot-dots');wait.classList.add('obot-streaming');wait.replaceChildren();}\n  if(frame)return;\n  frame=requestAnimationFrame(()=>{\n   frame=0;if(mine!==turn||!wait.isConnected)return;\n   /* Keep streaming updates as plain text; run the expensive math/Markdown renderer once at completion. */\n   wait.textContent=latest;\n   log.scrollTo({top:log.scrollHeight,behavior:'auto'});\n  });\n };\n const run=async()=>{\n  try{\n   let remoteEligible=navigator.onLine!==false;\n   try{remoteEligible=remoteEligible&&!!window.ORBITAI?.remoteEnabled?.();}catch(_){remoteEligible=false;}\n   if(remoteEligible){\n    try{body=await orbitRemoteReply(q,showPartial)||'';}\n    catch(remoteError){\n     console.warn('[ORBIT AI] remote stream failed; preserving any received text:',remoteError);\n     if(latest.trim())body=latest.trim()+'\\\\n\\\\n'+(lang()==='fa'?'ارتباط پیش از تکمیل پاسخ قطع شد؛ متن دریافت‌شده حفظ شد. برای پاسخ کامل دوباره تلاش کنید.':'The connection ended before completion; received text was preserved. Please retry for a complete answer.');\n    }\n   }\n   if(!body){\n    result=respond(q);body=typeof result==='string'?result:(result&&typeof result.answer==='string'?result.answer:'');\n    if(result&&Array.isArray(result.steps)&&result.steps.length)body+='\\\\n\\\\n'+(lang()==='fa'?'مراحل حل:':'Steps:')+'\\\\n'+result.steps.map((x,i)=>(i+1)+'. '+String(x)).join('\\\\n');\n   }\n   if(!body.trim())body=orbitUnknownReply(q);\n  }catch(e){\n   console.warn('[ORBIT AI] recovered request:',e);\n   body=latest.trim()||orbitUnknownReply(q);\n  }finally{\n   /* This finalizer must run even if rendering, memory persistence, or streaming fails. */\n   if(frame){cancelAnimationFrame(frame);frame=0;}\n   if(mine===turn){\n    const finalBody=String(body||latest||orbitUnknownReply(q)).trim();\n    try{\n     if(live){\n      wait.textContent='';\n      delete wait.dataset.orbitMathRendered;\n      if(window.ORBITXMessageRenderer?.render)window.ORBITXMessageRenderer.render(wait,finalBody);else wait.textContent=finalBody;\n      wait.dataset.orbitRaw=finalBody;\n      wait.classList.remove('obot-streaming','obot-dots');\n     }else{\n      (window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());\n      add('bot',finalBody);\n     }\n    }catch(renderError){\n     console.warn('[ORBIT AI] final message render recovered:',renderError?.name||'render-error');\n     if(wait.isConnected){\n      wait.textContent=finalBody;\n      wait.classList.remove('obot-dots','obot-streaming');\n      wait.dataset.orbitRaw=finalBody;\n     }else add('bot',finalBody);\n    }\n    try{window.ORBITAI_CHAT_MEMORY?.remember?.('assistant',finalBody);}catch(_){}\n    document.dispatchEvent(new Event('orbitx:answer-complete'));\n    busy=false;sync();\n   }else if(wait.isConnected&&wait.classList.contains('obot-dots'))wait.remove();\n  }\n };\n void run();\n}";
   if (html.split(oldSubmit).length - 1 !== 1) throw new Error('ORBIT X chat submit marker is missing or duplicated.');
   return html.replace(oldSubmit, newSubmit);
 }
