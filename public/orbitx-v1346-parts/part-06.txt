@@ -10438,7 +10438,7 @@ function render(el,raw){
  s=s.replace(/\^\{([^{}]+)\}/g,'<sup>$1</sup>').replace(/\^([A-Za-z0-9+-]+)/g,'<sup>$1</sup>');
  s=s.replace(/_\{([^{}]+)\}/g,'<sub>$1</sub>').replace(/_([A-Za-z0-9]+)/g,'<sub>$1</sub>');
  s=s.replace(/\\pi\b|\bpi\b/gi,'π').replace(/\\infty\b/g,'∞').replace(/\\cdot\b/g,'·').replace(/\\times\b/g,'×').replace(/\\div\b/g,'÷').replace(/\\leq?\b/g,'≤').replace(/\\geq?\b/g,'≥').replace(/\\neq\b/g,'≠').replace(/\\pm\b/g,'±').replace(/\\Delta\b/g,'Δ');
- s=s.replace(/<=/g,'≤').replace(/>=/g,'≥').replace(/!=/g,'≠').replace(/\*/g,'×');
+ s=s.replace(/<=/g,'≤').replace(/>=/g,'≥').replace(/!=/g,'≠').replace(/([0-9A-Za-z)])\s*\*\s*([0-9A-Za-z(])/g,'$1 × $2');
  s=s.replace(/\$\$([\s\S]+?)\$\$/g,'<span class="obot-math-block">$1</span>').replace(/\\\[([\s\S]+?)\\\]/g,'<span class="obot-math-block">$1</span>').replace(/\\\(([\s\S]+?)\\\)/g,'<span class="obot-math-block">$1</span>').replace(/\$([^$\n]+)\$/g,'<span class="obot-math-block">$1</span>');
  s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>');
  el.innerHTML=s.replace(/\r\n?|\n/g,'<br>');
