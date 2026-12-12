@@ -556,4 +556,22 @@ app.use((_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`[ORBIT X] web server listening on ${port}; provider: ${provider}; AI configured: ${!!client}`);
+
+  // Build and cache the final client page before the first visitor requests it.
+  setImmediate(() => {
+    const startedAt = Date.now();
+    void fetch(`http://127.0.0.1:${port}/ORBIT_X_v1360.html`)
+      .then(async response => {
+        if (!response.ok) throw new Error('Client page warm-up returned HTTP ' + response.status);
+        const reader = response.body?.getReader();
+        if (reader) {
+          while (true) {
+            const part = await reader.read();
+            if (part.done) break;
+          }
+        }
+        console.log('[ORBIT X] client page prewarmed in ' + (Date.now() - startedAt) + 'ms');
+      })
+      .catch(error => console.warn('[ORBIT X] client page warm-up skipped:', errorDetails(error)));
+  });
 });
