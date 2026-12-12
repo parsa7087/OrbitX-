@@ -11,7 +11,11 @@ const app = express();
 const port = Number(process.env.PORT || 10000);
 
 // Provider selection is explicit and allow-listed; secrets remain server-side.
-const provider = String(process.env.AI_PROVIDER || 'openai').trim().toLowerCase();
+const requestedProvider = String(process.env.AI_PROVIDER || 'openai').trim().toLowerCase();
+// Never trust or log arbitrary environment values as provider identifiers.
+const provider = ['openai', 'groq'].includes(requestedProvider)
+  ? requestedProvider
+  : (String(process.env.GROQ_API_KEY || '').trim() ? 'groq' : 'openai');
 const providerSettings = {
   openai: {
     apiKey: String(process.env.OPENAI_API_KEY || '').trim(),
