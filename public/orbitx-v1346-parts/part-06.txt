@@ -3002,7 +3002,8 @@ function isLikelyMathInput(value){
  const matrixLiteral=/\[\s*\[[\s\S]*?\]\s*\]/.test(raw);
  // Bare expressions are considered local before applying the topic-mention guard.
  const compact=raw.replace(/[؟?!،,;؛:]/g,' ').trim();
- const expressionOnly=/^[0-9۰-۹٠-٩a-zA-ZπΠα-ωΑ-Ω\s().,+\-−×÷*/⁄∕／⧸^=<>≤≥≠√%²³⁴⁵⁶⁷⁸⁹]+$/.test(compact);
+ const exprWords=compact.match(/[a-zA-Z]+/g)||[];
+ const expressionOnly=/^[0-9۰-۹٠-٩a-zA-ZπΠα-ωΑ-Ω\s().,+\-−×÷*/⁄∕／⧸^=<>≤≥≠√%²³⁴⁵⁶⁷⁸⁹]+$/.test(compact)&&exprWords.every(w=>/^(?:x|y|z|a|b|c|n|m|r|e|pi|sin|cos|tan|sqrt|log|ln)$/i.test(w));
  const functionalExpression=/^(?:sin|cos|tan|sqrt|log|ln)\s*\([^)]*\)$/i.test(compact)&&hasDigit;
  const operands=(compact.match(/[0-9۰-۹٠-٩]+|\b(?:x|y|z|a|b|c|n|m)\b/gi)||[]).length;
  if((expressionOnly&&hasOperator&&operands>=2)||functionalExpression)return true;
