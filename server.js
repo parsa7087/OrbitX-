@@ -135,6 +135,10 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     }
     return res.json({ reply: answer, model, provider, requestId: response.id || null, memory: { persistent: !!(memory.enabled && userId) } });
   } catch (error) {
+    // Preserve the user's message when the provider fails before a completed exchange is saved.
+    if (memory.enabled && userId) {
+      try { await memory.saveMessage(userId, conversationId, 'user', message); } catch (_) {}
+    }
     console.error('[ORBIT X] provider or memory request failed:', provider, error?.status || error?.code || error?.name || 'unknown');
     return res.status(502).json({ error: memory.enabled ? 'ارتباط با موتور هوش مصنوعی یا حافظه موقتاً ناموفق بود.' : 'ارتباط با موتور هوش مصنوعی موقتاً ناموفق بود.' });
   }
