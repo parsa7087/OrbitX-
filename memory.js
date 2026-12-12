@@ -23,7 +23,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
         'CREATE TABLE IF NOT EXISTS orbitx_memory_imports (user_id uuid PRIMARY KEY REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, imported_at timestamptz NOT NULL DEFAULT now())',
         'CREATE INDEX IF NOT EXISTS orbitx_memory_facts_search ON orbitx_memory_facts USING GIN (to_tsvector(\'simple\', content))'
       ].join(';');
-      ready = pool.query(schema).then(() => true);
+      ready = pool.query(schema).then(() => true).catch(error => { ready = null; throw error; });
     }
     return ready;
   }
@@ -78,12 +78,36 @@ export function createMemoryStore({ databaseUrl, secret }) {
     const terms = queryTerms(query);
     // Run independent reads together so database round-trips do not stack on the chat critical path.
     const recentTask = pool.query(
-      'SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 10',
+      'SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 18',
       [userId, conversationId]
     );
+    const isReference = /(همون|همان|همونو|همونی|اونو|اون|این|همین|قبلی|بالایی|پایینی|بالا|پایین|ادامه|مورد|قسمت|بخش|فرمول|سوال|سؤال|جواب|پاسخ|نوشتی|گفتی|حلش|توضیحش|the same|that one|this one|above|previous|earlier|continue)/iu.test(String(query || ''));
+    const olderBoundary = "id < COALESCE((SELECT MIN(id) FROM (SELECT id FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 18) AS recent_ids),9223372036854775807)";
+    const sameConversationTask = Promise.all([
+      terms
+        ? pool.query(
+            "SELECT role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 AND " + olderBoundary + " AND to_tsvector('simple',content) @@ to_tsquery('simple',$3) ORDER BY ts_rank(to_tsvector('simple',content),to_tsquery('simple',$3)) DESC,id DESC LIMIT 5",
+            [userId, conversationId, terms]
+          )
+        : Promise.resolve({ rows: [] }),
+      isReference
+        ? pool.query(
+            "SELECT role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 AND " + olderBoundary + " ORDER BY id DESC LIMIT 8",
+            [userId, conversationId]
+          ).then(result => ({ rows: result.rows.reverse() }))
+        : Promise.resolve({ rows: [] })
+    ]).then(([matched, nearby]) => {
+      const seen = new Set();
+      return { rows: [...nearby.rows, ...matched.rows].filter(item => {
+        const key = item.role + '\\u0000' + item.content;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).slice(-10) };
+    });
     const oldTask = terms
       ? pool.query(
-          "SELECT role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id<>$2 AND to_tsvector('simple',content) @@ to_tsquery('simple',$3) ORDER BY ts_rank(to_tsvector('simple',content),to_tsquery('simple',$3)) DESC,created_at DESC LIMIT 7",
+          "SELECT role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id<>$2 AND to_tsvector('simple',content) @@ to_tsquery('simple',$3) ORDER BY ts_rank(to_tsvector('simple',content),to_tsquery('simple',$3)) DESC,created_at DESC LIMIT 5",
           [userId, conversationId, terms]
         )
       : Promise.resolve({ rows: [] });
@@ -92,7 +116,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
       "SELECT category,content,importance,updated_at FROM orbitx_memory_facts WHERE user_id=$1 ORDER BY CASE WHEN $2 <> '' AND to_tsvector('simple',content) @@ to_tsquery('simple',$2) THEN 0 ELSE 1 END, importance DESC, updated_at DESC LIMIT 8",
       [userId, terms]
     );
-    const [current, oldResult, factsResult] = await Promise.all([recentTask, oldTask, factsTask]);
+    const [current, sameResult, oldResult, factsResult] = await Promise.all([recentTask, sameConversationTask, oldTask, factsTask]);
     let recent = current.rows.reverse();
     if (!recent.length && history.length) {
       await pool.query(
@@ -109,11 +133,13 @@ export function createMemoryStore({ databaseUrl, secret }) {
       }
       recent = rows;
     }
+    const same = sameResult.rows;
     const old = oldResult.rows;
     const facts = factsResult.rows;
     const lines = [];
     if (facts.length) lines.push('یادداشت‌های بلندمدت مرتبط:', ...facts.map(x => '- [' + x.category + '; اهمیت ' + x.importance + '/5] ' + x.content));
-    if (old.length) lines.push('بخش‌های مرتبط از گفت‌وگوهای قبلی:', ...old.map(x => '- [' + new Date(x.created_at).toISOString() + '] ' + x.role + ': ' + x.content));
+    if (same.length) lines.push('پیام‌های قدیمی‌ترِ مرتبط از همین گفت‌وگو (به ترتیب زمانی):', ...same.map(x => '- ' + x.role + ': ' + x.content));
+    if (old.length) lines.push('بخش‌های مرتبط از گفت‌وگوهای دیگر همین کاربر:', ...old.map(x => '- [' + new Date(x.created_at).toISOString() + '] ' + x.role + ': ' + x.content));
     return { recent, context: lines.join('\\n') };
   }
   async function saveMessage(userId, conversationId, role, content) {
