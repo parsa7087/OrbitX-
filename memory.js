@@ -23,7 +23,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
         'CREATE TABLE IF NOT EXISTS orbitx_memory_imports (user_id uuid PRIMARY KEY REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, imported_at timestamptz NOT NULL DEFAULT now())',
         'CREATE INDEX IF NOT EXISTS orbitx_memory_facts_search ON orbitx_memory_facts USING GIN (to_tsvector(\'simple\', content))'
       ].join(';');
-      ready = pool.query(schema).then(() => true);
+      ready = pool.query(schema).then(() => true).catch(error => { ready = null; throw error; });
     }
     return ready;
   }
