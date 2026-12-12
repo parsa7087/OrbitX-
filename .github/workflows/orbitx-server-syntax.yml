@@ -1,13 +1,17 @@
-name: ORBIT X server syntax check
+name: ORBIT X server and memory regression checks
 on:
   push:
     branches:
       - orbitx-stream-stability-v1362
+      - orbitx-memory-ui-finish-v1363
   pull_request:
     branches:
       - orbitx-math-render-v1347
     paths:
       - server.js
+      - memory.js
+      - public/orbitx-visible-thinking-v1359.js
+      - scripts/check-orbitx-memory-patches.mjs
       - .github/workflows/orbitx-server-syntax.yml
 jobs:
   syntax:
@@ -19,3 +23,7 @@ jobs:
           node-version: 20
       - name: Validate server JavaScript syntax
         run: node --check server.js
+      - name: Validate thinking indicator JavaScript syntax
+        run: node --check public/orbitx-visible-thinking-v1359.js
+      - name: Validate injected memory and streaming scripts
+        run: node scripts/check-orbitx-memory-patches.mjs

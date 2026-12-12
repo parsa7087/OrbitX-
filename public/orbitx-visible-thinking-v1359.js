@@ -13,7 +13,8 @@ const labels={
 };
 function setLabel(key){if(!active||!active.isConnected)return;const n=active.querySelector('.oxvt-label');if(n)n.textContent=(labels[key]||labels.analyze)[fa()?0:1];}
 function stopPolling(){polling=false;if(pollTimer)clearTimeout(pollTimer);pollTimer=0;}
-function removeActive(){stopPolling();if(!active)return;const n=active;active=null;n.classList.add('oxvt-out');setTimeout(()=>n.remove(),180);}
+function removeActive(){stopPolling();if(!active)return;const n=active;active=null;n.classList.add('oxvt-out');setTimeout(()=>n.remove(),90);}
+document.addEventListener('orbitx:answer-complete',removeActive);
 function begin(anchor){
  removeActive();
  const n=document.createElement('div');n.className='obot-thinking-status';n.setAttribute('role','status');n.setAttribute('aria-live','polite');

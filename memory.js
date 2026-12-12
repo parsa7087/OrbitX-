@@ -146,6 +146,14 @@ export function createMemoryStore({ databaseUrl, secret }) {
     }
     await pool.query('DELETE FROM orbitx_memory_facts WHERE user_id=$1 AND id NOT IN (SELECT id FROM orbitx_memory_facts WHERE user_id=$1 ORDER BY importance DESC,updated_at DESC LIMIT 60)', [userId]);
   }
+  async function loadConversation(userId, conversationId, limit = 120) {
+    const safeLimit = Math.max(1, Math.min(120, Number(limit) || 120));
+    const result = await pool.query(
+      'SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT $3',
+      [userId, conversationId, safeLimit]
+    );
+    return result.rows.reverse();
+  }
   async function exportData(userId) {
     const results = await Promise.all([
       pool.query('SELECT conversation_id,role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 ORDER BY id', [userId]),
@@ -154,5 +162,5 @@ export function createMemoryStore({ databaseUrl, secret }) {
     return { messages: results[0].rows, memories: results[1].rows };
   }
   async function erase(userId) { await pool.query('DELETE FROM orbitx_memory_conversations WHERE user_id=$1', [userId]); await pool.query('DELETE FROM orbitx_memory_facts WHERE user_id=$1', [userId]); return true; }
-  return { pool, init, identity, bootstrap, loadContext, saveMessage, maybeCompact, exportData, erase, get enabled() { return !!pool; } };
+  return { pool, init, identity, bootstrap, loadContext, loadConversation, saveMessage, maybeCompact, exportData, erase, get enabled() { return !!pool; } };
 }
