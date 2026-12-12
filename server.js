@@ -108,7 +108,6 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       const loaded = await memory.loadContext(userId, conversationId, message, history);
       chatHistory = loaded.recent;
       memoryContext = loaded.context;
-      await memory.saveMessage(userId, conversationId, 'user', message);
     }
     memoryMs = Math.round(performance.now() - requestStartedAt);
     const messages = [{ role: 'system', content: instructions }];
@@ -121,13 +120,13 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     if (!answer) return res.status(502).json({ error: 'مدل پاسخ متنی قابل استفاده برنگرداند.' });
     console.info('[ORBIT X] chat timing:', JSON.stringify({ provider, model, memoryMs, providerMs, totalMs: Math.round(performance.now() - requestStartedAt), promptTokens: response.usage?.prompt_tokens ?? null, completionTokens: response.usage?.completion_tokens ?? null, cachedTokens: response.usage?.prompt_tokens_details?.cached_tokens ?? null }));
     if (memory.enabled && userId) {
-      // Persist the completed answer after releasing the response to the browser.
-      // The write is still awaited by the server task and compaction remains non-blocking.
+      // Batch the user + assistant messages into one DB round-trip.
+      // Keep turns ordered while allowing the HTTP response to return immediately.
       let write;
-      write = memory.saveMessage(userId, conversationId, 'assistant', answer)
+      write = memory.saveExchange(userId, conversationId, message, answer)
         .then(() => memory.maybeCompact(userId, conversationId, client, model))
         .catch(error => {
-          console.error('[ORBIT X] assistant memory save failed:', error?.code || error?.status || error?.name || 'unknown');
+          console.error('[ORBIT X] memory exchange save failed:', error?.code || error?.status || error?.name || 'unknown');
         })
         .finally(() => {
           if (pendingAssistantWrites.get(conversationId) === write) pendingAssistantWrites.delete(conversationId);
