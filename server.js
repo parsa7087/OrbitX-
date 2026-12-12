@@ -83,7 +83,8 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       instructions,
       input,
       max_output_tokens: 1400,
-      store: false
+      // Groq's Responses API does not support the store parameter.
+      ...(provider === 'openai' ? { store: false } : {})
     });
     const answer = String(response.output_text || '').trim();
     if (!answer) return res.status(502).json({ error: 'مدل پاسخ متنی قابل استفاده برنگرداند.' });
