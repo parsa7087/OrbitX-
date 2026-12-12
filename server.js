@@ -34,6 +34,7 @@ const client = apiKey && model
   : null;
 
 const memory = createMemoryStore({ databaseUrl: process.env.DATABASE_URL || '', secret: process.env.MEMORY_SECRET || '' });
+const pendingAssistantWrites = new Map();
 
 // Render terminates TLS at its edge and forwards traffic to this process.
 app.set('trust proxy', 1);
@@ -102,6 +103,8 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       await memory.init();
       userId = memory.identity(req, res);
       await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+      const pendingWrite = pendingAssistantWrites.get(conversationId);
+      if (pendingWrite) await pendingWrite;
       const loaded = await memory.loadContext(userId, conversationId, message, history);
       chatHistory = loaded.recent;
       memoryContext = loaded.context;
@@ -120,11 +123,16 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     if (memory.enabled && userId) {
       // Persist the completed answer after releasing the response to the browser.
       // The write is still awaited by the server task and compaction remains non-blocking.
-      void memory.saveMessage(userId, conversationId, 'assistant', answer)
+      let write;
+      write = memory.saveMessage(userId, conversationId, 'assistant', answer)
         .then(() => memory.maybeCompact(userId, conversationId, client, model))
         .catch(error => {
           console.error('[ORBIT X] assistant memory save failed:', error?.code || error?.status || error?.name || 'unknown');
+        })
+        .finally(() => {
+          if (pendingAssistantWrites.get(conversationId) === write) pendingAssistantWrites.delete(conversationId);
         });
+      pendingAssistantWrites.set(conversationId, write);
     }
     return res.json({ reply: answer, model, provider, requestId: response.id || null, memory: { persistent: !!(memory.enabled && userId) } });
   } catch (error) {
