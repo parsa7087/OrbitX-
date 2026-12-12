@@ -2106,7 +2106,7 @@ const normalize=s=>String(s??'')
 .replace(/\b(?:plus)\b/gi,'+').replace(/\b(?:minus)\b/gi,'-')
 .replace(/_/g,'-').replace(/[؛;]/g,' ').replace(/\s+/g,' ').trim();
 function paint(){const t=TXT[lang()];panel.dir=lang()==='en'?'ltr':'rtl';panel.querySelectorAll('[data-bt]').forEach(e=>{const k=e.dataset.bt;if(t[k])e.textContent=t[k];});if(tab){const n=[...tab.childNodes].find(x=>x.nodeType===3);if(n)n.nodeValue=t.tab;else tab.prepend(t.tab);}input.placeholder=t.ph;input.setAttribute('aria-label',t.ph);send.setAttribute('aria-label',t.send);}
-function add(cls,text){const el=document.createElement('div');el.className='obot-msg '+cls;const raw=String(text||'');el.dataset.orbitRaw=raw;if(cls.split(/\\s+/).includes('bot')&&!cls.split(/\\s+/).includes('obot-dots')&&window.ORBITXMessageRenderer)window.ORBITXMessageRenderer.render(el,raw);else el.textContent=raw;log.append(el);while(log.children.length>40)log.firstChild.remove();log.scrollTo({top:log.scrollHeight,behavior:document.documentElement.classList.contains('orbitx-reduce-motion')?'auto':'smooth'});return el;}
+function add(cls,text){const el=document.createElement('div');el.className='obot-msg '+cls;const raw=String(text||'');el.dataset.orbitRaw=raw;if(cls.split(/\s+/).includes('bot')&&!cls.split(/\s+/).includes('obot-dots')&&window.ORBITXMessageRenderer)window.ORBITXMessageRenderer.render(el,raw);else el.textContent=raw;log.append(el);while(log.children.length>40)log.firstChild.remove();log.scrollTo({top:log.scrollHeight,behavior:document.documentElement.classList.contains('orbitx-reduce-motion')?'auto':'smooth'});return el;}
 function tokenize(src){
  let s=normalize(src).trim();
  s=s.replace(/(\d|x|\)|pi)\s+(?=(\d|x|\(|pi|sqrt))/gi,'$1*').replace(/\s+/g,'');
