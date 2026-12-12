@@ -150,14 +150,30 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   let pendingUserSave = Promise.resolve(false);
   try {
     if (memory.enabled) {
-      await memory.init();
       userId = memory.identity(req, res);
-      await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
-      const loaded = await memory.loadContext(userId, conversationId, message, history);
-      chatHistory = loaded.recent;
-      memoryContext = loaded.context;
+      const setupTask = (async () => {
+        await memory.init();
+        await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+        return memory.loadContext(userId, conversationId, message, history);
+      })();
+      let setupTimer = 0;
+      const setupResult = await Promise.race([
+        setupTask.then(loaded => ({ loaded }), error => ({ error })),
+        new Promise(resolve => { setupTimer = setTimeout(() => resolve({ timeout: true }), 2200); })
+      ]);
+      if (setupTimer) clearTimeout(setupTimer);
+      if (setupResult.loaded) {
+        chatHistory = setupResult.loaded.recent;
+        memoryContext = setupResult.loaded.context;
+      } else {
+        // Do not let a slow Neon read block a new chat request; the recent client transcript remains available.
+        chatHistory = history;
+        memoryContext = '';
+        if (setupResult.error) console.error('[ORBIT X] memory context unavailable; continuing with recent history:', setupResult.error?.code || setupResult.error?.name || 'unknown');
+      }
       setProgress('thinking');
-      pendingUserSave = memory.saveMessage(userId, conversationId, 'user', message)
+      pendingUserSave = setupTask
+        .then(() => memory.saveMessage(userId, conversationId, 'user', message))
         .then(() => true)
         .catch(error => {
           console.error('[ORBIT X] user message persistence failed:', error?.code || error?.name || 'unknown');
@@ -229,17 +245,26 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       return res.status(502).json({ error: 'مدل پاسخ متنی قابل استفاده برنگرداند.' });
     }
     if (memory.enabled && userId) {
-      const userSaved = await pendingUserSave;
-      if (userSaved) {
-        try {
-          await memory.saveMessage(userId, conversationId, 'assistant', answer);
-          void memory.maybeCompact(userId, conversationId, client, model).catch(error => {
-            console.error('[ORBIT X] memory compaction failed:', error?.code || error?.status || error?.name || 'unknown');
-          });
-        } catch (error) {
-          console.error('[ORBIT X] assistant message persistence failed:', error?.code || error?.status || error?.name || 'unknown');
-        }
-      }
+      const persistenceTask = (async () => {
+        const userSaved = await pendingUserSave;
+        if (!userSaved) return;
+        await memory.saveMessage(userId, conversationId, 'assistant', answer);
+        void memory.maybeCompact(userId, conversationId, client, model).catch(error => {
+          console.error('[ORBIT X] memory compaction failed:', error?.code || error?.status || error?.name || 'unknown');
+        });
+      })().catch(error => {
+        console.error('[ORBIT X] assistant message persistence failed:', error?.code || error?.status || error?.name || 'unknown');
+      });
+      let persistenceTimer = 0;
+      await Promise.race([
+        persistenceTask,
+        new Promise(resolve => {
+          persistenceTimer = setTimeout(resolve, 1300);
+          persistenceTimer.unref?.();
+        })
+      ]);
+      if (persistenceTimer) clearTimeout(persistenceTimer);
+      // A slow Neon write continues in the background; it must not hold the chat stream open indefinitely.
     }
     setProgress('complete');
     if (wantsStream) {
