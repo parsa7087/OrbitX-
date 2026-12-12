@@ -13,7 +13,7 @@ const labels={
 };
 function setLabel(key){if(!active||!active.isConnected)return;const n=active.querySelector('.oxvt-label');if(n)n.textContent=(labels[key]||labels.analyze)[fa()?0:1];}
 function stopPolling(){polling=false;if(pollTimer)clearTimeout(pollTimer);pollTimer=0;}
-function removeActive(){stopPolling();panel.classList.remove('obot-thinking','obot-typing');panel.querySelectorAll('.obot-think-txt').forEach(n=>n.remove());if(!active)return;const n=active;active=null;n.classList.add('oxvt-out');setTimeout(()=>n.remove(),90);}
+function removeActive(){stopPolling();panel.classList.remove('obot-thinking','obot-typing');panel.querySelectorAll('.obot-think-txt').forEach(n=>n.remove());log.querySelectorAll('.obot-dots').forEach(n=>{n.querySelectorAll('i').forEach(i=>i.remove());n.classList.remove('obot-dots');if(!n.textContent.trim())n.remove();});log.querySelectorAll('.obot-streaming').forEach(n=>n.classList.remove('obot-streaming'));log.querySelectorAll('.obot-thinking-status').forEach(n=>n.remove());active=null;}
 document.addEventListener('orbitx:answer-complete',removeActive);
 function begin(anchor){
  removeActive();
