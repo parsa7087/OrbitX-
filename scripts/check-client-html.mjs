@@ -52,6 +52,10 @@ if(!aiSlotPart.includes("if(i===GROQ_SLOT_INDEX||i===CLOUDFLARE_SLOT_INDEX)retur
    !aiSlotPart.includes("AIS.slots[CLOUDFLARE_SLOT_INDEX]=CLOUDFLARE_SLOT;")) {
   throw new Error('The Cloudflare slot must be protected from accidental editing and survive saved-slot migration.');
 }
+if(!serverSource.includes("const cloudflareVisionModel = DEFAULT_CLOUDFLARE_VISION_MODEL;") ||
+   !serverSource.includes("const maxCompletionTokens = wantsDeepThink ? 8192 : 4096;")) {
+  throw new Error('Cloudflare vision must remain pinned to Gemma 4 and output token budgets must stay bounded.');
+}
 if(!serverSource.includes("process.env.CLOUDFLARE_API_TOKEN") ||
    !serverSource.includes("process.env.CLOUDFLARE_ACCOUNT_ID") ||
    !serverSource.includes("https://api.cloudflare.com/client/v4/accounts/") ||
