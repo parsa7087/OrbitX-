@@ -38,9 +38,9 @@ const client = apiKey && model
 // Cloudflare Workers AI uses the official OpenAI-compatible REST endpoint.
 // Keep both account credentials exclusively in Render environment variables.
 const CLOUDFLARE_TEXT_MODELS = new Set([
-  '@cf/zai-org/glm-4.7-flash'
+  '@cf/google/gemma-4-26b-a4b-it'
 ]);
-const DEFAULT_CLOUDFLARE_TEXT_MODEL = '@cf/zai-org/glm-4.7-flash';
+const DEFAULT_CLOUDFLARE_TEXT_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const DEFAULT_CLOUDFLARE_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const configuredCloudflareTextModel = String(process.env.CLOUDFLARE_TEXT_MODEL || DEFAULT_CLOUDFLARE_TEXT_MODEL).trim();
 const cloudflareTextModel = CLOUDFLARE_TEXT_MODELS.has(configuredCloudflareTextModel)
