@@ -6,7 +6,7 @@ const checks = [
   ['BYOK alias is explicitly pinned to default', /byokAlias:\s*'default'/.test(source)],
   ['Gateway id remains default', /options:\s*\{\s*gateway:\s*\{\s*id:\s*'default'\s*\}\s*\}/.test(source)],
   ['Legacy Cloudflare error envelope remains supported', /payload\?\.errors/.test(source)],
-  ['New Web Search error envelope is parsed', /payload\?\.error\s*&&\s*typeof payload\?\.error/.test(source)],
+  ['New Web Search error envelope is parsed', /payload\?\.error\s*&&\s*typeof payload\.error/.test(source)],
   ['Structured error code and category are captured', /structuredError\?\.code/.test(source) && /error\.category\s*=/.test(source)],
   ['Cloudflare gateway request id is captured', /structuredError\?\.gatewayRequestId/.test(source)],
   ['Top-level successful metadata request id is supported', /payload\?\.metadata\?\.requestId/.test(source)],
