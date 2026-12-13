@@ -92,6 +92,22 @@ function mathInline(state,silent){
  if(!silent){const token=state.push('ox_math_inline','math',0);token.content=normalizeTex(content);}
  state.pos=end+close.length;return true;
 }
+function bracketMath(state,silent){
+ const src=state.src,pos=state.pos;
+ if(src[pos]!=='['||escapedAt(src,pos))return false;
+ const end=findClose(src,']',pos+1,false);
+ if(end<0)return false;
+ const after=src.slice(end+1).trimStart();
+ // Keep Markdown links, reference links, and ordinary square-bracket prose untouched.
+ if(after[0]==='('||after[0]==='[')return false;
+ const raw=src.slice(pos+1,end),tex=raw.trim();
+ if(!tex||tex.length>1800||/[\n\r]/.test(tex))return false;
+ const hasTexCommand=/\\(?:frac|dfrac|tfrac|sqrt|root|pi|pm|mp|theta|varphi|phi|int|iint|iiint|sum|prod|lim|sin|cos|tan|log|ln|cdot|times|infty|alpha|beta|gamma|Delta|nabla|partial|rightarrow|leq|geq|neq|approx|left|right|begin|mathrm|text)\b/.test(tex);
+ const hasStructuredMath=/(?:[A-Za-z0-9])(?:\^\{[^{}]{1,80}\}|_[A-Za-z0-9{])/.test(tex)&&/[=<>+*/−×÷]/.test(tex);
+ if(!hasTexCommand&&!hasStructuredMath)return false;
+ if(!silent){const token=state.push('ox_math_inline','math',0);token.content=normalizeTex(tex);}
+ state.pos=end+1;return true;
+}
 function mathBlock(state,startLine,endLine,silent){
  const pos=state.bMarks[startLine]+state.tShift[startLine],max=state.eMarks[startLine];
  const line=state.src.slice(pos,max).trim();let open='',close='',env='';
@@ -130,6 +146,7 @@ function createMarkdown(){
  markdown.disable(['image']);
  markdown.inline.ruler.before('escape','ox_plain_math',plainMath);
  markdown.inline.ruler.before('escape','ox_math_inline',mathInline);
+ markdown.inline.ruler.before('link','ox_bracket_math',bracketMath);
  markdown.block.ruler.before('fence','ox_math_block',mathBlock,{alt:['paragraph','reference','blockquote','list']});
  const options={throwOnError:false,trust:false,strict:'ignore',maxExpand:1000,maxSize:20,output:'htmlAndMathml'};
  const renderMath=(tex,display)=>{
@@ -211,7 +228,7 @@ function observe(){
  observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
  scan(log);
 }
-window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.1.0-katex-resilient'};
+window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.2.0-katex-table-recovery'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void ensure();},{once:true});
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
