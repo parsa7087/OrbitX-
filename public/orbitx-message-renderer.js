@@ -2,7 +2,7 @@
 const SCRIPT_MD='/vendor/markdown-it/markdown-it.umd.min.js';
 const SCRIPT_TEX='/vendor/katex/katex.min.js';
 const STYLE_TEX='/vendor/katex/katex.min.css';
-let md=null,observer=null,bootPromise=null,mdRetry=null,texRetry=null,cssReady=false;
+let md=null,observer=null,bootPromise=null,cssReady=false,nextRetry=0;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function loadScript(src,test){
  if(test())return Promise.resolve(true);
@@ -149,11 +149,12 @@ function createMarkdown(){
 async function ensure(){
  if(md)return true;
  if(bootPromise)return bootPromise;
+ if(Date.now()<nextRetry)return false;
  bootPromise=(async()=>{
   if(!window.markdownit)await loadScript(SCRIPT_MD,()=>!!window.markdownit);
   if(!window.katex)await loadScript(SCRIPT_TEX,()=>!!window.katex);
-  if(!window.markdownit||!window.katex)return false;
-  loadStyle();md=createMarkdown();return true;
+  if(!window.markdownit||!window.katex){nextRetry=Date.now()+5000;return false;}
+  loadStyle();md=createMarkdown();nextRetry=0;return true;
  })();
  const ok=await bootPromise;bootPromise=null;
  if(ok){scan(document);observe();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
