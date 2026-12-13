@@ -37,8 +37,7 @@ const client = apiKey && model
 // Cloudflare Workers AI uses the official OpenAI-compatible REST endpoint.
 // Keep both account credentials exclusively in Render environment variables.
 const CLOUDFLARE_TEXT_MODELS = new Set([
-  '@cf/zai-org/glm-4.7-flash',
-  '@cf/google/gemma-4-26b-a4b-it'
+  '@cf/zai-org/glm-4.7-flash'
 ]);
 const DEFAULT_CLOUDFLARE_TEXT_MODEL = '@cf/zai-org/glm-4.7-flash';
 const DEFAULT_CLOUDFLARE_VISION_MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -1055,6 +1054,55 @@ const cloudflareChatLimiter = rateLimit({
   message: { error: 'تعداد درخواست‌های Cloudflare در این بازه زیاد شده است. کمی بعد دوباره تلاش کنید.', code: 'CLOUDFLARE_RATE_LIMITED' }
 });
 
+// Cloudflare Web Search API uses the account's default AI Gateway and an
+// enabled search provider (or credits). Keep queries and returned source data bounded.
+async function cloudflareWebSearch(query) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cloudflareAccountId}/ai/websearch/`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + cloudflareApiToken,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        query: String(query || '').trim().slice(0, 1024),
+        provider: 'exa',
+        limit: 5,
+        options: { gateway: { id: 'default' } }
+      }),
+      signal: controller.signal
+    });
+    let payload = null;
+    try { payload = await response.json(); } catch (_) {}
+    if (!response.ok || payload?.success === false) {
+      const error = new Error('Cloudflare Web Search request failed.');
+      error.status = response.status;
+      error.code = String(payload?.errors?.[0]?.code || '').slice(0, 80);
+      throw error;
+    }
+    const result = payload?.result || payload;
+    const items = Array.isArray(result?.items) ? result.items : [];
+    return items.slice(0, 5).map(item => {
+      const url = typeof item?.url === 'string' ? item.url : '';
+      let safeUrl = '';
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') safeUrl = parsed.href;
+      } catch (_) {}
+      return {
+        title: String(item?.title || '').slice(0, 240),
+        url: safeUrl,
+        description: String(item?.description || '').slice(0, 700),
+        lastModifiedDate: String(item?.lastModifiedDate || '').slice(0, 40)
+      };
+    }).filter(item => item.title && item.url);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 // Cloudflare Workers AI route for the protected third AI slot.
 // Text/reasoning uses GLM-4.7-Flash; image requests are routed to Gemma 4 Vision.
 app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
@@ -1077,13 +1125,6 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
   const wantsDeepThink = selectedTools.includes('deep_think');
   const wantsWebSearch = selectedTools.includes('web_search');
   const wantsImageAnalysis = selectedTools.includes('image');
-  if (wantsWebSearch) {
-    return res.status(400).json({
-      error: 'جستجوی زنده وب در مسیر Workers AI فعال نیست. برای جستجوی وب، Groq را انتخاب کنید.',
-      code: 'CLOUDFLARE_WEB_SEARCH_UNAVAILABLE'
-    });
-  }
-
   const rawAttachments = Array.isArray(req.body?.attachments) ? req.body.attachments : [];
   if (rawAttachments.length > 2) {
     return res.status(413).json({ error: 'در این اتصال حداکثر دو تصویر در هر درخواست پشتیبانی می‌شود.', code: 'CLOUDFLARE_IMAGE_LIMIT' });
@@ -1168,6 +1209,29 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
       });
     }
     messages.push(...chatHistory);
+    let webSearchResults = [];
+    if (wantsWebSearch) {
+      try {
+        webSearchResults = await cloudflareWebSearch(message);
+      } catch (error) {
+        const status = Number(error?.status) || 0;
+        if (status === 402) {
+          return res.status(402).json({ error: 'جست‌وجوی وب به اعتبار AI Gateway یا کلید ارائه‌دهنده جست‌وجو نیاز دارد؛ تنظیمات Gateway را بررسی کنید.', code: 'CLOUDFLARE_WEB_SEARCH_PAYMENT_REQUIRED' });
+        }
+        if (status === 401 || status === 403) {
+          return res.status(403).json({ error: 'مجوز Workers AI Read و AI Gateway Read یا دسترسی توکن برای Web Search کافی نیست.', code: 'CLOUDFLARE_WEB_SEARCH_AUTH' });
+        }
+        if (status === 429) {
+          return res.status(429).json({ error: 'محدودیت موقت جست‌وجوی وب Cloudflare فعال شده است؛ کمی بعد تلاش کنید.', code: 'CLOUDFLARE_WEB_SEARCH_RATE_LIMITED' });
+        }
+        console.warn('[ORBIT X] Cloudflare Web Search failed:', { status: status || undefined, code: String(error?.code || '').slice(0, 80) });
+        return res.status(502).json({ error: 'جست‌وجوی وب Cloudflare موقتاً در دسترس نیست.', code: 'CLOUDFLARE_WEB_SEARCH_FAILED' });
+      }
+      const sourceContext = webSearchResults.length
+        ? 'Live web search results follow. Use these results as the only evidence for current web claims. Cite each factual claim with a Markdown link using the exact title and URL supplied. If results are insufficient, say so; never invent sources.\\n' + JSON.stringify(webSearchResults)
+        : 'A live web search was attempted but returned no usable sources. Do not invent citations or claim that current information was verified.';
+      messages.push({ role: 'system', content: sourceContext });
+    }
     const userContent = imageParts.length
       ? [{ type: 'text', text: (wantsImageAnalysis ? 'Analyze the attached image(s) carefully. Read legible text, explain relevant diagrams or mathematical notation, and state uncertainty rather than guessing. User request: ' : '') + message }, ...imageParts]
       : message;
@@ -1225,7 +1289,8 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
       model: selectedModel,
       provider: 'cloudflare-workers-ai',
       requestId: completion.id || null,
-      memory: { persistent: !!(memory.enabled && userId) }
+      memory: { persistent: !!(memory.enabled && userId) },
+      ...(wantsWebSearch ? { webSearch: { provider: 'exa', sourceCount: webSearchResults.length } } : {})
     });
   } catch (error) {
     const status = Number(error?.status) || 0;
