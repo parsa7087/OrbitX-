@@ -3950,13 +3950,13 @@ const TOOLS=[['web_search','🌐 جستجو در وب','🌐 Web search'],['deep
 const CMDS=[['🧮 حل مرحله‌به‌مرحله','🧮 Step by step','مرحله‌به‌مرحله حل کن: ','Solve step by step: '],['💡 ساده توضیح بده','💡 Explain simply','خیلی ساده توضیح بده: ','Explain simply: '],['🌐 ترجمه کن','🌐 Translate','به انگلیسی ترجمه کن: ','Translate to Persian: '],['📝 خلاصه کن','📝 Summarize','خلاصه کن: ','Summarize: ']];
 /* v1385 — user AI slots: state */
 const AIK='orbitx.ai.slots.v1',fd=n=>String(n).replace(/\d/g,d=>'\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'[d]);
-const CEREBRAS_SLOT_INDEX=2,GROQ_SLOT_INDEX=3;
-const CEREBRAS_SLOT={n:'Cerebras · ORBIT X',e:'/api/chat/cerebras',m:'qwen-3.8-27b',kind:'cerebras'};
+const CLOUDFLARE_SLOT_INDEX=2,GROQ_SLOT_INDEX=3;
+const CLOUDFLARE_SLOT={n:'Cloudflare · ORBIT X',e:'/api/chat/cloudflare',m:'@cf/zai-org/glm-4.7-flash',kind:'cloudflare'};
 const GROQ_SLOT={n:'Groq · ORBIT X',e:'/api/chat',m:'',kind:'groq'};
-const AIS={slots:[null,null,CEREBRAS_SLOT,GROQ_SLOT],active:GROQ_SLOT_INDEX};
+const AIS={slots:[null,null,CLOUDFLARE_SLOT,GROQ_SLOT],active:GROQ_SLOT_INDEX};
 try{const r=JSON.parse(localStorage.getItem(AIK)||'null');if(r&&Array.isArray(r.slots)){
- const oldThird=r.slots[CEREBRAS_SLOT_INDEX];
- if(oldThird&&oldThird.kind!=='cerebras'&&typeof oldThird.n==='string'&&typeof oldThird.e==='string'){
+ const oldThird=r.slots[CLOUDFLARE_SLOT_INDEX];
+ if(oldThird&&oldThird.kind!=='cloudflare'&&typeof oldThird.n==='string'&&typeof oldThird.e==='string'){
   try{if(!localStorage.getItem(AIK+'.slot3-backup'))localStorage.setItem(AIK+'.slot3-backup',JSON.stringify(oldThird));}catch(_){}
  }
  const oldFourth=r.slots[GROQ_SLOT_INDEX];
@@ -3964,7 +3964,7 @@ try{const r=JSON.parse(localStorage.getItem(AIK)||'null');if(r&&Array.isArray(r.
   try{if(!localStorage.getItem(AIK+'.slot4-backup'))localStorage.setItem(AIK+'.slot4-backup',JSON.stringify(oldFourth));}catch(_){}
  }
  AIS.slots=[0,1,2].map(i=>{const s=r.slots[i];return s&&typeof s.n==='string'&&typeof s.e==='string'?{n:s.n.slice(0,18),e:s.e,m:String(s.m||'').slice(0,80)}:null;});
- AIS.slots[CEREBRAS_SLOT_INDEX]=CEREBRAS_SLOT;
+ AIS.slots[CLOUDFLARE_SLOT_INDEX]=CLOUDFLARE_SLOT;
  AIS.slots[GROQ_SLOT_INDEX]=GROQ_SLOT;
  const savedActive=Number.isInteger(r.active)?r.active:-1;
  AIS.active=savedActive>=0&&savedActive<4&&AIS.slots[savedActive]?savedActive:GROQ_SLOT_INDEX;
@@ -4018,16 +4018,16 @@ function picker(accept,capture){const i=el('input');i.type='file';if(accept)i.ac
 const aiHue=s=>{let h=0;for(const c of s)h=(h*31+c.codePointAt(0))%360;return h;};
 function aiBlock(){
  const sec=el('div','ai-sec ox-in'),head=el('div','ai-head'),grid=el('div','ai-grid');
- head.append(el('b','',t('هوش مصنوعی من','My AI')),el('small','',t('۲ جایگاه سفارشی · Cerebras در جایگاه سوم · Groq در جایگاه چهارم','2 custom slots · Cerebras in slot 3 · Groq in slot 4')));
+ head.append(el('b','',t('هوش مصنوعی من','My AI')),el('small','',t('۲ جایگاه سفارشی · Cloudflare در جایگاه سوم · Groq در جایگاه چهارم','2 custom slots · Cloudflare in slot 3 · Groq in slot 4')));
  const sync=()=>{grid.querySelectorAll('.ai-slot').forEach((x,k)=>{const on=k===AIS.active;x.classList.toggle('on',on);const m=x.querySelector('.ai-main');if(AIS.slots[k])m.setAttribute('aria-pressed',on);});aiMark();if(sheet._say)sheet._say();};
  AIS.slots.forEach((s,i)=>{
   const w=el('div','ai-slot '+(s?'filled':'empty')+(i===AIS.active?' on':'')),main=el('button','ai-main');
   if(s){
-   const av=el('i','ai-av'+(s.kind==='groq'?' groq-brandmark':s.kind==='cerebras'?' cerebras-brandmark':''),s.kind==='groq'?'':(Array.from(s.n)[0]||'A').toUpperCase());if(s.kind==='groq'){const logo=el('img');logo.src='/groq.svg';logo.loading='eager';logo.fetchPriority='high';logo.alt='Groq';logo.width=27;logo.height=27;logo.decoding='async';av.append(logo);}else if(s.kind!=='cerebras')av.style.setProperty('--h',aiHue(s.n+s.e));
-   const nm=el('b','',s.n);nm.dir='auto';const sub=el('small','',s.kind==='groq'?t('سرور اصلی · جایگزین خودکار','Primary server · auto fallback'):s.kind==='cerebras'?t('سرعت بالا · Qwen 3.8 27B','Fast inference · Qwen 3.8 27B'):(s.m||t('پیش‌فرض','Default')));sub.dir='auto';
+   const av=el('i','ai-av'+(s.kind==='groq'?' groq-brandmark':s.kind==='cloudflare'?' cloudflare-brandmark':''),s.kind==='groq'?'':(Array.from(s.n)[0]||'A').toUpperCase());if(s.kind==='groq'){const logo=el('img');logo.src='/groq.svg';logo.loading='eager';logo.fetchPriority='high';logo.alt='Groq';logo.width=27;logo.height=27;logo.decoding='async';av.append(logo);}else if(s.kind!=='cloudflare')av.style.setProperty('--h',aiHue(s.n+s.e));
+   const nm=el('b','',s.n);nm.dir='auto';const sub=el('small','',s.kind==='groq'?t('سرور اصلی · جایگزین خودکار','Primary server · auto fallback'):s.kind==='cloudflare'?t('GLM-4.7 Flash · Gemma 4 برای تصویر','Fast inference · Qwen 3.8 27B'):(s.m||t('پیش‌فرض','Default')));sub.dir='auto';
    main.append(av,nm,sub);main.setAttribute('aria-pressed',i===AIS.active);main.setAttribute('aria-label',s.n);
    main.onclick=()=>{AIS.active=s.kind==='groq'?i:(AIS.active===i?-1:i);aiSave();aiApply();sync();};
-   if(s.kind!=='groq'&&s.kind!=='cerebras'){const ed=ic(el('button','ai-edit'),'edit');ed.setAttribute('aria-label',t('ویرایش','Edit')+' '+s.n);ed.onclick=e=>{e.stopPropagation();aiEdit(i);};w.append(main,ed);}else{main.setAttribute('aria-label',s.kind==='cerebras'?t('انتخاب Cerebras؛ موتور مستقل Qwen 3.8 27B','Select Cerebras; independent Qwen 3.8 27B engine'):t('انتخاب Groq؛ سرور اصلی با جایگزین خودکار','Select Groq; primary server with automatic fallbacks'));w.append(main);}
+   if(s.kind!=='groq'&&s.kind!=='cloudflare'){const ed=ic(el('button','ai-edit'),'edit');ed.setAttribute('aria-label',t('ویرایش','Edit')+' '+s.n);ed.onclick=e=>{e.stopPropagation();aiEdit(i);};w.append(main,ed);}else{main.setAttribute('aria-label',s.kind==='cloudflare'?t('انتخاب Cloudflare؛ موتور مستقل Qwen 3.8 27B','Select Cloudflare; independent Qwen 3.8 27B engine'):t('انتخاب Groq؛ سرور اصلی با جایگزین خودکار','Select Groq; primary server with automatic fallbacks'));w.append(main);}
   }else{
    const pl=el('i','ai-plus');pl.innerHTML=svg(I.plus);
    main.append(pl,el('b','',t('افزودن','Add')),el('small','',t('جایگاه '+fd(i+1),'Slot '+(i+1))));
@@ -4039,7 +4039,7 @@ function aiBlock(){
  sec.append(head,grid);return sec;
 }
 function aiEdit(i){
- if(i===GROQ_SLOT_INDEX||i===CEREBRAS_SLOT_INDEX)return;
+ if(i===GROQ_SLOT_INDEX||i===CLOUDFLARE_SLOT_INDEX)return;
  const cur=AIS.slots[i];sheet.textContent='';sheet.style.transform='';sheet._say=null;
  const head=el('div','ox-head'),orb=el('i','ox-orbit'),tx=el('div');orb.innerHTML='<u></u><s></s><s></s>';
  tx.append(el('b','',cur?t('ویرایش هوش مصنوعی','Edit AI'):t('هوش مصنوعی جدید','New AI')),el('small','',t('جایگاه '+fd(i+1)+' از ۴','Slot '+(i+1)+' of 4')));
@@ -4659,7 +4659,7 @@ new MutationObserver(ms=>{if(window.__oxRestoring)return;let d=0;
 .ai-plus svg,.ai-edit svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .ai-plus svg{width:16px;height:16px}
 .ai-slot.empty .ai-main:active .ai-plus{scale:.9;background:color-mix(in srgb,var(--a) 14%,transparent)}
-.ai-av{display:grid;place-items:center;width:36px;height:36px;margin-bottom:2px;border-radius:13px;font:800 15px/1 system-ui,sans-serif;font-style:normal;color:#fff;background:linear-gradient(145deg,hsl(var(--h) 78% 58%),hsl(calc(var(--h) + 42) 68% 42%));box-shadow:0 7px 14px -7px hsl(var(--h) 80% 50%)}.ai-av.groq-brandmark{background:transparent;box-shadow:none;border-radius:0}.ai-av.groq-brandmark img{display:block;width:27px;height:27px;object-fit:contain}.ai-av.cerebras-brandmark{background:linear-gradient(145deg,#f59e0b,#c2410c);box-shadow:0 7px 14px -7px #ea580c}
+.ai-av{display:grid;place-items:center;width:36px;height:36px;margin-bottom:2px;border-radius:13px;font:800 15px/1 system-ui,sans-serif;font-style:normal;color:#fff;background:linear-gradient(145deg,hsl(var(--h) 78% 58%),hsl(calc(var(--h) + 42) 68% 42%));box-shadow:0 7px 14px -7px hsl(var(--h) 80% 50%)}.ai-av.groq-brandmark{background:transparent;box-shadow:none;border-radius:0}.ai-av.groq-brandmark img{display:block;width:27px;height:27px;object-fit:contain}.ai-av.cloudflare-brandmark{background:linear-gradient(145deg,#f6821f,#d65a0a);box-shadow:0 7px 14px -7px #f6821f}
 .ai-slot.on .ai-main{border-color:var(--a);background:color-mix(in srgb,var(--a) 16%,var(--key));box-shadow:0 3px 0 color-mix(in srgb,var(--a) 55%,var(--bg)),0 12px 26px -14px var(--a)}
 .ai-slot.on .ai-main::after{content:"";position:absolute;top:9px;inset-inline-start:9px;width:7px;height:7px;border-radius:50%;background:var(--a);box-shadow:0 0 8px 2px var(--a)}
 .op-sheet .ai-edit{position:absolute;top:5px;inset-inline-end:5px;z-index:2;display:grid;place-items:center;width:22px;height:22px;border-radius:8px;color:var(--muted);background:color-mix(in srgb,var(--bg) 60%,transparent)}
