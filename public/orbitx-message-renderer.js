@@ -95,7 +95,12 @@ function mathInline(state,silent){
 function bracketMath(state,silent){
  const src=state.src,pos=state.pos;
  if(src[pos]!=='['||escapedAt(src,pos))return false;
- const end=findClose(src,']',pos+1,false);
+ let depth=0,end=-1;
+ for(let i=pos;i<src.length;i++){
+  if(escapedAt(src,i))continue;
+  if(src[i]==='[')depth++;
+  else if(src[i]===']'&&--depth===0){end=i;break;}
+ }
  if(end<0)return false;
  const after=src.slice(end+1).trimStart();
  // Keep Markdown links, reference links, and ordinary square-bracket prose untouched.
