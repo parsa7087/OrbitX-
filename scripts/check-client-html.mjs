@@ -44,22 +44,27 @@ if(!renderer.includes("el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:el.te
 }
 const aiSlotPart=parts[13];
 const serverSource=await readFile(path.join(root,'server.js'),'utf8');
-if(!aiSlotPart.includes("const CEREBRAS_SLOT_INDEX=2,GROQ_SLOT_INDEX=3;") ||
-   !aiSlotPart.includes("e:'/api/chat/cerebras',m:'qwen-3.8-27b',kind:'cerebras'")) {
-  throw new Error('Cerebras must occupy the fixed third AI slot while Groq remains in slot four.');
+if(!aiSlotPart.includes("const CLOUDFLARE_SLOT_INDEX=2,GROQ_SLOT_INDEX=3;") ||
+   !aiSlotPart.includes("e:'/api/chat/cloudflare',m:'@cf/zai-org/glm-4.7-flash',kind:'cloudflare'")) {
+  throw new Error('Cloudflare Workers AI must occupy the fixed third AI slot while Groq remains in slot four.');
 }
-if(!aiSlotPart.includes("if(i===GROQ_SLOT_INDEX||i===CEREBRAS_SLOT_INDEX)return;") ||
-   !aiSlotPart.includes("AIS.slots[CEREBRAS_SLOT_INDEX]=CEREBRAS_SLOT;")) {
-  throw new Error('The Cerebras slot must be protected from accidental editing and survive saved-slot migration.');
+if(!aiSlotPart.includes("if(i===GROQ_SLOT_INDEX||i===CLOUDFLARE_SLOT_INDEX)return;") ||
+   !aiSlotPart.includes("AIS.slots[CLOUDFLARE_SLOT_INDEX]=CLOUDFLARE_SLOT;")) {
+  throw new Error('The Cloudflare slot must be protected from accidental editing and survive saved-slot migration.');
 }
-if(!serverSource.includes("process.env.CEREBRAS_API_KEY") ||
-   !serverSource.includes("baseURL: 'https://api.cerebras.ai/v1'") ||
-   !serverSource.includes("app.post('/api/chat/cerebras'") ||
-   !serverSource.includes("CEREBRAS_NOT_CONFIGURED")) {
-  throw new Error('The server-side Cerebras API route and secure environment-based key are required.');
+if(!serverSource.includes("process.env.CLOUDFLARE_API_TOKEN") ||
+   !serverSource.includes("process.env.CLOUDFLARE_ACCOUNT_ID") ||
+   !serverSource.includes("https://api.cloudflare.com/client/v4/accounts/") ||
+   !serverSource.includes("app.post('/api/chat/cloudflare'") ||
+   !serverSource.includes("CLOUDFLARE_NOT_CONFIGURED")) {
+  throw new Error('The server-side Cloudflare Workers AI route and secure environment-based credentials are required.');
 }
-if(/CEREBRAS_API_KEY\s*[:=]\s*['"][^'"]+['"]/.test(aiSlotPart)) {
-  throw new Error('Cerebras API credentials must never be embedded in browser code.');
+if(serverSource.includes("CEREBRAS_API_KEY") || serverSource.includes("/api/chat/cerebras") ||
+   aiSlotPart.includes("n:'Cerebras") || aiSlotPart.includes("'/api/chat/cerebras'")) {
+  throw new Error('The active Cerebras server route and visible third-slot configuration must be removed.');
+}
+if(/CLOUDFLARE_API_TOKEN\s*[:=]\s*['"][^'"]+['"]/.test(aiSlotPart)) {
+  throw new Error('Cloudflare API credentials must never be embedded in browser code.');
 }
 if(chatPart.includes('return;\\n el.dataset.orbitRaw=t;')) {
   throw new Error('Chat stream contains a literal escaped newline that would break JavaScript parsing.');
