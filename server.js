@@ -748,6 +748,12 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     const fallbackModel = useGroq
       ? String(process.env.GROQ_FALLBACK_MODEL || 'openai/gpt-oss-20b').trim()
       : '';
+    // Secondary fallback is a separate Groq model/quota pool. It is deliberately
+    // excluded from browser_search because Groq's built-in browser tool currently
+    // supports GPT-OSS models, not Qwen. Qwen remains the vision model as before.
+    const secondaryFallbackModel = useGroq
+      ? String(process.env.GROQ_SECONDARY_FALLBACK_MODEL || 'qwen/qwen3.8-27b').trim()
+      : '';
     let servedModel = model;
     const isRateLimitError = error =>
       Number(error?.status) === 429 ||
@@ -756,29 +762,46 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       );
     const runCompletion = async (payload, signal) => {
       const requestOptions = signal ? { signal } : undefined;
+      const requestedModel = String(payload?.model || model);
+      const containsImagePayload = Array.isArray(payload?.messages) && payload.messages.some(item =>
+        Array.isArray(item?.content) && item.content.some(part => part?.type === 'image_url')
+      );
+      const usesBrowserSearch = Array.isArray(payload?.tools) &&
+        payload.tools.some(tool => tool?.type === 'browser_search');
+      const eligibleForTextFallback = useGroq && !containsImagePayload &&
+        requestedModel !== visionModel &&
+        (requestedModel === model || requestedModel === reasoningModel);
+      const candidates = eligibleForTextFallback
+        ? [...new Set([fallbackModel, ...(usesBrowserSearch ? [] : [secondaryFallbackModel])])]
+            .filter(candidate => candidate && candidate !== requestedModel)
+        : [];
+      let activeModel = requestedModel;
       try {
         const response = await client.chat.completions.create(payload, requestOptions);
-        servedModel = payload.model || servedModel;
+        servedModel = activeModel;
         return response;
-      } catch (error) {
-        // Only retry text/reasoning models. Never send image payloads to a
-        // text-only fallback when the vision provider itself is rate-limited.
-        const requestedModel = String(payload?.model || model);
-        const canFallback = useGroq && fallbackModel &&
-          requestedModel !== fallbackModel &&
-          (requestedModel === model || requestedModel === reasoningModel) &&
-          isRateLimitError(error);
-        if (!canFallback) throw error;
-        console.warn('[ORBIT X] primary Groq model rate-limited; retrying with fallback:', {
-          primaryModel: requestedModel,
-          fallbackModel,
-          status: Number(error?.status) || 429,
-          code: String(error?.code || '').slice(0, 40)
-        });
-        const fallbackPayload = { ...payload, model: fallbackModel };
-        const response = await client.chat.completions.create(fallbackPayload, requestOptions);
-        servedModel = fallbackModel;
-        return response;
+      } catch (initialError) {
+        if (!isRateLimitError(initialError) || !candidates.length) throw initialError;
+        let lastRateLimitError = initialError;
+        for (const candidate of candidates) {
+          console.warn('[ORBIT X] Groq model rate-limited; trying the next compatible model:', {
+            unavailableModel: activeModel,
+            fallbackModel: candidate,
+            status: Number(lastRateLimitError?.status) || 429,
+            code: String(lastRateLimitError?.code || '').slice(0, 40)
+          });
+          try {
+            const fallbackPayload = { ...payload, model: candidate };
+            const response = await client.chat.completions.create(fallbackPayload, requestOptions);
+            servedModel = candidate;
+            return response;
+          } catch (fallbackError) {
+            if (!isRateLimitError(fallbackError)) throw fallbackError;
+            lastRateLimitError = fallbackError;
+            activeModel = candidate;
+          }
+        }
+        throw lastRateLimitError;
       }
     };
     const needsSpecialRoute = imageParts.length > 0 || wantsDeepThink || wantsWebSearch;
