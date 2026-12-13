@@ -18,22 +18,24 @@ on:
       - public/orbitx-message-renderer.js
       - public/orbitx-message-renderer.css
       - scripts/check-client-html.mjs
+permissions:
+  contents: read
 jobs:
   syntax:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref }}
-          sparse-checkout: |
-            server.js
-            package.json
-            memory.js
-            public/orbitx-visible-thinking-v1359.js
-            public/orbitx-message-renderer.js
-            public/orbitx-v1361-parts
-            scripts/check-client-html.mjs
-            scripts/check-orbitx-memory-patches.mjs
+      - name: Fetch source using the repository SHA-256 object format
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FETCH_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
+          FETCH_REPOSITORY: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/$FETCH_REPOSITORY.git"
+          git sparse-checkout init --cone
+          git sparse-checkout set server.js package.json memory.js public/orbitx-visible-thinking-v1359.js public/orbitx-message-renderer.js public/orbitx-v1361-parts scripts/check-client-html.mjs scripts/check-orbitx-memory-patches.mjs
+          git -c http.extraheader="AUTHORIZATION: bearer $GH_TOKEN" fetch --filter=blob:none --no-tags --depth=1 origin "refs/heads/$FETCH_REF"
+          git checkout --detach FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: 20
