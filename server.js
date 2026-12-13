@@ -822,13 +822,43 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
             max_completion_tokens: 1500
           };
           if (wantsDeepThink) options.reasoning_effort = 'high';
-          else if (wantsWebSearch) options.reasoning_effort = 'medium';
+          else if (wantsWebSearch) options.reasoning_effort = 'low';
           options.include_reasoning = false;
           if (wantsWebSearch) {
+            // Groq recommends low reasoning effort for browser search. Explicitly
+            // instruct the model to browse so tool_choice=required is not rejected
+            // when it otherwise decides to answer from prior knowledge.
+            options.temperature = 0.2;
+            options.messages = [
+              ...finalMessages,
+              { role: 'system', content: 'Web search is explicitly requested. You MUST call the browser_search tool at least once before composing the answer. Search for current, relevant sources; do not answer from memory alone. If the search tool cannot run, report that clearly rather than inventing results.' }
+            ];
             options.tools = [{ type: 'browser_search' }];
             options.tool_choice = 'required';
           }
-          const response = await runCompletion(options);
+          let response;
+          try {
+            response = await runCompletion(options);
+          } catch (error) {
+            const toolWasNotCalled = Number(error?.status) === 400 &&
+              /tool_use_failed|tool choice is required.*did not call a tool/i.test(
+                String(error?.code || '') + ' ' + String(error?.message || '')
+              );
+            if (!wantsWebSearch || !toolWasNotCalled) throw error;
+            // One controlled retry: lower sampling randomness and make the
+            // required browser action unambiguous, while retaining the same
+            // model/fallback routing and browser_search tool.
+            console.warn('[ORBIT X] browser search model skipped required tool; retrying with stricter search instruction.');
+            const retryOptions = {
+              ...options,
+              temperature: 0,
+              messages: [
+                ...options.messages,
+                { role: 'system', content: 'Do not answer yet. First execute browser_search. The response is invalid unless you call browser_search and use its results.' }
+              ]
+            };
+            response = await runCompletion(retryOptions);
+          }
           answer = String(response.choices?.[0]?.message?.content || '').trim();
           requestId = response.id || requestId;
         } else if (imageParts.length) {
