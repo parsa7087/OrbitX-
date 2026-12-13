@@ -29,6 +29,39 @@ for(let i=0;i<scripts.length;i++){
 if(checked<100)throw new Error('Unexpectedly few inline scripts were syntax-checked: '+checked);
 const chatPart=parts[12];
 const historyPart=parts[13];
+
+const offlineGateMatch=chatPart.match(/function orbitLocalRepliesAllowed\\(\\)\\{[\\s\\S]*?\\n\\}/);
+if(!offlineGateMatch)throw new Error('The local-response offline gate is missing.');
+const runOfflineGate=onlineState=>{
+ const sandbox={};
+ if(onlineState!=='missing')sandbox.navigator={onLine:onlineState};
+ vm.runInNewContext(offlineGateMatch[0]+'\\nglobalThis.__offlineAllowed=orbitLocalRepliesAllowed();',sandbox);
+ return sandbox.__offlineAllowed;
+};
+if(runOfflineGate(true)!==false||runOfflineGate(false)!==true||runOfflineGate('missing')!==false){
+ throw new Error('The local responder must be enabled only when navigator.onLine is explicitly false.');
+}
+const submitStart=chatPart.indexOf('function submit(value){');
+const submitEnd=chatPart.indexOf("input.addEventListener('input',sync);",submitStart);
+if(submitStart<0||submitEnd<0||submitEnd<=submitStart)throw new Error('The AI chat submit function boundaries are missing.');
+const submitSource=chatPart.slice(submitStart,submitEnd);
+const onlineStart=submitSource.indexOf('if(!offlineLocalAllowed){');
+const localStart=submitSource.indexOf('result=respond(q);');
+if(!submitSource.includes('const offlineLocalAllowed=orbitLocalRepliesAllowed();')||
+   onlineStart<0||localStart<0||localStart<onlineStart||
+   !submitSource.includes('orbitRemoteReply(q,extra)')||
+   !submitSource.includes('else if(rich){')||
+   !submitSource.includes('offlineLocalAllowed?orbitUnknownReply(q):')||
+   submitSource.includes('const remoteRequired=rich||!localMath')||
+   /isLikelyMathInput\\(q\\)/.test(submitSource)){
+ throw new Error('AI chat routing must use remote AI for every online prompt and only call local respond() in the explicit offline branch.');
+}
+const onlineFlow=submitSource.slice(onlineStart,localStart);
+if(onlineFlow.includes('respond(q)')||onlineFlow.includes('orbitUnknownReply(q)')){
+ throw new Error('Online requests must never fall through to the local response engine or local unknown-answer fallback.');
+}
+console.log('ORBIT X routing regression checks passed: online always remote; local responder enabled only on explicit offline state.');
+
 const renderer=await readFile(path.join(root,'public','orbitx-message-renderer.js'),'utf8');
 const rendererCss=await readFile(path.join(root,'public','orbitx-message-renderer.css'),'utf8');
 if(!rendererCss.includes('touch-action:pan-x pan-y') ||
