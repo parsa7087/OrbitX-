@@ -119,6 +119,7 @@ function mathBlock(state,startLine,endLine,silent){
   if(!found)return false;
   content=chunks.join('\n');
  }
+ if(env&&!/^(?:equation\\*?|displaymath)$/.test(env))content='\\\\begin{'+env+'}\\n'+content+'\\n\\\\end{'+env+'}';
  content=normalizeTex(content);
  if(!content)return false;
  if(silent)return true;
