@@ -18,6 +18,8 @@ on:
       - public/orbitx-message-renderer.js
       - public/orbitx-message-renderer.css
       - scripts/check-client-html.mjs
+      - scripts/check-latex-renderer.mjs
+      - package.json
 permissions:
   contents: read
 jobs:
@@ -45,6 +47,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Install runtime packages for renderer regression tests
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Validate server JavaScript syntax
         run: node --check server.js
       - name: Validate assembled client and LaTeX-history regression checks
