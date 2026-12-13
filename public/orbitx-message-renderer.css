@@ -90,3 +90,21 @@
 #botPanel .obot-msg.bot.ox-markdown li .ox-math-display{
  direction:ltr;unicode-bidi:isolate;text-align:center;clear:both;
 }
+
+/* ChatGPT-inspired source disclosure: compact, accessible and attached to its answer. */
+#botPanel .orbit-web-sources{display:block;clear:both;margin:13px 0 2px;padding-top:9px;border-top:1px solid color-mix(in srgb,var(--line) 75%,transparent);font-size:11.5px;line-height:1.55;direction:inherit}
+#botPanel .orbit-web-sources-head{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:4px 9px;border:1px solid color-mix(in srgb,var(--line) 85%,transparent);border-radius:11px;background:color-mix(in srgb,var(--panel) 88%,var(--a) 5%);color:var(--muted);font:inherit;font-weight:750;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+#botPanel .orbit-web-sources-head:hover{border-color:color-mix(in srgb,var(--a) 48%,var(--line));color:var(--text)}
+#botPanel .orbit-web-sources-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:7px;background:color-mix(in srgb,var(--a) 13%,transparent);color:var(--text);font-size:10px;font-variant-numeric:tabular-nums}
+#botPanel .orbit-web-sources-arrow{font-size:14px;transition:transform .2s}
+#botPanel .orbit-web-sources.is-open .orbit-web-sources-arrow{transform:rotate(180deg)}
+#botPanel .orbit-web-sources-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:7px;margin-top:8px}
+#botPanel .orbit-web-sources-list[hidden]{display:none}
+#botPanel .orbit-web-source{display:flex;align-items:flex-start;gap:8px;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--panel) 92%,var(--a) 3%);color:var(--text);text-decoration:none;transition:border-color .18s,background .18s,transform .18s}
+#botPanel .orbit-web-source:hover{border-color:color-mix(in srgb,var(--a) 55%,var(--line));background:color-mix(in srgb,var(--panel) 82%,var(--a) 8%);transform:translateY(-1px)}
+#botPanel .orbit-web-source-index{display:grid;place-items:center;flex:0 0 21px;width:21px;height:21px;border-radius:7px;background:color-mix(in srgb,var(--a) 13%,transparent);color:var(--text);font-size:10px;font-weight:800}
+#botPanel .orbit-web-source-body{display:grid;min-width:0;gap:3px}
+#botPanel .orbit-web-source-title{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-weight:750;overflow-wrap:anywhere}
+#botPanel .orbit-web-source-domain{color:var(--muted);font-size:10px;direction:ltr;text-align:start;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){#botPanel .orbit-web-sources *{transition:none!important}}
+html.orbitx-reduce-motion #botPanel .orbit-web-sources *{transition:none!important}
