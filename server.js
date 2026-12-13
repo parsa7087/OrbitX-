@@ -1379,7 +1379,7 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
       provider: 'cloudflare-workers-ai',
       requestId: completion.id || null,
       memory: { persistent: !!(memory.enabled && userId) },
-      ...(wantsWebSearch ? { webSearch: { provider: 'exa', sourceCount: webSearchResults.length } } : {})
+      ...(wantsWebSearch ? { webSearch: { provider: 'exa', sourceCount: webSearchResults.length }, webSources: webSearchResults.slice(0, 5) } : {})
     });
   } catch (error) {
     const status = Number(error?.status) || 0;
