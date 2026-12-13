@@ -4024,10 +4024,10 @@ function aiBlock(){
   const w=el('div','ai-slot '+(s?'filled':'empty')+(i===AIS.active?' on':'')),main=el('button','ai-main');
   if(s){
    const av=el('i','ai-av'+(s.kind==='groq'?' groq-brandmark':s.kind==='cloudflare'?' cloudflare-brandmark':''),s.kind==='groq'?'':(Array.from(s.n)[0]||'A').toUpperCase());if(s.kind==='groq'){const logo=el('img');logo.src='/groq.svg';logo.loading='eager';logo.fetchPriority='high';logo.alt='Groq';logo.width=27;logo.height=27;logo.decoding='async';av.append(logo);}else if(s.kind!=='cloudflare')av.style.setProperty('--h',aiHue(s.n+s.e));
-   const nm=el('b','',s.n);nm.dir='auto';const sub=el('small','',s.kind==='groq'?t('سرور اصلی · جایگزین خودکار','Primary server · auto fallback'):s.kind==='cloudflare'?t('GLM-4.7 Flash · Gemma 4 برای تصویر','Fast inference · Qwen 3.8 27B'):(s.m||t('پیش‌فرض','Default')));sub.dir='auto';
+   const nm=el('b','',s.n);nm.dir='auto';const sub=el('small','',s.kind==='groq'?t('سرور اصلی · جایگزین خودکار','Primary server · auto fallback'):s.kind==='cloudflare'?t('GLM-4.7 Flash · Gemma 4 برای تصویر','GLM-4.7 Flash · Gemma 4 Vision'):(s.m||t('پیش‌فرض','Default')));sub.dir='auto';
    main.append(av,nm,sub);main.setAttribute('aria-pressed',i===AIS.active);main.setAttribute('aria-label',s.n);
    main.onclick=()=>{AIS.active=s.kind==='groq'?i:(AIS.active===i?-1:i);aiSave();aiApply();sync();};
-   if(s.kind!=='groq'&&s.kind!=='cloudflare'){const ed=ic(el('button','ai-edit'),'edit');ed.setAttribute('aria-label',t('ویرایش','Edit')+' '+s.n);ed.onclick=e=>{e.stopPropagation();aiEdit(i);};w.append(main,ed);}else{main.setAttribute('aria-label',s.kind==='cloudflare'?t('انتخاب Cloudflare؛ موتور مستقل Qwen 3.8 27B','Select Cloudflare; independent Qwen 3.8 27B engine'):t('انتخاب Groq؛ سرور اصلی با جایگزین خودکار','Select Groq; primary server with automatic fallbacks'));w.append(main);}
+   if(s.kind!=='groq'&&s.kind!=='cloudflare'){const ed=ic(el('button','ai-edit'),'edit');ed.setAttribute('aria-label',t('ویرایش','Edit')+' '+s.n);ed.onclick=e=>{e.stopPropagation();aiEdit(i);};w.append(main,ed);}else{main.setAttribute('aria-label',s.kind==='cloudflare'?t('انتخاب Cloudflare؛ GLM-4.7 Flash','Select Cloudflare · GLM-4.7 Flash'):t('انتخاب Groq؛ سرور اصلی با جایگزین خودکار','Select Groq; primary server with automatic fallbacks'));w.append(main);}
   }else{
    const pl=el('i','ai-plus');pl.innerHTML=svg(I.plus);
    main.append(pl,el('b','',t('افزودن','Add')),el('small','',t('جایگاه '+fd(i+1),'Slot '+(i+1))));
