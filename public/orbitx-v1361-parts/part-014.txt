@@ -4016,7 +4016,7 @@ function aiBlock(){
  AIS.slots.forEach((s,i)=>{
   const w=el('div','ai-slot '+(s?'filled':'empty')+(i===AIS.active?' on':'')),main=el('button','ai-main');
   if(s){
-   const av=el('i','ai-av'+(s.kind==='groq'?' groq-brandmark':''),s.kind==='groq'?'':(Array.from(s.n)[0]||'A').toUpperCase());if(s.kind==='groq'){const logo=el('img');logo.src='https://cdn.simpleicons.org/groq/F55036';logo.alt='Groq';logo.width=27;logo.height=27;logo.decoding='async';av.append(logo);}else av.style.setProperty('--h',aiHue(s.n+s.e));
+   const av=el('i','ai-av'+(s.kind==='groq'?' groq-brandmark':''),s.kind==='groq'?'':(Array.from(s.n)[0]||'A').toUpperCase());if(s.kind==='groq'){const logo=el('img');logo.src='/groq.svg';logo.loading='eager';logo.fetchPriority='high';logo.alt='Groq';logo.width=27;logo.height=27;logo.decoding='async';av.append(logo);}else av.style.setProperty('--h',aiHue(s.n+s.e));
    const nm=el('b','',s.n);nm.dir='auto';const sub=el('small','',s.kind==='groq'?t('سرور اصلی · جایگزین خودکار','Primary server · auto fallback'):(s.m||t('پیش‌فرض','Default')));sub.dir='auto';
    main.append(av,nm,sub);main.setAttribute('aria-pressed',i===AIS.active);main.setAttribute('aria-label',s.n);
    main.onclick=()=>{AIS.active=s.kind==='groq'?i:(AIS.active===i?-1:i);aiSave();aiApply();sync();};
