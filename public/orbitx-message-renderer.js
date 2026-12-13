@@ -200,8 +200,9 @@ function mathBlock(state,startLine,endLine,silent){
 function createMarkdown(){
  const markdown=new window.markdownit({html:false,linkify:true,breaks:true,typographer:false});
  markdown.disable(['image']);
- markdown.inline.ruler.before('escape','ox_plain_math',plainMath);
- markdown.inline.ruler.before('escape','ox_math_inline',mathInline);
+ // Run before Markdown's generic text rule consumes a possible math expression.
+ markdown.inline.ruler.before('text','ox_plain_math',plainMath);
+ markdown.inline.ruler.before('text','ox_math_inline',mathInline);
  markdown.inline.ruler.before('text','ox_bracket_math',bracketMath);
  markdown.block.ruler.before('fence','ox_math_block',mathBlock,{alt:['paragraph','reference','blockquote','list']});
  markdown.block.ruler.before('fence','ox_math_fence',mathFence,{alt:['paragraph','reference','blockquote','list']});
