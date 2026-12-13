@@ -81,3 +81,12 @@
  display:inline-block;max-width:100%;direction:ltr;text-align:left;
  white-space:pre-wrap;line-height:1.8;border-bottom:1px dashed color-mix(in srgb,var(--a) 35%,var(--line))!important;
 }
+
+/* v1364: isolate inline equations from surrounding RTL/Persian list text. */
+#botPanel .obot-msg.bot.ox-markdown :is(li,p)>.katex,
+#botPanel .obot-msg.bot.ox-markdown li .katex{
+ direction:ltr;unicode-bidi:isolate;display:inline-block;max-width:100%;vertical-align:middle;
+}
+#botPanel .obot-msg.bot.ox-markdown li .ox-math-display{
+ direction:ltr;unicode-bidi:isolate;text-align:center;clear:both;
+}
