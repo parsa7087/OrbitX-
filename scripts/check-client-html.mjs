@@ -42,6 +42,48 @@ if(!renderer.includes('const text=String(raw??\'\');el.dataset.orbitRaw=text;') 
 if(!renderer.includes("el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:el.textContent||''")) {
   throw new Error('Renderer rescans must prefer preserved raw Markdown/LaTeX over rendered DOM text.');
 }
+const aiSlotPart=parts[13];
+const serverSource=await readFile(path.join(root,'server.js'),'utf8');
+if(!aiSlotPart.includes("const CLOUDFLARE_SLOT_INDEX=2,GROQ_SLOT_INDEX=3;") ||
+   !aiSlotPart.includes("e:'/api/chat/cloudflare',m:'@cf/zai-org/glm-4.7-flash',kind:'cloudflare'")) {
+  throw new Error('Cloudflare Workers AI must occupy the fixed third AI slot while Groq remains in slot four.');
+}
+if(!aiSlotPart.includes("if(i===GROQ_SLOT_INDEX||i===CLOUDFLARE_SLOT_INDEX)return;") ||
+   !aiSlotPart.includes("AIS.slots[CLOUDFLARE_SLOT_INDEX]=CLOUDFLARE_SLOT;")) {
+  throw new Error('The Cloudflare slot must be protected from accidental editing and survive saved-slot migration.');
+}
+if(!serverSource.includes("const cloudflareVisionModel = DEFAULT_CLOUDFLARE_VISION_MODEL;") ||
+   !serverSource.includes("const maxCompletionTokens = wantsDeepThink ? 8192 : 4096;")) {
+  throw new Error('Cloudflare vision must remain pinned to Gemma 4 and output token budgets must stay bounded.');
+}
+if(!serverSource.includes("process.env.CLOUDFLARE_API_TOKEN") ||
+   !serverSource.includes("process.env.CLOUDFLARE_ACCOUNT_ID") ||
+   !serverSource.includes("https://api.cloudflare.com/client/v4/accounts/") ||
+   !serverSource.includes("app.post('/api/chat/cloudflare'") ||
+   !serverSource.includes("CLOUDFLARE_NOT_CONFIGURED")) {
+  throw new Error('The server-side Cloudflare Workers AI route and secure environment-based credentials are required.');
+}
+if(!serverSource.includes("/ai/websearch/") ||
+   !serverSource.includes("provider: 'exa'") ||
+   !serverSource.includes("gateway: { id: 'default' }") ||
+   !serverSource.includes("CLOUDFLARE_WEB_SEARCH_PAYMENT_REQUIRED") ||
+   serverSource.includes("CLOUDFLARE_WEB_SEARCH_UNAVAILABLE")) {
+  throw new Error('Cloudflare Web Search must use the official account API through the default AI Gateway with bounded results and clear billing errors.');
+}
+// Keep the text slot on GLM; Gemma remains exclusively the pinned vision model.
+// Cloudflare Web Search uses the same least-privilege account token as Workers AI.
+if(!serverSource.includes("const CLOUDFLARE_TEXT_MODELS = new Set([") ||
+   !serverSource.includes("'@cf/zai-org/glm-4.7-flash'") ||
+   serverSource.includes("'@cf/google/gemma-4-26b-a4b-it',")) {
+  throw new Error('Only the intended GLM text model should be allowed in the Cloudflare text slot.');
+}
+if(serverSource.includes("CEREBRAS_API_KEY") || serverSource.includes("/api/chat/cerebras") ||
+   aiSlotPart.includes("n:'Cerebras") || aiSlotPart.includes("'/api/chat/cerebras'")) {
+  throw new Error('The active Cerebras server route and visible third-slot configuration must be removed.');
+}
+if(/CLOUDFLARE_API_TOKEN\s*[:=]\s*['"][^'"]+['"]/.test(aiSlotPart)) {
+  throw new Error('Cloudflare API credentials must never be embedded in browser code.');
+}
 if(chatPart.includes('return;\\n el.dataset.orbitRaw=t;')) {
   throw new Error('Chat stream contains a literal escaped newline that would break JavaScript parsing.');
 }
