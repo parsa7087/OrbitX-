@@ -1089,6 +1089,15 @@ app.get('/ORBIT_X_v1361.html', async (_req, res, next) => {
       const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1361-parts', name), 'utf8')));
       orbitV1361Html = parts.join('');
       if (!orbitV1361Html.trimStart().startsWith('<!DOCTYPE html>') || !orbitV1361Html.includes("endpoint:'/api/chat'")) throw new Error('ORBIT X v1361 assembled page failed integrity checks.');
+
+      // Reconnect the v1359 live processing-status animation to v1361.
+      // Load it after the assembled page so it wraps the final fetch pipeline,
+      // including the conversation-memory fetch bridge, and observes real server phases.
+      const statusScript = '<script src="/orbitx-visible-thinking-v1359.js"></script>';
+      if (countOccurrences(orbitV1361Html, 'orbitx-visible-thinking-v1359.js') !== 0) {
+        throw new Error('ORBIT X v1361 processing-status script is already present or duplicated.');
+      }
+      orbitV1361Html += '\\n' + statusScript + '\\n';
     }
     res.set('Cache-Control', 'no-store');
     res.type('html').send(orbitV1361Html);
