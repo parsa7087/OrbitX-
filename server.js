@@ -1255,9 +1255,13 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
             requestId: requestId || undefined
           });
         }
-        if (status === 400 && (providerCode === '2044' || /provider credentials are required/i.test(providerMessage))) {
+        if (status === 400 && (
+          providerCode === 'web_search_byok_not_configured' ||
+          providerCode === '2044' ||
+          /provider credentials are required|no provider key is configured on this gateway/i.test(providerMessage)
+        )) {
           return res.status(400).json({
-            error: 'کلید Exa با نام مستعار default روی Gateway انتخاب‌شده پیدا نشد. در AI Gateway > default > Provider Keys، کلید Exa را با alias دقیق default ذخیره کنید.',
+            error: 'Cloudflare در حساب متصل به Render، کلید Exa را روی Gateway با شناسه default و alias default پیدا نمی‌کند. این خطا به‌تنهایی به معنی نامعتبر بودن API Key نیست. حساب انتخاب‌شده در Cloudflare باید با CLOUDFLARE_ACCOUNT_ID سرویس Render یکسان باشد؛ سپس در AI > AI Gateway > default > Provider Keys بررسی کنید که کلید Exa با alias دقیق default ذخیره شده و در فهرست دیده می‌شود.',
             code: 'CLOUDFLARE_WEB_SEARCH_PROVIDER_KEY_MISSING',
             providerCode: providerCode || undefined,
             requestId: requestId || undefined

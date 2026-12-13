@@ -12,6 +12,8 @@ const checks = [
   ['Top-level successful metadata request id is supported', /payload\?\.metadata\?\.requestId/.test(source)],
   ['BYOK payment errors are distinguished', /CLOUDFLARE_WEB_SEARCH_PROVIDER_PAYMENT/.test(source)],
   ['Credential, gateway, and provider errors are distinguished', /CLOUDFLARE_WEB_SEARCH_CREDENTIAL_ERROR/.test(source) && /CLOUDFLARE_WEB_SEARCH_GATEWAY_CONFIG/.test(source) && /CLOUDFLARE_WEB_SEARCH_PROVIDER_ERROR/.test(source)],
+  ['Exact missing Exa BYOK code has a dedicated branch', /providerCode === 'web_search_byok_not_configured'/.test(source)],
+  ['Missing-key diagnosis runs before generic credential handling', source.indexOf("providerCode === 'web_search_byok_not_configured'") >= 0 && source.indexOf("errorCategory === 'credential'") > source.indexOf("providerCode === 'web_search_byok_not_configured'")],
   ['Retryable upstream errors are distinguished', /CLOUDFLARE_WEB_SEARCH_RETRYABLE/.test(source)],
   ['Provider diagnostics are logged without raw payloads', /providerMessage:\s*providerMessage/.test(source)]
 ];
