@@ -63,6 +63,17 @@ if(!serverSource.includes("process.env.CLOUDFLARE_API_TOKEN") ||
    !serverSource.includes("CLOUDFLARE_NOT_CONFIGURED")) {
   throw new Error('The server-side Cloudflare Workers AI route and secure environment-based credentials are required.');
 }
+if(!serverSource.includes("/ai/websearch/") ||
+   !serverSource.includes("provider: 'exa'") ||
+   !serverSource.includes("gateway: { id: 'default' }") ||
+   !serverSource.includes("CLOUDFLARE_WEB_SEARCH_PAYMENT_REQUIRED") ||
+   serverSource.includes("CLOUDFLARE_WEB_SEARCH_UNAVAILABLE")) {
+  throw new Error('Cloudflare Web Search must use the official account API through the default AI Gateway with bounded results and clear billing errors.');
+}
+if(!serverSource.includes("'@cf/zai-org/glm-4.7-flash'") ||
+   !serverSource.includes("const CLOUDFLARE_TEXT_MODELS = new Set([\\n  '@cf/zai-org/glm-4.7-flash'\\n]);")) {
+  throw new Error('Only the intended GLM text model should be allowed in the Cloudflare text slot.');
+}
 if(serverSource.includes("CEREBRAS_API_KEY") || serverSource.includes("/api/chat/cerebras") ||
    aiSlotPart.includes("n:'Cerebras") || aiSlotPart.includes("'/api/chat/cerebras'")) {
   throw new Error('The active Cerebras server route and visible third-slot configuration must be removed.');
