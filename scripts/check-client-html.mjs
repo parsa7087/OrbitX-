@@ -30,12 +30,12 @@ if(checked<100)throw new Error('Unexpectedly few inline scripts were syntax-chec
 const chatPart=parts[12];
 const historyPart=parts[13];
 
-const offlineGateMatch=chatPart.match(/function orbitLocalRepliesAllowed\\(\\)\\{[\\s\\S]*?\\n\\}/);
+const offlineGateMatch=chatPart.match(/function orbitLocalRepliesAllowed\(\)\{[\s\S]*?\n\}/);
 if(!offlineGateMatch)throw new Error('The local-response offline gate is missing.');
 const runOfflineGate=onlineState=>{
  const sandbox={};
  if(onlineState!=='missing')sandbox.navigator={onLine:onlineState};
- vm.runInNewContext(offlineGateMatch[0]+'\\nglobalThis.__offlineAllowed=orbitLocalRepliesAllowed();',sandbox);
+ vm.runInNewContext(offlineGateMatch[0]+'\nglobalThis.__offlineAllowed=orbitLocalRepliesAllowed();',sandbox);
  return sandbox.__offlineAllowed;
 };
 if(runOfflineGate(true)!==false||runOfflineGate(false)!==true||runOfflineGate('missing')!==false){
@@ -53,7 +53,7 @@ if(!submitSource.includes('const offlineLocalAllowed=orbitLocalRepliesAllowed();
    !submitSource.includes('else if(rich){')||
    !submitSource.includes('offlineLocalAllowed?orbitUnknownReply(q):')||
    submitSource.includes('const remoteRequired=rich||!localMath')||
-   /isLikelyMathInput\\(q\\)/.test(submitSource)){
+   /isLikelyMathInput\(q\)/.test(submitSource)){
  throw new Error('AI chat routing must use remote AI for every online prompt and only call local respond() in the explicit offline branch.');
 }
 const onlineFlow=submitSource.slice(onlineStart,localStart);
