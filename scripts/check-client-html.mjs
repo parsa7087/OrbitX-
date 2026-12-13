@@ -42,6 +42,25 @@ if(!renderer.includes('const text=String(raw??\'\');el.dataset.orbitRaw=text;') 
 if(!renderer.includes("el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:el.textContent||''")) {
   throw new Error('Renderer rescans must prefer preserved raw Markdown/LaTeX over rendered DOM text.');
 }
+const aiSlotPart=parts[13];
+const serverSource=await readFile(path.join(root,'server.js'),'utf8');
+if(!aiSlotPart.includes("const CEREBRAS_SLOT_INDEX=2,GROQ_SLOT_INDEX=3;") ||
+   !aiSlotPart.includes("e:'/api/chat/cerebras',m:'qwen-3.8-27b',kind:'cerebras'")) {
+  throw new Error('Cerebras must occupy the fixed third AI slot while Groq remains in slot four.');
+}
+if(!aiSlotPart.includes("if(i===GROQ_SLOT_INDEX||i===CEREBRAS_SLOT_INDEX)return;") ||
+   !aiSlotPart.includes("AIS.slots[CEREBRAS_SLOT_INDEX]=CEREBRAS_SLOT;")) {
+  throw new Error('The Cerebras slot must be protected from accidental editing and survive saved-slot migration.');
+}
+if(!serverSource.includes("process.env.CEREBRAS_API_KEY") ||
+   !serverSource.includes("baseURL: 'https://api.cerebras.ai/v1'") ||
+   !serverSource.includes("app.post('/api/chat/cerebras'") ||
+   !serverSource.includes("CEREBRAS_NOT_CONFIGURED")) {
+  throw new Error('The server-side Cerebras API route and secure environment-based key are required.');
+}
+if(/CEREBRAS_API_KEY\s*[:=]\s*['"][^'"]+['"]/.test(aiSlotPart)) {
+  throw new Error('Cerebras API credentials must never be embedded in browser code.');
+}
 if(chatPart.includes('return;\\n el.dataset.orbitRaw=t;')) {
   throw new Error('Chat stream contains a literal escaped newline that would break JavaScript parsing.');
 }
