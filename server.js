@@ -662,6 +662,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   const selectedTools = Array.isArray(req.body?.tools) ? [...new Set(req.body.tools.filter(x => ['web_search', 'deep_think', 'image'].includes(x)))] : [];
   const wantsDeepThink = selectedTools.includes('deep_think');
   const wantsWebSearch = selectedTools.includes('web_search');
+  const wantsImageAnalysis = selectedTools.includes('image');
   const rawAttachments = Array.isArray(req.body?.attachments) ? req.body.attachments : [];
   if (rawAttachments.length > 5) return res.status(400).json({ error: 'حداکثر ۵ تصویر در هر درخواست مجاز است.' });
   const imageParts = [];
@@ -675,9 +676,10 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     if (bytes <= 0 || bytes > 8 * 1024 * 1024) return res.status(413).json({ error: 'حجم هر تصویر باید حداکثر ۸ مگابایت باشد.' });
     imageBytes += bytes;
     if (imageBytes > 16 * 1024 * 1024) return res.status(413).json({ error: 'حجم مجموع تصاویر در هر درخواست نباید از ۱۶ مگابایت بیشتر باشد.' });
+    if (imageParts.length >= 3) return res.status(413).json({ error: 'مدل تحلیل تصویر در هر درخواست حداکثر ۳ تصویر می‌پذیرد.' });
     imageParts.push({ type: 'image_url', image_url: { url: file.data } });
   }
-  if (selectedTools.includes('image')) return res.status(501).json({ error: 'ساخت تصویر هنوز به سرویس تولید تصویر متصل نیست. برای تحلیل تصویر، فایل تصویر را پیوست کنید.' });
+  if (wantsImageAnalysis && !imageParts.length) return res.status(400).json({ error: 'برای استفاده از گزینهٔ «تحلیل تصویر»، ابتدا یک تصویر پیوست کنید.' });
   if (rawAttachments.length && !imageParts.length) return res.status(415).json({ error: 'در حال حاضر تحلیل مستقیم تصویرهای PNG، JPEG و WebP پشتیبانی می‌شود.' });
   if (!message || message.length > 6000) return res.status(400).json({ error: 'متن پیام خالی است یا از حد مجاز طولانی‌تر است.' });
   const progressId = String(req.get('x-orbit-request-id') || '');
@@ -741,7 +743,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     setProgress(wantsWebSearch ? 'searching' : 'thinking');
     let answer = '', requestId = null;
     const wantsStream = req.body?.stream === true;
-    const visionModel = String(process.env.GROQ_VISION_MODEL || 'qwen/qwen3.6-27b').trim();
+    const visionModel = String(process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b').trim();
     const reasoningModel = useGroq ? 'openai/gpt-oss-120b' : model;
     const runCompletion = async (payload, signal) => client.chat.completions.create(payload, signal ? { signal } : undefined);
     const needsSpecialRoute = imageParts.length > 0 || wantsDeepThink || wantsWebSearch;
@@ -787,7 +789,10 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
           if (wantsDeepThink) options.reasoning_effort = 'high';
           else if (wantsWebSearch) options.reasoning_effort = 'medium';
           options.include_reasoning = false;
-          if (wantsWebSearch) options.tools = [{ type: 'browser_search' }];
+          if (wantsWebSearch) {
+            options.tools = [{ type: 'browser_search' }];
+            options.tool_choice = 'required';
+          }
           const response = await runCompletion(options);
           answer = String(response.choices?.[0]?.message?.content || '').trim();
           requestId = response.id || requestId;
