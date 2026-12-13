@@ -1080,13 +1080,18 @@ async function cloudflareWebSearch(query) {
     });
     let payload = null;
     try { payload = await response.json(); } catch (_) {}
-    if (!response.ok || payload?.success === false) {
+    if (!response.ok || payload?.success === false || payload?.ok === false) {
+      // Support both the classic Cloudflare API envelope and the current
+      // Web Search-specific error envelope documented by Cloudflare.
       const firstError = Array.isArray(payload?.errors) ? payload.errors[0] : null;
+      const structuredError = payload?.error && typeof payload.error === 'object' ? payload.error : null;
       const error = new Error('Cloudflare Web Search request failed.');
-      error.status = response.status;
-      error.code = String(firstError?.code || '').slice(0, 80);
-      error.providerMessage = String(firstError?.message || '').replace(/[\r\n\t]+/g, ' ').slice(0, 240);
-      error.requestId = String(payload?.result?.metadata?.requestId || payload?.result?.requestId || response.headers.get('cf-ray') || '').slice(0, 100);
+      error.status = Number(structuredError?.status) || response.status;
+      error.code = String(firstError?.code ?? structuredError?.code ?? '').slice(0, 80);
+      error.category = String(structuredError?.category || '').slice(0, 40);
+      error.retryable = structuredError?.retryable === true;
+      error.providerMessage = String(firstError?.message || structuredError?.message || payload?.message || '').replace(/[\r\n\t]+/g, ' ').slice(0, 240);
+      error.requestId = String(payload?.metadata?.requestId || payload?.result?.metadata?.requestId || payload?.result?.requestId || structuredError?.gatewayRequestId || response.headers.get('cf-ray') || '').slice(0, 100);
       throw error;
     }
     const result = payload?.result || payload;
@@ -1223,11 +1228,15 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
       } catch (error) {
         const status = Number(error?.status) || 0;
         const providerCode = String(error?.code || '').slice(0, 80);
+        const errorCategory = String(error?.category || '').slice(0, 40);
+        const retryable = error?.retryable === true;
         const providerMessage = String(error?.providerMessage || '').slice(0, 240);
         const requestId = String(error?.requestId || '').slice(0, 100);
         console.warn('[ORBIT X] Cloudflare Web Search failed:', {
           status: status || undefined,
+          category: errorCategory || undefined,
           code: providerCode || undefined,
+          retryable: retryable || undefined,
           requestId: requestId || undefined,
           providerMessage: providerMessage || undefined
         });
@@ -1254,11 +1263,41 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
             requestId: requestId || undefined
           });
         }
-        if (status === 401 || status === 403) {
-          return res.status(403).json({ error: 'مجوز Workers AI Read و AI Gateway Read یا دسترسی توکن برای Web Search کافی نیست.', code: 'CLOUDFLARE_WEB_SEARCH_AUTH', providerCode: providerCode || undefined, requestId: requestId || undefined });
+        if ((status === 400 || status === 403) && errorCategory === 'credential') {
+          return res.status(400).json({
+            error: 'Cloudflare اعتبارنامه جست‌وجوی Exa را نپذیرفت. تنظیمات Provider Keys در Gateway با نام default و کلید Exa را بررسی کنید.',
+            code: 'CLOUDFLARE_WEB_SEARCH_CREDENTIAL_ERROR',
+            providerCode: providerCode || undefined,
+            requestId: requestId || undefined
+          });
+        }
+        if ((status === 400 || status === 403) && errorCategory === 'gateway') {
+          return res.status(400).json({
+            error: 'تنظیمات یا فعال‌بودن Web Search در AI Gateway مشکل دارد. Gateway انتخاب‌شده باید default باشد و Web Search برای آن فعال باشد.',
+            code: 'CLOUDFLARE_WEB_SEARCH_GATEWAY_CONFIG',
+            providerCode: providerCode || undefined,
+            requestId: requestId || undefined
+          });
+        }
+        if (status === 400 && errorCategory === 'provider') {
+          return res.status(502).json({
+            error: 'ارائه‌دهنده جست‌وجوی Exa درخواست را نپذیرفت. کد خطای ارائه‌دهنده و شناسه درخواست برای تشخیص دقیق ثبت شده است.',
+            code: 'CLOUDFLARE_WEB_SEARCH_PROVIDER_ERROR',
+            providerCode: providerCode || undefined,
+            requestId: requestId || undefined
+          });
+        }
+        if (status === 401 || (status === 403 && !errorCategory)) {
+          return res.status(403).json({ error: 'مجوزهای توکن Cloudflare برای Workers AI و AI Gateway کافی نیست یا Web Search برای حساب فعال نیست.', code: 'CLOUDFLARE_WEB_SEARCH_AUTH', providerCode: providerCode || undefined, requestId: requestId || undefined });
         }
         if (status === 429) {
           return res.status(429).json({ error: 'محدودیت موقت جست‌وجوی وب Cloudflare فعال شده است؛ کمی بعد تلاش کنید.', code: 'CLOUDFLARE_WEB_SEARCH_RATE_LIMITED', providerCode: providerCode || undefined, requestId: requestId || undefined });
+        }
+        if (retryable || status >= 500) {
+          return res.status(503).json({ error: 'سرویس جست‌وجوی Cloudflare موقتاً خطای قابل‌تلاش مجدد برگرداند؛ کمی بعد دوباره امتحان کنید.', code: 'CLOUDFLARE_WEB_SEARCH_RETRYABLE', providerCode: providerCode || undefined, requestId: requestId || undefined });
+        }
+        if (status === 400) {
+          return res.status(400).json({ error: 'Cloudflare درخواست جست‌وجو را رد کرد؛ کد تشخیصی و شناسه درخواست ثبت شده است.', code: 'CLOUDFLARE_WEB_SEARCH_BAD_REQUEST', providerCode: providerCode || undefined, requestId: requestId || undefined });
         }
         return res.status(502).json({ error: 'جست‌وجوی وب Cloudflare موقتاً در دسترس نیست.', code: 'CLOUDFLARE_WEB_SEARCH_FAILED', providerCode: providerCode || undefined, requestId: requestId || undefined });
       }
