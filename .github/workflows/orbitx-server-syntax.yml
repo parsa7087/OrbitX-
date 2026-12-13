@@ -24,18 +24,24 @@ jobs:
   syntax:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch source using the repository SHA-256 object format
+      - name: Download source archive using GitHub API
         env:
           GH_TOKEN: ${{ github.token }}
           FETCH_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
           FETCH_REPOSITORY: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name || github.repository }}
         run: |
-          git init --object-format=sha256
-          git remote add origin "https://github.com/$FETCH_REPOSITORY.git"
-          git sparse-checkout init --cone
-          git sparse-checkout set server.js package.json memory.js public/orbitx-visible-thinking-v1359.js public/orbitx-message-renderer.js public/orbitx-v1361-parts scripts/check-client-html.mjs scripts/check-orbitx-memory-patches.mjs
-          git -c http.extraheader="AUTHORIZATION: bearer $GH_TOKEN" fetch --filter=blob:none --no-tags --depth=1 origin "refs/heads/$FETCH_REF"
-          git checkout --detach FETCH_HEAD
+          set -euo pipefail
+          mkdir -p /tmp/orbitx-source
+          curl --fail --silent --show-error --location \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${FETCH_REPOSITORY}/zipball/${FETCH_REF}" \
+            --output /tmp/orbitx-source.zip
+          unzip -q /tmp/orbitx-source.zip -d /tmp/orbitx-source
+          source_dir="$(find /tmp/orbitx-source -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$source_dir"
+          cp -a "$source_dir"/. .
+          rm -rf /tmp/orbitx-source /tmp/orbitx-source.zip
       - uses: actions/setup-node@v4
         with:
           node-version: 20
