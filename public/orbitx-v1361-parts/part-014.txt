@@ -4744,7 +4744,7 @@ html.orbitx-reduce-motion .ai-form{animation:none}
   window.fetch=async function(input,init){
    const rawUrl=typeof input==='string'?input:(input&&input.url)||'',method=String(init&&init.method||'GET').toUpperCase();
    let pathname='';try{pathname=new URL(rawUrl,location.href).pathname;}catch(_){}
-   if(pathname==='/api/chat'&&method==='POST'&&init&&typeof init.body==='string'){
+   if((pathname==='/api/chat'||pathname==='/api/chat/cloudflare')&&method==='POST'&&init&&typeof init.body==='string'){
     let payload;try{payload=JSON.parse(init.body);}catch(_){return nativeFetch(input,init);}
     remember('user',payload.message);
     const history=memory.slice(-10);
