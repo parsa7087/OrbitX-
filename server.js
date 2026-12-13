@@ -1163,7 +1163,7 @@ app.post('/api/chat/cerebras', cerebrasChatLimiter, async (req, res) => {
     const requestBytes = Buffer.byteLength(JSON.stringify({
       model: selectedModel,
       messages,
-      max_completion_tokens: wantsDeepThink ? 4096 : 2048,
+      max_completion_tokens: wantsDeepThink ? 16384 : 8192,
       reasoning_effort: wantsDeepThink ? 'high' : 'none'
     }), 'utf8');
     if (requestBytes > 9 * 1024 * 1024) {
@@ -1173,7 +1173,7 @@ app.post('/api/chat/cerebras', cerebrasChatLimiter, async (req, res) => {
     const completion = await cerebrasClient.chat.completions.create({
       model: selectedModel,
       messages,
-      max_completion_tokens: wantsDeepThink ? 4096 : 2048,
+      max_completion_tokens: wantsDeepThink ? 16384 : 8192,
       reasoning_effort: wantsDeepThink ? 'high' : 'none'
     });
     const rawAnswer = completion.choices?.[0]?.message?.content;
