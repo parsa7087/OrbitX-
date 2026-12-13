@@ -14,6 +14,8 @@ const checks = [
   ['Credential, gateway, and provider errors are distinguished', /CLOUDFLARE_WEB_SEARCH_CREDENTIAL_ERROR/.test(source) && /CLOUDFLARE_WEB_SEARCH_GATEWAY_CONFIG/.test(source) && /CLOUDFLARE_WEB_SEARCH_PROVIDER_ERROR/.test(source)],
   ['Exact missing Exa BYOK code has a dedicated branch', /providerCode === 'web_search_byok_not_configured'/.test(source)],
   ['Missing-key diagnosis runs before generic credential handling', source.indexOf("providerCode === 'web_search_byok_not_configured'") >= 0 && source.indexOf("errorCategory === 'credential'") > source.indexOf("providerCode === 'web_search_byok_not_configured'")],
+  ['Exa provider authentication failures have a dedicated diagnosis before generic 5xx handling', /providerCode === 'web_search_provider_authentication_failed'/.test(source) && source.indexOf("providerCode === 'web_search_provider_authentication_failed'") < source.indexOf('if (retryable || status >= 500)')],
+  ['Exa provider authentication failure has a stable public error code', /CLOUDFLARE_WEB_SEARCH_PROVIDER_AUTH/.test(source)],
   ['Retryable upstream errors are distinguished', /CLOUDFLARE_WEB_SEARCH_RETRYABLE/.test(source)],
   ['Provider diagnostics are logged without raw payloads', /providerMessage:\s*providerMessage/.test(source)]
 ];
