@@ -3955,7 +3955,7 @@ try{const r=JSON.parse(localStorage.getItem(AIK)||'null');if(r&&Array.isArray(r.
 const aiSave=()=>{try{localStorage.setItem(AIK,JSON.stringify(AIS));}catch(_){}};
 const activeAI=()=>AIS.active>=0?AIS.slots[AIS.active]:null;
 const aiMark=()=>{const b=panel.querySelector('.ob8-tool');if(b){b.classList.toggle('ai-on',!!activeAI());}};
-function aiApply(){const a=activeAI();try{window.ORBITAI.configureRemote(a?{endpoint:a.e,model:a.m}:{});}catch(_){AIS.active=-1;aiSave();try{window.ORBITAI.configureRemote({});}catch(__){}}aiMark();}
+function aiApply(){const a=activeAI();const fallback={endpoint:'/api/chat',model:''};try{window.ORBITAI.configureRemote(a&&a.e?{endpoint:a.e,model:a.m}:fallback);}catch(error){console.warn('[ORBIT AI] saved AI slot is invalid; restoring the production server route:',error?.message||error);AIS.active=-1;aiSave();try{window.ORBITAI.configureRemote(fallback);}catch(__){}}aiMark();}
 if(AIS.active>=0)aiApply();
 
 const tray=el('div','op-tray');box.prepend(tray);
