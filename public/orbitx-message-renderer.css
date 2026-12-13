@@ -23,3 +23,9 @@
 #botPanel .obot-msg.bot.ox-markdown .katex-display{margin:0;min-width:max-content}
 #botPanel .obot-msg.bot.ox-markdown .katex-error{font-family:ui-monospace,monospace;font-size:.9em}
 @media(max-width:520px){#botPanel .obot-msg.bot.ox-markdown .katex{font-size:.94em}#botPanel .obot-msg.bot.ox-markdown .ox-math-display{margin:.45em 0;padding:.3em 0}}
+
+/* Resilient formula layout and safe fallback text. */
+#botPanel .obot-msg.bot.ox-markdown .ox-math-display{box-sizing:border-box;width:100%;min-width:0;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+#botPanel .obot-msg.bot.ox-markdown .ox-math-display .katex-display{display:inline-block;max-width:none;white-space:nowrap}
+#botPanel .obot-msg.bot.ox-markdown .ox-math-fallback{display:inline-block;max-width:100%;padding:2px 5px;border:1px dashed var(--line);border-radius:6px;color:var(--muted);overflow-wrap:anywhere}
+#botPanel .obot-msg.bot.ox-markdown-pending{white-space:pre-wrap}
