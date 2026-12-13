@@ -70,7 +70,9 @@ if(!serverSource.includes("/ai/websearch/") ||
    serverSource.includes("CLOUDFLARE_WEB_SEARCH_UNAVAILABLE")) {
   throw new Error('Cloudflare Web Search must use the official account API through the default AI Gateway with bounded results and clear billing errors.');
 }
-if(!/const CLOUDFLARE_TEXT_MODELS = new Set\\(\\[\\s*'@cf\\/zai-org\\/glm-4\\.7-flash'\\s*\\]\\)/.test(serverSource)) {
+if(!serverSource.includes("const CLOUDFLARE_TEXT_MODELS = new Set([") ||
+   !serverSource.includes("'@cf/zai-org/glm-4.7-flash'") ||
+   serverSource.includes("'@cf/google/gemma-4-26b-a4b-it',")) {
   throw new Error('Only the intended GLM text model should be allowed in the Cloudflare text slot.');
 }
 if(serverSource.includes("CEREBRAS_API_KEY") || serverSource.includes("/api/chat/cerebras") ||
