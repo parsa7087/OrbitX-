@@ -1317,7 +1317,7 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
         return res.status(502).json({ error: 'جست‌وجوی وب Cloudflare موقتاً در دسترس نیست.', code: 'CLOUDFLARE_WEB_SEARCH_FAILED', providerCode: providerCode || undefined, requestId: requestId || undefined });
       }
       const sourceContext = webSearchResults.length
-        ? 'Live web search results follow. Use these results as the only evidence for current web claims. Cite each factual claim with a Markdown link using the exact title and URL supplied. If results are insufficient, say so; never invent sources.\\n' + JSON.stringify(webSearchResults)
+        ? 'Live web search results follow. Use these results as the only evidence for current web claims. Do not include Markdown hyperlinks, HTML links, or raw URLs in the response; the app displays the searched sources separately below the answer. Use these results as evidence only. If results are insufficient, say so; never invent citations or URLs. If results are insufficient, say so; never invent sources.\\n' + JSON.stringify(webSearchResults)
         : 'A live web search was attempted but returned no usable sources. Do not invent citations or claim that current information was verified.';
       messages.push({ role: 'system', content: sourceContext });
     }
