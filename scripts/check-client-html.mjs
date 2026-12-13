@@ -62,6 +62,37 @@ if(onlineFlow.includes('respond(q)')||onlineFlow.includes('orbitUnknownReply(q)'
 }
 console.log('ORBIT X routing regression checks passed: online always remote; local responder enabled only on explicit offline state.');
 
+const botSource=parts[12],botMotion=parts[13],panelMotion=parts[14];
+if(!panelMotion.includes('const HEAVY={calc:1,tools:1,history:1,math:1,themes:1,bot:1};')||
+   !panelMotion.includes("const botEnter=to==='bot';")||
+   !panelMotion.includes("duration:low?250:(botEnter?260:560)")||
+   !panelMotion.includes('#botPanel.panel.active{animation:none!important}')){
+ throw new Error('The bot tab must use its short, single-layer entrance and skip the old ghost/height/stagger path.');
+}
+if(botMotion.includes("setInterval(()=>{if(panel.classList.contains('active'))syncHas()},500)")||
+   !botMotion.includes("new MutationObserver(syncHas).observe(send,{attributes:true,attributeFilter:['disabled']})")){
+ throw new Error('Composer send-state updates must be event-driven, without a 500 ms polling timer.');
+}
+if(!botMotion.includes("document.activeElement!==chatInput&&!root.classList.contains('obot-kb')&&!root.classList.contains('obot-kbmin')&&!panel.classList.contains('obot-typing')")||
+   !botMotion.includes("new MutationObserver(syncPlayLoop).observe(root,{attributes:true,attributeFilter:['class']})")||
+   !botMotion.includes("new MutationObserver(syncPlayLoop).observe(panel,{attributes:true,attributeFilter:['class']})")){
+ throw new Error('The hidden bot playroom and full-screen halo must pause while the composer is focused or the keyboard is open, then resume on state changes.');
+}
+if(!botMotion.includes("compose.addEventListener('input',()=>{if(document.activeElement===chatInput)return;S.energy=Math.min(1,S.energy+.28);wake();},{passive:true})")){
+ throw new Error('Keystrokes must not restart the expensive decorative halo canvas loop.');
+}
+const gestureAt=botMotion.indexOf('Throttle before walking the message DOM');
+const lookupAt=botMotion.indexOf('const n=lastBot(),av=avOf(n)',gestureAt);
+if(gestureAt<0||lookupAt<0||botMotion.indexOf('now-typedAt<9000',gestureAt)>lookupAt){
+ throw new Error('Optional robot listening gestures must be throttled before searching recent chat messages on every keystroke.');
+}
+if(!botSource.includes("const frameFloor=matchMedia('(pointer:coarse)').matches?36:24;")||
+   !botSource.includes('if(now-lastFrameAt<frameFloor)')){
+ throw new Error('Decorative robot eye-follow updates must be frame-capped on touch devices.');
+}
+console.log('ORBIT X bot performance checks passed: fast panel entrance, zero composer polling, keyboard-aware canvas suspension, throttled input listeners, and capped gaze animation.');
+
+
 const renderer=await readFile(path.join(root,'public','orbitx-message-renderer.js'),'utf8');
 const rendererCss=await readFile(path.join(root,'public','orbitx-message-renderer.css'),'utf8');
 if(!rendererCss.includes('touch-action:pan-x pan-y') ||
