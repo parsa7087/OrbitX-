@@ -4730,3 +4730,30 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.orbitXRealityStretch=Object.freeze({rescan:scan});
 })();
 </script>
+
+<style id="orbitx-v1362-mobile-table-horizontal-scroll">
+/* v1362: let rich-answer tables pan horizontally on touch screens, including fullscreen chat. */
+#botPanel .obot-log .obot-msg.bot,
+#botPanel .obot-log .obot-msg.bot .ox-table-scroll{
+ touch-action:pan-x pan-y!important;
+}
+#botPanel .obot-log .obot-msg.bot .ox-table-scroll{
+ overscroll-behavior-x:contain;
+ -webkit-overflow-scrolling:touch;
+}
+html.obot-full:not(.obot-kb) #botPanel .obot-log{
+ touch-action:pan-x pan-y!important;
+}
+html.obot-full:not(.obot-kb) #botPanel .obot-log *{
+ touch-action:auto!important;
+}
+html.obot-kb.obot-full #botPanel .obot{
+ touch-action:pan-y!important;
+}
+html.obot-kb.obot-full #botPanel .obot-log{
+ touch-action:pan-x pan-y!important;
+}
+html.obot-kb.obot-full #botPanel .obot-log *{
+ touch-action:auto!important;
+}
+</style>
