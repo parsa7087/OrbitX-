@@ -745,7 +745,42 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     const wantsStream = req.body?.stream === true;
     const visionModel = String(process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b').trim();
     const reasoningModel = useGroq ? 'openai/gpt-oss-120b' : model;
-    const runCompletion = async (payload, signal) => client.chat.completions.create(payload, signal ? { signal } : undefined);
+    const fallbackModel = useGroq
+      ? String(process.env.GROQ_FALLBACK_MODEL || 'openai/gpt-oss-20b').trim()
+      : '';
+    let servedModel = model;
+    const isRateLimitError = error =>
+      Number(error?.status) === 429 ||
+      /rate_limit_exceeded|rate.?limit|tokens per day|tokens per minute/i.test(
+        String(error?.code || '') + ' ' + String(error?.message || '')
+      );
+    const runCompletion = async (payload, signal) => {
+      const requestOptions = signal ? { signal } : undefined;
+      try {
+        const response = await client.chat.completions.create(payload, requestOptions);
+        servedModel = payload.model || servedModel;
+        return response;
+      } catch (error) {
+        // Only retry text/reasoning models. Never send image payloads to a
+        // text-only fallback when the vision provider itself is rate-limited.
+        const requestedModel = String(payload?.model || model);
+        const canFallback = useGroq && fallbackModel &&
+          requestedModel !== fallbackModel &&
+          (requestedModel === model || requestedModel === reasoningModel) &&
+          isRateLimitError(error);
+        if (!canFallback) throw error;
+        console.warn('[ORBIT X] primary Groq model rate-limited; retrying with fallback:', {
+          primaryModel: requestedModel,
+          fallbackModel,
+          status: Number(error?.status) || 429,
+          code: String(error?.code || '').slice(0, 40)
+        });
+        const fallbackPayload = { ...payload, model: fallbackModel };
+        const response = await client.chat.completions.create(fallbackPayload, requestOptions);
+        servedModel = fallbackModel;
+        return response;
+      }
+    };
     const needsSpecialRoute = imageParts.length > 0 || wantsDeepThink || wantsWebSearch;
     if (needsSpecialRoute) {
       // Vision and browser search are separate model capabilities. When both are
@@ -831,9 +866,9 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       }, 10000);
       heartbeat.unref?.();
       try {
-        const completion = await client.chat.completions.create(
+        const completion = await runCompletion(
           { model, messages, max_completion_tokens: 1100, stream: true },
-          { signal: streamController.signal }
+          streamController.signal
         );
         for await (const part of completion) {
           if (res.destroyed || res.writableEnded) break;
@@ -857,7 +892,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
         res.off('close', abortOnClose);
       }
     } else {
-      const response = await client.chat.completions.create({ model, messages, max_completion_tokens: 1100 });
+      const response = await runCompletion({ model, messages, max_completion_tokens: 1100 });
       answer = String(response.choices?.[0]?.message?.content || '');
       requestId = response.id || null;
     }
@@ -876,7 +911,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
         const userSaved = await pendingUserSave;
         if (!userSaved) return;
         await memory.saveMessage(userId, conversationId, 'assistant', answer);
-        void memory.maybeCompact(userId, conversationId, client, model).catch(error => {
+        void memory.maybeCompact(userId, conversationId, client, servedModel).catch(error => {
           console.error('[ORBIT X] memory compaction failed:', errorDetails(error));
         });
       })().catch(error => {
@@ -895,14 +930,17 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     }
     setProgress('complete');
     if (wantsStream) {
-      res.write('data: ' + JSON.stringify({ done: true, model, provider, requestId, memory: { persistent: !!(memory.enabled && userId) } }) + '\n\n');
+      res.write('data: ' + JSON.stringify({ done: true, model: servedModel, provider, requestId, memory: { persistent: !!(memory.enabled && userId) } }) + '\n\n');
       return res.end();
     }
-    return res.json({ reply: answer, model, provider, requestId, memory: { persistent: !!(memory.enabled && userId) } });
+    return res.json({ reply: answer, model: servedModel, provider, requestId, memory: { persistent: !!(memory.enabled && userId) } });
   } catch (error) {
     setProgress('failed');
     console.error('[ORBIT X] provider or memory request failed:', { provider, ...errorDetails(error) });
-    const publicError = memory.enabled ? 'ارتباط با موتور هوش مصنوعی یا حافظه موقتاً ناموفق بود.' : 'ارتباط با موتور هوش مصنوعی موقتاً ناموفق بود.';
+    const rateLimited = Number(error?.status) === 429 || /rate_limit_exceeded|rate.?limit|tokens per day|tokens per minute/i.test(String(error?.code || '') + ' ' + String(error?.message || ''));
+    const publicError = rateLimited
+      ? 'ظرفیت فعلی مدل هوش مصنوعی تکمیل شده است؛ لطفاً کمی بعد دوباره تلاش کنید.'
+      : 'موتور هوش مصنوعی موقتاً پاسخگو نیست. لطفاً دوباره تلاش کنید.';
     if (res.headersSent) {
       if (!res.destroyed) {
         try { res.write('event: error\ndata: ' + JSON.stringify({ error: publicError }) + '\n\n'); } catch (_) {}
@@ -910,7 +948,12 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       }
       return;
     }
-    return res.status(Number(error?.status) === 503 ? 503 : 502).json({ error: Number(error?.status) === 503 ? 'این قابلیت با سرویس‌دهنده فعلی در دسترس نیست.' : publicError });
+    if (rateLimited) {
+      const retryAfter = Number(error?.headers?.get?.('retry-after') || error?.headers?.['retry-after'] || 0);
+      if (retryAfter > 0 && retryAfter < 3600) res.set('Retry-After', String(Math.ceil(retryAfter)));
+    }
+    const status = rateLimited ? 429 : (Number(error?.status) === 503 ? 503 : 502);
+    return res.status(status).json({ error: Number(error?.status) === 503 ? 'این قابلیت با سرویس‌دهنده فعلی در دسترس نیست.' : publicError });
   }
 });
 
