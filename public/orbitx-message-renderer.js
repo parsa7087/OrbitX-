@@ -80,16 +80,20 @@ function plainMath(state,silent){
  state.pos+=length;return true;
 }
 function mathInline(state,silent){
- const src=state.src,pos=state.pos;let open='',close='',dollar=false;
+ const src=state.src,pos=state.pos;let open='',close='',dollar=false,singleDollar=false,inlineDisplay=false;
  if(src.slice(pos,pos+2)==='\\('&&!escapedAt(src,pos)){open='\\(';close='\\)';}
- else if(src[pos]==='$'&&src.slice(pos,pos+2)!=='$$'&&!escapedAt(src,pos)){open='$';close='$';dollar=true;}
+ else if(src.slice(pos,pos+2)==='\\['&&!escapedAt(src,pos)){open='\\[';close='\\]';inlineDisplay=true;}
+ else if(src.slice(pos,pos+2)==='$$'&&!escapedAt(src,pos)){open='$$';close='$$';dollar=true;inlineDisplay=true;}
+ else if(src[pos]==='$'&&!escapedAt(src,pos)){open='$';close='$';dollar=true;singleDollar=true;}
  else return false;
  const start=pos+open.length,end=findClose(src,close,start,dollar);
  if(end<0||end===start)return false;
- const content=src.slice(start,end);
- if(!content.trim()||(/^\s|\s$/.test(content)))return false;
- if(dollar&&/[0-9]/.test(content)&&/^\d+(?:[.,]\d+)?$/.test(content))return false;
- if(!silent){const token=state.push('ox_math_inline','math',0);token.content=normalizeTex(content);}
+ const content=src.slice(start,end).trim();
+ if(!content)return false;
+ if(singleDollar&&/[0-9]/.test(content)&&/^\d+(?:[.,]\d+)?$/.test(content))return false;
+ let tex=normalizeTex(content);
+ if(inlineDisplay&&!/\\displaystyle\b/.test(tex))tex='\\displaystyle '+tex;
+ if(!silent){const token=state.push('ox_math_inline','math',0);token.content=tex;}
  state.pos=end+close.length;return true;
 }
 function bracketMath(state,silent){
@@ -233,7 +237,7 @@ function observe(){
  observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
  scan(log);
 }
-window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.3.0-stream-safe'};
+window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.4.0-inline-cell-display'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void ensure();},{once:true});
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
