@@ -3950,12 +3950,19 @@ const TOOLS=[['web_search','🌐 جستجو در وب','🌐 Web search'],['deep
 const CMDS=[['🧮 حل مرحله‌به‌مرحله','🧮 Step by step','مرحله‌به‌مرحله حل کن: ','Solve step by step: '],['💡 ساده توضیح بده','💡 Explain simply','خیلی ساده توضیح بده: ','Explain simply: '],['🌐 ترجمه کن','🌐 Translate','به انگلیسی ترجمه کن: ','Translate to Persian: '],['📝 خلاصه کن','📝 Summarize','خلاصه کن: ','Summarize: ']];
 /* v1385 — user AI slots: state */
 const AIK='orbitx.ai.slots.v1',fd=n=>String(n).replace(/\d/g,d=>'\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'[d]);
-const AIS={slots:[null,null,null,null],active:-1};
-try{const r=JSON.parse(localStorage.getItem(AIK)||'null');if(r&&Array.isArray(r.slots)){AIS.slots=[0,1,2,3].map(i=>{const s=r.slots[i];return s&&typeof s.n==='string'&&typeof s.e==='string'?{n:s.n.slice(0,18),e:s.e,m:String(s.m||'').slice(0,80)}:null;});AIS.active=Number.isInteger(r.active)&&AIS.slots[r.active]?r.active:-1;}}catch(_){}
+const GROQ_SLOT_INDEX=4;
+const GROQ_SLOT={n:'Groq · ORBIT X',e:'/api/chat',m:'',kind:'groq'};
+const AIS={slots:[null,null,null,null,GROQ_SLOT],active:GROQ_SLOT_INDEX};
+try{const r=JSON.parse(localStorage.getItem(AIK)||'null');if(r&&Array.isArray(r.slots)){
+ AIS.slots=[0,1,2,3].map(i=>{const s=r.slots[i];return s&&typeof s.n==='string'&&typeof s.e==='string'?{n:s.n.slice(0,18),e:s.e,m:String(s.m||'').slice(0,80)}:null;});
+ AIS.slots[GROQ_SLOT_INDEX]=GROQ_SLOT;
+ const savedActive=Number.isInteger(r.active)?r.active:-1;
+ AIS.active=savedActive>=0&&savedActive<AIS.slots.length&&AIS.slots[savedActive]?savedActive:GROQ_SLOT_INDEX;
+ }}catch(_){}
 const aiSave=()=>{try{localStorage.setItem(AIK,JSON.stringify(AIS));}catch(_){}};
 const activeAI=()=>AIS.active>=0?AIS.slots[AIS.active]:null;
 const aiMark=()=>{const b=panel.querySelector('.ob8-tool');if(b){b.classList.toggle('ai-on',!!activeAI());}};
-function aiApply(){const a=activeAI();const fallback={endpoint:'/api/chat',model:''};try{window.ORBITAI.configureRemote(a&&a.e?{endpoint:a.e,model:a.m}:fallback);}catch(error){console.warn('[ORBIT AI] saved AI slot is invalid; restoring the production server route:',error?.message||error);AIS.active=-1;aiSave();try{window.ORBITAI.configureRemote(fallback);}catch(__){}}aiMark();}
+function aiApply(){const a=activeAI();const fallback={endpoint:'/api/chat',model:''};try{window.ORBITAI.configureRemote(a&&a.e?{endpoint:a.e,model:a.kind==='groq'?'':a.m}:fallback);}catch(error){console.warn('[ORBIT AI] saved AI slot is invalid; restoring the production server route:',error?.message||error);AIS.active=GROQ_SLOT_INDEX;aiSave();try{window.ORBITAI.configureRemote(fallback);}catch(__){}}aiMark();}
 if(AIS.active>=0)aiApply();
 
 const tray=el('div','op-tray');box.prepend(tray);
@@ -4000,17 +4007,16 @@ function picker(accept,capture){const i=el('input');i.type='file';if(accept)i.ac
 const aiHue=s=>{let h=0;for(const c of s)h=(h*31+c.codePointAt(0))%360;return h;};
 function aiBlock(){
  const sec=el('div','ai-sec ox-in'),head=el('div','ai-head'),grid=el('div','ai-grid');
- head.append(el('b','',t('هوش مصنوعی من','My AI')),el('small','',t('۴ جایگاه برای سرویس دلخواه','4 slots for your own service')));
+ head.append(el('b','',t('هوش مصنوعی من','My AI')),el('small','',t('۴ جایگاه سفارشی + Groq داخلی','4 custom slots + built-in Groq')));
  const sync=()=>{grid.querySelectorAll('.ai-slot').forEach((x,k)=>{const on=k===AIS.active;x.classList.toggle('on',on);const m=x.querySelector('.ai-main');if(AIS.slots[k])m.setAttribute('aria-pressed',on);});aiMark();if(sheet._say)sheet._say();};
  AIS.slots.forEach((s,i)=>{
   const w=el('div','ai-slot '+(s?'filled':'empty')+(i===AIS.active?' on':'')),main=el('button','ai-main');
   if(s){
    const av=el('i','ai-av',(Array.from(s.n)[0]||'A').toUpperCase());av.style.setProperty('--h',aiHue(s.n+s.e));
-   const nm=el('b','',s.n);nm.dir='auto';const sub=el('small','',s.m||t('پیش‌فرض','Default'));sub.dir='ltr';
+   const nm=el('b','',s.n);nm.dir='auto';const sub=el('small','',s.kind==='groq'?t('سرور اصلی · جایگزین خودکار','Primary server · auto fallback'):(s.m||t('پیش‌فرض','Default')));sub.dir='auto';
    main.append(av,nm,sub);main.setAttribute('aria-pressed',i===AIS.active);main.setAttribute('aria-label',s.n);
-   main.onclick=()=>{AIS.active=AIS.active===i?-1:i;aiSave();aiApply();sync();};
-   const ed=ic(el('button','ai-edit'),'edit');ed.setAttribute('aria-label',t('ویرایش','Edit')+' '+s.n);ed.onclick=e=>{e.stopPropagation();aiEdit(i);};
-   w.append(main,ed);
+   main.onclick=()=>{AIS.active=s.kind==='groq'?i:(AIS.active===i?-1:i);aiSave();aiApply();sync();};
+   if(s.kind!=='groq'){const ed=ic(el('button','ai-edit'),'edit');ed.setAttribute('aria-label',t('ویرایش','Edit')+' '+s.n);ed.onclick=e=>{e.stopPropagation();aiEdit(i);};w.append(main,ed);}else{main.setAttribute('aria-label',t('انتخاب Groq؛ سرور اصلی با جایگزین خودکار','Select Groq; primary server with automatic fallbacks'));w.append(main);}
   }else{
    const pl=el('i','ai-plus');pl.innerHTML=svg(I.plus);
    main.append(pl,el('b','',t('افزودن','Add')),el('small','',t('جایگاه '+fd(i+1),'Slot '+(i+1))));
@@ -4022,6 +4028,7 @@ function aiBlock(){
  sec.append(head,grid);return sec;
 }
 function aiEdit(i){
+ if(i===GROQ_SLOT_INDEX)return;
  const cur=AIS.slots[i];sheet.textContent='';sheet.style.transform='';sheet._say=null;
  const head=el('div','ox-head'),orb=el('i','ox-orbit'),tx=el('div');orb.innerHTML='<u></u><s></s><s></s>';
  tx.append(el('b','',cur?t('ویرایش هوش مصنوعی','Edit AI'):t('هوش مصنوعی جدید','New AI')),el('small','',t('جایگاه '+fd(i+1)+' از ۴','Slot '+(i+1)+' of 4')));
@@ -4623,12 +4630,13 @@ new MutationObserver(ms=>{if(window.__oxRestoring)return;let d=0;
 })();
 </script>
 <style id="orbitx-ai-slots-v1385">
-/* ===== v1385: "My AI" — four slots in the + sheet ===== */
+/* ===== v1386: four custom AI slots + protected built-in Groq route ===== */
 .ai-sec{margin-top:10px}
 .ai-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 6px 8px}
 .ai-head b{font-size:13px;letter-spacing:.3px;background:linear-gradient(90deg,var(--a),var(--b,var(--a)));-webkit-background-clip:text;background-clip:text;color:transparent}
 .ai-head small{font-size:10.5px;color:var(--muted)}
 .ai-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ai-slot:nth-child(5){grid-column:2 / span 2}
 .ai-slot{position:relative;min-width:0}
 .op-sheet .ai-main{position:relative;width:100%;min-height:94px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:10px 4px 8px;border-radius:20px;border:1px solid var(--line);background:var(--key);color:var(--text);box-shadow:0 3px 0 color-mix(in srgb,var(--bg) 85%,#000),inset 0 1px 0 color-mix(in srgb,var(--text) 8%,transparent);transition:translate .12s,box-shadow .12s,background .25s,border-color .25s}
 .op-sheet .ai-main:active{scale:1;translate:0 3px;box-shadow:0 0 0 transparent}
