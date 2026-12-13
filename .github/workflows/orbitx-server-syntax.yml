@@ -23,6 +23,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            server.js
+            package.json
+            memory.js
+            public/orbitx-visible-thinking-v1359.js
+            public/orbitx-message-renderer.js
+            public/orbitx-v1361-parts
+            scripts/check-client-html.mjs
+            scripts/check-orbitx-memory-patches.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: 20
