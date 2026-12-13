@@ -11,7 +11,7 @@ const bridgeScript = bridge.match(/<script\b[^>]*>([\s\S]*?)<\/script>/);
 if (!bridgeScript) throw new Error('Could not extract the memory bridge script.');
 new vm.Script(bridgeScript[1], { filename: 'orbitx-memory-bridge.js' });
 
-const submitMatch = server.match(/const newSubmit = ("(?:\\.|[^"\\])*");\n\s*if \(html\.split\(oldSubmit\)/);
+const submitMatch = server.match(/const newSubmit = ("(?:\\.|[^"\\])*");/);
 if (!submitMatch) throw new Error('Could not locate the streaming submit patch.');
 const submit = JSON.parse(submitMatch[1]);
 new vm.Script(submit, { filename: 'orbitx-stream-submit.js' });
