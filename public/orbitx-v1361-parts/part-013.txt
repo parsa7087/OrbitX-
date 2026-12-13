@@ -3820,7 +3820,7 @@ window.__obotStream=(...a)=>stream(...a);window.__obotDotsOut=function(w){
  w.classList.add('leaving');setTimeout(()=>w.remove(),240);
 };
 function stream(el){
- if(!el||window.__oxRestoring||el.dataset.oxTypingStarted==='1')return;
+ if(!el||reduced()||window.__oxRestoring||el.dataset.oxTypingStarted==='1')return;
  el.dataset.oxTypingStarted='1';
  const t=el.textContent;if(!t||t.length>2000)return;
  const parts=t.split(/(\s+)/),n=parts.filter(p=>p.trim()).length;if(!n)return;
