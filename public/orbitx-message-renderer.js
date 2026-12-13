@@ -3,6 +3,7 @@ const SCRIPT_MD='/vendor/markdown-it/markdown-it.umd.min.js';
 const SCRIPT_TEX='/vendor/katex/katex.min.js';
 const STYLE_TEX='/vendor/katex/katex.min.css';
 let md=null,observer=null,bootPromise=null,cssReady=false,nextRetry=0;
+const mathHtmlCache=new Map();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function loadScript(src,test){
  if(test())return Promise.resolve(true);
@@ -159,10 +160,22 @@ function createMarkdown(){
  markdown.block.ruler.before('fence','ox_math_block',mathBlock,{alt:['paragraph','reference','blockquote','list']});
  const options={throwOnError:false,trust:false,strict:'ignore',maxExpand:1000,maxSize:20,output:'htmlAndMathml'};
  const renderMath=(tex,display)=>{
-  const source=normalizeTex(tex);
-  try{return window.katex.renderToString(source,Object.assign({},options,{displayMode:!!display}));}
-  catch(_){return '<span class="ox-math-fallback" dir="ltr"><code>'+esc(source)+'</code></span>';}
+  const source=normalizeTex(tex),key=(display?'d:':'i:')+source;
+  const cached=mathHtmlCache.get(key);
+  if(cached!==undefined){mathHtmlCache.delete(key);mathHtmlCache.set(key,cached);return cached;}
+  let html='';
+  try{html=window.katex.renderToString(source,Object.assign({},options,{displayMode:!!display}));}
+  catch(_){html='<span class="ox-math-fallback" dir="ltr"><code>'+esc(source)+'</code></span>';}
+  mathHtmlCache.set(key,html);
+  if(mathHtmlCache.size>180)mathHtmlCache.delete(mathHtmlCache.keys().next().value);
+  return html;
  };
+ // Markdown table cells are parsed inline. Wrap each generated table in a
+ // scroll container while retaining real table semantics and attributes.
+ markdown.renderer.rules.table_open=(tokens,index,opts,env,self)=>
+  '<div class="ox-table-scroll" role="region" aria-label="جدول قابل پیمایش / Scrollable table">'+self.renderToken(tokens,index,opts);
+ markdown.renderer.rules.table_close=(tokens,index,opts,env,self)=>
+  self.renderToken(tokens,index,opts)+'</div>\n';
  markdown.renderer.rules.ox_math_inline=(tokens,index)=>renderMath(tokens[index].content,false);
  markdown.renderer.rules.ox_math_block=(tokens,index)=>'<div class="ox-math-display">'+renderMath(tokens[index].content,true)+'</div>\n';
  const defaultLinkOpen=markdown.renderer.rules.link_open||((tokens,index,opts,env,self)=>self.renderToken(tokens,index,opts));
@@ -237,7 +250,7 @@ function observe(){
  observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
  scan(log);
 }
-window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.4.0-inline-cell-display'};
+window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.5.0-table-scroll-cache'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void ensure();},{once:true});
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});

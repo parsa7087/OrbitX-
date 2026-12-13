@@ -3769,7 +3769,7 @@ window.ORBITAI={version:'3.3.0-speech-and-language-recognition',respond,normaliz
 #botPanel .obot-msg.bot{transform-origin:0 0}
 #botPanel[dir=rtl] .obot-msg.bot{transform-origin:100% 0}
 #botPanel .obot-msg.bot:not(.obot-dots){animation:obotBotIn .55s cubic-bezier(.16,1,.3,1) backwards,obotGlow 1.3s ease-out}
-.obot-w{display:inline-block;animation:obotWord .6s cubic-bezier(.2,.8,.2,1) var(--d,0ms) backwards}
+.obot-w{display:inline-block;animation:obotWord .42s cubic-bezier(.2,.8,.2,1) var(--d,0ms) backwards}
 /* typing bubble */
 #botPanel .obot-msg.obot-dots{align-items:center;gap:6px;padding:12px 15px;overflow:hidden;animation:obotBotIn .4s cubic-bezier(.16,1,.3,1) backwards;transition:opacity .18s ease,transform .18s ease}
 #botPanel .obot-dots i{width:7px;height:7px;background:linear-gradient(135deg,var(--a),var(--b,var(--a)));animation:obotWave 1.25s cubic-bezier(.45,0,.55,1) infinite}
@@ -3795,7 +3795,7 @@ window.ORBITAI={version:'3.3.0-speech-and-language-recognition',respond,normaliz
 @keyframes obotMeIn{from{opacity:0;transform:translateY(16px) scale(.88)}}
 @keyframes obotBotIn{from{opacity:0;transform:translateY(10px) scale(.95);filter:blur(3px)}}
 @keyframes obotGlow{0%{box-shadow:0 0 0 0 transparent}30%{box-shadow:0 0 24px -4px color-mix(in srgb,var(--a) 55%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
-@keyframes obotWord{from{opacity:0;transform:translateY(5px);filter:blur(5px)}}
+@keyframes obotWord{from{opacity:0;transform:translateY(3px)}}
 @keyframes obotWave{0%,60%,100%{transform:translateY(0) scale(.85);opacity:.5}30%{transform:translateY(-5px) scale(1.15);opacity:1}}
 @keyframes obotSweep{to{transform:translateX(100%)}}
 @keyframes obotShimmer{to{background-position:-250% 0}}
@@ -3820,12 +3820,16 @@ window.__obotStream=(...a)=>stream(...a);window.__obotDotsOut=function(w){
  w.classList.add('leaving');setTimeout(()=>w.remove(),240);
 };
 function stream(el){
- if(!el||reduced()||window.__oxRestoring||el.dataset.oxTypingStarted==='1')return;
+ if(!el||window.__oxRestoring||el.dataset.oxTypingStarted==='1')return;
  el.dataset.oxTypingStarted='1';
- const t=el.textContent;if(!t||t.length>2000)return;\n el.dataset.orbitRaw=t;el.classList.add('obot-streaming');
+ const t=el.textContent;if(!t||!t.trim())return;
+ const rich=t.length>900||t.includes('|')||t.includes('\\(')||t.includes('\\[')||t.includes('$$')||t.includes('$')||t.includes('```');
+ if(reduced()||rich){el.dataset.orbitRaw=t;el.classList.add('obot-rich-content');try{window.ORBITXMessageRenderer?.render?.(el,t,true);}catch(_){}return;}
+ el.dataset.orbitRaw=t;el.classList.add('obot-streaming');
  const parts=t.split(/(\s+)/),n=parts.filter(p=>p.trim()).length;if(!n)return;
- const base=Math.min(46,1700/n);let acc=0;const ds=[];const frag=document.createDocumentFragment();
- parts.forEach(p=>{if(!p.trim()){frag.append(p);return;}const s=document.createElement('span');s.className='obot-w';s.style.setProperty('--d',Math.round(acc)+'ms');ds.push(acc);s.textContent=p;frag.append(s);acc+=base*(.55+Math.random()*.9)+(/[.!؟?:؛،,]$/.test(p)?base*3:0);});
+ if(n>90){el.classList.remove('obot-streaming');el.classList.add('obot-rich-content');try{window.ORBITXMessageRenderer?.render?.(el,t,true);}catch(_){}return;}
+ const base=Math.min(20,700/n);let acc=0;const ds=[];const frag=document.createDocumentFragment();
+ parts.forEach(p=>{if(!p.trim()){frag.append(p);return;}const s=document.createElement('span');s.className='obot-w';s.style.setProperty('--d',Math.round(acc)+'ms');ds.push(acc);s.textContent=p;frag.append(s);acc+=base+(/[.!؟?:؛،,]$/.test(p)?base*1.25:0);});
  el.textContent='';el.append(frag);
  const total=acc;
  if(!window.__ob7Anchor&&el.offsetHeight>log.clientHeight-24){
