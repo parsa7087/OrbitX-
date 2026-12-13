@@ -36,7 +36,7 @@ if(!historyPart.includes("typeof m.dataset.orbitRaw==='string'")) {
 if(!historyPart.includes("d.dataset.orbitRaw=String(m.t??'');d.textContent=m.t;log.append(d);")) {
   throw new Error('Restored chat messages must retain their original raw source before Markdown/KaTeX rendering.');
 }
-if(!renderer.includes('el.dataset.orbitRaw=text;el.innerHTML=html;')) {
+if(!renderer.includes('const text=String(raw??\'\');el.dataset.orbitRaw=text;') || !renderer.includes('const html=md.render(text);\n  el.innerHTML=html;')) {
   throw new Error('Markdown/KaTeX renderer must preserve the original source before replacing message HTML.');
 }
 if(!renderer.includes("el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:el.textContent||''")) {
