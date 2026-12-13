@@ -1267,6 +1267,17 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
             requestId: requestId || undefined
           });
         }
+        // Cloudflare Web Search can report provider authentication failures as HTTP 502.
+        // Classify this before the generic 5xx retry branch so the user gets actionable
+        // BYOK diagnostics instead of being told to retry a non-transient auth failure.
+        if (providerCode === 'web_search_provider_authentication_failed') {
+          return res.status(502).json({
+            error: 'Cloudflare هنگام اتصال به Exa نتوانست با کلید ذخیره‌شده احراز هویت کند. در حساب درست Cloudflare، مسیر AI > AI Gateway > default > Provider Keys را بررسی کنید: Provider باید Exa و Alias دقیقاً default باشد و کلید فعال حساب Exa در همان ردیف ذخیره شده باشد. همچنین حساب Cloudflare باید با CLOUDFLARE_ACCOUNT_ID سرویس Render یکسان باشد. این خطا به‌تنهایی ثابت نمی‌کند کلید نامعتبر است؛ اگر کلید فعال و درست است، شناسه درخواست را برای بررسی به پشتیبانی Cloudflare بدهید.',
+            code: 'CLOUDFLARE_WEB_SEARCH_PROVIDER_AUTH',
+            providerCode: providerCode || undefined,
+            requestId: requestId || undefined
+          });
+        }
         if ((status === 400 || status === 403) && errorCategory === 'credential') {
           return res.status(400).json({
             error: 'Cloudflare اعتبارنامه جست‌وجوی Exa را نپذیرفت. تنظیمات Provider Keys در Gateway با نام default و کلید Exa را بررسی کنید.',
