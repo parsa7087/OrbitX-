@@ -4948,7 +4948,8 @@ const part=el=>(el===orb?el.querySelector(':scope>.ox-rig')||el.querySelector('.
 const unvar=el=>['--lk','--gx','--pk'].forEach(k=>part(el).style.removeProperty(k));
 let aimDirty=false,icss=null;
 addEventListener('resize',()=>{icss=null;},{passive:true});
-let lk=0,lv=0,pk=0,pv=0,sac=0,nextSac=0,glance=0,upUntil=0,lastType=0,lastAim=0,raf=0,tm=0,last=0,engaged=false;
+const frameFloor=matchMedia('(pointer:coarse)').matches?36:24;
+let lk=0,lv=0,pk=0,pv=0,sac=0,nextSac=0,glance=0,upUntil=0,lastType=0,lastAim=0,raf=0,tm=0,last=0,lastFrameAt=0,engaged=false;
 const want=()=>document.activeElement===input&&panel.classList.contains('active')&&!panel.classList.contains('obot-thinking')&&!document.hidden&&!reduced();
 function list(){
  const out=[orb];
@@ -4987,7 +4988,10 @@ function release(){
  for(const [el] of S){el.classList.remove('ox-look');unvar(el);}});
 }
 function frame(now){
- raf=0;const dt=Math.min(.034,((now-last)/1000)||.016);last=now;
+ raf=0;
+ // The eye-follow effect is decorative; cap it on touch devices so it never competes with keyboard input.
+ if(now-lastFrameAt<frameFloor){raf=requestAnimationFrame(frame);return;}
+ lastFrameAt=now;const dt=Math.min(.034,((now-last)/1000)||.016);last=now;
  const on=want();
  if(on){engage();const L=list(),fresh=L.filter(el=>!el.classList.contains('ox-look'));if(fresh.length)glide(fresh,()=>fresh.forEach(el=>el.classList.add('ox-look')));}
  const idle=now-lastType;
@@ -5013,7 +5017,7 @@ function frame(now){
  if(!still){raf=requestAnimationFrame(frame);return;}
  if(on){clearTimeout(tm);tm=setTimeout(wake,clamp(nextSac-performance.now(),40,2500));}
 }
-function wake(){if(!raf){last=performance.now();raf=requestAnimationFrame(frame);}}
+function wake(){if(!raf){last=performance.now();lastFrameAt=0;raf=requestAnimationFrame(frame);}}
 input.addEventListener('focus',()=>{icss=null;lastType=performance.now();nextSac=performance.now()+900;wake();});
 input.addEventListener('blur',()=>setTimeout(wake,120));
 input.addEventListener('input',()=>{const now=performance.now();lastType=now;pv+=16;aim();lastAim=now;wake();});
