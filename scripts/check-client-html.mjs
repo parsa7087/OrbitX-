@@ -30,6 +30,15 @@ if(checked<100)throw new Error('Unexpectedly few inline scripts were syntax-chec
 const chatPart=parts[12];
 const historyPart=parts[13];
 const renderer=await readFile(path.join(root,'public','orbitx-message-renderer.js'),'utf8');
+const rendererCss=await readFile(path.join(root,'public','orbitx-message-renderer.css'),'utf8');
+if(!rendererCss.includes('touch-action:pan-x pan-y') ||
+   !rendererCss.includes('min-width:max(100%,560px)') ||
+   !parts[14].includes('orbitx-v1362-mobile-table-horizontal-scroll') ||
+   !parts[14].includes('html.obot-kb.obot-full #botPanel .obot-log *{') ||
+   !parts[14].includes('touch-action:auto!important')) {
+  throw new Error('Mobile chat tables must keep a horizontally scrollable touch area in normal and fullscreen/keyboard modes.');
+}
+
 if(!historyPart.includes("typeof m.dataset.orbitRaw==='string'")) {
   throw new Error('Chat history persistence must save the original raw Markdown/LaTeX source, not rendered textContent.');
 }

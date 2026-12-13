@@ -59,3 +59,14 @@
  animation:oxRichMessageIn .28s cubic-bezier(.2,.8,.2,1) both!important;
 }
 @keyframes oxRichMessageIn{from{opacity:0;transform:translateY(4px)}}
+
+/* v1362: reserve enough table width on phones so a horizontal swipe has real overflow to reveal. */
+#botPanel .obot-msg.bot.ox-markdown .ox-table-scroll{
+ touch-action:pan-x pan-y;
+}
+@media(max-width:640px){
+ #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll>table{
+  width:max-content!important;
+  min-width:max(100%,560px)!important;
+ }
+}
