@@ -3946,7 +3946,7 @@ const svg=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg
 const I={doc:'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5',cam:'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7',pic:'M4 5h16v14H4zM4 16l5-5 5 5 2-2 4 4M15.5 9h.01',clip:'M20 11l-8 8a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8',web_search:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',deep_think:'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900V15h7v-1.100A6 6 0 0 0 12 3',image:'M12 3a9 9 0 1 0 0 18c2 0 2-1.500 1.500-2.500s0-2.500 1.500-2.500h3c2 0 3-1 3-3 0-6-4-10-9-10M7.500 12h.01M9.500 8h.01M14.500 8h.01',steps:'M10 6h10M10 12h10M10 18h10M4 6h1M4 12h1M4 18h1',simple:'M4 5h16v11H9l-5 4zM8 10h8',tr:'M4 6h9M8.500 4v2M11 6c-1 5-4 8-7 9M6 10c2 3 4 4 6 5M13 20l4-9 4 9M14.500 17h5',sum:'M5 6h14M5 12h14M5 18h8',x:'M6 6l12 12M18 6L6 18',plus:'M12 5v14M5 12h14',edit:'M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4'};
 const ic=(n,k)=>(n.insertAdjacentHTML('afterbegin',svg(I[k])),n);
 const MAX=5,MB=8;let files=[],note='';const tools=new Set();
-const TOOLS=[['web_search','🌐 جستجو در وب','🌐 Web search'],['deep_think','🧠 تفکر عمیق','🧠 Think deeper'],['image','🎨 ساخت تصویر','🎨 Create image']];
+const TOOLS=[['web_search','🌐 جستجو در وب','🌐 Web search'],['deep_think','🧠 تفکر عمیق','🧠 Think deeper'],['image','🖼️ تحلیل تصویر','🖼️ Analyze image']];
 const CMDS=[['🧮 حل مرحله‌به‌مرحله','🧮 Step by step','مرحله‌به‌مرحله حل کن: ','Solve step by step: '],['💡 ساده توضیح بده','💡 Explain simply','خیلی ساده توضیح بده: ','Explain simply: '],['🌐 ترجمه کن','🌐 Translate','به انگلیسی ترجمه کن: ','Translate to Persian: '],['📝 خلاصه کن','📝 Summarize','خلاصه کن: ','Summarize: ']];
 /* v1385 — user AI slots: state */
 const AIK='orbitx.ai.slots.v1',fd=n=>String(n).replace(/\d/g,d=>'\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'[d]);
@@ -3990,7 +3990,7 @@ function show(msg,extra){if(!msg||!(extra.attachments.length+extra.tools.length)
  TOOLS.filter(x=>extra.tools.includes(x[0])).forEach(x=>w.append(ic(el('span','op-badge',label(x)),x[0])));
  msg.before(w);w.style.alignSelf=getComputedStyle(msg).alignSelf;log.scrollTop=log.scrollHeight;}
 function wait(n,extra){if(!window.ORBITAI?.remoteEnabled?.())return;const k=extra.tools[0];
- const s=k==='web_search'?t('در حال جستجو در وب…','Searching the web…'):k==='image'?t('در حال ساخت تصویر…','Creating image…'):k?t('در حال فکر کردن…','Thinking…'):extra.attachments.length?t('در حال بررسی پیوست‌ها…','Reading attachments…'):'';
+ const s=k==='web_search'?t('در حال جستجو در وب…','Searching the web…'):k==='image'?t('در حال تحلیل تصویر…','Analyzing image…'):k?t('در حال فکر کردن…','Thinking…'):extra.attachments.length?t('در حال بررسی پیوست‌ها…','Reading attachments…'):'';
  if(s){n.dataset.op=s;n.classList.add('op-wait');}}
 new MutationObserver(()=>log.querySelectorAll('.op-sent').forEach(w=>{if(!w._m.isConnected)w.remove();else{const h=!!w._m.closest('.obu-gone');if(w.hidden!==h)w.hidden=h;}})).observe(log,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
 function picker(accept,capture){const i=el('input');i.type='file';if(accept)i.accept=accept;if(capture)i.capture=capture;else i.multiple=true;
@@ -4064,7 +4064,7 @@ function open(){sheet.textContent='';sheet.style.transform='';sheet.dir=t('rtl',
   ['clip','ox-doc',t('فایل','File'),'','<u></u><u></u>','']].forEach(([k,cls,title,sub,h,a,c])=>{const b=art(btn('ox-tile '+cls,title,sub),k,h);if(k==='cam')ic(b.firstChild,'cam');b.onclick=()=>{close();picker(a,c);};bento.append(b);});
  sheet.append(bento);
  const modes=el('div','ox-modes');
- [['web_search',t('وب','Web'),t('اطلاعات تازه','Fresh facts')],['deep_think',t('تفکر عمیق','Deep think'),t('مسئله سخت','Hard problems')],['image',t('تصویر','Image'),t('ساختن','Create')]].forEach(([id,title,sub])=>{
+ [['web_search',t('وب','Web'),t('اطلاعات تازه','Fresh facts')],['deep_think',t('تفکر عمیق','Deep think'),t('مسئله سخت','Hard problems')],['image',t('تحلیل تصویر','Image analysis'),t('بررسی پیوست','Analyze attachment')]].forEach(([id,title,sub])=>{
   const b=art(btn('ox-mode ox-'+id,title,sub),'', '<u></u><u></u>');ic(b.firstChild,id);b.setAttribute('aria-pressed',tools.has(id));
   b.onclick=()=>{tools.has(id)?tools.delete(id):tools.add(id);b.setAttribute('aria-pressed',tools.has(id));refresh();say();};modes.append(b);});
  sheet.append(modes);
