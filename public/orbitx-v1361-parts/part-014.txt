@@ -4682,7 +4682,7 @@ html.orbitx-reduce-motion .ai-form{animation:none}
 (()=>{'use strict';
  const panel=document.getElementById('botPanel'),log=panel&&panel.querySelector('.obot-log');
  if(!log||window.ORBITAI_CHAT_MEMORY)return;
- const KEY='orbitx-chat-history-v1',CK='orbitx-chat-conversation-v2',MAX=120,MAX_TEXT=2400;
+ const KEY='orbitx-chat-history-v1',CK='orbitx-chat-conversation-v2',MAX=120,MAX_TEXT=12000;
  const clean=(role,content)=>({role,content:String(content||'').trim().slice(0,MAX_TEXT)});
  const load=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string').slice(-MAX).map(x=>clean(x.role,x.content)).filter(x=>x.content):[];}catch(_){return[];}};
  let memory=load(),conversationId='';
@@ -4719,11 +4719,34 @@ html.orbitx-reduce-motion .ai-form{animation:none}
 </script><script id="orbitx-v1361-math-render-bridge">
 (()=>{'use strict';
  const start=()=>{
-  const log=document.querySelector('#botPanel .obot-log');
-  if(!log||!window.ORBITXMessageRenderer?.render)return;
-  const render=node=>{if(!node||node.nodeType!==1)return;const list=[];if(node.matches&&node.matches('.obot-msg.bot'))list.push(node);if(node.querySelectorAll)node.querySelectorAll('.obot-msg.bot').forEach(x=>list.push(x));list.forEach(el=>{if(el.classList.contains('obot-dots')||el.dataset.orbitMathRendered==='1')return;const raw=el.dataset.orbitRaw||el.textContent||'';if(!raw.trim())return;el.dataset.orbitRaw=raw;el.dataset.orbitMathRendered='1';try{window.ORBITXMessageRenderer.render(el,raw);}catch(_){el.dataset.orbitMathRendered='';}});};
-  const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes&&record.addedNodes.forEach(render)));
-  observer.observe(log,{childList:true,subtree:true});log.querySelectorAll('.obot-msg.bot').forEach(render);
+  const log=document.querySelector('#botPanel .obot-log');if(!log)return;
+  let queued=false,roots=new Set(),retryAdded=false;
+  const scan=()=>{try{window.ORBITXMessageRenderer?.scan?.(log);}catch(_){}};
+  const queue=node=>{
+   if(!node||node.nodeType!==1)return;
+   const msg=node.matches&&node.matches('.obot-msg.bot')?node:(node.closest&&node.closest('.obot-msg.bot'));
+   if(msg)roots.add(msg);
+   if(node.querySelectorAll)node.querySelectorAll('.obot-msg.bot').forEach(x=>roots.add(x));
+   if(queued)return;queued=true;
+   requestAnimationFrame(()=>{queued=false;const list=[...roots];roots.clear();list.forEach(el=>{if(el.classList.contains('obot-dots')||el.classList.contains('obot-streaming'))return;try{window.ORBITXMessageRenderer?.render?.(el,el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:el.textContent||'');}catch(_){}});});
+  };
+  const observer=new MutationObserver(records=>records.forEach(record=>{
+   if(record.type==='attributes'){queue(record.target);return;}
+   record.addedNodes&&record.addedNodes.forEach(queue);
+   if(record.type==='characterData'&&record.target.parentElement)queue(record.target.parentElement);
+  }));
+  observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
+  const ensure=()=>{
+   if(window.ORBITXMessageRenderer?.scan){scan();return;}
+   if(retryAdded)return;retryAdded=true;
+   const script=document.createElement('script');script.src='/orbitx-message-renderer.js';script.async=true;
+   script.onload=scan;script.onerror=()=>{retryAdded=false;};
+   document.head.appendChild(script);
+  };
+  scan();ensure();
+  window.addEventListener('load',()=>{ensure();scan();},{once:true});
+  document.addEventListener('orbitx:message-renderer-ready',scan);
+  window.ORBITXMathHistoryBridge={scan};
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

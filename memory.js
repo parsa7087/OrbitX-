@@ -58,7 +58,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
     await pool.query('INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [conversationId, userId, 'Imported browser conversation history']);
     const rows = history
       .filter(item => item && ['user','assistant'].includes(item.role) && typeof item.content === 'string')
-      .map(item => ({ role: item.role, content: item.content.trim().slice(0,2400) }))
+      .map(item => ({ role: item.role, content: item.content.trim().slice(0,12000) }))
       .filter(item => item.content);
     if (rows.length) {
       await pool.query(
@@ -100,7 +100,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
         [conversationId, userId, (history.find(x => x.role === 'user')?.content || 'گفت‌وگو').slice(0,120)]
       );
       const rows = history.slice(-10).filter(item => item && ['user','assistant'].includes(item.role) && typeof item.content === 'string' && item.content.trim())
-        .map(item => ({ role: item.role, content: item.content.trim().slice(0,2400) }));
+        .map(item => ({ role: item.role, content: item.content.trim().slice(0,12000) }));
       if (rows.length) {
         await pool.query(
           'INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $1,$2,x.role,x.content FROM jsonb_to_recordset($3::jsonb) AS x(role text,content text)',
