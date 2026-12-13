@@ -1097,7 +1097,7 @@ app.get('/ORBIT_X_v1361.html', async (_req, res, next) => {
       if (countOccurrences(orbitV1361Html, 'orbitx-visible-thinking-v1359.js') !== 0) {
         throw new Error('ORBIT X v1361 processing-status script is already present or duplicated.');
       }
-      orbitV1361Html += '\\n' + statusScript + '\\n';
+      orbitV1361Html += '\n' + statusScript + '\n';
     }
     res.set('Cache-Control', 'no-store');
     res.type('html').send(orbitV1361Html);
