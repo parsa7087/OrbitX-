@@ -198,7 +198,14 @@ function mathBlock(state,startLine,endLine,silent){
  const token=state.push('ox_math_block','div',0);token.block=true;token.content=content;token.map=[startLine,lastLine+1];state.line=lastLine+1;return true;
 }
 function createMarkdown(){
- const markdown=new window.markdownit({html:false,linkify:true,breaks:true,typographer:false});
+ const markdown=new window.markdownit({html:false,linkify:false,breaks:true,typographer:false});
+ // Links belong in the dedicated Sources disclosure, not inside assistant message text.
+ const stripChatUrls=value=>String(value).replace(/\\b(?:https?:\\/\\/|ftp:\\/\\/|www\\.)[^\\s<>"'\\x60]+/gi,match=>{
+  const trailing=match.match(/[.,!?;:،؛؟)\\]\\}»]+$/)?.[0]||'';
+  return trailing;
+ });
+ const escapeChatText=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ markdown.renderer.rules.text=(tokens,index)=>escapeChatText(stripChatUrls(tokens[index].content));
  markdown.disable(['image']);
  // Run before Markdown's generic text rule consumes a possible math expression.
  markdown.inline.ruler.before('text','ox_plain_math',plainMath);
@@ -238,11 +245,9 @@ function createMarkdown(){
   self.renderToken(tokens,index,opts)+'</div>\n';
  markdown.renderer.rules.ox_math_inline=(tokens,index)=>renderMath(tokens[index].content,false);
  markdown.renderer.rules.ox_math_block=(tokens,index)=>'<div class="ox-math-display">'+renderMath(tokens[index].content,true)+'</div>\n';
- const defaultLinkOpen=markdown.renderer.rules.link_open||((tokens,index,opts,env,self)=>self.renderToken(tokens,index,opts));
- markdown.renderer.rules.link_open=(tokens,index,opts,env,self)=>{
-  const token=tokens[index];token.attrSet('target','_blank');token.attrSet('rel','noopener noreferrer');
-  return defaultLinkOpen(tokens,index,opts,env,self);
- };
+ // Keep Markdown link labels as ordinary text; never emit clickable anchors in chat messages.
+ markdown.renderer.rules.link_open=()=>''; 
+ markdown.renderer.rules.link_close=()=>'';
  return markdown;
 }
 async function ensure(){
