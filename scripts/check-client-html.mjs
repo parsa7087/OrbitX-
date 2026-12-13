@@ -45,7 +45,7 @@ if(!renderer.includes("el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:el.te
 const aiSlotPart=parts[13];
 const serverSource=await readFile(path.join(root,'server.js'),'utf8');
 if(!aiSlotPart.includes("const CLOUDFLARE_SLOT_INDEX=2,GROQ_SLOT_INDEX=3;") ||
-   !aiSlotPart.includes("e:'/api/chat/cloudflare',m:'@cf/zai-org/glm-4.7-flash',kind:'cloudflare'")) {
+   !aiSlotPart.includes("e:'/api/chat/cloudflare',m:'@cf/google/gemma-4-26b-a4b-it',kind:'cloudflare'")) {
   throw new Error('Cloudflare Workers AI must occupy the fixed third AI slot while Groq remains in slot four.');
 }
 if(!aiSlotPart.includes("if(i===GROQ_SLOT_INDEX||i===CLOUDFLARE_SLOT_INDEX)return;") ||
@@ -70,12 +70,12 @@ if(!serverSource.includes("/ai/websearch/") ||
    serverSource.includes("CLOUDFLARE_WEB_SEARCH_UNAVAILABLE")) {
   throw new Error('Cloudflare Web Search must use the official account API through the default AI Gateway with bounded results and clear billing errors.');
 }
-// Keep the text slot on GLM; Gemma remains exclusively the pinned vision model.
+// Gemma 4 is the selected text model and remains pinned for vision as well.
 // Cloudflare Web Search uses the same least-privilege account token as Workers AI.
 if(!serverSource.includes("const CLOUDFLARE_TEXT_MODELS = new Set([") ||
-   !serverSource.includes("'@cf/zai-org/glm-4.7-flash'") ||
-   serverSource.includes("'@cf/google/gemma-4-26b-a4b-it',")) {
-  throw new Error('Only the intended GLM text model should be allowed in the Cloudflare text slot.');
+   !serverSource.includes("'@cf/google/gemma-4-26b-a4b-it'") ||
+   serverSource.includes("'@cf/zai-org/glm-4.7-flash'")) {
+  throw new Error('Only the intended Gemma 4 text model should be allowed in the Cloudflare text slot.');
 }
 if(serverSource.includes("CEREBRAS_API_KEY") || serverSource.includes("/api/chat/cerebras") ||
    aiSlotPart.includes("n:'Cerebras") || aiSlotPart.includes("'/api/chat/cerebras'")) {
