@@ -664,7 +664,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   const wantsWebSearch = selectedTools.includes('web_search');
   const wantsImageAnalysis = selectedTools.includes('image');
   const rawAttachments = Array.isArray(req.body?.attachments) ? req.body.attachments : [];
-  if (rawAttachments.length > 5) return res.status(400).json({ error: 'حداکثر ۵ تصویر در هر درخواست مجاز است.' });
+  if (rawAttachments.length > 5) return res.status(400).json({ error: 'حداکثر ۵ پیوست در هر درخواست مجاز است.' });
   const imageParts = [];
   let imageBytes = 0;
   for (const file of rawAttachments) {
