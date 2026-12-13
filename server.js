@@ -17,7 +17,8 @@ const port = Number(process.env.PORT || 10000);
 const configuredProvider = String(process.env.AI_PROVIDER || '').trim().toLowerCase();
 const groqKey = String(process.env.GROQ_API_KEY || '').trim();
 const openAIKey = String(process.env.OPENAI_API_KEY || '').trim();
-const useGroq = configuredProvider === 'groq' || configuredProvider === 'groqcloud' || (!openAIKey && !!groqKey);
+const groqDisabled = String(process.env.DISABLE_GROQ || '').trim().toLowerCase() === 'true';
+const useGroq = !groqDisabled && (configuredProvider === 'groq' || configuredProvider === 'groqcloud' || (!openAIKey && !!groqKey));
 const provider = useGroq ? 'groq' : 'openai';
 const apiKey = useGroq ? groqKey : openAIKey;
 const model = String(
@@ -127,6 +128,7 @@ app.get('/health', (_req, res) => {
     provider,
     model: model || null,
     providerConfigured: !!client,
+    groqDisabled,
     cloudflareConfigured: !!cloudflareClient,
     cloudflareTextModel,
     cloudflareVisionModel,
