@@ -4016,7 +4016,7 @@ function aiBlock(){
  AIS.slots.forEach((s,i)=>{
   const w=el('div','ai-slot '+(s?'filled':'empty')+(i===AIS.active?' on':'')),main=el('button','ai-main');
   if(s){
-   const av=el('i','ai-av',(Array.from(s.n)[0]||'A').toUpperCase());av.style.setProperty('--h',aiHue(s.n+s.e));
+   const av=el('i','ai-av'+(s.kind==='groq'?' groq-brandmark':''),s.kind==='groq'?'':(Array.from(s.n)[0]||'A').toUpperCase());if(s.kind==='groq'){const logo=el('img');logo.src='https://cdn.simpleicons.org/groq/F55036';logo.alt='Groq';logo.width=27;logo.height=27;logo.decoding='async';av.append(logo);}else av.style.setProperty('--h',aiHue(s.n+s.e));
    const nm=el('b','',s.n);nm.dir='auto';const sub=el('small','',s.kind==='groq'?t('سرور اصلی · جایگزین خودکار','Primary server · auto fallback'):(s.m||t('پیش‌فرض','Default')));sub.dir='auto';
    main.append(av,nm,sub);main.setAttribute('aria-pressed',i===AIS.active);main.setAttribute('aria-label',s.n);
    main.onclick=()=>{AIS.active=s.kind==='groq'?i:(AIS.active===i?-1:i);aiSave();aiApply();sync();};
@@ -4652,7 +4652,7 @@ new MutationObserver(ms=>{if(window.__oxRestoring)return;let d=0;
 .ai-plus svg,.ai-edit svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .ai-plus svg{width:16px;height:16px}
 .ai-slot.empty .ai-main:active .ai-plus{scale:.9;background:color-mix(in srgb,var(--a) 14%,transparent)}
-.ai-av{display:grid;place-items:center;width:36px;height:36px;margin-bottom:2px;border-radius:13px;font:800 15px/1 system-ui,sans-serif;font-style:normal;color:#fff;background:linear-gradient(145deg,hsl(var(--h) 78% 58%),hsl(calc(var(--h) + 42) 68% 42%));box-shadow:0 7px 14px -7px hsl(var(--h) 80% 50%)}
+.ai-av{display:grid;place-items:center;width:36px;height:36px;margin-bottom:2px;border-radius:13px;font:800 15px/1 system-ui,sans-serif;font-style:normal;color:#fff;background:linear-gradient(145deg,hsl(var(--h) 78% 58%),hsl(calc(var(--h) + 42) 68% 42%));box-shadow:0 7px 14px -7px hsl(var(--h) 80% 50%)}.ai-av.groq-brandmark{background:transparent;box-shadow:none;border-radius:0}.ai-av.groq-brandmark img{display:block;width:27px;height:27px;object-fit:contain}
 .ai-slot.on .ai-main{border-color:var(--a);background:color-mix(in srgb,var(--a) 16%,var(--key));box-shadow:0 3px 0 color-mix(in srgb,var(--a) 55%,var(--bg)),0 12px 26px -14px var(--a)}
 .ai-slot.on .ai-main::after{content:"";position:absolute;top:9px;inset-inline-start:9px;width:7px;height:7px;border-radius:50%;background:var(--a);box-shadow:0 0 8px 2px var(--a)}
 .op-sheet .ai-edit{position:absolute;top:5px;inset-inline-end:5px;z-index:2;display:grid;place-items:center;width:22px;height:22px;border-radius:8px;color:var(--muted);background:color-mix(in srgb,var(--bg) 60%,transparent)}
