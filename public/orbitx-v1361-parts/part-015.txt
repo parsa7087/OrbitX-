@@ -4763,3 +4763,89 @@ html.obot-kb.obot-full #botPanel .obot-log *{
 /* The bot panel entrance is controlled by the single-layer WAAPI transition above. */
 #botPanel.panel.active{animation:none!important}
 </style>
+
+<style id="orbitx-chatgpt-sources-panel-v1">
+/* ChatGPT-inspired source disclosure: restrained header, compact source cards, responsive and theme-aware. */
+#botPanel .orbit-web-sources{
+  --ows-line:color-mix(in srgb,var(--text,#e8edf5) 12%,transparent);
+  --ows-muted:color-mix(in srgb,var(--text,#e8edf5) 62%,transparent);
+  display:block;position:relative;width:min(100%,760px);margin:16px 0 2px;
+  padding:0;border:0;border-top:1px solid var(--ows-line);border-radius:0;
+  background:transparent;color:var(--text,#e8edf5);font:inherit;
+  animation:ows-in .32s cubic-bezier(.2,.7,.25,1) both;
+}
+#botPanel .orbit-web-sources-head{
+  display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;
+  min-height:38px;margin:0;padding:5px 2px;border:0;border-radius:10px;
+  background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;line-height:1.35;
+  cursor:pointer;transition:background .18s ease,color .18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+#botPanel .orbit-web-sources-head:hover{background:color-mix(in srgb,var(--text,#fff) 5%,transparent)}
+#botPanel .orbit-web-sources-head:focus-visible{outline:2px solid var(--a,#7c9cff);outline-offset:3px}
+#botPanel .orbit-web-sources-label{font-weight:650;letter-spacing:-.01em}
+#botPanel .orbit-web-sources-count{
+  display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;
+  border:1px solid var(--ows-line);border-radius:999px;color:var(--ows-muted);
+  font-size:10px;font-weight:650;font-variant-numeric:tabular-nums;
+}
+#botPanel .orbit-web-sources-arrow{
+  display:inline-block;margin-inline-start:1px;color:var(--ows-muted);
+  font-size:17px;line-height:1;transform:rotate(0);transition:transform .22s ease,color .18s ease;
+}
+#botPanel .orbit-web-sources.is-open .orbit-web-sources-arrow{transform:rotate(180deg);color:var(--text,#fff)}
+#botPanel .orbit-web-sources-list{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  padding:3px 0 2px;max-height:420px;overflow:auto;overscroll-behavior:contain;
+}
+#botPanel .orbit-web-sources-list[hidden]{display:none!important}
+#botPanel .orbit-web-source{
+  display:flex;align-items:flex-start;gap:10px;min-width:0;min-height:62px;
+  padding:11px 12px;border:1px solid var(--ows-line);border-radius:13px;
+  background:color-mix(in srgb,var(--text,#fff) 3.2%,transparent);
+  color:inherit;text-decoration:none!important;text-align:start;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+#botPanel .orbit-web-source:hover{
+  background:color-mix(in srgb,var(--text,#fff) 6%,transparent);
+  border-color:color-mix(in srgb,var(--a,#8da8ff) 38%,var(--ows-line));
+  transform:translateY(-1px);box-shadow:0 5px 16px -12px #0009;
+}
+#botPanel .orbit-web-source:active{transform:scale(.99)}
+#botPanel .orbit-web-source:focus-visible{outline:2px solid var(--a,#7c9cff);outline-offset:2px}
+#botPanel .orbit-web-source-index{
+  flex:0 0 19px;display:grid;place-items:center;width:19px;height:19px;margin-top:1px;
+  border-radius:6px;background:color-mix(in srgb,var(--a,#8da8ff) 13%,transparent);
+  color:var(--a,#9bb4ff);font-size:10px;font-weight:750;font-variant-numeric:tabular-nums;
+}
+#botPanel .orbit-web-source-favicon{
+  flex:0 0 27px;display:grid;place-items:center;width:27px;height:27px;margin-top:-3px;
+  border:1px solid var(--ows-line);border-radius:9px;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a,#8da8ff) 18%,transparent),color-mix(in srgb,var(--b,var(--a,#8da8ff)) 10%,transparent));
+  color:var(--text,#fff);font-size:12px;font-weight:750;line-height:1;
+}
+#botPanel .orbit-web-source-body{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+#botPanel .orbit-web-source-title{
+  display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  color:var(--text,#e8edf5);font-size:12px;font-weight:620;line-height:1.55;
+  overflow-wrap:anywhere;
+}
+#botPanel .orbit-web-source-domain{
+  display:block;overflow:hidden;max-width:100%;color:var(--ows-muted);
+  font-size:10px;font-weight:500;line-height:1.35;text-overflow:ellipsis;white-space:nowrap;
+}
+#botPanel .orbit-web-source-description{
+  display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  margin-top:2px;color:var(--ows-muted);font-size:10px;line-height:1.55;overflow-wrap:anywhere;
+}
+@keyframes ows-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:520px){
+  #botPanel .orbit-web-sources{margin-top:13px}
+  #botPanel .orbit-web-sources-list{grid-template-columns:minmax(0,1fr);gap:7px}
+  #botPanel .orbit-web-source{min-height:56px;padding:10px 11px;border-radius:12px}
+  #botPanel .orbit-web-source-description{-webkit-line-clamp:1}
+}
+@media(prefers-reduced-motion:reduce){
+  #botPanel .orbit-web-sources,#botPanel .orbit-web-sources *{animation:none!important;transition:none!important}
+}
+</style>
