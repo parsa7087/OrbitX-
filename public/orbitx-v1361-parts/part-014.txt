@@ -4726,7 +4726,10 @@ html.orbitx-reduce-motion .ai-form{animation:none}
     const title=document.createElement('span');title.className='orbit-web-source-title';title.textContent=item.title;
     let host='';try{host=new URL(item.url).hostname.replace(/^www\./,'');}catch(_){}
     const domain=document.createElement('span');domain.className='orbit-web-source-domain';domain.textContent=host;
-    body.append(title,domain);a.append(n,body);list.append(a);
+    const icon=document.createElement('span');icon.className='orbit-web-source-favicon';icon.setAttribute('aria-hidden','true');icon.textContent=(host.split('.')[0]||'↗').slice(0,1).toUpperCase();
+    body.append(title,domain);
+    if(item.description){const desc=document.createElement('span');desc.className='orbit-web-source-description';desc.textContent=item.description;body.append(desc);}
+    a.append(n,icon,body);list.append(a);
    });
    head.addEventListener('click',()=>{const open=list.hidden;list.hidden=!open;head.setAttribute('aria-expanded',String(open));wrap.classList.toggle('is-open',open);});
    wrap.append(head,list);msg.append(wrap);msg.dataset.orbitSourcesAttached='1';return true;
