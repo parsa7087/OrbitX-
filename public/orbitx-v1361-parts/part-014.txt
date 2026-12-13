@@ -430,7 +430,7 @@ html.obot-full:not(.obot-kb) #botPanel .ox-stage{height:clamp(170px,28dvh,282px)
 <script id="orbitx-v1342-bot-playground-js">
 (()=>{'use strict';
 const panel=document.getElementById('botPanel');if(!panel||panel.dataset.oxPlay)return;
-const hero=panel.querySelector('.obot-hero'),log=panel.querySelector('.obot-log');if(!hero)return;
+const hero=panel.querySelector('.obot-hero'),log=panel.querySelector('.obot-log'),chatInput=panel.querySelector('.obot-compose input');if(!hero)return;
 panel.dataset.oxPlay='1';
 const root=document.documentElement;
 const isEn=()=>root.lang==='en';
@@ -1106,7 +1106,7 @@ function render(){
 }
 
 /* ---------------- loop control ---------------- */
-const active=()=>vis&&panel.classList.contains('active')&&!document.hidden&&!save.fold&&sec.isConnected;
+const active=()=>vis&&panel.classList.contains('active')&&!document.hidden&&!save.fold&&sec.isConnected&&document.activeElement!==chatInput&&!root.classList.contains('obot-kb')&&!root.classList.contains('obot-kbmin')&&!panel.classList.contains('obot-typing');
 function frame(now){
  rafId=0;if(!active())return;
  let dt=(now-(last||now))/1000;last=now;dt=Math.min(dt,1/30);if(dt<=0)dt=1/60;
@@ -1116,14 +1116,17 @@ function frame(now){
  rafId=requestAnimationFrame(frame);
 }
 function wake(){if(!rafId&&active()){last=0;layout();rafId=requestAnimationFrame(frame);}}
-let shownNow=panel.classList.contains('active');new MutationObserver(()=>{const a=panel.classList.contains('active');if(a===shownNow)return;shownNow=a;if(a){layout();wake();}}).observe(panel,{attributes:true,attributeFilter:['class']});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();});
+let shownNow=panel.classList.contains('active');
+const syncPlayLoop=()=>{const shown=panel.classList.contains('active');if(shown!==shownNow){shownNow=shown;if(shown)layout();}if(active())wake();else if(rafId){cancelAnimationFrame(rafId);rafId=0;}};
+new MutationObserver(syncPlayLoop).observe(panel,{attributes:true,attributeFilter:['class']});
+new MutationObserver(syncPlayLoop).observe(root,{attributes:true,attributeFilter:['class']});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active())wake();else if(rafId){cancelAnimationFrame(rafId);rafId=0;}});
 if(window.IntersectionObserver)new IntersectionObserver(es=>{vis=es.some(e=>e.isIntersecting);if(vis)wake();},{threshold:.01}).observe(stage);
 if(window.ResizeObserver)new ResizeObserver(()=>{layout();if(!rafId)wake();}).observe(stage);
 
 /* the playroom also reacts to the chat next to it */
 const obot=panel.querySelector('.obot'),toChat=()=>{if(window.__obxFollow){window.__obxFollow();return;}if(obot&&obot.scrollHeight>obot.clientHeight+4)obot.scrollTo({top:obot.scrollHeight,behavior:'smooth'});};
-const inp=panel.querySelector('.obot-compose input');if(inp)inp.addEventListener('focus',()=>setTimeout(toChat,80));
+const inp=chatInput;if(inp){inp.addEventListener('focus',()=>setTimeout(toChat,80));inp.addEventListener('blur',()=>setTimeout(()=>{if(active())wake();},120));}
 if(log)new MutationObserver(ms=>{for(const m of ms)m.addedNodes.forEach(n=>{
  if(n.nodeType!==1||!n.classList.contains('obot-msg'))return;if(n.classList.contains('me')||n.classList.contains('bot'))setTimeout(toChat,60);
  if(n.classList.contains('obot-dots'))return;
@@ -1516,7 +1519,7 @@ new MutationObserver(labels).observe(root,{attributes:true,attributeFilter:['lan
 const syncHas=()=>compose.classList.toggle('ob-has',!!input.value.trim());
 input.addEventListener('input',syncHas);
 new MutationObserver(syncHas).observe(send,{attributes:true,attributeFilter:['disabled']});
-setInterval(()=>{if(panel.classList.contains('active'))syncHas()},500);
+/* input + send-button state observers cover every real state change; no polling timer needed. */
 syncHas();
 
 /* keep what the user already typed: dictation is appended to it */
@@ -2110,6 +2113,7 @@ html.orbitx-reduce-motion #botPanel .ohx-corona::before{animation:none!important
 const panel=document.getElementById('botPanel'),app=document.querySelector('main.app');if(!panel||!app)return;
 const compose=panel.querySelector('.obot-compose'),log=panel.querySelector('.obot-log'),orb=panel.querySelector('.obot-orb');
 if(!compose||!log)return;
+const chatInput=compose.querySelector('input');
 const root=document.documentElement,cv=document.createElement('canvas'),g=cv.getContext('2d');
 if(!g)return;
 cv.className='ohx-sky';cv.setAttribute('aria-hidden','true');app.append(cv);
@@ -2199,7 +2203,7 @@ function draw(){
  const f=g.createLinearGradient(0,0,0,H*.3);f.addColorStop(0,'#000');f.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=f;g.fillRect(0,0,W,H*.3);
 }
 
-const active=()=>panel.classList.contains('active')&&!document.hidden&&root.classList.contains('obot-full');
+const active=()=>panel.classList.contains('active')&&!document.hidden&&root.classList.contains('obot-full')&&document.activeElement!==chatInput&&!root.classList.contains('obot-kb')&&!root.classList.contains('obot-kbmin')&&!panel.classList.contains('obot-typing');
 function tick(now){
  raf=0;if(!active())return;
  const busy=S.think>.02||S.listen>.02||S.energy>.02||bloom>=0||launch>=0;
@@ -2243,7 +2247,7 @@ new MutationObserver(ms=>{for(const m of ms)for(const x of m.addedNodes)
  if(x.nodeType===1&&!window.__oxRestoring&&x.classList.contains('bot')&&!x.classList.contains('obot-dots')){if(active()&&!still())bloom=0;wake();return;}
 }).observe(log,{childList:true});
 new MutationObserver(()=>setTimeout(()=>{if(active()){palette();wake();}},120)).observe(root,{attributes:true,attributeFilter:['class','style','data-theme','data-orbit-theme']});
-compose.addEventListener('input',()=>{S.energy=Math.min(1,S.energy+.28);wake();},{passive:true});
+compose.addEventListener('input',()=>{if(document.activeElement===chatInput)return;S.energy=Math.min(1,S.energy+.28);wake();},{passive:true});
 const fire=()=>{wake();};
 compose.addEventListener('click',e=>{if(e.target.closest('.obot-send'))fire();},true);
 compose.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)fire();},true);
