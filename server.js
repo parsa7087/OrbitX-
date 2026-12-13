@@ -29,7 +29,7 @@ const client = apiKey && model
   ? new OpenAI({
       apiKey,
       ...(useGroq ? { baseURL: 'https://api.groq.com/openai/v1' } : {}),
-      timeout: 60000,
+      timeout: 90000,
       maxRetries: 0
     })
   : null;
