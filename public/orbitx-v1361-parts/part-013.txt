@@ -3822,7 +3822,7 @@ window.__obotStream=(...a)=>stream(...a);window.__obotDotsOut=function(w){
 function stream(el){
  if(!el||reduced()||window.__oxRestoring||el.dataset.oxTypingStarted==='1')return;
  el.dataset.oxTypingStarted='1';
- const t=el.textContent;if(!t||t.length>2000)return;
+ const t=el.textContent;if(!t||t.length>2000)return;\n el.dataset.orbitRaw=t;el.classList.add('obot-streaming');
  const parts=t.split(/(\s+)/),n=parts.filter(p=>p.trim()).length;if(!n)return;
  const base=Math.min(46,1700/n);let acc=0;const ds=[];const frag=document.createDocumentFragment();
  parts.forEach(p=>{if(!p.trim()){frag.append(p);return;}const s=document.createElement('span');s.className='obot-w';s.style.setProperty('--d',Math.round(acc)+'ms');ds.push(acc);s.textContent=p;frag.append(s);acc+=base*(.55+Math.random()*.9)+(/[.!؟?:؛،,]$/.test(p)?base*3:0);});
@@ -3837,7 +3837,23 @@ function stream(el){
    if(now-t0<total+120&&el.isConnected)requestAnimationFrame(tick);else log.style.scrollBehavior='';
   })(t0);
  }
- setTimeout(()=>{if(el.isConnected&&el.querySelector('.obot-w'))el.textContent=t;},total+800);
+ setTimeout(()=>{
+  if(!el.isConnected)return;
+  if(el.querySelector('.obot-w')){
+   // Restore the raw answer, then force a fresh Markdown/KaTeX pass.
+   // Otherwise the idempotency guard mistakes the stream's textContent reset
+   // for an already-rendered message and leaves raw TeX visible.
+   el.textContent=t;
+  }
+  el.classList.remove('obot-streaming');
+  el.dataset.orbitRaw=t;
+  delete el.dataset.orbitxRendered;
+  delete el.dataset.orbitxRenderedRaw;
+  try{
+   if(window.ORBITXMessageRenderer?.render)window.ORBITXMessageRenderer.render(el,t,true);
+   else window.ORBITXMathHistoryBridge?.scan?.();
+  }catch(_){}
+ },total+800);
 }
 new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes){
  if(n.nodeType!==1||!n.classList.contains('obot-msg'))continue;

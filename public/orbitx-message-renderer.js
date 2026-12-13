@@ -182,7 +182,7 @@ async function ensure(){
  if(ok){scan(document);observe();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
  return ok;
 }
-function render(el,raw){
+function render(el,raw,force=false){
  if(!el)return false;
  const text=String(raw??'');el.dataset.orbitRaw=text;
  if(!ensureReady()){
@@ -190,7 +190,7 @@ function render(el,raw){
   if(!el.classList.contains('obot-streaming'))el.textContent=text;
   return false;
  }
- if(el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===text)return true;
+ if(!force&&el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===text)return true;
  try{
   const html=md.render(text);
   el.innerHTML=html;el.dataset.orbitxRendered='1';el.dataset.orbitxRenderedRaw=text;
@@ -233,7 +233,7 @@ function observe(){
  observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
  scan(log);
 }
-window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.2.0-katex-table-recovery'};
+window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.3.0-stream-safe'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void ensure();},{once:true});
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
