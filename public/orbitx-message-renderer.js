@@ -38,11 +38,22 @@ function findClose(src,token,from,dollar){
  }
  return-1;
 }
+function stripOuterMathDelimiters(value){
+ let s=String(value||'').trim();
+ const pairs=[['$$','$$'],['\\[','\\]'],['\\(','\\)'],['\\\\[','\\\\]'],['\\\\(','\\\\)'],['$','$']];
+ for(const pair of pairs){
+  const open=pair[0],close=pair[1];
+  if(s.startsWith(open)&&s.endsWith(close)&&s.length>open.length+close.length){
+   s=s.slice(open.length,-close.length).trim();break;
+  }
+ }
+ return s;
+}
 function normalizeTex(tex){
- let s=String(tex||'').replace(/\r\n?/g,'\n').trim();
+ let s=stripOuterMathDelimiters(tex).replace(/\r\n?/g,'\n').trim();
  s=s.replace(/\\begin\{equation\*?\}/g,'').replace(/\\end\{equation\*?\}/g,'')
   .replace(/\\begin\{displaymath\}/g,'').replace(/\\end\{displaymath\}/g,'')
-  .replace(/\\begin\{align\*?\}/g,'\\begin{aligned}').replace(/\\end\{align\*?\}/g,'\\end{aligned}')
+  .replace(/\\begin\{(?:align|flalign|eqnarray)\*?\}/g,'\\begin{aligned}').replace(/\\end\{(?:align|flalign|eqnarray)\*?\}/g,'\\end{aligned}')
   .replace(/\\begin\{gather\*?\}/g,'\\begin{gathered}').replace(/\\end\{gather\*?\}/g,'\\end{gathered}')
   .replace(/\\begin\{multline\*?\}/g,'\\begin{gathered}').replace(/\\end\{multline\*?\}/g,'\\end{gathered}');
  return s;
@@ -82,7 +93,9 @@ function plainMath(state,silent){
 }
 function mathInline(state,silent){
  const src=state.src,pos=state.pos;let open='',close='',dollar=false,singleDollar=false,inlineDisplay=false;
- if(src.slice(pos,pos+2)==='\\('&&!escapedAt(src,pos)){open='\\(';close='\\)';}
+ if(src.slice(pos,pos+3)==='\\\\('&&!escapedAt(src,pos)){open='\\\\(';close='\\\\)';}
+ else if(src.slice(pos,pos+3)==='\\\\['&&!escapedAt(src,pos)){open='\\\\[';close='\\\\]';inlineDisplay=true;}
+ else if(src.slice(pos,pos+2)==='\\('&&!escapedAt(src,pos)){open='\\(';close='\\)';}
  else if(src.slice(pos,pos+2)==='\\['&&!escapedAt(src,pos)){open='\\[';close='\\]';inlineDisplay=true;}
  else if(src.slice(pos,pos+2)==='$$'&&!escapedAt(src,pos)){open='$$';close='$$';dollar=true;inlineDisplay=true;}
  else if(src[pos]==='$'&&!escapedAt(src,pos)){open='$';close='$';dollar=true;singleDollar=true;}
@@ -117,6 +130,39 @@ function bracketMath(state,silent){
  if(!hasTexCommand&&!hasStructuredMath)return false;
  if(!silent){const token=state.push('ox_math_inline','math',0);token.content=normalizeTex(tex);}
  state.pos=end+1;return true;
+}
+function looksLikeMathFence(source){
+ const s=String(source||'').trim();
+ if(!s||s.length>16000)return false;
+ if(/\b(?:function|const|let|var|return|import|export|console\.|class|def|print|public\s+static|SELECT\s+|<\/?[A-Za-z])/i.test(s))return false;
+ const command=/\\(?:frac|dfrac|tfrac|sqrt|sum|prod|int|iint|lim|sin|cos|tan|log|ln|cdot|times|infty|alpha|beta|gamma|delta|theta|pi|left|right|begin|end|mathrm|operatorname|mathbb|overline|underline|vec|pm|mp|partial|nabla|boxed|cases|text)\b/i.test(s);
+ const structured=/(?:[A-Za-z0-9])(?:\^\{?[\w+-]+|_[A-Za-z0-9{])/.test(s)&&/[=<>+*/−×÷]/.test(s);
+ return command||structured;
+}
+function mathFence(state,startLine,endLine,silent){
+ const p=state.bMarks[startLine]+state.tShift[startLine],e=state.eMarks[startLine];
+ const first=state.src.slice(p,e),open=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(first);
+ if(!open)return false;
+ const marker=open[1],char=marker[0],minLength=marker.length,info=(open[2]||'').trim();
+ if(char==='\x60'&&info.includes('\x60'))return false;
+ const language=(info.match(/^([^\s{]+)/)||[])[1]||'';
+ const explicit=/^(?:latex|tex|math|mathjax|katex|equation|equations|displaymath)$/i.test(language);
+ let closeLine=-1,contentLines=[];
+ for(let line=startLine+1;line<endLine;line++){
+  const bp=state.bMarks[line]+state.tShift[line],be=state.eMarks[line],value=state.src.slice(bp,be);
+  const closing=/^ {0,3}(\x60{3,}|~{3,})\s*$/.exec(value);
+  if(closing&&closing[1][0]===char&&closing[1].length>=minLength){closeLine=line;break;}
+  contentLines.push(value);
+ }
+ const nextLine=closeLine>=0?closeLine+1:endLine;
+ const source=contentLines.join('\n');
+ if(!explicit&&!looksLikeMathFence(source))return false;
+ if(!source.trim())return false;
+ if(silent)return true;
+ const token=state.push('ox_math_block','div',0);
+ token.block=true;token.content=normalizeTex(source);token.map=[startLine,nextLine];
+ state.line=nextLine;
+ return true;
 }
 function mathBlock(state,startLine,endLine,silent){
  const pos=state.bMarks[startLine]+state.tShift[startLine],max=state.eMarks[startLine];
@@ -158,14 +204,27 @@ function createMarkdown(){
  markdown.inline.ruler.before('escape','ox_math_inline',mathInline);
  markdown.inline.ruler.before('text','ox_bracket_math',bracketMath);
  markdown.block.ruler.before('fence','ox_math_block',mathBlock,{alt:['paragraph','reference','blockquote','list']});
- const options={throwOnError:false,trust:false,strict:'ignore',maxExpand:1000,maxSize:20,output:'htmlAndMathml'};
+ markdown.block.ruler.before('fence','ox_math_fence',mathFence,{alt:['paragraph','reference','blockquote','list']});
+ const options={throwOnError:true,trust:false,strict:'ignore',maxExpand:1000,maxSize:20,output:'htmlAndMathml'};
  const renderMath=(tex,display)=>{
   const source=normalizeTex(tex),key=(display?'d:':'i:')+source;
   const cached=mathHtmlCache.get(key);
   if(cached!==undefined){mathHtmlCache.delete(key);mathHtmlCache.set(key,cached);return cached;}
-  let html='';
-  try{html=window.katex.renderToString(source,Object.assign({},options,{displayMode:!!display}));}
-  catch(_){html='<span class="ox-math-fallback" dir="ltr"><code>'+esc(source)+'</code></span>';}
+  let html='',lastError=null;
+  const candidates=[source];
+  const unwrapped=source.replace(/^\s*\\begin\{(?:aligned|gathered)\}\s*([\s\S]*?)\s*\\end\{(?:aligned|gathered)\}\s*$/,'$1').trim();
+  if(unwrapped&&unwrapped!==source)candidates.push(unwrapped);
+  for(const candidate of candidates){
+   try{
+    const rendered=window.katex.renderToString(candidate,Object.assign({},options,{displayMode:!!display}));
+    if(!rendered.includes('katex-error')){html=rendered;break;}
+    lastError=new Error('KaTeX returned an invalid-expression marker.');
+   }catch(error){lastError=error;}
+  }
+  if(!html){
+   const detail=lastError&&lastError.message?lastError.message:'LaTeX could not be parsed';
+   html='<span class="ox-math-unparsed" dir="ltr" title="'+esc(detail)+'">'+esc(source).replace(/\n/g,'<br>')+'</span>';
+  }
   mathHtmlCache.set(key,html);
   if(mathHtmlCache.size>180)mathHtmlCache.delete(mathHtmlCache.keys().next().value);
   return html;
@@ -250,7 +309,7 @@ function observe(){
  observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
  scan(log);
 }
-window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.5.0-table-scroll-cache'};
+window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.6.0-latex-fence-recovery'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void ensure();},{once:true});
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});

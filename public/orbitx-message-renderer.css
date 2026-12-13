@@ -70,3 +70,14 @@
   min-width:max(100%,560px)!important;
  }
 }
+
+/* v1363: equation parse errors are readable math text, never code-styled snippets. */
+#botPanel .obot-msg.bot.ox-markdown :is(.katex-error,.ox-math-unparsed){
+ font-family:inherit!important;font-size:inherit;color:var(--text)!important;
+ background:transparent!important;border:0!important;padding:0!important;
+ overflow-wrap:anywhere;unicode-bidi:isolate;
+}
+#botPanel .obot-msg.bot.ox-markdown .ox-math-unparsed{
+ display:inline-block;max-width:100%;direction:ltr;text-align:left;
+ white-space:pre-wrap;line-height:1.8;border-bottom:1px dashed color-mix(in srgb,var(--a) 35%,var(--line))!important;
+}

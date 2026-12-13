@@ -45,6 +45,12 @@ if(!historyPart.includes("typeof m.dataset.orbitRaw==='string'")) {
 if(!historyPart.includes("d.dataset.orbitRaw=String(m.t??'');d.textContent=m.t;log.append(d);")) {
   throw new Error('Restored chat messages must retain their original raw source before Markdown/KaTeX rendering.');
 }
+if(!renderer.includes('function mathFence(state,startLine,endLine,silent)') ||
+   !renderer.includes("markdown.block.ruler.before('fence','ox_math_fence',mathFence") ||
+   !renderer.includes("const options={throwOnError:true") ||
+   !renderer.includes('class="ox-math-unparsed"')) {
+  throw new Error('LaTeX recovery must parse explicit math fences and avoid code-styled parse-error output.');
+}
 if(!renderer.includes('const text=String(raw??\'\');el.dataset.orbitRaw=text;') || !renderer.includes('const html=md.render(text);\n  el.innerHTML=html;')) {
   throw new Error('Markdown/KaTeX renderer must preserve the original source before replacing message HTML.');
 }
