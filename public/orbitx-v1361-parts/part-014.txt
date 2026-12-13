@@ -3950,14 +3950,18 @@ const TOOLS=[['web_search','🌐 جستجو در وب','🌐 Web search'],['deep
 const CMDS=[['🧮 حل مرحله‌به‌مرحله','🧮 Step by step','مرحله‌به‌مرحله حل کن: ','Solve step by step: '],['💡 ساده توضیح بده','💡 Explain simply','خیلی ساده توضیح بده: ','Explain simply: '],['🌐 ترجمه کن','🌐 Translate','به انگلیسی ترجمه کن: ','Translate to Persian: '],['📝 خلاصه کن','📝 Summarize','خلاصه کن: ','Summarize: ']];
 /* v1385 — user AI slots: state */
 const AIK='orbitx.ai.slots.v1',fd=n=>String(n).replace(/\d/g,d=>'\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'[d]);
-const GROQ_SLOT_INDEX=4;
+const GROQ_SLOT_INDEX=3;
 const GROQ_SLOT={n:'Groq · ORBIT X',e:'/api/chat',m:'',kind:'groq'};
-const AIS={slots:[null,null,null,null,GROQ_SLOT],active:GROQ_SLOT_INDEX};
+const AIS={slots:[null,null,null,GROQ_SLOT],active:GROQ_SLOT_INDEX};
 try{const r=JSON.parse(localStorage.getItem(AIK)||'null');if(r&&Array.isArray(r.slots)){
- AIS.slots=[0,1,2,3].map(i=>{const s=r.slots[i];return s&&typeof s.n==='string'&&typeof s.e==='string'?{n:s.n.slice(0,18),e:s.e,m:String(s.m||'').slice(0,80)}:null;});
+ const oldFourth=r.slots[3];
+ if(oldFourth&&oldFourth.kind!=='groq'&&typeof oldFourth.n==='string'&&typeof oldFourth.e==='string'){
+  try{if(!localStorage.getItem(AIK+'.slot4-backup'))localStorage.setItem(AIK+'.slot4-backup',JSON.stringify(oldFourth));}catch(_){}
+ }
+ AIS.slots=[0,1,2].map(i=>{const s=r.slots[i];return s&&typeof s.n==='string'&&typeof s.e==='string'?{n:s.n.slice(0,18),e:s.e,m:String(s.m||'').slice(0,80)}:null;});
  AIS.slots[GROQ_SLOT_INDEX]=GROQ_SLOT;
  const savedActive=Number.isInteger(r.active)?r.active:-1;
- AIS.active=savedActive>=0&&savedActive<AIS.slots.length&&AIS.slots[savedActive]?savedActive:GROQ_SLOT_INDEX;
+ AIS.active=savedActive>=0&&savedActive<3&&AIS.slots[savedActive]?savedActive:GROQ_SLOT_INDEX;
  }}catch(_){}
 const aiSave=()=>{try{localStorage.setItem(AIK,JSON.stringify(AIS));}catch(_){}};
 const activeAI=()=>AIS.active>=0?AIS.slots[AIS.active]:null;
@@ -4007,7 +4011,7 @@ function picker(accept,capture){const i=el('input');i.type='file';if(accept)i.ac
 const aiHue=s=>{let h=0;for(const c of s)h=(h*31+c.codePointAt(0))%360;return h;};
 function aiBlock(){
  const sec=el('div','ai-sec ox-in'),head=el('div','ai-head'),grid=el('div','ai-grid');
- head.append(el('b','',t('هوش مصنوعی من','My AI')),el('small','',t('۴ جایگاه سفارشی + Groq داخلی','4 custom slots + built-in Groq')));
+ head.append(el('b','',t('هوش مصنوعی من','My AI')),el('small','',t('۳ جایگاه سفارشی + Groq در جایگاه چهارم','3 custom slots + Groq in slot 4')));
  const sync=()=>{grid.querySelectorAll('.ai-slot').forEach((x,k)=>{const on=k===AIS.active;x.classList.toggle('on',on);const m=x.querySelector('.ai-main');if(AIS.slots[k])m.setAttribute('aria-pressed',on);});aiMark();if(sheet._say)sheet._say();};
  AIS.slots.forEach((s,i)=>{
   const w=el('div','ai-slot '+(s?'filled':'empty')+(i===AIS.active?' on':'')),main=el('button','ai-main');
@@ -4636,7 +4640,6 @@ new MutationObserver(ms=>{if(window.__oxRestoring)return;let d=0;
 .ai-head b{font-size:13px;letter-spacing:.3px;background:linear-gradient(90deg,var(--a),var(--b,var(--a)));-webkit-background-clip:text;background-clip:text;color:transparent}
 .ai-head small{font-size:10.5px;color:var(--muted)}
 .ai-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.ai-slot:nth-child(5){grid-column:2 / span 2}
 .ai-slot{position:relative;min-width:0}
 .op-sheet .ai-main{position:relative;width:100%;min-height:94px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:10px 4px 8px;border-radius:20px;border:1px solid var(--line);background:var(--key);color:var(--text);box-shadow:0 3px 0 color-mix(in srgb,var(--bg) 85%,#000),inset 0 1px 0 color-mix(in srgb,var(--text) 8%,transparent);transition:translate .12s,box-shadow .12s,background .25s,border-color .25s}
 .op-sheet .ai-main:active{scale:1;translate:0 3px;box-shadow:0 0 0 transparent}
