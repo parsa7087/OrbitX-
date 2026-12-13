@@ -4183,7 +4183,7 @@ const EASE_OUT='cubic-bezier(.4,0,.7,.2)';
 const EASE_FADE='cubic-bezier(.2,.7,.2,1)';
 const EASE_H='cubic-bezier(.22,1,.3,1)';
 /* v1294/v1295: every section uses the single-layer entrance — no ghost, no height morph, no child stagger */
-const HEAVY={calc:1,tools:1,history:1,math:1,themes:1};
+const HEAVY={calc:1,tools:1,history:1,math:1,themes:1,bot:1};
 const EASE_HEAVY=springEase(.86,7.2,36);
 
 /* ====================== 1) LIQUID PILL (v1293: compositor-driven — transform only) ======================
@@ -4331,14 +4331,15 @@ function run(to){
  if(HEAVY[to]||HEAVY[from]){
   newEl.classList.add('ox-in');
   newEl.style.willChange='transform,opacity';
-  const hx=d*(low?6:(compact?10:14)),hy=low?10:16;
-  const hT=newEl.animate([{transform:'translate3d('+hx+'px,'+hy+'px,0)'},{transform:'translate3d(0,0,0)'}],{duration:low?300:560,easing:EASE_HEAVY,fill:'backwards'});
-  const hO=newEl.animate([{opacity:0},{opacity:1}],{duration:low?160:260,easing:EASE_FADE,fill:'backwards'});
+  const botEnter=to==='bot';
+  const hx=d*(low?6:(botEnter?8:(compact?10:14))),hy=low?8:(botEnter?10:16);
+  const hT=newEl.animate([{transform:'translate3d('+hx+'px,'+hy+'px,0)'},{transform:'translate3d(0,0,0)'}],{duration:low?250:(botEnter?260:560),easing:EASE_HEAVY,fill:'backwards'});
+  const hO=newEl.animate([{opacity:0},{opacity:1}],{duration:low?140:(botEnter?170:260),easing:EASE_FADE,fill:'backwards'});
   running.push(hT,hO);
   const done=()=>{newEl.style.willChange='';newEl.classList.remove('ox-in');};
   hT.onfinish=done;
-  window.__orbitxPanelEnterUntil=performance.now()+600;
-  cleanT=setTimeout(()=>{done();root.querySelectorAll('.ox-in').forEach(e=>e.classList.remove('ox-in'));},1100);
+  window.__orbitxPanelEnterUntil=performance.now()+(botEnter?300:600);
+  cleanT=setTimeout(()=>{done();root.querySelectorAll('.ox-in').forEach(e=>e.classList.remove('ox-in'));},botEnter?650:1100);
   return;
  }
  /* (a) outgoing panel becomes an overlay ghost */
@@ -4756,4 +4757,9 @@ html.obot-kb.obot-full #botPanel .obot-log{
 html.obot-kb.obot-full #botPanel .obot-log *{
  touch-action:auto!important;
 }
+</style>
+
+<style id="orbitx-v1366-bot-open-motion">
+/* The bot panel entrance is controlled by the single-layer WAAPI transition above. */
+#botPanel.panel.active{animation:none!important}
 </style>
