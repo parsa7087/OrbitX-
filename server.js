@@ -1081,6 +1081,20 @@ app.get('/ORBIT_X_v1360.html', async (_req, res, next) => {
   }
 });
 
+let orbitV1361Html = null;
+app.get('/ORBIT_X_v1361.html', async (_req, res, next) => {
+  try {
+    if (orbitV1361Html === null) {
+      const partNames = Array.from({ length: 15 }, (_, index) => `part-${String(index + 1).padStart(3, '0')}.txt`);
+      const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1361-parts', name), 'utf8')));
+      orbitV1361Html = parts.join('');
+      if (!orbitV1361Html.startsWith('<!DOCTYPE html>') || !orbitV1361Html.includes("endpoint:'/api/chat'")) throw new Error('ORBIT X v1361 assembled page failed integrity checks.');
+    }
+    res.set('Cache-Control', 'no-store');
+    res.type('html').send(orbitV1361Html);
+  } catch (error) { next(error); }
+});
+
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use((_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
