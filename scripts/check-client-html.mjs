@@ -71,6 +71,7 @@ if(!serverSource.includes("/ai/websearch/") ||
   throw new Error('Cloudflare Web Search must use the official account API through the default AI Gateway with bounded results and clear billing errors.');
 }
 // Keep the text slot on GLM; Gemma remains exclusively the pinned vision model.
+// Cloudflare Web Search uses the same least-privilege account token as Workers AI.
 if(!serverSource.includes("const CLOUDFLARE_TEXT_MODELS = new Set([") ||
    !serverSource.includes("'@cf/zai-org/glm-4.7-flash'") ||
    serverSource.includes("'@cf/google/gemma-4-26b-a4b-it',")) {
