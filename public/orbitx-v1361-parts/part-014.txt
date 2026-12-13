@@ -3841,8 +3841,10 @@ log.addEventListener('click',e=>{
 },true);
 /* while you type, the newest robot leans in to listen */
 let typedAt=0;
-input&&input.addEventListener('input',()=>{lastTouch=Date.now();const n=lastBot(),av=avOf(n);
- if(!av||av._act||!input.value.trim()||Date.now()-typedAt<9000||av.dataset.s!=='rest')return;typedAt=Date.now();perform(av,'lean');});
+input&&input.addEventListener('input',()=>{const now=Date.now();lastTouch=now;
+ // Throttle before walking the message DOM; one optional listening gesture per 9 s is enough.
+ if(!input.value.trim()||now-typedAt<9000)return;typedAt=now;
+ const n=lastBot(),av=avOf(n);if(!av||av._act||av.dataset.s!=='rest')return;perform(av,'lean');});
 /* quiet moments */
 const IDLE=['wave','present','welcome','peace','stretch','peekaboo','juggle','drum','catch','chin','balloon','flower','headphones','coffee','shrug','salute','glasses','read'];
 ['pointerdown','keydown'].forEach(ev=>panel.addEventListener(ev,()=>lastTouch=Date.now(),{passive:true}));
