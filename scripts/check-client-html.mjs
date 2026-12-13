@@ -28,6 +28,13 @@ for(let i=0;i<scripts.length;i++){
 }
 if(checked<100)throw new Error('Unexpectedly few inline scripts were syntax-checked: '+checked);
 const chatPart=parts[12];
+const historyPart=parts[13];
+if(!historyPart.includes("typeof m.dataset.orbitRaw==='string'")) {
+  throw new Error('Chat history persistence must save the original raw Markdown/LaTeX source, not rendered textContent.');
+}
+if(!historyPart.includes("d.dataset.orbitRaw=String(m.t??'');d.textContent=m.t;log.append(d);")) {
+  throw new Error('Restored chat messages must retain their original raw source before Markdown/KaTeX rendering.');
+}
 if(chatPart.includes('return;\\n el.dataset.orbitRaw=t;')) {
   throw new Error('Chat stream contains a literal escaped newline that would break JavaScript parsing.');
 }
