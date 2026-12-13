@@ -43,6 +43,7 @@ const style=document.createElement('style');style.id='orbitx-visible-thinking-v1
 '#botPanel .obot-thinking-status .oxvt-dots i:nth-child(2){animation-delay:.16s}#botPanel .obot-thinking-status .oxvt-dots i:nth-child(3){animation-delay:.32s}'+
 '#botPanel .obot-thinking-status.oxvt-out{opacity:0;transform:translateY(-3px)}'+
 '@keyframes oxvtPulse1361{0%,80%,100%{opacity:.35;transform:scale(.72)}40%{opacity:1;transform:scale(1.12)}}'+
+'html.orbitx-reduce-motion #botPanel .obot-thinking-status .oxvt-dots i{animation:none!important;opacity:.8}'+
 '@media(prefers-reduced-motion:reduce){#botPanel .obot-thinking-status .oxvt-dots i{animation:none;opacity:.8}}';
 (document.head||document.documentElement).appendChild(style);
 const inspect=node=>{
