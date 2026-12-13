@@ -536,7 +536,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
           headers: { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text:
-              'Read the following transcript aloud in natural Iranian Persian (fa-IR). Read only the transcript, exactly as written. Do not translate, summarize, or add words.\\n\\n# Transcript\\n' + input
+              'Read the following transcript aloud in natural Iranian Persian (fa-IR). Read only the transcript, exactly as written. Do not translate, summarize, or add words.\n\\n# Transcript\\n' + input
             }] }],
             generationConfig: {
               temperature: 1,
