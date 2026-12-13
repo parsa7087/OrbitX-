@@ -80,15 +80,23 @@ function plainMath(state,silent){
  state.pos+=length;return true;
 }
 function mathInline(state,silent){
- const src=state.src,pos=state.pos;
- let open='',close='',dollar=false,singleDollar=false,inlineDisplay=false;
- // In Markdown table cells, display delimiters are parsed in an inline context.
- // Accept them here as inline KaTeX (with displaystyle) instead of letting
- // Markdown's backslash-escape rule strip the delimiter backslashes.
+ const src=state.src,pos=state.pos;let open='',close='',dollar=false,singleDollar=false,inlineDisplay=false;
  if(src.slice(pos,pos+2)==='\\('&&!escapedAt(src,pos)){open='\\(';close='\\)';}
  else if(src.slice(pos,pos+2)==='\\['&&!escapedAt(src,pos)){open='\\[';close='\\]';inlineDisplay=true;}
  else if(src.slice(pos,pos+2)==='$'&&!escapedAt(src,pos)){open='$';close='$';dollar=true;inlineDisplay=true;}
- else if(src[pos]==='function bracketMath(state,silent){
+ else if(src[pos]==='
+ else return false;
+ const start=pos+open.length,end=findClose(src,close,start,dollar);
+ if(end<0||end===start)return false;
+ const content=src.slice(start,end).trim();
+ if(!content)return false;
+ if(singleDollar&&/[0-9]/.test(content)&&/^\d+(?:[.,]\d+)?$/.test(content))return false;
+ let tex=normalizeTex(content);
+ if(inlineDisplay&&!/\\displaystyle\b/.test(tex))tex='\\displaystyle '+tex;
+ if(!silent){const token=state.push('ox_math_inline','math',0);token.content=tex;}
+ state.pos=end+close.length;return true;
+}
+function bracketMath(state,silent){
  const src=state.src,pos=state.pos;
  if(src[pos]!=='['||escapedAt(src,pos))return false;
  let depth=0,end=-1;
@@ -234,7 +242,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
 })();
-&&!escapedAt(src,pos)){open='function bracketMath(state,silent){
+&&!escapedAt(src,pos)){open='
+ else return false;
+ const start=pos+open.length,end=findClose(src,close,start,dollar);
+ if(end<0||end===start)return false;
+ const content=src.slice(start,end);
+ if(!content.trim()||(/^\s|\s$/.test(content)))return false;
+ if(dollar&&/[0-9]/.test(content)&&/^\d+(?:[.,]\d+)?$/.test(content))return false;
+ if(!silent){const token=state.push('ox_math_inline','math',0);token.content=normalizeTex(content);}
+ state.pos=end+close.length;return true;
+}
+function bracketMath(state,silent){
  const src=state.src,pos=state.pos;
  if(src[pos]!=='['||escapedAt(src,pos))return false;
  let depth=0,end=-1;
@@ -380,7 +398,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
 })();
-;close='function bracketMath(state,silent){
+;close='
+ else return false;
+ const start=pos+open.length,end=findClose(src,close,start,dollar);
+ if(end<0||end===start)return false;
+ const content=src.slice(start,end);
+ if(!content.trim()||(/^\s|\s$/.test(content)))return false;
+ if(dollar&&/[0-9]/.test(content)&&/^\d+(?:[.,]\d+)?$/.test(content))return false;
+ if(!silent){const token=state.push('ox_math_inline','math',0);token.content=normalizeTex(content);}
+ state.pos=end+close.length;return true;
+}
+function bracketMath(state,silent){
  const src=state.src,pos=state.pos;
  if(src[pos]!=='['||escapedAt(src,pos))return false;
  let depth=0,end=-1;
@@ -530,14 +558,10 @@ window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
  else return false;
  const start=pos+open.length,end=findClose(src,close,start,dollar);
  if(end<0||end===start)return false;
- // Whitespace around TeX is legal and common in model output, including
- // "\( ... \)" and "\[ ... \]" examples. Trim it instead of rejecting math.
- const raw=src.slice(start,end),content=raw.trim();
- if(!content)return false;
- if(singleDollar&&/[0-9]/.test(content)&&/^\d+(?:[.,]\d+)?$/.test(content))return false;
- let tex=normalizeTex(content);
- if(inlineDisplay&&!/\\displaystyle\b/.test(tex))tex='\\displaystyle '+tex;
- if(!silent){const token=state.push('ox_math_inline','math',0);token.content=tex;}
+ const content=src.slice(start,end);
+ if(!content.trim()||(/^\s|\s$/.test(content)))return false;
+ if(dollar&&/[0-9]/.test(content)&&/^\d+(?:[.,]\d+)?$/.test(content))return false;
+ if(!silent){const token=state.push('ox_math_inline','math',0);token.content=normalizeTex(content);}
  state.pos=end+close.length;return true;
 }
 function bracketMath(state,silent){
