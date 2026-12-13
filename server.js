@@ -46,10 +46,8 @@ const configuredCloudflareTextModel = String(process.env.CLOUDFLARE_TEXT_MODEL |
 const cloudflareTextModel = CLOUDFLARE_TEXT_MODELS.has(configuredCloudflareTextModel)
   ? configuredCloudflareTextModel
   : DEFAULT_CLOUDFLARE_TEXT_MODEL;
-const configuredCloudflareVisionModel = String(process.env.CLOUDFLARE_VISION_MODEL || DEFAULT_CLOUDFLARE_VISION_MODEL).trim();
-const cloudflareVisionModel = CLOUDFLARE_TEXT_MODELS.has(configuredCloudflareVisionModel)
-  ? configuredCloudflareVisionModel
-  : DEFAULT_CLOUDFLARE_VISION_MODEL;
+// Keep vision pinned to a verified vision-capable model; it is not user-overridable.
+const cloudflareVisionModel = DEFAULT_CLOUDFLARE_VISION_MODEL;
 const cloudflareAccountId = String(process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
 const cloudflareApiToken = String(process.env.CLOUDFLARE_API_TOKEN || '').trim();
 const cloudflareAccountIdValid = /^[a-f0-9]{32}$/i.test(cloudflareAccountId);
