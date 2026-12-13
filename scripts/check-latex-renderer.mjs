@@ -37,6 +37,8 @@ const cases=[
  ['display brackets','\\[\n\\int_0^1 x^2\\,dx\n\\]'],
  ['double-escaped inline delimiters','Inline: \\\\(x^2+1\\\\)'],
  ['latex fenced block',fence+'latex\n\\frac{1}{2}+\\sqrt{3}\n'+fence],
+ ['latex fence with display delimiters',fence+'latex\n$\n\\int_0^1 x^2\\,dx\n$\n'+fence],
+ ['latex fence with equation environment',fence+'tex\n\\begin{equation}\nx^2+y^2=z^2\n\\end{equation}\n'+fence],
  ['math fenced block',fence+'math\n\\sum_{i=1}^{n} i\n'+fence],
  ['unlabelled equation fence',fence+'\n\\frac{a+b}{c}=x^2\n'+fence],
  ['aligned environment','\\begin{align*}\na&=b+c\\\\\nd&=e+f\n\\end{align*}'],
