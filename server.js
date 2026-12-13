@@ -1072,6 +1072,8 @@ async function cloudflareWebSearch(query) {
         query: String(query || '').trim().slice(0, 1024),
         provider: 'exa',
         limit: 5,
+        // Pin BYOK explicitly: never silently fall back to AI Gateway credits.
+        byokAlias: 'default',
         options: { gateway: { id: 'default' } }
       }),
       signal: controller.signal
@@ -1079,9 +1081,12 @@ async function cloudflareWebSearch(query) {
     let payload = null;
     try { payload = await response.json(); } catch (_) {}
     if (!response.ok || payload?.success === false) {
+      const firstError = Array.isArray(payload?.errors) ? payload.errors[0] : null;
       const error = new Error('Cloudflare Web Search request failed.');
       error.status = response.status;
-      error.code = String(payload?.errors?.[0]?.code || '').slice(0, 80);
+      error.code = String(firstError?.code || '').slice(0, 80);
+      error.providerMessage = String(firstError?.message || '').replace(/[\r\n\t]+/g, ' ').slice(0, 240);
+      error.requestId = String(payload?.result?.metadata?.requestId || payload?.result?.requestId || response.headers.get('cf-ray') || '').slice(0, 100);
       throw error;
     }
     const result = payload?.result || payload;
@@ -1217,17 +1222,45 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
         webSearchResults = await cloudflareWebSearch(message);
       } catch (error) {
         const status = Number(error?.status) || 0;
+        const providerCode = String(error?.code || '').slice(0, 80);
+        const providerMessage = String(error?.providerMessage || '').slice(0, 240);
+        const requestId = String(error?.requestId || '').slice(0, 100);
+        console.warn('[ORBIT X] Cloudflare Web Search failed:', {
+          status: status || undefined,
+          code: providerCode || undefined,
+          requestId: requestId || undefined,
+          providerMessage: providerMessage || undefined
+        });
         if (status === 402) {
-          return res.status(402).json({ error: 'جست‌وجوی وب به اعتبار AI Gateway یا کلید ارائه‌دهنده جست‌وجو نیاز دارد؛ تنظیمات Gateway را بررسی کنید.', code: 'CLOUDFLARE_WEB_SEARCH_PAYMENT_REQUIRED' });
+          const byokPaymentFailure = providerCode === '2021' || /payment error from model using byok/i.test(providerMessage);
+          const insufficientBalance = providerCode === '2052' || /insufficient.*balance/i.test(providerMessage);
+          const errorText = byokPaymentFailure
+            ? 'کلید Exa در Cloudflare شناسایی شده، اما پرداخت ارائه‌دهنده رد شده است؛ وضعیت اعتبار و فعال‌بودن همان کلید Exa را بررسی کنید.'
+            : insufficientBalance
+              ? 'اعتبار Unified Billing در AI Gateway کافی نیست. این نسخه فقط از کلید Exa با نام default استفاده می‌کند و نباید به اعتبار Gateway برگردد؛ اتصال کلید را بررسی کنید.'
+              : 'Cloudflare درخواست جست‌وجو را با خطای پرداخت رد کرد؛ کد خطای ارائه‌دهنده برای تشخیص دقیق‌تر ضمیمه شده است.';
+          return res.status(402).json({
+            error: errorText,
+            code: byokPaymentFailure ? 'CLOUDFLARE_WEB_SEARCH_PROVIDER_PAYMENT' : 'CLOUDFLARE_WEB_SEARCH_PAYMENT_REQUIRED',
+            providerCode: providerCode || undefined,
+            requestId: requestId || undefined
+          });
+        }
+        if (status === 400 && (providerCode === '2044' || /provider credentials are required/i.test(providerMessage))) {
+          return res.status(400).json({
+            error: 'کلید Exa با نام مستعار default روی Gateway انتخاب‌شده پیدا نشد. در AI Gateway > default > Provider Keys، کلید Exa را با alias دقیق default ذخیره کنید.',
+            code: 'CLOUDFLARE_WEB_SEARCH_PROVIDER_KEY_MISSING',
+            providerCode: providerCode || undefined,
+            requestId: requestId || undefined
+          });
         }
         if (status === 401 || status === 403) {
-          return res.status(403).json({ error: 'مجوز Workers AI Read و AI Gateway Read یا دسترسی توکن برای Web Search کافی نیست.', code: 'CLOUDFLARE_WEB_SEARCH_AUTH' });
+          return res.status(403).json({ error: 'مجوز Workers AI Read و AI Gateway Read یا دسترسی توکن برای Web Search کافی نیست.', code: 'CLOUDFLARE_WEB_SEARCH_AUTH', providerCode: providerCode || undefined, requestId: requestId || undefined });
         }
         if (status === 429) {
-          return res.status(429).json({ error: 'محدودیت موقت جست‌وجوی وب Cloudflare فعال شده است؛ کمی بعد تلاش کنید.', code: 'CLOUDFLARE_WEB_SEARCH_RATE_LIMITED' });
+          return res.status(429).json({ error: 'محدودیت موقت جست‌وجوی وب Cloudflare فعال شده است؛ کمی بعد تلاش کنید.', code: 'CLOUDFLARE_WEB_SEARCH_RATE_LIMITED', providerCode: providerCode || undefined, requestId: requestId || undefined });
         }
-        console.warn('[ORBIT X] Cloudflare Web Search failed:', { status: status || undefined, code: String(error?.code || '').slice(0, 80) });
-        return res.status(502).json({ error: 'جست‌وجوی وب Cloudflare موقتاً در دسترس نیست.', code: 'CLOUDFLARE_WEB_SEARCH_FAILED' });
+        return res.status(502).json({ error: 'جست‌وجوی وب Cloudflare موقتاً در دسترس نیست.', code: 'CLOUDFLARE_WEB_SEARCH_FAILED', providerCode: providerCode || undefined, requestId: requestId || undefined });
       }
       const sourceContext = webSearchResults.length
         ? 'Live web search results follow. Use these results as the only evidence for current web claims. Cite each factual claim with a Markdown link using the exact title and URL supplied. If results are insufficient, say so; never invent sources.\\n' + JSON.stringify(webSearchResults)
