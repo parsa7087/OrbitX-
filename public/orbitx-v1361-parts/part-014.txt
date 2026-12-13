@@ -2365,7 +2365,7 @@ try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(a))stor
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(store));}catch(_){}};
 const fresh=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let id=fresh();
-const textOf=m=>{const c=m.cloneNode(true);c.querySelectorAll('.ov,.obot-took,.gx-caret,.obot-fx,.obx-bar').forEach(x=>x.remove());return c.textContent;};
+const textOf=m=>{if(m&&m.dataset&&typeof m.dataset.orbitRaw==='string')return m.dataset.orbitRaw;const c=m.cloneNode(true);c.querySelectorAll('.ov,.obot-took,.gx-caret,.obot-fx,.obx-bar').forEach(x=>x.remove());return c.textContent;};
 const messages=()=>[...log.querySelectorAll(':scope>.obot-msg:not(.obot-dots):not([data-bt]):not(.ocx-leave):not(.obu-gone)')];
 function save(){
  const ms=messages();if(!ms.some(m=>m.classList.contains('me'))){if(store.some(c=>c.id===id)){store=store.filter(c=>c.id!==id);persist();}return;}
@@ -2418,7 +2418,7 @@ function openChat(c){
  if(c.id===id)return;
  save();swap(()=>{
   id=c.id;window.__oxRestoring=true;
-  const made=c.msgs.map(m=>{const d=el('div','obot-msg obot-in '+(m.r==='me'?'me':'bot'));d.textContent=m.t;log.append(d);
+  const made=c.msgs.map(m=>{const d=el('div','obot-msg obot-in '+(m.r==='me'?'me':'bot'));d.dataset.orbitRaw=String(m.t??'');d.textContent=m.t;log.append(d);
    return[d,m];});
   panel.classList.add('obot-started');
   if(!still())made.slice(-10).forEach(([d],i)=>d.animate?.([{opacity:0,translate:'0 34px',scale:.94,filter:'blur(8px)'},{opacity:1,translate:'0 0',scale:1,filter:'blur(0)'}],{duration:520,delay:i*55,easing:'cubic-bezier(.22,1.15,.36,1)',fill:'backwards'}));

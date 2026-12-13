@@ -4,6 +4,7 @@ on:
     branches:
       - orbitx-stream-stability-v1362
       - orbitx-memory-ui-finish-v1363
+      - 'candidate/**'
   pull_request:
     branches:
       - orbitx-math-render-v1347
@@ -13,16 +14,33 @@ on:
       - public/orbitx-visible-thinking-v1359.js
       - scripts/check-orbitx-memory-patches.mjs
       - .github/workflows/orbitx-server-syntax.yml
+      - public/orbitx-v1361-parts/**
+      - public/orbitx-message-renderer.js
+      - public/orbitx-message-renderer.css
+      - scripts/check-client-html.mjs
 jobs:
   syntax:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref }}
+          sparse-checkout: |
+            server.js
+            package.json
+            memory.js
+            public/orbitx-visible-thinking-v1359.js
+            public/orbitx-message-renderer.js
+            public/orbitx-v1361-parts
+            scripts/check-client-html.mjs
+            scripts/check-orbitx-memory-patches.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - name: Validate server JavaScript syntax
         run: node --check server.js
+      - name: Validate assembled client and LaTeX-history regression checks
+        run: npm run check
       - name: Validate thinking indicator JavaScript syntax
         run: node --check public/orbitx-visible-thinking-v1359.js
       - name: Validate injected memory and streaming scripts
