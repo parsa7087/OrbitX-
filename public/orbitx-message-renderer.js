@@ -146,7 +146,7 @@ function createMarkdown(){
  markdown.disable(['image']);
  markdown.inline.ruler.before('escape','ox_plain_math',plainMath);
  markdown.inline.ruler.before('escape','ox_math_inline',mathInline);
- markdown.inline.ruler.before('link','ox_bracket_math',bracketMath);
+ markdown.inline.ruler.before('text','ox_bracket_math',bracketMath);
  markdown.block.ruler.before('fence','ox_math_block',mathBlock,{alt:['paragraph','reference','blockquote','list']});
  const options={throwOnError:false,trust:false,strict:'ignore',maxExpand:1000,maxSize:20,output:'htmlAndMathml'};
  const renderMath=(tex,display)=>{
