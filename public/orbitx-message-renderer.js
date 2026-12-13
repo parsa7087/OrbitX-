@@ -200,8 +200,8 @@ function mathBlock(state,startLine,endLine,silent){
 function createMarkdown(){
  const markdown=new window.markdownit({html:false,linkify:false,breaks:true,typographer:false});
  // Links belong in the dedicated Sources disclosure, not inside assistant message text.
- const stripChatUrls=value=>String(value).replace(/\\b(?:https?:\\/\\/|ftp:\\/\\/|www\\.)[^\\s<>"'\\x60]+/gi,match=>{
-  const trailing=match.match(/[.,!?;:،؛؟)\\]\\}»]+$/)?.[0]||'';
+ const stripChatUrls=value=>String(value).replace(/\b(?:https?:\/\/|ftp:\/\/|www\.)[^\s<>"'\x60]+/gi,match=>{
+  const trailing=match.match(/[.,!?;:،؛؟)\]\}»]+$/)?.[0]||'';
   return trailing;
  });
  const escapeChatText=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
