@@ -1085,7 +1085,7 @@ async function cloudflareWebSearch(query) {
       const error = new Error('Cloudflare Web Search request failed.');
       error.status = response.status;
       error.code = String(firstError?.code || '').slice(0, 80);
-      error.providerMessage = String(firstError?.message || '').replace(/[\\r\\n\\t]+/g, ' ').slice(0, 240);
+      error.providerMessage = String(firstError?.message || '').replace(/[\r\n\t]+/g, ' ').slice(0, 240);
       error.requestId = String(payload?.result?.metadata?.requestId || payload?.result?.requestId || response.headers.get('cf-ray') || '').slice(0, 100);
       throw error;
     }
