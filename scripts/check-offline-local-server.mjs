@@ -244,7 +244,7 @@ function replyPayload(text) {
 const submitStart = runtime.indexOf('function submit(value)');
 const submitDelay = runtime.indexOf('setTimeout(async()=>', submitStart);
 const submitPreflight = runtime.indexOf('offlinePreflight=orbitRemoteReply', submitStart);
-if (submitStart < 0 || submitPreflight < submitDelay) {
+if (submitStart < 0 || submitPreflight < 0 || submitDelay < 0 || submitPreflight > submitDelay) {
   throw new Error('Offline localhost request must start during the send gesture, before the delayed chat animation.');
 }
 if (!runtime.includes("targetAddressSpace:'loopback'") || !runtime.includes("navigator.permissions.query({name:'loopback-network'})")) {
