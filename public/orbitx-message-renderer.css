@@ -110,3 +110,40 @@
 #botPanel .orbit-web-source-domain{color:var(--muted);font-size:10px;direction:ltr;text-align:start;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){#botPanel .orbit-web-sources *{transition:none!important}}
 html.orbitx-reduce-motion #botPanel .orbit-web-sources *{transition:none!important}
+
+
+/* v1.9: keep chat tables independently scrollable on touch screens and narrow layouts. */
+body.orbitx-chat-pan-both{touch-action:pan-x pan-y pinch-zoom}
+#botPanel.active{touch-action:pan-x pan-y pinch-zoom}
+#botPanel.active .obot-log{
+ box-sizing:border-box;min-width:0;max-width:100%;
+ touch-action:pan-x pan-y pinch-zoom;
+}
+#botPanel .obot-msg.bot.ox-markdown{
+ box-sizing:border-box;min-width:0;max-width:100%;
+}
+#botPanel .obot-msg.bot.ox-markdown .ox-table-scroll{
+ position:relative;display:block;box-sizing:border-box;
+ width:100%;min-width:0;max-width:100%;
+ overflow-x:auto!important;overflow-y:hidden!important;
+ direction:ltr;touch-action:pan-x pan-y pinch-zoom;
+ margin:.7em 0;padding-bottom:3px;
+ overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+ scrollbar-width:thin;
+}
+#botPanel .obot-msg.bot.ox-markdown .ox-table-scroll>table{
+ display:table!important;box-sizing:border-box;
+ width:max-content!important;min-width:100%;max-width:none!important;
+ table-layout:auto;direction:rtl;overflow:visible!important;
+ border-collapse:collapse;margin:0;font-size:.94em;
+}
+#botPanel .obot-msg.bot.ox-markdown .ox-table-scroll:focus-visible{
+ outline:2px solid color-mix(in srgb,var(--a) 72%,transparent);
+ outline-offset:2px;border-radius:8px;
+}
+@media(max-width:640px){
+ #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll>table{
+  width:max-content!important;min-width:max(100%,560px)!important;
+  max-width:none!important;
+ }
+}
