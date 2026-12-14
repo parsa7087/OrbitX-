@@ -736,10 +736,11 @@ function orbitRunLanguageRecognitionTests(){
 function orbitIsDisabledLocalEndpoint(value){
  try{
   const url=new URL(String(value||''),location.href);
-  const host=String(url.hostname||'').toLowerCase().replace(/^\\[|\\]$/g,'');
+  const rawHost=String(url.hostname||'').toLowerCase();
+  const host=rawHost.startsWith('[')&&rawHost.endsWith(']')?rawHost.slice(1,-1):rawHost;
   if(host==='localhost'||host.endsWith('.localhost')||host==='::1')return true;
   const octets=host.split('.');
-  if(octets.length===4&&octets.every(part=>/^\\d{1,3}$/.test(part)&&Number(part)>=0&&Number(part)<=255)){
+  if(octets.length===4&&octets.every(part=>/^\d{1,3}$/.test(part)&&Number(part)>=0&&Number(part)<=255)){
    const a=Number(octets[0]),b=Number(octets[1]);
    if(a===127||a===10||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===169&&b===254))return true;
   }
@@ -750,7 +751,7 @@ function orbitIsDisabledLocalEndpoint(value){
 function orbitValidateRemoteEndpoint(value){
  const raw=String(value||'').trim();
  const url=new URL(raw,location.href);
- const absolute=/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)||raw.startsWith('//');
+ const absolute=/^[a-z][a-z0-9+.-]*:/i.test(raw)||raw.startsWith('//');
  if(absolute&&orbitIsDisabledLocalEndpoint(url.href))throw new Error('اتصال به هستهٔ هوش مصنوعی محلی در ORBIT X به‌طور کامل غیرفعال است؛ از ارائه‌دهندهٔ آنلاین HTTPS استفاده کنید.');
  if(url.protocol!=='https:'&&url.origin!==location.origin)throw new Error('برای اتصال به ارائه‌دهندهٔ بیرونی فقط HTTPS مجاز است.');
  if(url.username||url.password)throw new Error('نام کاربری و رمز را داخل نشانی سرویس قرار ندهید.');
@@ -772,7 +773,7 @@ async function orbitRemoteReply(message,extra){
  orbitRemoteReply.usedOfflineLocal=false;
  const target=ORBIT_REMOTE_CONFIG.endpoint,targetModel=ORBIT_REMOTE_CONFIG.model;
  const endpointUrl=new URL(target,location.href);
- const canPoll=endpointUrl.origin===location.origin&&/^\\/api\\/chat(?:\\/cloudflare)?$/.test(endpointUrl.pathname)&&/^[0-9a-f-]{36}$/i.test(requestId);
+ const canPoll=endpointUrl.origin===location.origin&&(endpointUrl.pathname==='/api/chat'||endpointUrl.pathname==='/api/chat/cloudflare')&&/^[0-9a-f-]{36}$/i.test(requestId);
  const pollState={active:false,timer:0};
  const poll=async controller=>{
   if(!pollState.active||controller.signal.aborted)return;
@@ -796,7 +797,7 @@ async function orbitRemoteReply(message,extra){
   const response=await fetch(target,{
    method:'POST',
    headers:{'Content-Type':'application/json',...(requestId?{'X-Orbit-Request-Id':requestId}:{})},
-   body:JSON.stringify({message,model:targetModel||undefined,language:/[\\u0600-\\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments:extra?.attachments||[]}),
+   body:JSON.stringify({message,model:targetModel||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments:extra?.attachments||[]}),
    signal:controller.signal,credentials:'same-origin'
   });
   let data={};try{data=await response.json();}catch(_){}
