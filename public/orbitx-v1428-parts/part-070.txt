@@ -747,7 +747,7 @@ function aiPop(grid){
 }
 const aiSave=()=>{try{localStorage.setItem(AIK,JSON.stringify(AIS));}catch(_){}};
 const activeAI=()=>AIS.active>=0?AIS.slots[AIS.active]:null;
-function aiIsLocalServerEndpoint(value){try{const u=new URL(String(value||''),location.href),h=String(u.hostname||'').toLowerCase().replace(/^\\[|\\]$/g,'');return h==='localhost'||h.endsWith('.localhost')||h==='127.0.0.1'||h==='::1';}catch(_){return false;}}
+function aiIsLocalServerEndpoint(value){try{const u=new URL(String(value||''),location.href),h=String(u.hostname||'').toLowerCase();return h==='localhost'||h.endsWith('.localhost')||h==='127.0.0.1'||h==='[::1]'||h==='::1';}catch(_){return false;}}
 function offlineLocalServer(){const a=activeAI();if(a&&aiIsLocalServerEndpoint(a.e))return a;return AIS.slots.find(s=>s&&aiIsLocalServerEndpoint(s.e))||null;}
 const aiMark=()=>{const b=panel.querySelector('.ob8-tool');if(b){b.classList.toggle('ai-on',!!activeAI());}};
 function aiApply(){const a=activeAI(),local=offlineLocalServer(),online=a&&!aiIsLocalServerEndpoint(a.e)?a:null;const config={endpoint:online?.e||'/api/chat',model:online?.m||'',offlineEndpoint:local?.e||'',offlineModel:local?.m||''};try{window.ORBITAI.configureRemote(config);}catch(_){AIS.active=-1;aiSave();try{const fallback=offlineLocalServer();window.ORBITAI.configureRemote({endpoint:'/api/chat',model:'',offlineEndpoint:fallback?.e||'',offlineModel:fallback?.m||''});}catch(__){try{window.ORBITAI.configureRemote({endpoint:'/api/chat',model:''});}catch(___){} }}aiMark();}
