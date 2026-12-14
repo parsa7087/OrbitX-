@@ -754,7 +754,7 @@ function orbitValidateRemoteEndpoint(value,offlineOnly=false){
  const url=new URL(String(value||''),location.href);
  const local=orbitIsLocalServerEndpoint(url.href);
  if(url.protocol!=='https:'&&!(local&&url.protocol==='http:'))throw new Error('برای اتصال بیرونی فقط HTTPS مجاز است.');
- if(offlineOnly&&!local)throw new Error('سرور پشتیبان آفلاین باید روی همین دستگاه (localhost) باشد.');
+ if(offlineOnly&&!local)throw new Error('سرور پشتیبان آفلاین باید روی همین دستگاه یا شبکهٔ محلی باشد.');
  if(url.username||url.password)throw new Error('نام کاربری و رمز را داخل نشانی سرویس قرار ندهید.');
  return url;
 }
