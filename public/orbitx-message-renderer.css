@@ -174,3 +174,22 @@ body.orbitx-chat-pan-both{touch-action:pan-x pan-y pinch-zoom}
 @media(hover:none),(pointer:coarse){
  #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll{touch-action:pan-y pinch-zoom!important}
 }
+
+
+/* v2.1: code fences use the same deliberate horizontal finger-drag fallback as tables. */
+#botPanel .obot-msg.bot.ox-markdown pre{
+ box-sizing:border-box;max-width:100%;min-width:0;
+ overflow-x:auto!important;overflow-y:hidden;
+ touch-action:pan-y pinch-zoom!important;
+ -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+ scrollbar-width:thin;cursor:grab;
+}
+#botPanel .obot-msg.bot.ox-markdown pre.ox-code-dragging{
+ cursor:grabbing;user-select:none!important;-webkit-user-select:none!important;
+}
+#botPanel .obot-msg.bot.ox-markdown pre.ox-code-dragging *{
+ user-select:none!important;-webkit-user-select:none!important;
+}
+@media(hover:none),(pointer:coarse){
+ #botPanel .obot-msg.bot.ox-markdown pre{touch-action:pan-y pinch-zoom!important}
+}
