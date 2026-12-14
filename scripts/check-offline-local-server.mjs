@@ -152,7 +152,7 @@ assert.equal(runtime.includes('targetAddressSpace'), false);
 assert.equal(runtime.includes('orbitMainServerUnavailable'), false);
 assert.equal(providerUi.includes('offlineEndpoint'), false);
 assert.equal(providerUi.includes('offlineModel'), false);
-assert.match(providerUi, /Local AI is disabled; only HTTPS endpoints for online providers are accepted/);
+assert.match(providerUi, /Local AI cores and local servers are disabled in ORBIT X/);
 assert.match(providerUi, /aiIsLocalServerEndpoint\(U\.href\)/);
 
 console.log('ORBIT X online-only AI checks passed: legacy localhost/LAN models rejected, no local endpoint configured or called online/offline, no health preflight fallback, and primary server routing preserved.');
