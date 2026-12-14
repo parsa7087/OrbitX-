@@ -156,3 +156,48 @@ assert.match(providerUi, /Local AI cores and local servers are disabled in ORBIT
 assert.match(providerUi, /aiIsLocalServerEndpoint\(U\.href\)/);
 
 console.log('ORBIT X online-only AI checks passed: legacy localhost/LAN models rejected, no local endpoint configured or called online/offline, no health preflight fallback, and primary server routing preserved.');
+
+
+// The browser-local responder is gated by explicit offline state only.
+const routeStart = runtime.indexOf('function orbitLocalCoreIsEnabled(){');
+const respondStart = runtime.indexOf('function respond(raw){', routeStart);
+const routeEnd = respondStart;
+assert.ok(routeStart >= 0 && routeEnd > routeStart, 'local core guard and route selector must exist');
+const routeCode = runtime.slice(routeStart, routeEnd);
+function executionMode({ online, remoteEnabled }) {
+  const sandbox = {
+    navigator: { onLine: online },
+    window: { ORBITAI: { remoteEnabled: () => remoteEnabled } }
+  };
+  vm.runInNewContext(routeCode + '\nglobalThis.__mode=orbitChatExecutionMode;globalThis.__local=orbitLocalCoreIsEnabled;', sandbox);
+  return { mode: sandbox.__mode(), localEnabled: sandbox.__local() };
+}
+assert.deepEqual(executionMode({ online: true, remoteEnabled: true }), { mode: 'remote-online', localEnabled: false });
+assert.deepEqual(executionMode({ online: true, remoteEnabled: false }), { mode: 'online-unavailable', localEnabled: false });
+assert.deepEqual(executionMode({ online: false, remoteEnabled: true }), { mode: 'local-offline', localEnabled: true });
+assert.deepEqual(executionMode({ online: false, remoteEnabled: false }), { mode: 'local-offline', localEnabled: true });
+
+const respondGuardStart = runtime.indexOf('function respond(raw){');
+const respondGuardEnd = runtime.indexOf('\n\nlet busy=false,turn=0', respondGuardStart);
+assert.ok(respondGuardStart >= 0 && respondGuardEnd > respondGuardStart, 'respond() must remain available for offline-only calculations');
+const guardedRespond = runtime.slice(routeStart, respondGuardEnd);
+{
+  const sandbox = { navigator: { onLine: true }, window: {} };
+  vm.runInNewContext(guardedRespond + '\nglobalThis.__respond=respond;', sandbox);
+  assert.throws(() => sandbox.__respond('2+2'), /فقط در حالت آفلاین فعال است/);
+}
+
+// Static route invariants: online path always invokes the remote service, never respond().
+const submitStart2 = runtime.indexOf('function submit(value){');
+const submitEnd2 = runtime.indexOf("\ninput.addEventListener('input',sync)", submitStart2);
+const submitSource = runtime.slice(submitStart2, submitEnd2);
+const remoteBranch = submitSource.indexOf("if(route==='remote-online')");
+const offlineBranch = submitSource.indexOf("else if(route==='local-offline')");
+assert.ok(remoteBranch >= 0 && offlineBranch > remoteBranch, 'remote branch must be selected before any local branch');
+assert.ok(submitSource.includes('orbitRemoteReply(q,{...extra,requestId:wait._rid})'), 'all online prompts must use the remote provider');
+assert.ok(submitSource.includes('result=respond(q)'), 'local responder remains available in offline-only mode');
+assert.equal(submitSource.includes('isLikelyMathInput'), false, 'math prompts must not bypass the online provider');
+assert.equal(submitSource.includes('orbitUnknownReply(q)'), false, 'generic local fallback must not run after online failures');
+assert.match(submitSource, /local core remains disabled/);
+
+console.log('ORBIT X online/offline core isolation checks passed: all online prompts use the remote provider; local respond() is guarded and available only when navigator.onLine is explicitly false.');
