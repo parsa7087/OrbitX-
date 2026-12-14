@@ -65,6 +65,11 @@ for(const marker of ['v=0.19.1','v=15.0.3','v=2.1.0-code-touch-lifecycle','v=1.1
 const v1428Part=await readFile(path.join(root,'public','orbitx-v1428-parts','part-005.txt'),'utf8');
 for(const marker of ['vendor/katex/katex.min.css?v=0.19.1','vendor/markdown-it/markdown-it.umd.min.js?v=15.0.3','vendor/katex/katex.min.js?v=0.19.1','orbitx-message-renderer.css?v=2.1.0-code-touch-lifecycle','orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env','orbitx-message-renderer.js?v=2.0.0-advanced-math-persistence','orbitx-memory-bridge-v1428.js?v=1.2.0-conversation-isolation'])if(!v1428Part.includes(marker))throw new Error('v1428 page head is missing active renderer asset: '+marker);
 const ttsRoute=server.slice(server.indexOf("app.post('/api/tts/persian'"),server.indexOf("app.post('/api/chat', chatLimiter"));
+const geminiTtsIndex=ttsRoute.indexOf("const geminiKey");
+const cillaTtsIndex=ttsRoute.indexOf("const cillaApiKey");
+if(geminiTtsIndex<0||cillaTtsIndex<0||geminiTtsIndex>cillaTtsIndex)throw new Error('Gemini must be the primary Persian TTS provider and Cilla the secondary fallback.');
+for(const marker of ["falling back to Cilla","quotaOrRateLimit","if (res.destroyed || res.writableEnded) return;"])if(!ttsRoute.includes(marker))throw new Error('Gemini-to-Cilla TTS fallback guard is missing: '+marker);
+
 if(!ttsRoute.includes("https://generativelanguage.googleapis.com/v1beta/interactions"))throw new Error('Gemini 3.8 TTS must use the documented Interactions endpoint.');
 if(!ttsRoute.includes("response_format: { type: 'audio' }")||!ttsRoute.includes("speech_config: [{ voice: voiceName }]"))throw new Error('Gemini Interactions speech configuration is invalid.');
 if(!ttsRoute.includes("payload.steps.flatMap")||!ttsRoute.includes("item?.type === 'audio'"))throw new Error('Gemini Interactions audio response parsing is missing.');
