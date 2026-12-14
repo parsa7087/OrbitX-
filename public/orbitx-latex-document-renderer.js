@@ -151,8 +151,21 @@ function convertMathEnvironment(source,name){
  let from=0,out='',changed=false,env;
  const mathDelimiter=String.fromCharCode(36).repeat(2);
  while((env=findEnvironment(source,name,from))){
-  const body=env.content.replace(/\\label\s*\{[^{}]*\}/g,'').trim();
-  const replacement=body?'\n\n'+mathDelimiter+'\n'+body+'\n'+mathDelimiter+'\n\n':'';
+  let mathBody=env.content.replace(/\\label\s*\{[^{}]*\}/g,'').trim();
+  let target='',targetArg='';
+  if(name.startsWith('alignat')){
+   const columns=readGroup(mathBody,0);
+   const count=columns&&/^\d+$/.test(columns.value.trim())?columns.value.trim():'1';
+   if(columns)mathBody=mathBody.slice(columns.end).trimStart();
+   target='alignedat';targetArg='{'+count+'}';
+  }else if(name.startsWith('align')||name.startsWith('flalign')||name.startsWith('eqnarray')){
+   target='aligned';
+   if(name.startsWith('eqnarray'))mathBody=mathBody.replace(/&\s*([^&]+?)\s*&/g,' &$1 ');
+  }else if(name.startsWith('gather')||name.startsWith('multline')){
+   target='gathered';
+  }
+  const normalized=target?'\\begin{'+target+'}'+targetArg+'\n'+mathBody+'\n\\end{'+target+'}':mathBody;
+  const replacement=normalized?'\n\n'+mathDelimiter+'\n'+normalized+'\n'+mathDelimiter+'\n\n':'';
   out+=source.slice(from,env.start)+replacement;
   from=env.end;changed=true;
  }
