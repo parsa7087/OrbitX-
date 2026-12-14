@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { createMemoryStore } from './memory.js';
 import { randomUUID } from 'node:crypto';
-import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError } from './tts-fallback.js';
+import { alternateCillaModel, geminiTtsCooldownDurationMs, sanitizeCillaProviderError } from './tts-fallback.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -574,7 +574,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       try {
         let upstream;
         if (res.destroyed || !isCurrentTtsRequest()) return { status: 499 };
-        upstream = await fetch('https://api.oncillaai.com/v1/audio/speech', {
+        const requestCillaSpeech = requestedModel => fetch('https://api.oncillaai.com/v1/audio/speech', {
           method: 'POST',
           headers: {
             'Authorization': 'Bearer ' + cillaApiKey,
@@ -582,23 +582,48 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
             'Accept': 'audio/mpeg'
           },
           body: JSON.stringify({
-            model: modelId,
+            model: requestedModel,
             voice: apiVoiceName,
             input,
             response_format: 'mp3'
           }),
           signal: controller.signal
         });
-  
+
+        let activeModel = modelId;
+        let upstream = await requestCillaSpeech(activeModel);
+        let errorBody = '';
+        let diagnostic = { messageClass: 'unclassified' };
         if (!upstream.ok) {
-          let errorBody = '';
           try { errorBody = String(await upstream.text()).slice(0, 4096); } catch (_) {}
-          const diagnostic = sanitizeCillaProviderError(errorBody);
+          diagnostic = sanitizeCillaProviderError(errorBody);
+
+          // Some Cilla API accounts may not have the selected tier enabled yet.
+          // If the provider explicitly rejects the model, try the other documented
+          // hosted v2 tier once; do not retry arbitrary malformed requests.
+          const fallbackModel = alternateCillaModel(activeModel, diagnostic.messageClass);
+          if (upstream.status === 400 && fallbackModel) {
+            console.warn('[ORBIT X] Cilla rejected the selected model; trying the alternate hosted model:', {
+              rejectedModel: activeModel,
+              fallbackModel,
+              messageClass: diagnostic.messageClass
+            });
+            activeModel = fallbackModel;
+            upstream = await requestCillaSpeech(activeModel);
+            errorBody = '';
+            if (!upstream.ok) {
+              try { errorBody = String(await upstream.text()).slice(0, 4096); } catch (_) {}
+              diagnostic = sanitizeCillaProviderError(errorBody);
+            }
+          }
+        }
+
+        if (!upstream.ok) {
           const retryAfter = Math.max(1, Math.min(30, Number(upstream.headers.get('retry-after') || 5)));
           if (upstream.status === 400 || upstream.status === 413) {
             console.warn('[ORBIT X] Cilla TTS request rejected:', {
               status: upstream.status,
-              model: modelId,
+              model: activeModel,
               voice: apiVoiceName,
               protocol: 'openai-compatible',
               ...diagnostic
@@ -623,7 +648,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
           });
           return { status: 502, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
         }
-  
+
         const mimeType = String(upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
         if (!mimeType.startsWith('audio/')) {
           console.error('[ORBIT X] Cilla Persian TTS returned an unexpected content type.');
