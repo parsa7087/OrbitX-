@@ -863,7 +863,8 @@ async function orbitRemoteReply(message,extra){
    const transportFailure=error?.name==='TypeError'||error?.name==='AbortError';
    if(!offlineEndpoint||userAborted||!transportFailure||!(await orbitMainServerUnavailable()))throw error;
    const permissionState=await orbitLoopbackPermissionState();
-   if(permissionState==='denied'||permissionState==='prompt')throw orbitLoopbackPermissionError(permissionState);
+   const userGestureActive=navigator?.userActivation?.isActive===true;
+   if(permissionState==='denied'||(permissionState==='prompt'&&!userGestureActive))throw orbitLoopbackPermissionError(permissionState);
    result=await send(offlineEndpoint,ORBIT_REMOTE_CONFIG.offlineModel);
    usedOfflineLocal=true;
   }
