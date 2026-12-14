@@ -1722,7 +1722,12 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
       }
       const rendererHeadEnd = orbitV1428Html.toLowerCase().indexOf('</head>');
       if (rendererHeadEnd < 0) throw new Error('ORBIT X v1428 page is missing its head element.');
-      const rendererAssets = '<link rel="stylesheet" href="/orbitx-message-renderer.css?v=1.7.0-latex-bridge">\\n<script src="/orbitx-message-renderer.js?v=1.7.0-latex-bridge"></script>\\n';
+      const rendererAssets =
+        '<link rel="stylesheet" href="/vendor/katex/katex.min.css">' +
+        '<link rel="stylesheet" href="/orbitx-message-renderer.css?v=1.7.0-latex-bridge">' +
+        '<script defer src="/vendor/markdown-it/markdown-it.umd.min.js"></script>' +
+        '<script defer src="/vendor/katex/katex.min.js"></script>' +
+        '<script defer src="/orbitx-message-renderer.js?v=1.7.0-latex-bridge"></script>';
       orbitV1428Html = orbitV1428Html.slice(0, rendererHeadEnd) + rendererAssets + orbitV1428Html.slice(rendererHeadEnd);
       if (!orbitV1428Html.trimStart().startsWith('<!DOCTYPE html>') ||
           !orbitV1428Html.includes("[[2,'Groq','/api/chat']") ||
