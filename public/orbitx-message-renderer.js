@@ -46,7 +46,7 @@ function looksLikeInlineMath(source){
  if(/[=<>+*/^_≤≥≠≈±×÷∑∫√∞∂∇∈∉⊂⊆∪∩·]/.test(s))return true;
  if(/[Α-Ωα-ω]/u.test(s))return true;
  if(/^[A-Za-z]$/u.test(s))return true;
- if(/^[A-Za-z]{2}$/u.test(s)&&!/[aeiou]{2}/i.test(s))return true;
+ if(/^[A-Za-z]{2}$/u.test(s)&&/[bcdfghjklmnpqrstvwxyz]{2}/i.test(s))return true;
  return false;
 }
 function stripOuterMathDelimiters(value){
