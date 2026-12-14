@@ -912,6 +912,7 @@ function submit(value){
  wait._rid=crypto.randomUUID();
  orbitRemoteReply.sources=[];
  orbitRemoteReply.reasoning='';
+ const gapgptFastPath=(()=>{try{return new URL(ORBIT_REMOTE_CONFIG.endpoint,location.href).pathname==='/api/chat/gapgpt';}catch(_){return false;}})();
  let gapgptPartialNode=null;
  const renderGapgptDelta=delta=>{
   if(!gapgptFastPath||mine!==turn||typeof delta!=='string'||!delta)return;
@@ -923,7 +924,7 @@ function submit(value){
   gapgptPartialNode.textContent+=delta;
   if(log.scrollHeight-log.scrollTop-log.clientHeight<180)log.scrollTop=log.scrollHeight;
  };
- const gapgptFastPath=(()=>{try{return new URL(ORBIT_REMOTE_CONFIG.endpoint,location.href).pathname==='/api/chat/gapgpt';}catch(_){return false;}})();\n const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(gapgptFastPath?70:(900+Math.round(Math.random()*500)));
+ const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(gapgptFastPath?70:(900+Math.round(Math.random()*500)));
  setTimeout(async()=>{
   if(mine!==turn)return;
   let result,body='',sources=[],state='fail';
@@ -940,7 +941,7 @@ function submit(value){
     }catch(remoteError){
      state='fail';
      const partialText=gapgptPartialNode?.textContent?.trim()||'';
-     body=partialText?partialText+'\\n\\n'+String(remoteError?.message||'ارتباط با سرور آنلاین هوش مصنوعی پیش از تکمیل پاسخ قطع شد.') : String(remoteError?.message||'ارتباط با سرور آنلاین هوش مصنوعی برقرار نشد.');
+     body=partialText?partialText+'\n\n'+String(remoteError?.message||'ارتباط با سرور آنلاین هوش مصنوعی پیش از تکمیل پاسخ قطع شد.') : String(remoteError?.message||'ارتباط با سرور آنلاین هوش مصنوعی برقرار نشد.');
      console.warn('[ORBIT AI] online provider unavailable; local core remains disabled:',remoteError);
     }
    }else if(route==='local-offline'){
