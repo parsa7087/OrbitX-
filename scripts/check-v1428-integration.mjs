@@ -31,7 +31,6 @@ const speechRuntime=await readFile(path.join(root,'public','orbitx-v1428-parts',
 for(const marker of ["fetch('/api/tts/persian'","X-TTS-Session","response.arrayBuffer()"])if(!speechRuntime.includes(marker))throw new Error('v1428 server-backed speech bridge missing: '+marker);
 if(speechRuntime.includes('new SpeechSynthesisUtterance'))throw new Error('The speaker action must use the configured server-side TTS model.');
 
-const rendererCss=await readFile(path.join(root,'public','orbitx-message-renderer.css'),'utf8');
 if(!rendererCss.includes('overflow-wrap:normal;word-break:normal;hyphens:none'))throw new Error('Persian message words must not be broken between letters.');
 
 const memory=await readFile(path.join(root,'public','orbitx-memory-bridge-v1428.js'),'utf8');
