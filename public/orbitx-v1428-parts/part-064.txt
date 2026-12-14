@@ -768,12 +768,12 @@ function orbitSetRemote(config){
 async function orbitRemoteReply(message,extra){
  if(!ORBIT_REMOTE_CONFIG.enabled||!ORBIT_REMOTE_CONFIG.endpoint)return null;
  const requestId=String(extra?.requestId||'');
- const timeoutMs=extra?.attachments?.length||extra?.tools?.includes('web_search')||extra?.tools?.includes('deep_think')?90000:30000;
- let userAborted=false,activeController=null;
- orbitRemoteReply.usedOfflineLocal=false;
  const target=ORBIT_REMOTE_CONFIG.endpoint,targetModel=ORBIT_REMOTE_CONFIG.model;
  const endpointUrl=new URL(target,location.href);
- const canPoll=endpointUrl.origin===location.origin&&(endpointUrl.pathname==='/api/chat'||endpointUrl.pathname==='/api/chat/cloudflare')&&/^[0-9a-f-]{36}$/i.test(requestId);
+ const timeoutMs=endpointUrl.pathname==='/api/chat/gapgpt'||extra?.attachments?.length||extra?.tools?.includes('web_search')||extra?.tools?.includes('deep_think')?90000:30000;
+ let userAborted=false,activeController=null;
+ orbitRemoteReply.usedOfflineLocal=false;
+ const canPoll=endpointUrl.origin===location.origin&&(endpointUrl.pathname==='/api/chat'||endpointUrl.pathname==='/api/chat/cloudflare'||endpointUrl.pathname==='/api/chat/gapgpt')&&/^[0-9a-f-]{36}$/i.test(requestId);
  const pollState={active:false,timer:0};
  const poll=async controller=>{
   if(!pollState.active||controller.signal.aborted)return;

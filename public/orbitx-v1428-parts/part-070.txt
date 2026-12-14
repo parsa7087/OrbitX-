@@ -730,13 +730,29 @@ const ic=(n,k)=>(n.insertAdjacentHTML('afterbegin',svg(I[k])),n);
 const MAX=5,MB=8;let files=[],note='';const tools=new Set();
 const TOOLS=[['web_search','🌐 جستجو در وب','🌐 Web search'],['deep_think','🧠 تفکر عمیق','🧠 Think deeper'],['image','🎨 ساخت تصویر','🎨 Create image']];
 const CMDS=[['🧮 حل مرحله‌به‌مرحله','🧮 Step by step','مرحله‌به‌مرحله حل کن: ','Solve step by step: '],['💡 ساده توضیح بده','💡 Explain simply','خیلی ساده توضیح بده: ','Explain simply: '],['🌐 ترجمه کن','🌐 Translate','به انگلیسی ترجمه کن: ','Translate to Persian: '],['📝 خلاصه کن','📝 Summarize','خلاصه کن: ','Summarize: ']];
-/* v1385 — user AI slots: state */
-const AIK='orbitx.ai.slots.v1',fd=n=>String(n).replace(/\d/g,d=>'\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'[d]);
-const AIS={slots:[null,null,null,null],active:-1};
-try{const r=JSON.parse(localStorage.getItem(AIK)||'null');if(r&&Array.isArray(r.slots)){AIS.slots=[0,1,2,3].map(i=>{const s=r.slots[i];return s&&typeof s.n==='string'&&typeof s.e==='string'?{n:s.n.slice(0,18),e:s.e,m:String(s.m||'').slice(0,80)}:null;});AIS.active=Number.isInteger(r.active)&&AIS.slots[r.active]?r.active:-1;}}catch(_){}
-/* v1428: keep the supplied provider tiles and bind their fixed server-side routes. Credentials stay on Render. */
-[[2,'Groq','/api/chat'],[3,'Cloudflare','/api/chat/cloudflare']].forEach(([i,n,e])=>{AIS.slots[i]={n,e,m:''};});
-const AIBRAND={groq:'groq.com',cloudflare:'cloudflare.com'};
+/* v1429 — five AI slots with a backward-compatible migration. */
+const AIK='orbitx.ai.slots.v2',OLD_AIK='orbitx.ai.slots.v1',fd=n=>String(n).replace(/\d/g,d=>'\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'[d]);
+const cleanAISlot=s=>s&&typeof s.n==='string'&&typeof s.e==='string'?{n:s.n.slice(0,18),e:s.e.slice(0,300),m:String(s.m||'').slice(0,80)}:null;
+const AIS={slots:[null,null,null,null,null],active:-1};
+try{
+ const fresh=JSON.parse(localStorage.getItem(AIK)||'null');
+ if(fresh&&Array.isArray(fresh.slots)){
+  AIS.slots=[0,1,2,3,4].map(i=>cleanAISlot(fresh.slots[i]));
+  AIS.active=Number.isInteger(fresh.active)&&fresh.active>=0&&fresh.active<5&&AIS.slots[fresh.active]?fresh.active:-1;
+ }else{
+  const legacy=JSON.parse(localStorage.getItem(OLD_AIK)||'null');
+  if(legacy&&Array.isArray(legacy.slots)){
+   AIS.slots[0]=cleanAISlot(legacy.slots[0]);
+   AIS.slots[4]=cleanAISlot(legacy.slots[1]);
+   const oldActive=Number(legacy.active);
+   const mapped=oldActive===0?0:oldActive===1?4:oldActive===2?2:oldActive===3?3:-1;
+   AIS.active=mapped>=0&&AIS.slots[mapped]?mapped:-1;
+  }
+ }
+}catch(_){}
+/* Fixed server-owned providers: Slot 2 GapGPT, Slot 3 Groq, Slot 4 Cloudflare. */
+[[1,'GapGPT','/api/chat/gapgpt','gapgpt-deepseek-v4.1-flash'],[2,'Groq','/api/chat',''],[3,'Cloudflare','/api/chat/cloudflare','']].forEach(([i,n,e,m])=>{AIS.slots[i]={n,e,m};});
+const AIBRAND={gapgpt:'aigap.app',groq:'groq.com',cloudflare:'cloudflare.com'};
 function aiLogo(av,name){const k=name.trim().toLowerCase(),d=AIBRAND[k];if(!d)return;av.dataset.brand=k;
  const im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onload=()=>{av.classList.add('has-logo');};im.onerror=()=>im.remove();
  im.src='https://www.google.com/s2/favicons?sz=128&domain='+d;av.append(im);}
@@ -810,7 +826,9 @@ function picker(accept,capture){const i=el('input');i.type='file';if(accept)i.ac
 const aiHue=s=>{let h=0;for(const c of s)h=(h*31+c.codePointAt(0))%360;return h;};
 function aiBlock(){
  const sec=el('div','ai-sec ox-in'),head=el('div','ai-head'),grid=el('div','ai-grid');
- head.append(el('b','',t('هوش مصنوعی من','My AI')),el('small','',t('۴ جایگاه برای سرویس دلخواه','4 slots for your own service')));
+ head.append(el('b','',t('هوش مصنوعی من','My AI')),el('small','',t('۵ جایگاه · GapGPT در جایگاه دوم','5 slots · GapGPT in slot 2')));
+ const disclosure=el('small','ai-disclosure',t('در این جایگاه، سرویس هوش مصنوعی از طریق GapGPT ارائه می‌شود. پیام‌ها و پیوست‌ها برای پردازش به GapGPT و در صورت لزوم ارائه‌دهندگان مدل ارسال می‌شوند. ','This AI service is provided through GapGPT. Messages and attachments are sent to GapGPT and, where applicable, its model providers for processing. '));
+ const terms=el('a','ai-terms',t('شرایط استفاده','Terms of use'));terms.href='https://aigap.app/rules';terms.target='_blank';terms.rel='noopener noreferrer';disclosure.append(terms);
  const sync=()=>{grid.querySelectorAll('.ai-slot').forEach((x,k)=>{const on=k===AIS.active;x.classList.toggle('on',on);const m=x.querySelector('.ai-main');if(AIS.slots[k])m.setAttribute('aria-pressed',on);});aiMark();if(sheet._say)sheet._say();};
  AIS.slots.forEach((s,i)=>{
   const w=el('div','ai-slot '+(s?'filled':'empty')+(i===AIS.active?' on':'')),main=el('button','ai-main');
@@ -820,7 +838,7 @@ function aiBlock(){
    main.append(av,nm,sub);main.setAttribute('aria-pressed',i===AIS.active);main.setAttribute('aria-label',s.n);
    main.onclick=()=>{AIS.active=AIS.active===i?-1:i;aiSave();aiApply();sync();aiPop(grid);};
    w.append(main);
-   if(i<2){const ed=ic(el('button','ai-edit'),'edit');ed.setAttribute('aria-label',t('ویرایش','Edit')+' '+s.n);ed.onclick=e=>{e.stopPropagation();aiEdit(i);};w.append(ed);}
+   if(i===0||i===4){const ed=ic(el('button','ai-edit'),'edit');ed.setAttribute('aria-label',t('ویرایش','Edit')+' '+s.n);ed.onclick=e=>{e.stopPropagation();aiEdit(i);};w.append(ed);}
   }else{
    const pl=el('i','ai-plus');pl.innerHTML=svg(I.plus);
    main.append(pl,el('b','',t('افزودن','Add')),el('small','',t('جایگاه '+fd(i+1),'Slot '+(i+1))));
@@ -829,12 +847,12 @@ function aiBlock(){
   }
   grid.append(w);
  });
-  sec.append(head,grid);return sec;
+  sec.append(head,disclosure,grid);return sec;
 }
 function aiEdit(i){
  const cur=AIS.slots[i];sheet.textContent='';sheet.style.transform='';sheet._say=null;
  const head=el('div','ox-head'),orb=el('i','ox-orbit'),tx=el('div');orb.innerHTML='<u></u><s></s><s></s>';
- tx.append(el('b','',cur?t('ویرایش هوش مصنوعی','Edit AI'):t('هوش مصنوعی جدید','New AI')),el('small','',t('جایگاه '+fd(i+1)+' از ۴','Slot '+(i+1)+' of 4')));
+ tx.append(el('b','',cur?t('ویرایش هوش مصنوعی','Edit AI'):t('هوش مصنوعی جدید','New AI')),el('small','',t('جایگاه '+fd(i+1)+' از ۵','Slot '+(i+1)+' of 5')));
  head.append(orb,tx);sheet.append(el('div','op-grab'),head);
  const form=el('form','ai-form');form.noValidate=true;
  const field=(lbl,ph,val,ltr,max)=>{const l=el('label','ai-f'),inp=el('input');inp.type='text';inp.placeholder=ph;inp.value=val||'';inp.maxLength=max;inp.autocomplete='off';inp.autocapitalize='off';inp.spellcheck=false;
