@@ -85,14 +85,14 @@ function bareTexMath(state,silent){
    let next=cursor;while(next<max&&/[ \t]/.test(tail[next]))next++;
    const following=tail.slice(next);
    if(!following||/[\u0600-\u06FF]/.test(following[0]))break;
-   if(/^\\[(?:[A-Za-z]+|[,;! ])/.test(following)){cursor=next;continue;}
+   if(/^\\(?:[A-Za-z]+|[,;! ])/.test(following)){cursor=next;continue;}
    const word=/^[A-Za-zΑ-Ωα-ω]+/u.exec(following);
    if(word&&word[0].length===1){cursor=next;continue;}
    if(/^[0-9]/.test(following)){cursor=next;continue;}
    break;
   }
   if(ch==='\\'){
-   const command=/^\\[(?:[A-Za-z]+|[,;! ])/.exec(tail.slice(cursor));
+   const command=/^\\(?:[A-Za-z]+|[,;! ])/.exec(tail.slice(cursor));
    if(!command)break;
    commands++;cursor+=command[0].length;started=true;continue;
   }
@@ -116,7 +116,7 @@ function bareTexMath(state,silent){
  // Require balanced groups so prose/braces are not swallowed accidentally.
  let braces=0,parens=0,brackets=0;
  for(let i=0;i<candidate.length;i++){
-  if(candidate[i]==='\\'){const cmd=/^\\[(?:[A-Za-z]+|[,;! ])/.exec(candidate.slice(i));if(cmd){i+=cmd[0].length-1;continue;}}
+  if(candidate[i]==='\\'){const cmd=/^\\(?:[A-Za-z]+|[,;! ])/.exec(candidate.slice(i));if(cmd){i+=cmd[0].length-1;continue;}}
   if(candidate[i]==='{')braces++;else if(candidate[i]==='}')braces--;
   else if(candidate[i]==='(')parens++;else if(candidate[i]===')')parens--;
   else if(candidate[i]==='[')brackets++;else if(candidate[i]===']')brackets--;
