@@ -35,6 +35,9 @@ const messageRuntime=await readFile(path.join(root,'public','orbitx-v1428-parts'
 for(const marker of ['window.ORBITXMessageRenderer','renderer.render(el,raw)','document.addEventListener(\'orbitx:message-renderer-ready\'','obot-rich-content'])if(!messageRuntime.includes(marker))throw new Error('v1428 rich message renderer bridge missing: '+marker);
 if(messageRuntime.includes('if(rich){streamRich(el);return;}'))throw new Error('Rich messages must not be split into per-word spans.');
 
+const timeoutSetup=messageRuntime.indexOf("const timeoutMs=endpointUrl.pathname==='/api/chat/gapgpt'");
+const endpointSetup=messageRuntime.indexOf("const endpointUrl=new URL(target,location.href)");
+if(timeoutSetup<0||endpointSetup<0||endpointSetup>timeoutSetup)throw new Error('Remote endpoint URL must be initialized before choosing the provider-specific timeout.');
 const speechRuntime=await readFile(path.join(root,'public','orbitx-v1428-parts','part-067.txt'),'utf8');
 for(const marker of ["fetch('/api/tts/persian'","X-TTS-Session","response.arrayBuffer()"])if(!speechRuntime.includes(marker))throw new Error('v1428 server-backed speech bridge missing: '+marker);
 if(speechRuntime.includes('new SpeechSynthesisUtterance'))throw new Error('The speaker action must use the configured server-side TTS model.');
