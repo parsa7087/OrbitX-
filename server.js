@@ -270,8 +270,8 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
     const modelId = String(process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts').trim();
     const voiceName = String(process.env.GEMINI_TTS_VOICE || 'Kore').trim();
     if (!/^gemini-[a-zA-Z0-9.-]+$/.test(modelId) || !/^[A-Za-z0-9_-]{2,40}$/.test(voiceName)) {
-      return res.status(503).json({ error: 'Persian speech provider is not configured.', code: 'TTS_PROVIDER_UNAVAILABLE' });
-    }
+      console.warn('[ORBIT X] Gemini TTS configuration is invalid; falling back to Cilla.');
+    } else {
     const controller = new AbortController();
     // One bounded request budget for the original call and transient retries.
     const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
@@ -372,6 +372,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
     } finally {
       clearTimeout(timeout);
       res.off('close', abortOnClose);
+    }
     }
   }
 
