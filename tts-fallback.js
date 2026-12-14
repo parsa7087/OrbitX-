@@ -67,6 +67,13 @@ function classifyCillaErrorMessage(value) {
   return 'unclassified';
 }
 
+export function alternateCillaModel(currentModel, messageClass) {
+  if (messageClass !== 'model') return null;
+  if (currentModel === 'cilla-mini-v2') return 'cilla-lite-v2';
+  if (currentModel === 'cilla-lite-v2') return 'cilla-mini-v2';
+  return null;
+}
+
 export function sanitizeCillaProviderError(rawBody) {
   let payload = null;
   try { payload = JSON.parse(String(rawBody || '')); } catch (_) {}
