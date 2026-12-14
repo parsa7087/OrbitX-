@@ -2,32 +2,133 @@ import pg from 'pg';
 import { createHmac, randomBytes, timingSafeEqual, randomUUID } from 'node:crypto';
 const { Pool } = pg;
 const COOKIE = 'orbitx_memory';
+const INIT_RETRY_DELAYS = [350, 700];
+const READ_RETRY_DELAYS = [200, 500];
+const RETRYABLE_CONNECTION_CODES = new Set([
+  'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'ENETUNREACH',
+  'EHOSTUNREACH', 'EAI_AGAIN', '08000', '08001', '08003', '08004',
+  '08006', '08007', '08P01', '57P01', '57P02', '57P03'
+]);
+
+function isRetryableConnectionError(error) {
+  const code = String(error?.code || '').toUpperCase();
+  if (RETRYABLE_CONNECTION_CODES.has(code)) return true;
+  const message = String(error?.message || '');
+  return /connection terminated|connection timeout|timeout exceeded|socket hang up|connection reset|server closed the connection|temporarily unavailable/i.test(message);
+}
+
+function delay(milliseconds) {
+  return new Promise(resolve => setTimeout(resolve, milliseconds));
+}
+
+export function toNeonPooledConnectionString(databaseUrl) {
+  const raw = String(databaseUrl || '').trim();
+  if (!raw) return raw;
+  try {
+    const url = new URL(raw);
+    const labels = url.hostname.split('.');
+    if (!url.hostname.toLowerCase().endsWith('.neon.tech') || !/^ep-[a-z0-9-]+$/i.test(labels[0] || '')) {
+      return raw;
+    }
+    if (!labels[0].toLowerCase().endsWith('-pooler')) labels[0] += '-pooler';
+    url.hostname = labels.join('.');
+    return url.toString();
+  } catch (_) {
+    return raw;
+  }
+}
+
+export function isNeonPooledConnectionString(databaseUrl) {
+  try {
+    const url = new URL(String(databaseUrl || ''));
+    return url.hostname.toLowerCase().endsWith('.neon.tech') &&
+      url.hostname.split('.')[0].toLowerCase().endsWith('-pooler');
+  } catch (_) {
+    return false;
+  }
+}
 const STOP = new Set('the and for with that this from have what when where which who you your are was were been can could would should please tell me about into onto then than also just like want need did do does how why it is a an to of in on at as be or we i من و به از که را با برای این آن اون یک تا در هم چه چی چطور چرا گفتی گفتم قبلا قبلی درباره میشه میخواهم میخوام'.split(' '));
 
-export function createMemoryStore({ databaseUrl, secret }) {
-  const pool = databaseUrl ? new Pool({ connectionString: databaseUrl, max: 5, min: 0, idleTimeoutMillis: 20000, connectionTimeoutMillis: 4000, maxUses: 7500, keepAlive: true, keepAliveInitialDelayMillis: 10000, application_name: 'orbitx-ai-memory', ...(process.env.PGSSL === 'true' ? { ssl: { rejectUnauthorized: false } } : {}) }) : null;
+export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = {}) {
+  const pooledDatabaseUrl = toNeonPooledConnectionString(databaseUrl);
+  const pool = pooledDatabaseUrl ? new poolFactory({
+    connectionString: pooledDatabaseUrl,
+    max: 4,
+    min: 0,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
+    maxUses: 1500,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    application_name: 'orbitx-ai-memory',
+    ...(process.env.PGSSL === 'true' ? { ssl: { rejectUnauthorized: false } } : {})
+  }) : null;
+  if (pool && typeof pool.on === 'function') {
+    // pg automatically removes broken idle clients; this listener prevents an
+    // unhandled pool error from taking down the application process.
+    pool.on('error', error => {
+      console.warn('[ORBIT X] Neon idle pooled connection discarded:', {
+        name: String(error?.name || 'Error').slice(0, 40),
+        code: error?.code ? String(error.code).slice(0, 24) : undefined
+      });
+    });
+  }
   const signingSecret = secret || randomBytes(32).toString('hex');
-  let ready = null;
+  let initialized = false;
+  let initializing = null;
   async function init() {
     if (!pool) return false;
-    if (!ready) {
-      const schema = [
-        'CREATE TABLE IF NOT EXISTS orbitx_memory_users (id uuid PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())',
-        'CREATE TABLE IF NOT EXISTS orbitx_memory_conversations (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, title text NOT NULL DEFAULT \'\', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())',
-        'CREATE INDEX IF NOT EXISTS orbitx_memory_conversations_user_updated ON orbitx_memory_conversations(user_id, updated_at DESC)',
-        'CREATE TABLE IF NOT EXISTS orbitx_memory_messages (id bigserial PRIMARY KEY, user_id uuid NOT NULL REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, conversation_id uuid NOT NULL REFERENCES orbitx_memory_conversations(id) ON DELETE CASCADE, role text NOT NULL CHECK (role IN (\'user\',\'assistant\')), content text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())',
-        'CREATE INDEX IF NOT EXISTS orbitx_memory_messages_user_time ON orbitx_memory_messages(user_id, created_at DESC)',
-        'CREATE INDEX IF NOT EXISTS orbitx_memory_messages_conversation ON orbitx_memory_messages(conversation_id, id)',
-        'CREATE INDEX IF NOT EXISTS orbitx_memory_messages_search ON orbitx_memory_messages USING GIN (to_tsvector(\'simple\', content))',
-        'CREATE TABLE IF NOT EXISTS orbitx_memory_facts (id bigserial PRIMARY KEY, user_id uuid NOT NULL REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, category text NOT NULL, content text NOT NULL, importance smallint NOT NULL DEFAULT 3 CHECK (importance BETWEEN 1 AND 5), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(user_id, category, content))',
-        'CREATE TABLE IF NOT EXISTS orbitx_memory_imports (user_id uuid PRIMARY KEY REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, imported_at timestamptz NOT NULL DEFAULT now())',
-        'CREATE INDEX IF NOT EXISTS orbitx_memory_facts_search ON orbitx_memory_facts USING GIN (to_tsvector(\'simple\', content))'
-      ].join(';');
-      ready = pool.query(schema).then(() => true);
+    if (initialized) return true;
+    if (initializing) return initializing;
+    const schema = [
+      'CREATE TABLE IF NOT EXISTS orbitx_memory_users (id uuid PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())',
+      'CREATE TABLE IF NOT EXISTS orbitx_memory_conversations (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, title text NOT NULL DEFAULT \'\', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())',
+      'CREATE INDEX IF NOT EXISTS orbitx_memory_conversations_user_updated ON orbitx_memory_conversations(user_id, updated_at DESC)',
+      'CREATE TABLE IF NOT EXISTS orbitx_memory_messages (id bigserial PRIMARY KEY, user_id uuid NOT NULL REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, conversation_id uuid NOT NULL REFERENCES orbitx_memory_conversations(id) ON DELETE CASCADE, role text NOT NULL CHECK (role IN (\'user\',\'assistant\')), content text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())',
+      'CREATE INDEX IF NOT EXISTS orbitx_memory_messages_user_time ON orbitx_memory_messages(user_id, created_at DESC)',
+      'CREATE INDEX IF NOT EXISTS orbitx_memory_messages_conversation ON orbitx_memory_messages(conversation_id, id)',
+      'CREATE INDEX IF NOT EXISTS orbitx_memory_messages_search ON orbitx_memory_messages USING GIN (to_tsvector(\'simple\', content))',
+      'CREATE TABLE IF NOT EXISTS orbitx_memory_facts (id bigserial PRIMARY KEY, user_id uuid NOT NULL REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, category text NOT NULL, content text NOT NULL, importance smallint NOT NULL DEFAULT 3 CHECK (importance BETWEEN 1 AND 5), updated_at timestamptz NOT NULL DEFAULT now(), UNIQUE(user_id, category, content))',
+      'CREATE TABLE IF NOT EXISTS orbitx_memory_imports (user_id uuid PRIMARY KEY REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, imported_at timestamptz NOT NULL DEFAULT now())',
+      'CREATE INDEX IF NOT EXISTS orbitx_memory_facts_search ON orbitx_memory_facts USING GIN (to_tsvector(\'simple\', content))'
+    ].join(';');
+    initializing = (async () => {
+      for (let attempt = 0; attempt <= INIT_RETRY_DELAYS.length; attempt++) {
+        try {
+          await pool.query(schema);
+          initialized = true;
+          if (attempt > 0) console.info('[ORBIT X] Neon memory schema recovered after connection retry:', attempt);
+          return true;
+        } catch (error) {
+          if (attempt >= INIT_RETRY_DELAYS.length || !isRetryableConnectionError(error)) throw error;
+          console.warn('[ORBIT X] Neon memory schema connection failed; retrying:', {
+            attempt: attempt + 1,
+            code: error?.code ? String(error.code).slice(0, 24) : undefined
+          });
+          await delay(INIT_RETRY_DELAYS[attempt]);
+        }
+      }
+      return false;
+    })();
+    try {
+      return await initializing;
+    } finally {
+      // A rejected initialization must never remain cached forever. A later
+      // request can retry after Neon or the network becomes available again.
+      initializing = null;
     }
-    return ready;
   }
   function sign(id) { return createHmac('sha256', signingSecret).update(id).digest('hex'); }
+  async function queryReadOnly(sql, values) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await pool.query(sql, values);
+      } catch (error) {
+        if (attempt >= READ_RETRY_DELAYS.length || !isRetryableConnectionError(error)) throw error;
+        await delay(READ_RETRY_DELAYS[attempt]);
+      }
+    }
+  }
   function identity(req, res) {
     const raw = String(req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(COOKIE + '='));
     if (raw) {
@@ -53,7 +154,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
     return { enabled: !!pool, scope: 'this-browser' };
   }
   async function importHistory(userId, conversationId, history) {
-    const done = await pool.query('SELECT 1 FROM orbitx_memory_imports WHERE user_id=$1', [userId]);
+    const done = await queryReadOnly('SELECT 1 FROM orbitx_memory_imports WHERE user_id=$1', [userId]);
     if (done.rowCount) return { imported: false };
     await pool.query('INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [conversationId, userId, 'Imported browser conversation history']);
     const rows = history
@@ -77,18 +178,18 @@ export function createMemoryStore({ databaseUrl, secret }) {
   async function loadContext(userId, conversationId, query, history) {
     const terms = queryTerms(query);
     // Run independent reads together so database round-trips do not stack on the chat critical path.
-    const recentTask = pool.query(
+    const recentTask = queryReadOnly(
       'SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 10',
       [userId, conversationId]
     );
     const oldTask = terms
-      ? pool.query(
+      ? queryReadOnly(
           "SELECT role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id<>$2 AND to_tsvector('simple',content) @@ to_tsquery('simple',$3) ORDER BY ts_rank(to_tsvector('simple',content),to_tsquery('simple',$3)) DESC,created_at DESC LIMIT 7",
           [userId, conversationId, terms]
         )
       : Promise.resolve({ rows: [] });
     // Prefer matching facts, but fall back to important facts in the same query.
-    const factsTask = pool.query(
+    const factsTask = queryReadOnly(
       "SELECT category,content,importance,updated_at FROM orbitx_memory_facts WHERE user_id=$1 ORDER BY CASE WHEN $2 <> '' AND to_tsvector('simple',content) @@ to_tsquery('simple',$2) THEN 0 ELSE 1 END, importance DESC, updated_at DESC LIMIT 8",
       [userId, terms]
     );
@@ -122,9 +223,9 @@ export function createMemoryStore({ databaseUrl, secret }) {
     return Number(result.rows[0].id);
   }
   async function maybeCompact(userId, conversationId, client, model) {
-    const count = await pool.query("SELECT count(*)::int AS n FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 AND role='user'", [userId, conversationId]);
+    const count = await queryReadOnly("SELECT count(*)::int AS n FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 AND role='user'", [userId, conversationId]);
     if (!count.rows[0].n || count.rows[0].n % 8 !== 0) return;
-    const rows = await pool.query('SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 24', [userId, conversationId]);
+    const rows = await queryReadOnly('SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 24', [userId, conversationId]);
     const transcript = rows.rows.reverse().map(x => x.role + ': ' + x.content).join('\n').slice(-18000);
     const completion = await client.chat.completions.create({
       model,
@@ -148,7 +249,7 @@ export function createMemoryStore({ databaseUrl, secret }) {
   }
   async function loadConversation(userId, conversationId, limit = 120) {
     const safeLimit = Math.max(1, Math.min(120, Number(limit) || 120));
-    const result = await pool.query(
+    const result = await queryReadOnly(
       'SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT $3',
       [userId, conversationId, safeLimit]
     );
@@ -156,11 +257,11 @@ export function createMemoryStore({ databaseUrl, secret }) {
   }
   async function exportData(userId) {
     const results = await Promise.all([
-      pool.query('SELECT conversation_id,role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 ORDER BY id', [userId]),
-      pool.query('SELECT category,content,importance,updated_at FROM orbitx_memory_facts WHERE user_id=$1 ORDER BY importance DESC', [userId])
+      queryReadOnly('SELECT conversation_id,role,content,created_at FROM orbitx_memory_messages WHERE user_id=$1 ORDER BY id', [userId]),
+      queryReadOnly('SELECT category,content,importance,updated_at FROM orbitx_memory_facts WHERE user_id=$1 ORDER BY importance DESC', [userId])
     ]);
     return { messages: results[0].rows, memories: results[1].rows };
   }
   async function erase(userId) { await pool.query('DELETE FROM orbitx_memory_conversations WHERE user_id=$1', [userId]); await pool.query('DELETE FROM orbitx_memory_facts WHERE user_id=$1', [userId]); return true; }
-  return { pool, init, identity, bootstrap, loadContext, loadConversation, saveMessage, maybeCompact, exportData, erase, get enabled() { return !!pool; } };
+  return { pool, init, identity, bootstrap, loadContext, loadConversation, saveMessage, maybeCompact, exportData, erase, get enabled() { return !!pool; }, get usesPooledEndpoint() { return isNeonPooledConnectionString(pooledDatabaseUrl); }, get ready() { return initialized; } };
 }
