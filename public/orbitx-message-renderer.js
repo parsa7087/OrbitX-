@@ -147,6 +147,7 @@ function mathFence(state,startLine,endLine,silent){
  if(char==='\x60'&&info.includes('\x60'))return false;
  const language=(info.match(/^([^\s{]+)/)||[])[1]||'';
  const explicit=/^(?:latex|tex|math|mathjax|katex|equation|equations|displaymath)$/i.test(language);
+ if(language&&!explicit)return false;
  let closeLine=-1,contentLines=[];
  for(let line=startLine+1;line<endLine;line++){
   const bp=state.bMarks[line]+state.tShift[line],be=state.eMarks[line],value=state.src.slice(bp,be);
