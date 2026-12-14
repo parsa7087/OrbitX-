@@ -33,17 +33,18 @@
 
 /* Mobile Markdown tables: scroll the table, never split Persian words into glyphs. */
 #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll{
- display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;
+ position:relative;display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;
+ overflow-x:auto!important;overflow-y:hidden;direction:ltr;touch-action:pan-x pan-y;
  margin:.7em 0;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;
 }
 #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll>table{
- display:table!important;width:100%;min-width:100%;max-width:none!important;table-layout:auto;
- overflow:visible!important;border-collapse:collapse;margin:0;font-size:.94em;
+ display:table!important;width:max-content!important;min-width:100%;max-width:none!important;table-layout:auto;
+ direction:rtl;overflow:visible!important;border-collapse:collapse;margin:0;font-size:.94em;
 }
 #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll th,
 #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll td{
  box-sizing:border-box;padding:7px 10px;border:1px solid var(--line);text-align:start;
- white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;hyphens:none;
+ white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;hyphens:none;
 }
 #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll th{
  background:color-mix(in srgb,var(--a) 10%,var(--panel));font-weight:750;
@@ -68,6 +69,7 @@
  #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll>table{
   width:max-content!important;
   min-width:max(100%,560px)!important;
+  max-width:none!important;
  }
 }
 

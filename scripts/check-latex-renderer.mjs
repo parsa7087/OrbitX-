@@ -5,6 +5,7 @@ import MarkdownIt from 'markdown-it';
 import katex from 'katex';
 
 const source=await readFile(new URL('../public/orbitx-message-renderer.js',import.meta.url),'utf8');
+const latexAdapter=await readFile(new URL('../public/orbitx-latex-document-renderer.js',import.meta.url),'utf8');
 const document={
  readyState:'complete',
  head:{appendChild(){}},
@@ -14,6 +15,7 @@ const document={
  addEventListener(){}
 };
 const window={markdownit:MarkdownIt,katex,addEventListener(){}};
+vm.runInNewContext(latexAdapter,{window});
 vm.runInNewContext(source,{window,document,CustomEvent:class CustomEvent{constructor(type){this.type=type;}}});
 await window.ORBITXMessageRenderer.retry();
 
@@ -53,11 +55,45 @@ for(const [name,input] of cases){
  const html=render(input);
  assert.ok(hasKatex(html),name+' should render with KaTeX; output was: '+html.slice(0,400));
 }
+const fullLatexDocument = [
+'\\documentclass{article}',
+'\\usepackage[table,xcdraw]{xcolor}',
+'\\begin{document}',
+'\\begin{table}[h]',
+'\\centering',
+'\\caption{مجموعه‌ای از فرمول‌های مهم ریاضی}',
+'\\label{tab:math_formulas_collection}',
+'\\begin{tabular}{|llll|}',
+'\\toprule',
+'\\textbf{حوزه} & \\textbf{نام فرمول} & \\textbf{فرمول ریاضی} & \\textbf{کاربرد} \\\\',
+'\\midrule',
+'هندسه & مساحت دایره & \\( A = \\pi r^{2} \\) & محاسبه مساحت فضای دایره \\\\',
+'هندسه & قضیه فیثاغورس & \\( a^{2}+b^{2}=c^{2} \\) & مثلث قائم‌الزاویه \\\\',
+'حسابان & مشتق توان & \\( \\frac{d}{dx}x^{n}=nx^{n-1} \\) & نرخ تغییرات \\\\',
+'\\bottomrule',
+'\\end{tabular}',
+'\\end{table}',
+'\\end{document}'
+].join('\n');
+const fullDocumentHtml=render(fullLatexDocument);
+assert.ok(fullDocumentHtml.includes('class="ox-table-scroll"'),'full LaTeX table must become a scrollable HTML table');
+assert.ok(fullDocumentHtml.includes('<table>')&&fullDocumentHtml.includes('<th>'),'full LaTeX tabular must create semantic table markup');
+const renderedMathCount=(fullDocumentHtml.match(/class="katex"/g)||[]).length;
+assert.ok(renderedMathCount>=3,'all formulas inside LaTeX table cells must render through KaTeX; found '+renderedMathCount);
+assert.ok(!fullDocumentHtml.includes('\\begin{document}')&&!fullDocumentHtml.includes('\\usepackage'),'LaTeX document wrappers and preamble must not leak into the answer');
+assert.ok((fullDocumentHtml.match(/<td>/g)||[]).length>=8,'all rows and columns in the LaTeX table must be retained');
+const rawLatexFence=render(fence+'text\n'+fullLatexDocument+'\n'+fence);
+assert.ok(rawLatexFence.includes('<pre><code class="language-text">')&&rawLatexFence.includes('\\begin{document}'),'fenced source code must remain literal and must not be interpreted as a document');
+
 const code=render(fence+'javascript\nconst value = x => x * x;\n'+fence);
 assert.ok(code.includes('<pre><code class="language-javascript">'),'javascript code fences must stay code');
 const inlineCode=render('Use '+tick+'\\frac{a}{b}'+tick+' as literal code.');
 assert.ok(inlineCode.includes('<code>'),'inline code must remain literal code');
 const prose=render('A normal square bracket [not math] should stay prose.');
+const tableScrollHtml=render('| ستون اول | ستون دوم |\n|---|---|\n| مقدار یک | مقدار دو |');
+assert.ok(tableScrollHtml.includes('class="ox-table-scroll"')&&tableScrollHtml.includes('tabindex="0"'),'Markdown tables must be placed in a keyboard-focusable horizontal scroll region.');
+const rendererCss=await readFile(new URL('../public/orbitx-message-renderer.css',import.meta.url),'utf8');
+assert.ok(rendererCss.includes('direction:ltr;touch-action:pan-x pan-y')&&rendererCss.includes('width:max-content!important'),'table scroll CSS must enable horizontal touch panning and intrinsic table width.');
 assert.ok(!prose.includes('class="katex"'),'ordinary bracket prose must not become math');
 const listHtml=render('- قانون گاوس: $\\nabla \\cdot \\mathbf{E}=\\frac{\\rho}{\\epsilon_0}$\n- قانون مغناطیس: $\\nabla \\cdot \\mathbf{B}=0$');
 assert.ok((listHtml.match(/class=\"katex\"/g)||[]).length>=2,'both formulas in a Markdown list must render independently');
