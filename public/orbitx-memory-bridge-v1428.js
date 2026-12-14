@@ -1,7 +1,7 @@
 (()=>{'use strict';
  const panel=document.getElementById('botPanel'),log=panel&&panel.querySelector('.obot-log');
  if(!log||window.ORBITAI_CHAT_MEMORY)return;
- const KEY='orbitx-chat-history-v1',CK='orbitx-chat-conversation-v2',MAX=120,MAX_TEXT=8000;
+ const KEY='orbitx-chat-history-v1',CK='orbitx-chat-conversation-v2',MAX=120,MAX_TEXT=12000;
  const clean=(role,content)=>({role,content:String(content||'').trim().slice(0,MAX_TEXT)});
  const load=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string').slice(-MAX).map(x=>clean(x.role,x.content)).filter(x=>x.content):[];}catch(_){return[];}};
  let memory=load(),conversationId='';
@@ -28,12 +28,14 @@
     const item=items[index],node=document.createElement('div');
     node.className='obot-msg '+(item.role==='user'?'me':'bot');
     node.dataset.orbitRaw=item.content;node.dataset.orbitMemoryRestored='1';
-    if(item.role==='assistant'&&window.ORBITXMessageRenderer?.render)window.ORBITXMessageRenderer.render(node,item.content);else node.textContent=item.content;
+    if(item.role==='assistant'&&window.ORBITXMessageRenderer?.render)window.ORBITXMessageRenderer.render(node,item.content,true);else node.textContent=item.content;
     fragment.appendChild(node);
    }
    if(fragment.childNodes.length)log.appendChild(fragment);
    if(index<items.length){requestAnimationFrame(chunk);return;}
    log.scrollTop=log.scrollHeight;observeMemory();
+   window.ORBITXMessageRenderer?.refresh?.();
+   document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored'));
   };
   requestAnimationFrame(chunk);
  };
@@ -57,8 +59,20 @@
    const changed=!sameHistory(memory,mergedHistory);
    memory=mergedHistory;save();
    if(changed&&!log.querySelector('.obot-dots,.obot-streaming'))renderHistory(memory);
+   else window.ORBITXMessageRenderer?.refresh?.();
   }catch(error){console.warn('[ORBIT X] database conversation restore unavailable:',error?.name||'unknown');}
 };
 void restoreFromDatabase();
+ const snapshotAndSave=()=>{
+  log.querySelectorAll('.obot-msg.me,.obot-msg.bot').forEach(collectMessage);
+  save();
+ };
+ window.addEventListener('pagehide',snapshotAndSave,{capture:true});
+ window.addEventListener('beforeunload',snapshotAndSave,{capture:true});
+ window.addEventListener('pageshow',()=>window.ORBITXMessageRenderer?.refresh?.(),{passive:true});
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)snapshotAndSave();
+  else window.ORBITXMessageRenderer?.refresh?.();
+ });
  window.ORBITAI_CHAT_MEMORY={count:()=>memory.length,remember:(role,content)=>remember(role,content),recent:()=>memory.slice(-MAX).map(x=>({...x})),clear:()=>{memory=[];try{localStorage.removeItem(KEY);}catch(_){}nativeFetch('/api/memory',{method:'DELETE',credentials:'same-origin'}).catch(()=>{});log.querySelectorAll('.obot-msg').forEach(x=>x.remove());return true;}};
 })();
