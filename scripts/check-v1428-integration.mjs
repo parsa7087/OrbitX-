@@ -38,6 +38,13 @@ if(speechRuntime.includes('new SpeechSynthesisUtterance'))throw new Error('The s
 
 if(!rendererCss.includes('overflow-wrap:normal;word-break:normal;hyphens:none'))throw new Error('Persian message words must not be broken between letters.');
 
+const chatActionRuntime=parts[64],chatActionController=parts[66],chatHistoryRuntime=parts[67];
+for(const marker of ['function ensureTools(msg)','function scanToolMessages()',"document.addEventListener('orbitx:chat-history-restored',scanToolMessages)",'row.dataset.orbitActionPlaceholder'])if(!chatActionRuntime.includes(marker))throw new Error('Assistant action placeholders must be created and rescanned for live/restored replies: '+marker);
+if(chatActionRuntime.includes("log.querySelectorAll('.obot-tools').forEach(x=>x.remove())"))throw new Error('Adding a new chat message must not delete existing assistant action placeholders.');
+if(chatActionRuntime.includes("msg.nextElementSibling&&!msg.nextElementSibling.classList.contains('oxs-note')"))throw new Error('Assistant action row insertion must not depend on a fragile next-sibling type.');
+for(const marker of ['function attach(msg,row)','const attachExisting=',"document.addEventListener('orbitx:chat-history-restored',attachExisting)"])if(!chatActionController.includes(marker))throw new Error('The assistant action controller must attach existing and restored action rows: '+marker);
+if(!chatActionController.includes('msg._bar.isConnected'))throw new Error('The action controller must recover cleanly from stale detached bars.');
+if(!chatHistoryRuntime.includes("!d.nextElementSibling?.classList.contains('obot-tools')"))throw new Error('Restored chats must not create duplicate action placeholders.');
 const memory=await readFile(path.join(root,'public','orbitx-memory-bridge-v1428.js'),'utf8');
 for(const marker of ['ORBITAI_CHAT_MEMORY','orbitx-chat-history-v2:','orbitx-chat-conversation-map-v1','orbitx:conversation-change','orbitx:conversation-switching','snapshotAndSave','MAX_TEXT=12000','characterData:true'])if(!memory.includes(marker))throw new Error('Conversation isolation marker missing: '+marker);
 if(memory.includes('orbitx-chat-history-v1')||memory.includes('orbitx-chat-conversation-v2')||memory.includes('/api/memory/bootstrap')||memory.includes('restoreFromDatabase'))throw new Error('Legacy global chat history must not leak into a new conversation or block startup.');

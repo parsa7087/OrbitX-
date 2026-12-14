@@ -747,7 +747,7 @@ function openChat(c){
   if(!still())made.slice(-10).forEach(([d],i)=>d.animate?.([{opacity:0,translate:'0 34px',scale:.94,filter:'blur(8px)'},{opacity:1,translate:'0 0',scale:1,filter:'blur(0)'}],{duration:520,delay:i*55,easing:'cubic-bezier(.22,1.15,.36,1)',fill:'backwards'}));
   setTimeout(()=>{made.forEach(([d,m])=>{if(m.h)d.dataset.t=m.h;
     /* an empty tool row is what makes each answer's action bar appear */
-    if(m.r!=='me'&&d.isConnected)d.after(el('div','obot-tools'));});window.__oxRestoring=false;log.scrollTop=log.scrollHeight;obot.scrollTop=obot.scrollHeight;document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored'));},60);
+    if(m.r!=='me'&&d.isConnected&&!d.nextElementSibling?.classList.contains('obot-tools')&&!(d._bar&&d._bar.isConnected))d.after(el('div','obot-tools'));});window.__oxRestoring=false;log.scrollTop=log.scrollHeight;obot.scrollTop=obot.scrollHeight;document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored'));},60);
  });
 }
 function toast(text){panel.querySelector('.ocx-toast')?.remove();const n=el('div','ocx-toast');n.textContent=text;n.setAttribute('role','status');app.querySelector('.ocx-toast')?.remove();app.append(n);setTimeout(()=>n.remove(),1900);}

@@ -452,8 +452,15 @@ function build(msg){const bar=document.createElement('div');bar.className='obx-b
  return bar;}
 function relast(){const all=log.querySelectorAll('.obx-bar');all.forEach((b,i)=>b.classList.toggle('obx-last',i===all.length-1));}
 function orphans(){log.querySelectorAll('.obx-bar').forEach(b=>{if(!b._m.isConnected){closeFb(b);b.remove();}});relast();}
-function attach(msg,row){if(!msg.isConnected||msg._bar)return;const bar=build(msg);msg._bar=bar;row.after(bar);
- const took=row.querySelector('.obot-took');if(took)bar.append(took);relast();}
+function attach(msg,row){
+ if(!msg||!msg.isConnected||!row||!row.isConnected)return;
+ if(msg._bar&&msg._bar.isConnected)return;
+ if(msg._bar&&!msg._bar.isConnected)msg._bar=null;
+ const adjacent=msg.nextElementSibling;
+ if(adjacent&&adjacent.classList.contains('obx-bar')){msg._bar=adjacent;return;}
+ const bar=build(msg);msg._bar=bar;row.after(bar);
+ const took=row.querySelector('.obot-took');if(took)bar.append(took);relast();
+}
 /* ---- actions ---- */
 const A={
  copy(b,bar,msg){copyText(text(msg)).then(()=>{b.classList.add('done');flash(b,T().copied);setTimeout(()=>b.classList.remove('done'),1600);}).catch(()=>{});},
@@ -556,10 +563,20 @@ function openFb(bar,msg){if(bar._fb)return;const t=T(),fb=document.createElement
  setTimeout(()=>{if(fb.isConnected)fb.scrollIntoView({block:'nearest',behavior:reduced()?'auto':'smooth'});},300);}
 /* ---- wiring ---- */
 log.addEventListener('click',e=>{const b=e.target.closest('.obx-bar button');if(!b||!log.contains(b))return;const bar=b.parentElement;A[b.dataset.a]&&A[b.dataset.a](b,bar,bar._m);});
+const attachExisting=()=>log.querySelectorAll('.obot-tools').forEach(row=>{
+ const msg=row.previousElementSibling;
+ if(msg&&msg.classList.contains('bot')&&!msg.classList.contains('obot-dots'))attach(msg,row);
+});
 new MutationObserver(ms=>{let rm=false;for(const m of ms){
- m.addedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('obot-tools')){const msg=n.previousElementSibling;if(msg&&msg.classList.contains('bot')&&!msg.classList.contains('obot-dots'))setTimeout(()=>attach(msg,n),0);}});
- m.removedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('obot-msg'))rm=true;});}
- if(rm)orphans();}).observe(log,{childList:true});
+ m.addedNodes.forEach(n=>{
+  if(n.nodeType!==1)return;
+  if(n.classList.contains('obot-tools')){const msg=n.previousElementSibling;if(msg&&msg.classList.contains('bot')&&!msg.classList.contains('obot-dots'))setTimeout(()=>attach(msg,n),0);}
+  else n.querySelectorAll?.('.obot-tools').forEach(row=>{const msg=row.previousElementSibling;if(msg&&msg.classList.contains('bot')&&!msg.classList.contains('obot-dots'))setTimeout(()=>attach(msg,row),0);});
+ });
+ m.removedNodes.forEach(n=>{if(n.nodeType===1&&(n.matches?.('.obot-msg')||n.querySelector?.('.obot-msg')))rm=true;});}
+ if(rm)orphans();}).observe(log,{childList:true,subtree:true});
+attachExisting();
+document.addEventListener('orbitx:chat-history-restored',attachExisting);
 new MutationObserver(()=>log.querySelectorAll('.obx-bar').forEach(label)).observe(root,{attributes:true,attributeFilter:['lang']});
 new MutationObserver(()=>{if(!panel.classList.contains('active'))stopSpeak();}).observe(panel,{attributes:true,attributeFilter:['class']});
 addEventListener('pagehide',stopSpeak);
