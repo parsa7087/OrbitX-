@@ -128,7 +128,7 @@ function bareTexMath(state,silent){
  if(commands===0||operators===0||!/[A-Za-zΑ-Ωα-ω]/u.test(candidate))return false;
  // A lone TeX symbol followed by a hyphen in prose is not enough evidence of an equation.
  const hasStrongOperator=/[=+*/^_<>≤≥≠≈±−×÷∼∝∂∇∈∉⊂⊆∪∩⋅·∑∏∫√∞]/u.test(candidate);
- const hasGroupedStructure=/[{[\]}]/.test(candidate);
+ const hasGroupedStructure=/[{}]/.test(candidate);
  if(!hasStrongOperator&&!hasGroupedStructure)return false;
  // Require balanced groups so prose/braces are not swallowed accidentally.
  let braces=0,parens=0,brackets=0;
