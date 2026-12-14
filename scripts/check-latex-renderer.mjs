@@ -93,6 +93,10 @@ for(const [name,input] of cases){
 }
 const currencyMarkup=render('Prices are $5 and $7.');
 assert.ok(!hasKatex(currencyMarkup),'currency values must not be interpreted as inline mathematics.');
+const shortWordMarkup=render('These are $of$ and $in$ ordinary prose.');
+assert.ok(!hasKatex(shortWordMarkup),'short ordinary words must not be classified as inline mathematics.');
+const shortSymbolMarkup=render('The variables $dx$ and $xy$ are mathematical.');
+assert.ok((shortSymbolMarkup.match(/class="katex"/g)||[]).length>=2,'common two-letter mathematical symbols must still be detected.');
 const macrosInOneMessage=render('$\\gdef\\RR{\\mathbb{R}}$ سپس $\\RR$.');
 assert.ok((macrosInOneMessage.match(/class="katex"/g)||[]).length>=2,'KaTeX macros must remain available inside their own message.');
 const macrosDoNotLeak=render('The macro $\\RR$ is not defined in this separate message.');
