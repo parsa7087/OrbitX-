@@ -2,7 +2,7 @@
 const SCRIPT_MD='/vendor/markdown-it/markdown-it.umd.min.js';
 const SCRIPT_TEX='/vendor/katex/katex.min.js';
 const STYLE_TEX='/vendor/katex/katex.min.css';
-let md=null,observer=null,bootPromise=null,cssReady=false,nextRetry=0;
+let md=null,observer=null,bootPromise=null,cssReady=false,nextRetry=0,touchPolicyObserver=null;
 const mathHtmlCache=new Map();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function loadScript(src,test){
@@ -17,6 +17,18 @@ function loadStyle(){
  if(cssReady||document.querySelector('link[href="'+STYLE_TEX+'"]')){cssReady=true;return;}
  const link=document.createElement('link');link.rel='stylesheet';link.href=STYLE_TEX;
  link.onload=()=>{cssReady=true;};document.head.appendChild(link);
+}
+function syncChatTouchPolicy(){
+ if(touchPolicyObserver||typeof document.getElementById!=='function'||typeof MutationObserver==='undefined')return;
+ const panel=document.getElementById('botPanel'),body=document.body;
+ if(!panel||!body||!panel.classList||!body.classList)return;
+ const update=()=>{
+  if(panel.classList.contains('active'))body.classList.add('orbitx-chat-pan-both');
+  else body.classList.remove('orbitx-chat-pan-both');
+ };
+ update();
+ touchPolicyObserver=new MutationObserver(update);
+ touchPolicyObserver.observe(panel,{attributes:true,attributeFilter:['class']});
 }
 function readBalancedGroup(src,openAt){
  let depth=0;
@@ -53,6 +65,7 @@ function normalizeTex(tex){
  let s=stripOuterMathDelimiters(tex).replace(/\r\n?/g,'\n').trim();
  s=s.replace(/\\begin\{equation\*?\}/g,'').replace(/\\end\{equation\*?\}/g,'')
   .replace(/\\begin\{displaymath\}/g,'').replace(/\\end\{displaymath\}/g,'')
+  .replace(/\\begin\{alignat\*?\}(\s*\{\d+\})/g,'\\begin{alignedat}$1').replace(/\\end\{alignat\*?\}/g,'\\end{alignedat}')
   .replace(/\\begin\{(?:align|flalign|eqnarray)\*?\}/g,'\\begin{aligned}').replace(/\\end\{(?:align|flalign|eqnarray)\*?\}/g,'\\end{aligned}')
   .replace(/\\begin\{gather\*?\}/g,'\\begin{gathered}').replace(/\\end\{gather\*?\}/g,'\\end{gathered}')
   .replace(/\\begin\{multline\*?\}/g,'\\begin{gathered}').replace(/\\end\{multline\*?\}/g,'\\end{gathered}');
@@ -262,7 +275,7 @@ async function ensure(){
   loadStyle();md=createMarkdown();nextRetry=0;return true;
  })();
  const ok=await bootPromise;bootPromise=null;
- if(ok){scan(document);observe();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
+ if(ok){syncChatTouchPolicy();scan(document);observe();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
  return ok;
 }
 function render(el,raw,force=false){
@@ -318,7 +331,7 @@ function observe(){
  observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
  scan(log);
 }
-window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.6.0-latex-fence-recovery'};
+window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.7.0-latex-mixed-doc-pan'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void ensure();},{once:true});
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
