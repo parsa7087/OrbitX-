@@ -113,17 +113,64 @@ function convertEnvironment(source,name){
  }
  return changed?out+source.slice(from):source;
 }
+function protectCode(source){
+ const held=[];let prefix='\uE000ORBITXLATEXCODE\uE001';
+ while(source.includes(prefix))prefix+='x';
+ const save=value=>{const key=prefix+held.length+'\uE002';held.push([key,value]);return key;};
+ let output='',plain='',fence=null,fenceText='';
+ const flush=()=>{
+  if(!plain)return;
+  output+=plain.replace(/(^|[^\\])(\x60+)(?!\x60)([\s\S]*?)\2(?!\x60)/g,
+   (whole,lead,marker,body)=>lead+save(marker+body+marker));
+  plain='';
+ };
+ const parts=source.split(/(\r\n|\n|\r)/);
+ for(let i=0;i<parts.length;i+=2){
+  const line=parts[i]||'',newline=parts[i+1]||'',chunk=line+newline;
+  if(fence){
+   fenceText+=chunk;
+   const closing=/^ {0,3}(\x60{3,}|~{3,})\s*$/.exec(line);
+   if(closing&&closing[1][0]===fence.char&&closing[1].length>=fence.length){
+    output+=save(fenceText);fence=null;fenceText='';
+   }
+   continue;
+  }
+  const opening=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
+  if(opening&&!(opening[1][0]==='\x60'&&opening[2].includes('\x60'))){
+   flush();fence={char:opening[1][0],length:opening[1].length};fenceText=chunk;
+  }else plain+=chunk;
+ }
+ flush();
+ if(fenceText)output+=save(fenceText);
+ return{
+  text:output,
+  restore(value){for(const [key,original] of held)value=value.split(key).join(original);return value;}
+ };
+}
+function convertMathEnvironment(source,name){
+ let from=0,out='',changed=false,env;
+ const mathDelimiter=String.fromCharCode(36).repeat(2);
+ while((env=findEnvironment(source,name,from))){
+  const body=env.content.replace(/\\label\s*\{[^{}]*\}/g,'').trim();
+  const replacement=body?'\n\n'+mathDelimiter+'\n'+body+'\n'+mathDelimiter+'\n\n':'';
+  out+=source.slice(from,env.start)+replacement;
+  from=env.end;changed=true;
+ }
+ return changed?out+source.slice(from):source;
+}
 function preprocess(raw){
- let source=String(raw??'');
- // Preserve intentional fenced code blocks as source.
- if(/^\s{0,3}(?:\x60{3,}|~{3,})/m.test(source))return source;
+ const protectedSource=protectCode(String(raw??''));
+ let source=protectedSource.text;
  const start=/\\begin\{document\}/.exec(source);
  if(start){source=source.slice(start.index+start[0].length);const end=source.lastIndexOf('\\end{document}');if(end>=0)source=source.slice(0,end);}
  source=source.replace(/^\s*\\(?:documentclass|usepackage|RequirePackage|newcommand|renewcommand|setlength|geometry|pagestyle|pagenumbering)\b[^\n]*(?:\n|$)/gm,'')
   .replace(/\\(?:maketitle|tableofcontents|newpage|clearpage|centering|noindent)\b/g,'')
   .replace(/\\begin\{center\}|\\end\{center\}/g,'');
+ for(const name of ['equation','equation*','displaymath','align','align*','alignat','alignat*','flalign','flalign*','eqnarray','eqnarray*','gather','gather*','multline','multline*']){
+  source=convertMathEnvironment(source,name);
+ }
  for(const name of ['table','table*','longtable','tabular','tabular*'])source=convertEnvironment(source,name);
- return source.trim();
+ return protectedSource.restore(source.trim());
 }
-window.ORBITXLatexDocument={preprocess,version:'1.0.0'};
+window.ORBITXLatexDocument={preprocess,version:'1.1.0-mixed-doc-math-env'};
 })();
