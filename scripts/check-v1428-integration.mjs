@@ -25,9 +25,11 @@ if(!rendererCss.includes('overflow-wrap:normal;word-break:normal;hyphens:none'))
 const memory=await readFile(path.join(root,'public','orbitx-memory-bridge-v1428.js'),'utf8');
 for(const marker of ['/api/memory/bootstrap','/api/memory/conversation','ORBITAI_CHAT_MEMORY','orbitx-chat-conversation-v2'])if(!memory.includes(marker))throw new Error('Neon bridge marker missing: '+marker);
 const server=await readFile(path.join(root,'server.js'),'utf8');
-for(const marker of ["app.post('/api/chat'","app.post('/api/chat/cloudflare'","app.get('/api/chat/status","trackChatProgress","webSources: webSearchResults.slice(0, 5)","app.get('/ORBIT_X_v1428.html'","cloudflareWebSearch(message)","orbitx-message-renderer.css","orbitx-message-renderer.js","api.oncillaai.com/v1/audio/speech","gemini-3.8-flash-lite-tts"])if(!server.includes(marker))throw new Error('Server bridge marker missing: '+marker);
+for(const marker of ["app.post('/api/chat'","app.post('/api/chat/cloudflare'","app.get('/api/chat/status","trackChatProgress","webSources: webSearchResults.slice(0, 5)","app.get('/ORBIT_X_v1428.html'","cloudflareWebSearch(message)","orbitx-message-renderer.css","orbitx-message-renderer.js","api.oncillaai.com/v1/audio/speech","gemini-3.8-flash-lite-tts","v1beta/interactions"])if(!server.includes(marker))throw new Error('Server bridge marker missing: '+marker);
 const ttsRoute=server.slice(server.indexOf("app.post('/api/tts/persian'"),server.indexOf("app.post('/api/chat', chatLimiter"));
-if(!ttsRoute.includes("voiceConfig: { voice: voiceName }"))throw new Error('Gemini 3.8 TTS voice configuration is invalid.');
-if(/temperature\s*:\s*1/.test(ttsRoute)||ttsRoute.includes('prebuiltVoiceConfig: { voiceName }'))throw new Error('Unsupported legacy Gemini TTS generation settings remain.');
-if(!ttsRoute.includes("'Authorization': 'Bearer ' + cillaApiKey"))throw new Error('Cilla OpenAI-compatible bearer authentication is missing.');
+if(!ttsRoute.includes("https://generativelanguage.googleapis.com/v1beta/interactions"))throw new Error('Gemini 3.8 TTS must use the documented Interactions endpoint.');
+if(!ttsRoute.includes("response_format: { type: 'audio' }")||!ttsRoute.includes("speech_config: [{ voice: voiceName }]"))throw new Error('Gemini Interactions speech configuration is invalid.');
+if(!ttsRoute.includes("payload.steps.flatMap")||!ttsRoute.includes("item?.type === 'audio'"))throw new Error('Gemini Interactions audio response parsing is missing.');
+if(/temperature\s*:\s*1/.test(ttsRoute)||ttsRoute.includes('generateContent'))throw new Error('Unsupported legacy Gemini TTS request format remains.');
+if(!ttsRoute.includes("'Authorization': 'Bearer ' + cillaApiKey")||!ttsRoute.includes("'cilla-mini-v2'"))throw new Error('Cilla v2 OpenAI-compatible configuration is missing.');
 console.log('ORBIT X v1428 integration checks passed: '+checked+' inline scripts; KaTeX message bridge; Persian TTS bridge; both model routes; Exa source list; live processing status; Neon history.');
