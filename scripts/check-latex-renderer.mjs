@@ -74,6 +74,10 @@ const cases=[
  ['bare TeX with ASCII minus and one-sided closing delimiter','| Formula |\n|---|\n| (+\\Lambda g_{\\mu\\nu}=\\frac{8\\pi G}{c^4}T_{\\mu\\nu}-\\frac12 g_{\\mu\\nu}R-R_{\\mu\\nu})\\) |'],
  ['bare TeX negative radical, differential and spacing commands','| Formula |\n|---|\n| \\mu_\\nu F^{\\mu\\nu},\\dfrac{1}{4}\\int d^{4}x,\\sqrt{-g}\\,R_{\\mu\\nu} |'],
  ['bare TeX with escaped close before remaining formula','| Formula |\n|---|\n| \\sigma\\sqrt{T-t}\\)> C(S,t)=SN(d_1)-Ke^{-r(T-t)}N(d_2) |'],
+
+ ['complex operatorname and wedge arguments in table cell','| Formula |\n|---|\n| \\operatorname{index}(D)=\\int_M\\hat{A}(T(M))\\wedge\\operatorname{ch}(E) |'],
+ ['Chern-Simons formula with nested operator groups','| Formula |\n|---|\n| 4\\pi\\int_M\\operatorname{Tr}(\\bigl(A\\wedge dA+\\dfrac{2}{3}A\\wedge A\\wedge A\\bigr)=S_{CS} |'],
+ ['complex string formula with HTML break artifact','| Formula |\n|---|\n| \\partial_t X^\\mu=\\dfrac{T}{2}\\int d^2\\sigma,\\sqrt{-h}\\,h^{ab}\\partial_aX^\\mu\\partial_bX_\\mu <br> C(S,t)=SN(d_1)-Ke^{-r(T-t)}N(d_2) |'],
  ['inline dollar','Inline: $x^2+1$'],
  ['display brackets','\\[\n\\int_0^1 x^2\\,dx\n\\]'],
  ['double-escaped inline delimiters','Inline: \\\\(x^2+1\\\\)'],
@@ -262,3 +266,5 @@ assert.equal(window.ORBITXMessageRenderer.scan(restoredMath),1,'a stale rendered
 assert.ok(restoredMath.innerHTML.includes('class="katex"'),'a restored formula must regain KaTeX markup.');
 
 console.log('Advanced math renderer regression checks passed: '+cases.length+' math cases, currency disambiguation, message-scoped macros, table/code touch drag, stale-DOM recovery, and code/prose preservation.');
+
+// Regression suite includes nested command-argument parsing cases.
