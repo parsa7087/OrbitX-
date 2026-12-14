@@ -16,6 +16,9 @@ if(!latexAdapter.includes('window.ORBITXLatexDocument')||!latexAdapter.includes(
 const messageRenderer=await readFile(path.join(root,'public','orbitx-message-renderer.js'),'utf8');
 if(!messageRenderer.includes('ORBITXLatexDocument')||!messageRenderer.includes('adapter.preprocess(text)'))throw new Error('The active message renderer does not invoke the LaTeX document adapter.');
 if(!messageRenderer.includes('tabindex="0"'))throw new Error('The generated table scroll viewport must be keyboard focusable.');
+if(!messageRenderer.includes('syncChatTouchPolicy')||!messageRenderer.includes('orbitx-chat-pan-both'))throw new Error('The chat must temporarily allow horizontal touch panning while the AI panel is active.');
+const chatRendererCss=await readFile(path.join(root,'public','orbitx-message-renderer.css'),'utf8');
+if(!chatRendererCss.includes('touch-action:pan-x pan-y pinch-zoom')||!chatRendererCss.includes('width:max-content!important'))throw new Error('AI tables must have horizontal pan gestures and intrinsic width.');
 
 const messageRuntime=await readFile(path.join(root,'public','orbitx-v1428-parts','part-064.txt'),'utf8');
 for(const marker of ['window.ORBITXMessageRenderer','renderer.render(el,raw)','document.addEventListener(\'orbitx:message-renderer-ready\'','obot-rich-content'])if(!messageRuntime.includes(marker))throw new Error('v1428 rich message renderer bridge missing: '+marker);
@@ -38,4 +41,4 @@ if(!ttsRoute.includes("response_format: { type: 'audio' }")||!ttsRoute.includes(
 if(!ttsRoute.includes("payload.steps.flatMap")||!ttsRoute.includes("item?.type === 'audio'"))throw new Error('Gemini Interactions audio response parsing is missing.');
 if(/temperature\s*:\s*1/.test(ttsRoute)||ttsRoute.includes('generateContent'))throw new Error('Unsupported legacy Gemini TTS request format remains.');
 if(!ttsRoute.includes("'Authorization': 'Bearer ' + cillaApiKey")||!ttsRoute.includes("'cilla-mini-v2'"))throw new Error('Cilla v2 OpenAI-compatible configuration is missing.');
-console.log('ORBIT X v1428 integration checks passed: '+checked+' inline scripts; KaTeX message bridge; Persian TTS bridge; both model routes; Exa source list; live processing status; Neon history.');
+console.log('ORBIT X v1428 integration checks passed: '+checked+' inline scripts; mixed LaTeX renderer and chat table pan; Persian TTS bridge; both model routes; Exa source list; live processing status; Neon history.');
