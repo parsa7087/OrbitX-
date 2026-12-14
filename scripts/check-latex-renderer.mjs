@@ -70,6 +70,10 @@ const cases=[
  ['bare TeX Dirac-style equation in a table cell','| Formula |\n|---|\n| l(i\\gamma^{\\mu}\\nabla_{\\mu}-m)\\psi=0 |'],
  ['bare TeX fragment beside Persian prose','فرمول: \\gamma^{\\mu}\\nabla_{\\mu}=0 و توضیح فارسی.'],
  ['bare TeX with spacing command','(i\\gamma^{\\mu}\\nabla_{\\mu}-m\\, )\\psi=0'],
+
+ ['bare TeX with ASCII minus and one-sided closing delimiter','| Formula |\n|---|\n| (+\\Lambda g_{\\mu\\nu}=\\frac{8\\pi G}{c^4}T_{\\mu\\nu}-\\frac12 g_{\\mu\\nu}R-R_{\\mu\\nu})\\) |'],
+ ['bare TeX negative radical, differential and spacing commands','| Formula |\n|---|\n| \\mu_\\nu F^{\\mu\\nu},\\dfrac{1}{4}\\int d^{4}x,\\sqrt{-g}\\,R_{\\mu\\nu} |'],
+ ['bare TeX with escaped close before remaining formula','| Formula |\n|---|\n| \\sigma\\sqrt{T-t}\\)> C(S,t)=SN(d_1)-Ke^{-r(T-t)}N(d_2) |'],
  ['inline dollar','Inline: $x^2+1$'],
  ['display brackets','\\[\n\\int_0^1 x^2\\,dx\n\\]'],
  ['double-escaped inline delimiters','Inline: \\\\(x^2+1\\\\)'],
