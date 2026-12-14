@@ -240,7 +240,7 @@ function createMarkdown(){
  // Markdown table cells are parsed inline. Wrap each generated table in a
  // scroll container while retaining real table semantics and attributes.
  markdown.renderer.rules.table_open=(tokens,index,opts,env,self)=>
-  '<div class="ox-table-scroll" role="region" aria-label="جدول قابل پیمایش / Scrollable table">'+self.renderToken(tokens,index,opts);
+  '<div class="ox-table-scroll" role="region" tabindex="0" aria-label="جدول قابل پیمایش / Scrollable table">'+self.renderToken(tokens,index,opts);
  markdown.renderer.rules.table_close=(tokens,index,opts,env,self)=>
   self.renderToken(tokens,index,opts)+'</div>\n';
  markdown.renderer.rules.ox_math_inline=(tokens,index)=>renderMath(tokens[index].content,false);
@@ -274,7 +274,9 @@ function render(el,raw,force=false){
  }
  if(!force&&el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===text)return true;
  try{
-  const html=md.render(text);
+  const adapter=window.ORBITXLatexDocument;
+  const prepared=adapter&&typeof adapter.preprocess==='function'?adapter.preprocess(text):text;
+  const html=md.render(prepared);
   el.innerHTML=html;el.dataset.orbitxRendered='1';el.dataset.orbitxRenderedRaw=text;
   el.dataset.orbitxRenderState='ready';el.classList.remove('ox-markdown-pending');el.classList.add('ox-markdown');
   return true;
