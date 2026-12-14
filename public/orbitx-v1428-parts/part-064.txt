@@ -891,8 +891,8 @@ function respond(raw){
  if(/[\d۰-۹٠-٩]/.test(text)&&!/\bx\b/i.test(low)){const expr=normalize(text).replace(/(?:حاصل|جواب|محاسبه کن|حساب کن)/g,'').replace(/\s+/g,'');const engine=window.OrbitMathEngine;if(!engine)throw Error('موتور اصلی حسابگر بارگذاری نشده است.');const angle=document.getElementById('angleMode')?.value||'DEG';return 'نتیجه: '+fmt(engine.evaluate(expr,angle))+'\n\nمحاسبه با موتور اصلی حسابگر ORBIT X انجام شد.';}
  if(/مشتق|derivative|انتگرال|integral/.test(low))throw Error('تابع را بعد از دستور بنویس؛ نمونه: مشتق x^3+2x.');if(/حد|limit/.test(low))throw Error('نمونه: حد (x^2-1)/(x-1) وقتی x به 1 نزدیک می‌شود.');if(/ماتریس|matrix|دترمینان|وارون/.test(low))throw Error('نمونه: دترمینان ماتریس [[1,2],[3,4]].');const broad=orbitBroadReply(text);if(broad)return broad;return orbitUnknownReply(text);}
 
-let busy=false,turn=0,activeGapgptStreamCleanup=null;function sync(){send.disabled=busy||(!input.value.trim()&&!window.OrbitPlus?.has());}
-window.__oxBotAbort=()=>{try{activeGapgptStreamCleanup?.();activeGapgptStreamCleanup=null;orbitRemoteReply.abort?.();}catch(_){}turn++;busy=false;sync();};window.__oxBotHello=()=>TXT[lang()].hello;
+let busy=false,turn=0;function sync(){send.disabled=busy||(!input.value.trim()&&!window.OrbitPlus?.has());}
+window.__oxBotAbort=()=>{try{orbitRemoteReply.abort?.();}catch(_){}turn++;busy=false;sync();};window.__oxBotHello=()=>TXT[lang()].hello;
 function submit(value){
  let q=String(value||'').trim();
  if(busy||(!q&&!window.OrbitPlus?.has()))return;
@@ -913,55 +913,14 @@ function submit(value){
  orbitRemoteReply.sources=[];
  orbitRemoteReply.reasoning='';
  const gapgptFastPath=(()=>{try{return new URL(ORBIT_REMOTE_CONFIG.endpoint,location.href).pathname==='/api/chat/gapgpt';}catch(_){return false;}})();
- let gapgptPartialNode=null,gapgptTextNode=null,gapgptPendingText='',gapgptFlushTimer=0,gapgptFlushFrame=0;
- const gapgptScrollController=gapgptFastPath?new AbortController():null;
- let gapgptAutoScroll=gapgptFastPath&&(log.scrollHeight-log.scrollTop-log.clientHeight<180);
- if(gapgptScrollController){
-  log.addEventListener('scroll',()=>{gapgptAutoScroll=log.scrollHeight-log.scrollTop-log.clientHeight<180;},{passive:true,signal:gapgptScrollController.signal});
- }
- const flushGapgptPending=()=>{
-  if(gapgptFlushTimer){clearTimeout(gapgptFlushTimer);gapgptFlushTimer=0;}
-  if(gapgptFlushFrame){cancelAnimationFrame(gapgptFlushFrame);gapgptFlushFrame=0;}
-  const batch=gapgptPendingText;gapgptPendingText='';
-  if(batch&&gapgptTextNode?.isConnected){
-   gapgptTextNode.appendData(batch);
-   if(gapgptAutoScroll)log.scrollTop=1e9;
-  }
- };
- const cleanupGapgptStream=()=>{
-  if(gapgptFlushTimer){clearTimeout(gapgptFlushTimer);gapgptFlushTimer=0;}
-  if(gapgptFlushFrame){cancelAnimationFrame(gapgptFlushFrame);gapgptFlushFrame=0;}
-  gapgptPendingText='';
-  gapgptScrollController?.abort();
-  if(activeGapgptStreamCleanup===cleanupGapgptStream)activeGapgptStreamCleanup=null;
- };
- if(gapgptFastPath)activeGapgptStreamCleanup=cleanupGapgptStream;
- const renderGapgptDelta=delta=>{
-  if(!gapgptFastPath||mine!==turn||typeof delta!=='string'||!delta)return;
-  if(!gapgptPartialNode){
-   gapgptPartialNode=add('bot','');
-   // The message renderer deliberately skips .obot-streaming nodes. Keep streamed
-   // Markdown raw until completion so incomplete syntax is never reparsed per token.
-   gapgptPartialNode.classList.add('obot-stream-preview','obot-streaming');
-   gapgptPartialNode.dataset.gapgptStreamPreview='1';
-   gapgptTextNode=document.createTextNode('');
-   gapgptPartialNode.replaceChildren(gapgptTextNode);
-  }
-  gapgptPendingText+=delta;
-  // Coalesce provider token fragments; mutate the text node at most ~25 times/sec.
-  if(!gapgptFlushTimer){
-   gapgptFlushTimer=setTimeout(()=>{
-    gapgptFlushTimer=0;
-    gapgptFlushFrame=requestAnimationFrame(()=>{
-     gapgptFlushFrame=0;
-     const batch=gapgptPendingText;gapgptPendingText='';
-     if(!batch||mine!==turn||!gapgptTextNode?.isConnected)return;
-     gapgptTextNode.appendData(batch);
-     // A large scrollTop is clamped by the browser and avoids a forced scrollHeight read.
-     if(gapgptAutoScroll)log.scrollTop=1e9;
-    });
-   },40);
-  }
+ let gapgptRendererReady=false;
+ const prepareGapgptRenderer=async()=>{
+  if(!gapgptFastPath)return false;
+  const renderer=window.ORBITXMessageRenderer;
+  if(!renderer||typeof renderer.retry!=='function')return false;
+  try{gapgptRendererReady=(await renderer.retry())===true;}
+  catch(error){console.warn('[ORBIT AI] GapGPT message renderer initialization failed:',error?.name||'unknown');gapgptRendererReady=false;}
+  return gapgptRendererReady;
  };
  const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(gapgptFastPath?70:(900+Math.round(Math.random()*500)));
  setTimeout(async()=>{
@@ -973,15 +932,13 @@ function submit(value){
     // Online means server-only for every prompt, including maths and short messages.
     // Never call the browser-local responder after a remote error or empty response.
     try{
-     body=await orbitRemoteReply(q,{...extra,requestId:wait._rid,onDelta:renderGapgptDelta})||'';
+     body=await orbitRemoteReply(q,{...extra,requestId:wait._rid})||'';
      if(!body.trim())throw new Error('سرور آنلاین پاسخ معتبری برنگرداند.');
      sources=orbitRemoteReply.sources||[];
      state='ok';
     }catch(remoteError){
      state='fail';
-     flushGapgptPending();
-     const partialText=gapgptPartialNode?.textContent?.trim()||'';
-     body=partialText?partialText+'\n\n'+String(remoteError?.message||'ارتباط با سرور آنلاین هوش مصنوعی پیش از تکمیل پاسخ قطع شد.') : String(remoteError?.message||'ارتباط با سرور آنلاین هوش مصنوعی برقرار نشد.');
+     body=String(remoteError?.message||'ارتباط با سرور آنلاین هوش مصنوعی برقرار نشد.');
      console.warn('[ORBIT AI] online provider unavailable; local core remains disabled:',remoteError);
     }
    }else if(route==='local-offline'){
@@ -1017,19 +974,19 @@ function submit(value){
    console.warn('[ORBIT AI] chat routing error:',e);
   }
   if(mine!==turn)return;
-  flushGapgptPending();
+  // Keep the SSE transport, but show no unfinished Markdown/LaTeX in the message log.
+  // Wait for the shared parser and math renderer before creating the visible answer.
+  if(gapgptFastPath)await prepareGapgptRenderer();
   const trace=window.orbitxThink?.finish(wait,{sources,reasoning:state==='ok'?orbitRemoteReply.reasoning:'',state});
   if(trace){panel.classList.remove('obot-thinking');wait.remove();}
   else(window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());
   let out;
-  if(gapgptPartialNode?.isConnected){
-   out=gapgptPartialNode;
-   out.classList.remove('obot-stream-preview','obot-streaming');
-   delete out.dataset.gapgptStreamPreview;
-   if(window.ORBITXMessageRenderer?.render)window.ORBITXMessageRenderer.render(out,body,true);
-   else out.textContent=body;
+  if(gapgptFastPath&&gapgptRendererReady&&typeof window.ORBITXMessageRenderer?.render==='function'){
+   // An empty node is filled synchronously with the complete parsed response.
+   // No raw source or half-formed formula is ever painted.
+   out=add('bot','');
+   if(!window.ORBITXMessageRenderer.render(out,body,true))out.textContent=body;
   }else out=add('bot',body);
-  cleanupGapgptStream();
   if(trace&&out){out.dataset.oxt='1';out.before(trace);trace._m=out;}
   if(sources.length&&out)out.dataset.websrc=JSON.stringify(sources);
   busy=false;
