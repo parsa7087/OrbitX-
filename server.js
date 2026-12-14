@@ -259,8 +259,123 @@ function enqueueCilla(task, sessionId = null) {
 }
 
 app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
-  // Cilla takes priority once its server-side key is installed. Until then,
-  // keep the current Gemini/ElevenLabs path alive so production is not interrupted.
+  // Gemini is the primary Persian TTS provider. On quota, rate-limit, timeout,
+  // network, or invalid-audio failures, continue to the configured Cilla fallback.
+  const geminiKey = String(process.env.GEMINI_TTS_API_KEY || '').trim();
+  if (geminiKey) {
+    const input = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!input || input.length > 4500) {
+      return res.status(400).json({ error: 'Invalid Persian speech text.' });
+    }
+    const modelId = String(process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts').trim();
+    const voiceName = String(process.env.GEMINI_TTS_VOICE || 'Kore').trim();
+    if (!/^gemini-[a-zA-Z0-9.-]+$/.test(modelId) || !/^[A-Za-z0-9_-]{2,40}$/.test(voiceName)) {
+      return res.status(503).json({ error: 'Persian speech provider is not configured.', code: 'TTS_PROVIDER_UNAVAILABLE' });
+    }
+    const controller = new AbortController();
+    // One bounded request budget for the original call and transient retries.
+    const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
+    res.once('close', abortOnClose);
+    const timeout = setTimeout(() => controller.abort(), 85000);
+    try {
+      let upstream = null;
+      let upstreamStatus = 0;
+      let upstreamDetail = '';
+      for (let attempt = 0; attempt < 3; attempt++) {
+        upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+          method: 'POST',
+          headers: { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: modelId,
+            input: [{
+              type: 'user_input',
+              content: [{
+                type: 'text',
+                text: input,
+                annotations: [{
+                  type: 'speech_metadata',
+                  style: 'Speak in natural, clear Iranian Persian (fa-IR). Read the transcript exactly as written. Do not translate, summarize, or add words.'
+                }]
+              }]
+            }],
+            response_format: { type: 'audio' },
+            generation_config: {
+              speech_config: [{ voice: voiceName }]
+            }
+          }),
+          signal: controller.signal
+        });
+        if (upstream.ok) break;
+
+        upstreamStatus = upstream.status;
+        let errorPayload = null;
+        try { errorPayload = await upstream.json(); } catch (_) {}
+        upstreamDetail = String(errorPayload?.error?.message || errorPayload?.message || '')
+          .replace(/(?:key|token|secret)[^,;]*/gi, '[redacted]').slice(0, 180);
+        const exhaustedQuota = /exceeded.*quota|quota.*exceeded|billing|daily limit|free.?tier.*limit/i.test(upstreamDetail);
+        const transientCapacity = /resource exhausted|try again later|rate.?limit|high demand|temporarily unavailable/i.test(upstreamDetail);
+        const retryable = !exhaustedQuota && (
+          [500, 502, 503, 504].includes(upstreamStatus) ||
+          (upstreamStatus === 429 && transientCapacity)
+        );
+        if (!retryable || attempt === 2) break;
+
+        const retryAfterSeconds = Number(upstream.headers.get('retry-after') || 0);
+        const backoffMs = Math.min(2500, retryAfterSeconds > 0
+          ? retryAfterSeconds * 1000
+          : (650 * (2 ** attempt)));
+        console.warn('[ORBIT X] Gemini Persian TTS transient failure; retrying:', {
+          status: upstreamStatus, attempt: attempt + 1, delayMs: backoffMs
+        });
+        await new Promise(resolve => setTimeout(resolve, backoffMs));
+      }
+
+      if (!upstream?.ok) {
+        console.warn('[ORBIT X] Gemini Persian TTS unavailable; falling back to Cilla:', {
+          status: upstreamStatus,
+          quotaOrRateLimit: upstreamStatus === 429 || upstreamStatus === 402 ||
+            /quota|rate.?limit|resource exhausted|billing|daily limit/i.test(upstreamDetail),
+          detail: upstreamDetail || undefined
+        });
+      } else {
+      const payload = await upstream.json();
+      const audioPart = Array.isArray(payload?.steps)
+        ? payload.steps.flatMap(step => Array.isArray(step?.content) ? step.content : [])
+            .find(item => item?.type === 'audio' && item?.data)
+        : null;
+      const mimeType = String(audioPart?.mime_type || audioPart?.mimeType || 'audio/wav').toLowerCase();
+      const encoded = audioPart?.data;
+      if (!encoded || !mimeType.startsWith('audio/') || !/^[A-Za-z0-9+/=]+$/.test(encoded)) {
+        const reason = String(payload?.status || payload?.error?.status || 'no_audio').slice(0, 60);
+        console.warn('[ORBIT X] Gemini Persian TTS returned no usable audio; falling back to Cilla:', { reason });
+      } else {
+        const audio = Buffer.from(encoded, 'base64');
+        if (!audio.length || audio.length > 8 * 1024 * 1024) {
+          console.warn('[ORBIT X] Gemini Persian TTS audio size was invalid; falling back to Cilla.');
+        } else {
+          res.set({
+            'Content-Type': mimeType === 'audio/wav' ? 'audio/wav' : mimeType,
+            'Content-Length': String(audio.length),
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff'
+          });
+          return res.status(200).send(audio);
+        }
+      }
+      }
+    } catch (error) {
+      console.warn('[ORBIT X] Gemini Persian TTS request failed; falling back to Cilla:', {
+        name: String(error?.name || 'Error').slice(0, 40),
+        code: error?.code ? String(error.code).slice(0, 40) : undefined,
+        timeout: error?.name === 'AbortError'
+      });
+    } finally {
+      clearTimeout(timeout);
+      res.off('close', abortOnClose);
+    }
+  }
+
+  // Cilla is the secondary Persian TTS provider, used when Gemini is unavailable.
   const cillaApiKey = String(process.env.CILLA_API_KEY || '').trim();
   if (cillaApiKey) {
   
@@ -531,125 +646,6 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       return res.status(200).send(result.audio);
     }
   
-  }
-  // Prefer Gemini's free-tier Persian TTS when configured; keep ElevenLabs as a
-  // compatibility fallback until the new key is installed in Render.
-  const geminiKey = String(process.env.GEMINI_TTS_API_KEY || '').trim();
-  if (geminiKey) {
-    const input = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-    if (!input || input.length > 4500) {
-      return res.status(400).json({ error: 'Invalid Persian speech text.' });
-    }
-    const modelId = String(process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts').trim();
-    const voiceName = String(process.env.GEMINI_TTS_VOICE || 'Kore').trim();
-    if (!/^gemini-[a-zA-Z0-9.-]+$/.test(modelId) || !/^[A-Za-z0-9_-]{2,40}$/.test(voiceName)) {
-      return res.status(503).json({ error: 'Persian speech provider is not configured.', code: 'TTS_PROVIDER_UNAVAILABLE' });
-    }
-    const controller = new AbortController();
-    // One bounded request budget for the original call and transient retries.
-    const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
-    res.once('close', abortOnClose);
-    const timeout = setTimeout(() => controller.abort(), 85000);
-    try {
-      let upstream = null;
-      let upstreamStatus = 0;
-      let upstreamDetail = '';
-      for (let attempt = 0; attempt < 3; attempt++) {
-        upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-          method: 'POST',
-          headers: { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: modelId,
-            input: [{
-              type: 'user_input',
-              content: [{
-                type: 'text',
-                text: input,
-                annotations: [{
-                  type: 'speech_metadata',
-                  style: 'Speak in natural, clear Iranian Persian (fa-IR). Read the transcript exactly as written. Do not translate, summarize, or add words.'
-                }]
-              }]
-            }],
-            response_format: { type: 'audio' },
-            generation_config: {
-              speech_config: [{ voice: voiceName }]
-            }
-          }),
-          signal: controller.signal
-        });
-        if (upstream.ok) break;
-
-        upstreamStatus = upstream.status;
-        let errorPayload = null;
-        try { errorPayload = await upstream.json(); } catch (_) {}
-        upstreamDetail = String(errorPayload?.error?.message || errorPayload?.message || '')
-          .replace(/(?:key|token|secret)[^,;]*/gi, '[redacted]').slice(0, 180);
-        const exhaustedQuota = /exceeded.*quota|quota.*exceeded|billing|daily limit|free.?tier.*limit/i.test(upstreamDetail);
-        const transientCapacity = /resource exhausted|try again later|rate.?limit|high demand|temporarily unavailable/i.test(upstreamDetail);
-        const retryable = !exhaustedQuota && (
-          [500, 502, 503, 504].includes(upstreamStatus) ||
-          (upstreamStatus === 429 && transientCapacity)
-        );
-        if (!retryable || attempt === 2) break;
-
-        const retryAfterSeconds = Number(upstream.headers.get('retry-after') || 0);
-        const backoffMs = Math.min(2500, retryAfterSeconds > 0
-          ? retryAfterSeconds * 1000
-          : (650 * (2 ** attempt)));
-        console.warn('[ORBIT X] Gemini Persian TTS transient failure; retrying:', {
-          status: upstreamStatus, attempt: attempt + 1, delayMs: backoffMs
-        });
-        await new Promise(resolve => setTimeout(resolve, backoffMs));
-      }
-
-      if (!upstream?.ok) {
-        console.error('[ORBIT X] Gemini Persian TTS rejected request:', {
-          status: upstreamStatus, detail: upstreamDetail || undefined
-        });
-        if (upstreamStatus === 401 || upstreamStatus === 403) {
-          return res.status(503).json({ error: 'Persian speech provider authentication or access failed.', code: 'TTS_AUTH_INVALID' });
-        }
-        if (upstreamStatus === 429 || upstreamStatus === 402) {
-          return res.status(429).json({ error: 'Persian speech free-tier quota is unavailable.', code: 'TTS_CREDITS_REQUIRED' });
-        }
-        return res.status(502).json({ error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' });
-      }
-
-      const payload = await upstream.json();
-      const audioPart = Array.isArray(payload?.steps)
-        ? payload.steps.flatMap(step => Array.isArray(step?.content) ? step.content : [])
-            .find(item => item?.type === 'audio' && item?.data)
-        : null;
-      const mimeType = String(audioPart?.mime_type || audioPart?.mimeType || 'audio/wav').toLowerCase();
-      const encoded = audioPart?.data;
-      if (!encoded || !mimeType.startsWith('audio/') || !/^[A-Za-z0-9+/=]+$/.test(encoded)) {
-        const reason = String(payload?.status || payload?.error?.status || 'no_audio').slice(0, 60);
-        console.error('[ORBIT X] Gemini Persian TTS returned no audio:', { reason });
-        return res.status(502).json({ error: 'Persian speech generation returned no audio.', code: 'TTS_PROVIDER_UNAVAILABLE' });
-      }
-      const audio = Buffer.from(encoded, 'base64');
-      if (!audio.length || audio.length > 8 * 1024 * 1024) {
-        return res.status(502).json({ error: 'Invalid audio response.', code: 'TTS_PROVIDER_UNAVAILABLE' });
-      }
-      res.set({
-        'Content-Type': mimeType === 'audio/wav' ? 'audio/wav' : mimeType,
-        'Content-Length': String(audio.length),
-        'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff'
-      });
-      return res.status(200).send(audio);
-    } catch (error) {
-      console.error('[ORBIT X] Gemini Persian TTS request failed:', {
-        name: String(error?.name || 'Error').slice(0, 40),
-        code: error?.code ? String(error.code).slice(0, 40) : undefined
-      });
-      if (!res.headersSent) return res.status(502).json({ error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' });
-    } finally {
-      clearTimeout(timeout);
-      res.off('close', abortOnClose);
-    }
-    return;
   }
   const key = String(process.env.ELEVENLABS_API_KEY || '').trim();
   const voiceId = String(process.env.ELEVENLABS_PERSIAN_VOICE_ID || 'RBEKbcQ62sKk2tsmPsAU').trim();
