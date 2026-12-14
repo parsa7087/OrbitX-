@@ -375,6 +375,9 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
     }
   }
 
+  // Do not start a fallback provider after the caller has disconnected.
+  if (res.destroyed || res.writableEnded) return;
+
   // Cilla is the secondary Persian TTS provider, used when Gemini is unavailable.
   const cillaApiKey = String(process.env.CILLA_API_KEY || '').trim();
   if (cillaApiKey) {
