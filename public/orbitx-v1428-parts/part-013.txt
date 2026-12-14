@@ -1,0 +1,1000 @@
+   <div class="date-source-heading"><div><span class="date-section-kicker" data-date-i18n="inputKicker">${english?'DATE INPUT':'ورودی تاریخ'}</span><strong data-date-i18n="inputTitle">${english?'Choose the source calendar':'تقویم مبدأ را انتخاب کن'}</strong></div><button type="button" id="dateTodayButton" class="date-utility-button"><span aria-hidden="true">◷</span><span data-date-i18n="today">${english?'Today':'امروز'}</span></button></div>
+   <label class="date-calendar-select"><span data-date-i18n="calendarLabel">${english?'Source calendar':'تقویم مبدأ'}</span><select id="dateCalendarSource" aria-label="${english?'Source calendar':'تقویم مبدأ'}"><option value="persian">${english?'Solar Hijri · Shamsi':'شمسی · هجری خورشیدی'}</option><option value="hijri">${english?'Hijri lunar · Umm al-Qura':'قمری · ام‌القری'}</option><option value="gregorian">${english?'Gregorian · Miladi':'میلادی · گریگوری'}</option></select></label>
+   <div class="date-input-grid" role="group" aria-label="${english?'Year, month and day':'سال، ماه و روز'}">
+    <label class="date-number-field date-year-field"><span data-date-i18n="year">${english?'YEAR':'سال'}</span><input id="dateInputYear" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="4" spellcheck="false" aria-label="${english?'Year':'سال'}" value="" /></label>
+    <label class="date-number-field"><span data-date-i18n="month">${english?'MONTH':'ماه'}</span><input id="dateInputMonth" type="text" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="2" spellcheck="false" aria-label="${english?'Month':'ماه'}" value="" /></label>
+    <label class="date-number-field"><span data-date-i18n="day">${english?'DAY':'روز'}</span><input id="dateInputDay" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" maxlength="2" spellcheck="false" aria-label="${english?'Day':'روز'}" value="" /></label>
+   </div>
+   <div class="date-input-foot"><span class="date-input-foot-icon" aria-hidden="true">ⓘ</span><span data-date-i18n="inputHint">${english?'Enter year, month and day using digits in either Persian or Latin form.':'سال، ماه و روز را با رقم فارسی یا انگلیسی وارد کن.'}</span></div>
+   <div class="date-validation" id="dateValidation" role="status" aria-live="polite"><span class="date-validation-dot"></span><span data-date-i18n="enterDate">${english?'Enter a date to see all three calendars.':'تاریخ را وارد کن تا هر سه تقویم نمایش داده شوند.'}</span></div>
+  </section>
+  <div class="date-results-heading"><div><span class="date-section-kicker" data-date-i18n="resultKicker">${english?'SYNCHRONIZED OUTPUT':'خروجی همگام'}</span><strong data-date-i18n="resultTitle">${english?'One day, three perspectives':'یک روز، سه نمایش تقویمی'}</strong></div><span class="date-result-count"><i></i> 03</span></div>
+  <div class="date-result-grid">
+   <article class="date-result-card date-result-persian" data-date-output="persian"><div class="date-result-card-top"><span class="date-result-glyph">ش</span><div><strong data-date-i18n="persianName">${english?'Solar Hijri':'هجری خورشیدی'}</strong><small data-date-i18n="persianSub">${english?'SOLAR CALENDAR':'تقویم شمسی'}</small></div><span class="date-result-check" aria-hidden="true">✦</span></div><strong class="date-output-number" id="dateOutPersian">—</strong><p class="date-output-long" id="dateLongPersian">${english?'Waiting for a valid date':'در انتظار تاریخ معتبر'}</p><div class="date-result-rule"></div><span class="date-result-foot" data-date-i18n="persianFoot">${english?'Persian Solar Hijri':'هجری خورشیدی ایران'}</span></article>
+   <article class="date-result-card date-result-hijri" data-date-output="hijri"><div class="date-result-card-top"><span class="date-result-glyph">ق</span><div><strong data-date-i18n="hijriName">${english?'Hijri lunar':'هجری قمری'}</strong><small data-date-i18n="hijriSub">${english?'LUNAR · UMM AL-QURA':'قمری · ام‌القری'}</small></div><span class="date-result-check" aria-hidden="true">✦</span></div><strong class="date-output-number" id="dateOutHijri">—</strong><p class="date-output-long" id="dateLongHijri">${english?'Waiting for a valid date':'در انتظار تاریخ معتبر'}</p><div class="date-result-rule"></div><span class="date-result-foot" data-date-i18n="hijriFoot">${english?'Umm al-Qura calendar':'تقویم قمری ام‌القری'}</span></article>
+   <article class="date-result-card date-result-gregorian" data-date-output="gregorian"><div class="date-result-card-top"><span class="date-result-glyph">G</span><div><strong data-date-i18n="gregorianName">${english?'Gregorian':'میلادی'}</strong><small data-date-i18n="gregorianSub">${english?'SOLAR · GREGORIAN':'تقویم میلادی'}</small></div><span class="date-result-check" aria-hidden="true">✦</span></div><strong class="date-output-number" id="dateOutGregorian">—</strong><p class="date-output-long" id="dateLongGregorian">${english?'Waiting for a valid date':'در انتظار تاریخ معتبر'}</p><div class="date-result-rule"></div><span class="date-result-foot" data-date-i18n="gregorianFoot">${english?'International civil calendar':'تقویم مدنی بین‌المللی'}</span></article>
+  </div>
+  <footer class="date-lab-foot"><span class="date-foot-emblem" aria-hidden="true">⌁</span><span data-date-i18n="footnote">${english?'All outputs refer to the same civil day. Hijri conversion uses the device Intl calendar data (Umm al-Qura).':'هر سه خروجی به یک روز مدنی اشاره دارند. تبدیل قمری با دادهٔ تقویم ام‌القریِ موجود در دستگاه انجام می‌شود.'}</span><button type="button" class="date-reset-button" id="dateClearButton" data-date-i18n="clear">${english?'Clear':'پاک‌کردن'}</button></footer>
+ </section>`;
+ const datePanel=document.getElementById('orbitDateStudio');
+ if(datePanel)datePanel.dataset.followToday='1';
+ const source=document.getElementById('dateCalendarSource');
+ if(english)source.value='gregorian';else source.value='persian';
+ const today=orbitDateSerial(new Date().getFullYear(),new Date().getMonth()+1,new Date().getDate());
+ const initial=orbitDateDisplayParts(today,source.value).parts;
+ document.getElementById('dateInputYear').value=orbitDateLocalizedNumber(initial.year);
+ document.getElementById('dateInputMonth').value=orbitDateLocalizedNumber(initial.month);
+ document.getElementById('dateInputDay').value=orbitDateLocalizedNumber(initial.day);
+ const dateFields=[document.getElementById('dateInputYear'),document.getElementById('dateInputMonth'),document.getElementById('dateInputDay')];
+ dateFields.forEach(input=>input.addEventListener('input',()=>{
+  const activePanel=document.getElementById('orbitDateStudio');
+  if(activePanel)activePanel.dataset.followToday='0';
+  updateDateStudio();
+ }));
+ let calendarBeforeChange=source.value;
+ source.addEventListener('change',()=>{
+  const previous=orbitDateToSerial(orbitDateNumber(document.getElementById('dateInputYear').value),orbitDateNumber(document.getElementById('dateInputMonth').value),orbitDateNumber(document.getElementById('dateInputDay').value),calendarBeforeChange);
+  calendarBeforeChange=source.value;
+  if(previous!==null){const parts=orbitDateDisplayParts(previous,source.value).parts;document.getElementById('dateInputYear').value=orbitDateLocalizedNumber(parts.year);document.getElementById('dateInputMonth').value=orbitDateLocalizedNumber(parts.month);document.getElementById('dateInputDay').value=orbitDateLocalizedNumber(parts.day);}
+  refreshDateStudioLanguage();updateDateStudio();
+ });
+ document.getElementById('dateTodayButton').addEventListener('click',()=>{
+  const now=new Date(),serial=orbitDateSerial(now.getFullYear(),now.getMonth()+1,now.getDate()),parts=orbitDateDisplayParts(serial,source.value).parts;
+  if(datePanel)datePanel.dataset.followToday='1';
+  document.getElementById('dateInputYear').value=orbitDateLocalizedNumber(parts.year);document.getElementById('dateInputMonth').value=orbitDateLocalizedNumber(parts.month);document.getElementById('dateInputDay').value=orbitDateLocalizedNumber(parts.day);updateDateStudio();
+ });
+ document.getElementById('dateClearButton').addEventListener('click',()=>{
+  if(datePanel)datePanel.dataset.followToday='0';
+  ['dateInputYear','dateInputMonth','dateInputDay'].forEach(id=>document.getElementById(id).value='');updateDateStudio();document.getElementById('dateInputYear').focus({preventScroll:true});
+ });
+ refreshDateStudioLanguage();updateDateStudio();orbitDateInstallMidnightSync();
+}
+let ORBIT_DATE_MIDNIGHT_TIMER=null;
+let ORBIT_DATE_MIDNIGHT_HOOKS=false;
+function orbitDateRefreshTodayIfNeeded(){
+ const panel=document.getElementById('orbitDateStudio');
+ if(!panel||panel.dataset.followToday!=='1')return;
+ const source=document.getElementById('dateCalendarSource');
+ const yearField=document.getElementById('dateInputYear');
+ const monthField=document.getElementById('dateInputMonth');
+ const dayField=document.getElementById('dateInputDay');
+ if(!source||!yearField||!monthField||!dayField)return;
+ const now=new Date();
+ const todaySerial=orbitDateSerial(now.getFullYear(),now.getMonth()+1,now.getDate());
+ if(!Number.isFinite(todaySerial))return;
+ let displayedSerial=null;
+ try{displayedSerial=orbitDateToSerial(orbitDateNumber(yearField.value),orbitDateNumber(monthField.value),orbitDateNumber(dayField.value),source.value);}catch(error){return;}
+ if(displayedSerial===todaySerial)return;
+ let parts;
+ try{parts=orbitDateDisplayParts(todaySerial,source.value).parts;}catch(error){return;}
+ yearField.value=orbitDateLocalizedNumber(parts.year);
+ monthField.value=orbitDateLocalizedNumber(parts.month);
+ dayField.value=orbitDateLocalizedNumber(parts.day);
+ updateDateStudio();
+}
+function orbitDateScheduleNextMidnight(){
+ if(ORBIT_DATE_MIDNIGHT_TIMER!==null){clearTimeout(ORBIT_DATE_MIDNIGHT_TIMER);ORBIT_DATE_MIDNIGHT_TIMER=null;}
+ const now=new Date();
+  
+ const nextMidnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,0,0);
+ const delay=Math.max(1,nextMidnight.getTime()-now.getTime()+1);
+ ORBIT_DATE_MIDNIGHT_TIMER=window.setTimeout(()=>{
+  ORBIT_DATE_MIDNIGHT_TIMER=null;
+  orbitDateRefreshTodayIfNeeded();
+  orbitDateScheduleNextMidnight();
+ },delay);
+}
+function orbitDateInstallMidnightSync(){
+ if(!ORBIT_DATE_MIDNIGHT_HOOKS){
+  const reconcile=()=>{
+   if(document.visibilityState==='hidden')return;
+   orbitDateRefreshTodayIfNeeded();
+   orbitDateScheduleNextMidnight();
+  };
+  document.addEventListener('visibilitychange',reconcile);
+  window.addEventListener('focus',reconcile);
+  window.addEventListener('pageshow',reconcile);
+  ORBIT_DATE_MIDNIGHT_HOOKS=true;
+ }
+ if(ORBIT_DATE_MIDNIGHT_TIMER===null)orbitDateScheduleNextMidnight();
+}
+function orbitDateReadInput(){
+ const year=orbitDateNumber(document.getElementById('dateInputYear')?.value),month=orbitDateNumber(document.getElementById('dateInputMonth')?.value),day=orbitDateNumber(document.getElementById('dateInputDay')?.value);
+ if(!Number.isFinite(year)||!Number.isFinite(month)||!Number.isFinite(day))return null;
+ return orbitDateToSerial(year,month,day,document.getElementById('dateCalendarSource')?.value||'persian');
+}
+function updateDateStudio(){
+ const panel=document.getElementById('orbitDateStudio');if(!panel)return;
+ const english=document.documentElement.lang==='en';
+ const ids=['dateInputYear','dateInputMonth','dateInputDay'];
+ const raw=ids.map(id=>document.getElementById(id)?.value.trim()||'');
+ const validNumbers=raw.every(v=>v!==''&&Number.isFinite(orbitDateNumber(v)));
+ const year=orbitDateNumber(raw[0]),month=orbitDateNumber(raw[1]),day=orbitDateNumber(raw[2]);
+ const source=document.getElementById('dateCalendarSource')?.value||'persian';
+ const validation=document.getElementById('dateValidation');
+ const setInvalid=message=>{
+  panel.classList.add('date-has-error');panel.classList.remove('date-has-result');
+  if(validation){validation.classList.add('is-error');const span=validation.querySelector('span:last-child');if(span)span.textContent=message;}
+  ['Persian','Hijri','Gregorian'].forEach(suffix=>{const value=document.getElementById('dateOut'+suffix),long=document.getElementById('dateLong'+suffix);if(value)value.textContent='—';if(long)long.textContent=english?'Waiting for a valid date':'در انتظار تاریخ معتبر';});
+ };
+ if(raw.every(v=>v==='')){
+  panel.classList.remove('date-has-error','date-has-result');
+  if(validation){validation.classList.remove('is-error','is-valid');const span=validation.querySelector('span:last-child');if(span)span.textContent=english?'Enter a date to see all three calendars.':'تاریخ را وارد کن تا هر سه تقویم نمایش داده شوند.';}
+  ['Persian','Hijri','Gregorian'].forEach(suffix=>{const value=document.getElementById('dateOut'+suffix),long=document.getElementById('dateLong'+suffix);if(value)value.textContent='—';if(long)long.textContent=english?'Waiting for a valid date':'در انتظار تاریخ معتبر';});return;
+ }
+ if(!validNumbers){setInvalid(english?'Complete all three date fields using digits.':'هر سه بخش تاریخ را با رقم کامل کن.');return;}
+ const cfg=ORBIT_DATE_CALENDARS[source];
+ if(source==='hijri'&&(year<cfg.minYear||year>cfg.maxYear)){setInvalid(english?'Umm al-Qura data is reliable here for Hijri years 1300–1600 AH.':'دادهٔ تقویم ام‌القری در این ابزار برای سال‌های ۱۳۰۰ تا ۱۶۰۰ قمری پوشش داده شده است.');return;}
+ let serial=null;
+ try{serial=orbitDateToSerial(year,month,day,source);}catch(error){
+  setInvalid(english?'This device/browser does not provide the required calendar data. Update the browser and try again.':'مرورگر این دستگاه دادهٔ لازم برای این تقویم را ارائه نمی‌کند؛ مرورگر را به‌روز کن و دوباره امتحان کن.');return;
+ }
+ if(serial===null){
+   
+  try{orbitDateFormatter(source,ORBIT_DATE_CALENDARS[source].id,false);}catch(error){setInvalid(english?'This device/browser does not support the selected calendar.':'این مرورگر از تقویم انتخاب‌شده پشتیبانی نمی‌کند.');return;}
+  let message=english?'That date does not exist in the selected calendar. Check the month length and leap year.':'این تاریخ در تقویم انتخاب‌شده وجود ندارد؛ طول ماه و کبیسه‌بودن سال را بررسی کن.';
+  if(source==='persian'&&(year<1||year>3177))message=english?'Solar Hijri years supported by this calendar engine are 1–3177.':'محدودهٔ سال پشتیبانی‌شده برای تقویم شمسی ۱ تا ۳۱۷۷ است.';
+  if(source==='gregorian'&&(year<1||year>9999))message=english?'Gregorian years supported here are 1–9999.':'محدودهٔ سال میلادی پشتیبانی‌شده ۱ تا ۹۹۹۹ است.';
+  setInvalid(message);return;
+ }
+ panel.classList.remove('date-has-error');panel.classList.add('date-has-result');
+ if(validation){validation.classList.remove('is-error');validation.classList.add('is-valid');const span=validation.querySelector('span:last-child');if(span)span.textContent=english?'Valid date · all calendars synchronized':'تاریخ معتبر است · هر سه تقویم همگام شدند';}
+ [['persian','Persian'],['hijri','Hijri'],['gregorian','Gregorian']].forEach(([key,suffix])=>{
+  const result=orbitDateDisplayParts(serial,key),value=document.getElementById('dateOut'+suffix),long=document.getElementById('dateLong'+suffix);
+  if(value)value.textContent=result.dateText;if(long)long.textContent=result.longText;
+ });
+}
+function refreshDateStudioLanguage(){
+ const panel=document.getElementById('orbitDateStudio');
+ const en=document.documentElement.lang==='en';
+ const tile=document.querySelector('#toolsPanel [data-tool="date"]');
+ if(tile){const title=tile.querySelector('strong'),subtitle=tile.querySelector('small');if(title)title.textContent=en?'◈ Date conversion':'◈ تبدیل تاریخ';if(subtitle)subtitle.textContent=en?'Solar Hijri, Hijri and Gregorian · triple conversion':'شمسی، قمری و میلادی · تبدیل سه‌گانه';tile.dataset.search=en?'date converter calendar conversion Solar Hijri Hijri lunar Umm al-Qura Gregorian year month day':'تبدیل تاریخ شمسی خورشیدی قمری هجری میلادی تاریخ روز ماه سال تقویم';}
+ if(!panel)return;
+ const ws=document.getElementById('toolWorkspace');
+ if(ws&&ws.dataset.kind==='date'){
+  const title=document.getElementById('workspaceTitle'),note=document.getElementById('workspaceNote');
+  if(title)title.textContent=en?'Date Conversion Studio':'استودیو تبدیل تاریخ';
+  if(note)note.textContent=en?'Enter a date in one calendar to see its equivalent in Solar Hijri, Hijri lunar and Gregorian calendars. Invalid month lengths and leap days are rejected.':'تاریخ را در یکی از تقویم‌ها وارد کن تا معادل آن در تقویم شمسی، قمری و میلادی نمایش داده شود. طول ماه‌ها و روزهای کبیسه اعتبارسنجی می‌شوند.';
+ }
+ const translations={
+  kicker:['ORBIT X · موتور تقویم','ORBIT X · CALENDAR ENGINE'],heroTitle:['سه تقویم؛ یک روزِ مشترک.','Three calendars. One exact day.'],heroSubtitle:['معادل شمسی، قمری و میلادی را کنار هم و بر پایهٔ یک روز مشترک ببین.','Convert Solar Hijri, Hijri lunar and Gregorian dates side by side.'],inputKicker:['ورودی تاریخ','DATE INPUT'],inputTitle:['تقویم مبدأ را انتخاب کن','Choose the source calendar'],today:['امروز','Today'],calendarLabel:['تقویم مبدأ','Source calendar'],year:['سال','YEAR'],month:['ماه','MONTH'],day:['روز','DAY'],inputHint:['سال، ماه و روز را با رقم فارسی یا انگلیسی وارد کن.','Enter year, month and day using digits in either Persian or Latin form.'],enterDate:['تاریخ را وارد کن تا هر سه تقویم نمایش داده شوند.','Enter a date to see all three calendars.'],resultKicker:['خروجی همگام','SYNCHRONIZED OUTPUT'],resultTitle:['یک روز، سه نمایش تقویمی','One day, three perspectives'],persianName:['هجری خورشیدی','Solar Hijri'],persianSub:['تقویم شمسی','SOLAR CALENDAR'],persianFoot:['هجری خورشیدی ایران','Persian Solar Hijri'],hijriName:['هجری قمری','Hijri lunar'],hijriSub:['قمری · ام‌القری','LUNAR · UMM AL-QURA'],hijriFoot:['تقویم قمری ام‌القری','Umm al-Qura calendar'],gregorianName:['میلادی','Gregorian'],gregorianSub:['تقویم میلادی','SOLAR · GREGORIAN'],gregorianFoot:['تقویم مدنی بین‌المللی','International civil calendar'],footnote:['هر سه خروجی به یک روز مدنی اشاره دارند. تبدیل قمری با دادهٔ تقویم ام‌القریِ موجود در دستگاه انجام می‌شود.','All outputs refer to the same civil day. Hijri conversion uses the device Intl calendar data (Umm al-Qura).'],clear:['پاک‌کردن','Clear']};
+ panel.querySelectorAll('[data-date-i18n]').forEach(el=>{const pair=translations[el.dataset.dateI18n];if(pair)el.textContent=pair[en?1:0];});
+ const select=document.getElementById('dateCalendarSource');if(select){select.setAttribute('aria-label',en?'Source calendar':'تقویم مبدأ');[...select.options].forEach(option=>{const labels={persian:['شمسی · هجری خورشیدی','Solar Hijri · Shamsi'],hijri:['قمری · ام‌القری','Hijri lunar · Umm al-Qura'],gregorian:['میلادی · گریگوری','Gregorian · Miladi']};if(labels[option.value])option.textContent=labels[option.value][en?1:0];});}
+ const mappings=[['dateInputYear',en?'Year':'سال'],['dateInputMonth',en?'Month':'ماه'],['dateInputDay',en?'Day':'روز']];mappings.forEach(([id,label])=>document.getElementById(id)?.setAttribute('aria-label',label));
+ if(!panel.classList.contains('date-has-result')&&!panel.classList.contains('date-has-error')){const span=document.querySelector('#dateValidation span:last-child');if(span)span.textContent=translations.enterDate[en?1:0];}
+}
+if(!document.documentElement.dataset.orbitDateLanguageObserver648){
+ document.documentElement.dataset.orbitDateLanguageObserver648='1';
+ const dateLanguageObserver648=new MutationObserver(records=>{if(records.some(record=>record.attributeName==='lang')){refreshDateStudioLanguage();if(document.getElementById('orbitDateStudio'))updateDateStudio();}});
+ dateLanguageObserver648.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+}
+refreshDateStudioLanguage();
+function updateWorkspace(){
+ const kind=workspace.dataset.kind;
+ try{
+  if(kind==='date'){updateDateStudio();return;}
+  if(kind==='percent'){
+   const n=workspaceNumber('base'),p=workspaceNumber('percent');
+   if($('base').value.trim()===''||$('percent').value.trim()===''||!Number.isFinite(n)||!Number.isFinite(p))return showWorkspaceResult('عدد معتبر وارد کن',true);
+   const result=Math.abs(n)>=100?(n/100)*p:n*(p/100);if(!Number.isFinite(result))return showWorkspaceResult('نتیجه خارج از محدودهٔ قابل نمایش است.',true);showWorkspaceResult('نتیجه: '+fmt(result)+'\nروش محاسبه: عدد اصلی × درصد ÷ ۱۰۰ = مقدار درصد.');return;
+  }
+  if(kind==='mean'){
+   const inputs=[...workspaceFields.querySelectorAll('.mean-number-input')];
+   if(!inputs.length)return showWorkspaceResult('ابتدا تعداد اعداد را انتخاب و پنل‌ها را بساز.',true);
+   if(inputs.some(input=>input.value.trim()===''))return showWorkspaceResult('همهٔ کادرهای عدد را کامل کن؛ برای مقدار صفر، عدد ۰ را وارد کن.',true);
+   const arr=inputs.map(input=>Number(normalizeSolverNumber(input.value)));
+   if(arr.length>100)return showWorkspaceResult('حداکثر ۱۰۰ عدد در این پنل قابل ورود است.',true);
+   if(arr.some(x=>!Number.isFinite(x)))return showWorkspaceResult('یکی از ورودی‌ها عدد معتبر نیست؛ کادرها را بررسی کن.',true);
+   const sum=scaledSum(arr),mean=scaledMean(arr);if(!Number.isFinite(mean))return showWorkspaceResult('میانگین از محدودهٔ قابل نمایش خارج شد.',true);const sumText=Number.isFinite(sum)?fmt(sum):'خارج از محدودهٔ عددی';showWorkspaceResult('میانگین: '+fmt(mean)+'\nمجموع اعداد: '+sumText+'\nتعداد داده‌ها: '+arr.length+'\nروش محاسبه: مجموع اعداد ÷ تعداد آن‌ها = میانگین.');return;
+  }
+  if(kind==='quadratic'){
+   const english=document.documentElement.lang==='en';
+   const rawA=$('qa').value.trim(),rawB=$('qb').value.trim(),rawC=$('qc').value.trim();
+   const a=workspaceNumber('qa'),b=workspaceNumber('qb'),c=workspaceNumber('qc');
+   if(!rawA||!rawB||!rawC||![a,b,c].every(Number.isFinite))return showWorkspaceResult(english?'Enter valid values for a, b and c. Example: 1, −3, 2.':'ضرایب a و b و c را وارد کن. نمونه: ۱، ۳−، ۲.',true);
+   const eq=(english?'Equation: ':'معادله: ')+quadraticPolynomial(a,b,c)+' = 0';
+   if(a===0){
+    if(b===0){
+     const all=c===0;
+     const answer=all?(english?'Every real number is a solution.':'هر عدد حقیقی جواب است.'):(english?'There is no solution.':'معادله جواب ندارد.');
+     const why=all?(english?'Because all coefficients are zero, the equation is true for every x.':'چون همهٔ ضریب‌ها صفرند، رابطه برای هر x درست است.'):(english?'The x² and x terms are zero, but the constant is not; the equation cannot be satisfied.':'چون ضریب‌های x² و x صفرند اما عدد ثابت صفر نیست، معادله برقرار نمی‌شود.');
+     return showWorkspaceResult(eq+'\n\n'+(english?'Final answer: ':'نتیجهٔ نهایی: ')+answer+'\n\n'+(english?'Why: ':'دلیل: ')+why,!all);
+    }
+    const x=-c/b;if(!Number.isFinite(x))return showWorkspaceResult(eq+'\n'+(english?'The root is outside the displayable range.':'جواب از محدودهٔ قابل نمایش خارج است.'),true);
+    const steps=english
+     ?'Solution steps\n1) Since a = 0, the x² term disappears; the equation is linear.\n2) Move the constant: '+fmt(b)+'x = '+fmt(-c)+'.\n3) Divide by b: x = −c / b = '+fmt(x)+'.'
+     :'مراحل حل\n۱) چون a صفر است، جملهٔ x² حذف می‌شود و معادله خطی است.\n۲) عدد ثابت را به طرف دیگر می‌بریم: '+fmt(b)+'x = '+fmt(-c)+'.\n۳) بر b تقسیم می‌کنیم: x = −c ÷ b = '+fmt(x)+'.';
+    return showWorkspaceResult(eq+'\n\n'+(english?'Final answer: x = ':'نتیجهٔ نهایی: x = ')+fmt(x)+'\n\n'+steps);
+   }
+   const qd=quadraticData(a,b,c),method=selectQuadraticMethod(a,b,c,qd),lines=quadraticExplanation(a,b,c,qd,method),exact=quadraticExactRootTexts(method,english);let final;
+   if(qd.disc<0){if(![qd.re,qd.im].every(Number.isFinite))return showWorkspaceResult(eq+'\n'+(english?'Complex roots are outside the displayable range.':'ریشه‌های مختلط از محدودهٔ قابل نمایش خارج‌اند.'),true);final='x₁ = '+fmtQuadraticRoot(qd.re)+' + '+fmtQuadraticRoot(qd.im)+'i\nx₂ = '+fmtQuadraticRoot(qd.re)+' − '+fmtQuadraticRoot(qd.im)+'i';}
+   else if(![qd.x1,qd.x2].every(Number.isFinite))return showWorkspaceResult(eq+'\n'+(english?'The roots are outside the displayable range.':'ریشه‌ها از محدودهٔ قابل نمایش خارج‌اند.'),true);
+   else if(qd.disc===0)final='x = '+(exact?exact[0]:fmtQuadraticRoot(qd.x1))+'  '+(english?'(repeated root)':'(ریشهٔ تکراری)');
+   else{const roots=[qd.x1,qd.x2].sort((x,y)=>x-y);final='x₁ = '+(exact?exact[0]:fmtQuadraticRoot(roots[0]))+'\nx₂ = '+(exact?exact[1]:fmtQuadraticRoot(roots[1]));}
+   const summary=qd.disc<0?(english?'Two complex roots':'دو ریشهٔ مختلط'):qd.disc===0?(english?'One repeated real root':'یک ریشهٔ حقیقی تکراری'):(english?'Two distinct real roots':'دو ریشهٔ حقیقی متفاوت');
+   return showWorkspaceResult(eq+'\n\n'+(english?'Final answer':'جواب نهایی')+'\n'+summary+'\n'+final+'\n\n'+lines.join('\n'));
+  }
+  if(kind==='convert'){
+   const raw=$('speedValue').value,n=workspaceNumber('speedValue'),mode=$('speedMode').value;
+   if(raw.trim()===''||!Number.isFinite(n)){updateSpeedRoad(n,mode,false);return showWorkspaceResult('سرعت معتبر وارد کن.',true);}
+   if(n<0){updateSpeedRoad(n,mode,false);return showWorkspaceResult('سرعت باید نامنفی باشد.',true);}
+   updateSpeedRoad(n,mode,true);
+    
+    
+   const formatSpeedResult=v=>{
+    if(!Number.isFinite(v))return '—';if(v===0)return '0';
+    const abs=Math.abs(v);
+    if(abs>=1e7||abs<1e-4){const parts=v.toExponential(12).split('e'),mantissa=parts[0].replace(/0+$/,'').replace(/\.$/,''),exponent=Number(parts[1]);return `${mantissa}e${exponent>=0?'+':''}${exponent}`;}
+    return Number(v.toPrecision(15)).toString();
+   };
+   const converted=convertSpeed(n,mode);return showWorkspaceResult(formatSpeedResult(converted.value)+' '+converted.unit);
+  }
+  if(kind==='time'){
+   const raw=$('timeValue').value,n=workspaceNumber('timeValue'),from=$('timeFrom').value,to=$('timeTo').value;
+   if(raw.trim()===''||!Number.isFinite(n)){workspaceResult.closest('.workspace-result')?.querySelector('.time-conversion-visual')?.remove();return showWorkspaceResult(document.documentElement.lang==='en'?'Enter a valid time value.':'مقدار زمان معتبر وارد کن.',true);}
+   const converted=convertTime(n,from,to),english=document.documentElement.lang==='en';
+   const localizedUnit=code=>english?TIME_LABELS[code]:(({fortnight:'دوهفته',yr:'سال ژولیوسی',dec:'دهه',century:'سده',millennium:'هزاره'})[code]||TIME_LABELS[code]);
+   const exactTxt=window.OrbitTimeSoft&&window.OrbitTimeSoft.exact($('timeValue').value,from,to);const shown=(exactTxt?exactTxt.plain:formatTimeNumber(converted.value))+' '+localizedUnit(to);
+   showWorkspaceResult((english?'Result: ':'نتیجه: ')+shown);
+   renderTimeConversionVisual(n,from,to,converted.value);
+   return;
+  }
+  if(kind==='length'){
+   const raw=$('lengthValue').value,n=workspaceNumber('lengthValue'),from=$('lengthFrom').value,to=$('lengthTo').value;
+   if(raw.trim()===''||!Number.isFinite(n))return showWorkspaceResult('مقدار طول معتبر وارد کن.',true);
+   if(n<0)return showWorkspaceResult('طول باید نامنفی باشد.',true);
+   const converted=convertLength(n,from,to);
+    
+    
+   const factorFrom=converted.factorFrom, factorTo=converted.factorTo;
+   const shown=fmt(converted.value)+' '+converted.unit;
+   const english=document.documentElement.lang==='en';
+   const steps=english?'How it works: Convert the length to metres, then to the selected unit.':'روش تبدیل: ابتدا طول را به متر تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.';
+   showWorkspaceResult((english?'Result: ':'نتیجه: ')+shown+'\n'+steps);
+   
+
+   const resultCard=workspaceResult.closest('.workspace-result');
+   if(resultCard){
+    const rulerMode=lengthRulerModeState;
+    const visual=document.createElement('section');visual.className='length-conversion-visual';visual.dataset.rulerMode=rulerMode;
+    const unitNames={nm:['نانومتر','nanometer'], 'µm':['میکرومتر','micrometer'],mm:['میلی‌متر','millimeter'],cm:['سانتی‌متر','centimeter'],m:['متر','meter'],km:['کیلومتر','kilometer'],in:['اینچ','inch'],ft:['فوت','foot'],yd:['یارد','yard'],mi:['مایل','mile'],nmi:['مایل دریایی','nautical mile']};
+    const safeText=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const numberText=v=>Number.isFinite(v)?new Intl.NumberFormat(english?'en-US':'fa-IR',{maximumSignificantDigits:7}).format(v):'—';
+    const fromName=(unitNames[from]||[from,from])[english?1:0],toName=(unitNames[to]||[to,to])[english?1:0];
+     
+     
+     
+    const rawForPrecision=String(raw).trim().replace(/[\s,٬]/g,'').replace(/٫/g,'.').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    const precisionMatch=rawForPrecision.match(/^[+]?((?:\d+(?:\.\d*)?|\.\d+))(?:[eE]([+-]?\d+))?$/);
+    const precisionMantissa=precisionMatch?precisionMatch[1]:rawForPrecision.split(/[eE]/)[0];
+    const decimalPart=(precisionMantissa.split('.')[1]||'');
+    const precisionExponent=precisionMatch&&precisionMatch[2]?Math.max(-300,Math.min(300,Number(precisionMatch[2])||0)):0;
+     
+     
+    const precisionQuantum=Math.pow(10,Math.max(-300,Math.min(300,precisionExponent-Math.min(12,decimalPart.length))));
+    const niceStep=value=>{
+      if(!(value>0)||!Number.isFinite(value))return 1;
+      const power=Math.pow(10,Math.floor(Math.log10(value)));
+      const scaled=value/power;
+      return (scaled<=1?1:scaled<=2?2:scaled<=5?5:10)*power;
+    };
+    let rulerStep=1;
+    if(n>0){
+      if(n<10){
+         
+        const precisionCandidate=precisionQuantum>0&&Number.isFinite(precisionQuantum)?precisionQuantum:1;
+        rulerStep=(decimalPart.length>0||precisionExponent<0)&&n/precisionCandidate<=10?precisionCandidate:Math.max(precisionCandidate,n<1?niceStep(n/5):1);
+        if(n/rulerStep>10)rulerStep=niceStep(n/8);
+      }else{
+         
+        rulerStep=niceStep(Math.max(n/10,precisionQuantum));
+      }
+       
+      if(!(rulerStep>0)||!Number.isFinite(rulerStep)||n/rulerStep>80)rulerStep=niceStep(n/8);
+    }
+     
+     
+     
+    const automaticRulerStep=rulerStep;
+    if(n>0&&rulerMode==='fine') rulerStep=Math.max(precisionQuantum,automaticRulerStep/2);
+    else if(n>0&&rulerMode==='overview') rulerStep=niceStep(Math.max(automaticRulerStep*2,n/5));
+    if(n>0&&Number.isFinite(rulerStep)&&rulerStep>0&&n/rulerStep>36){
+      rulerStep=Math.max(rulerStep,niceStep(n/30));
+    }
+    if(!(rulerStep>0)||!Number.isFinite(rulerStep))rulerStep=automaticRulerStep;
+    const labelStep=n>0?(rulerMode==='fine'?niceStep(Math.max(rulerStep*2,n/8)):(rulerMode==='overview'?niceStep(Math.max(rulerStep,n/4)):niceStep(Math.max(rulerStep,n/8)))):1;
+    const compactTick=v=>{
+      if(v===0)return '0';
+      const av=Math.abs(v);
+      if(av<1e-4||av>=1e7)return v.toExponential(2).replace(/e([+-])0+(\d+)/,'e$1$2');
+      return Number(v.toPrecision(5)).toString();
+    };
+    const stepLabel=compactTick(rulerStep);
+    const logMetres=n>0&&factorFrom>0&&Number.isFinite(n)&&Number.isFinite(factorFrom)?Math.log10(n)+Math.log10(factorFrom):null;
+     
+     
+    const span=n===0?0:!Number.isFinite(logMetres)?18:18+254*(0.5+Math.atan(logMetres/2.2)/Math.PI);
+    const left=n===0?160:24,right=left+span,mid=(left+right)/2;
+    const rulerStart=0,rulerEnd=n;
+    const rulerPosition=n>0?1:0;
+    const tickValues=[];
+    if(n===0) tickValues.push(0);
+    else {
+      const count=Math.min(36,Math.floor(n/rulerStep+1e-9));
+      for(let i=0;i<=count;i++){
+        const v=i*rulerStep;
+        if(v<n-Math.max(Number.MIN_VALUE,Math.abs(n)*1e-12))tickValues.push(v);
+      }
+       
+      if(!tickValues.length||Math.abs(tickValues[tickValues.length-1]-n)>Math.max(Number.MIN_VALUE,Math.abs(n)*1e-12))tickValues.push(n);
+      else tickValues[tickValues.length-1]=n;
+    }
+     
+     
+     
+    const labelCandidates=tickValues.map((v,i)=>({v,i,x:left+span*(n>0?v/n:0),end:i===tickValues.length-1,zero:v===0,major:n===0||i===tickValues.length-1||Math.abs(v/labelStep-Math.round(v/labelStep))<1e-7}));
+    const labelGap=span<100?31:35,lblW=t=>compactTick(t.v).length*4.3+6,gapOf=(c,t)=>Math.max(labelGap,(lblW(c)+lblW(t))/2);
+    const chosenLabels=[];
+    labelCandidates.filter(t=>t.zero||t.end).forEach(t=>chosenLabels.push(t));
+    labelCandidates.filter(t=>t.major&&!t.zero&&!t.end).forEach(t=>{
+      if(chosenLabels.every(c=>Math.abs(c.x-t.x)>=gapOf(c,t)))chosenLabels.push(t);
+    });
+    if(chosenLabels.length<2){
+      labelCandidates.filter(t=>!t.zero&&!t.end).forEach(t=>{
+        if(chosenLabels.every(c=>Math.abs(c.x-t.x)>=gapOf(c,t)))chosenLabels.push(t);
+      });
+    }
+    const labelIndexes=new Set(chosenLabels.map(t=>t.i));
+     const ticks3d=labelCandidates.map(t=>({r:n>0?Math.max(0,Math.min(1,t.v/n)):0,major:!!t.major,end:!!t.end,zero:!!t.zero,label:labelIndexes.has(t.i)?compactTick(t.v):''}));
+    const rulerScale=labelCandidates.map(t=>{
+      const {v,i,x,end:isEnd,major:isMajor}=t;
+      const ratio=n>0?Math.max(0,Math.min(1,v/n)):0;
+      const label=labelIndexes.has(i);
+      const tickClass='length-exponent-tick'+(v===0?' is-zero':'')+(isMajor?' is-major':'')+(isEnd?' is-end':'');
+      const anchor=ratio<.08?'start':ratio>.92?'end':'middle';
+      return `<path class="${tickClass}" d="M${x.toFixed(2)} 113v${isMajor?7:3}"/>`+(label?`<text class="length-exponent-tick-label${isEnd?' is-end':''}" x="${x.toFixed(2)}" y="132" text-anchor="${anchor}">${compactTick(v)}</text>`:'');
+    }).join('');
+    const rulerMarker=n>0?`<path class="length-exponent-marker-stem" d="M${right.toFixed(2)} 108v13"/><circle class="length-exponent-marker" cx="${right.toFixed(2)}" cy="113" r="3.2"/>`:'';
+     
+    const rail=n>0?`<path class="length-wire-object" d="M${left.toFixed(2)} 42H${right.toFixed(2)}L${right.toFixed(2)} 54H${left.toFixed(2)}Z"/><path class="length-rod-highlight" d="M${(left+2).toFixed(2)} 44H${(right-2).toFixed(2)}"/>`:'';
+    const ticks=[];if(span>0){const count=Math.max(3,Math.min(17,Math.floor(span/12)));for(let i=0;i<=count;i++){const x=left+span*i/count;const major=i===0||i===count||i===Math.round(count/2);ticks.push(`<path d="M${x.toFixed(2)} 77v${major?10:5}" class="length-dim-tick${major?' is-major':''}"/>`);}}
+    const beam=n===0?'':`<path class="length-beam-halo" d="M${left.toFixed(2)} 61H${right.toFixed(2)}"/><path class="length-beam-core" d="M${left.toFixed(2)} 61H${right.toFixed(2)}"/>`;
+    const endpoints906=n===0?'':`<circle class="length-endpoint lv-end-l" cx="${left.toFixed(2)}" cy="61" r="4"/><circle class="length-endpoint lv-end-r" cx="${right.toFixed(2)}" cy="61" r="4"/>`;
+    const zeroPoint=n===0?`<circle class="length-zero-point" cx="${left.toFixed(2)}" cy="61" r="4"/>`:'';
+    let segs906='';
+    {const uc=converted.value;
+     if(n>0&&Number.isFinite(uc)&&uc>1.0001&&uc<=24){
+      for(let k=1;k<uc-1e-9&&k<=24;k++){const x=left+span*k/uc;segs906+=`<path class="lv-unit-div" d="M${x.toFixed(2)} 43.4V52.6"/>`;}
+     }}
+    const siText=converted.metres===null?(english?'Outside numeric range':'خارج از محدودهٔ عددی'):numberText(converted.metres)+' m';
+    visual.setAttribute('role','group');visual.setAttribute('aria-label',english?`Length measurement visualization. ${numberText(n)} ${fromName} equals ${shown}; SI reference ${siText}.`:`نمایش اندازه‌گیری طول؛ ${numberText(n)} ${fromName} برابر ${shown}؛ مرجع SI: ${siText}.`);
+    visual.innerHTML=`<div class="length-visual-head"><span class="length-visual-kicker"><i></i>${english?'HYPERDIMENSION · LENGTH STUDIO':'فضای اندازه‌گیری · طول'}</span><span class="length-visual-unit-pair" dir="ltr">${safeText(from)} <b>→</b> ${safeText(to)}</span></div>
+     <div class="length-visual-readout"><div><span>${english?'MEASURED LENGTH':'طول اندازه‌گیری‌شده'}</span><strong dir="auto">${safeText(numberText(n))} <small>${safeText(from)}</small></strong></div><div class="length-visual-result"><span>${english?'CONVERTED VALUE':'مقدار تبدیل‌شده'}</span><strong dir="auto">${safeText(numberText(converted.value))} <small>${safeText(to)}</small></strong></div></div>
+     <div class="lx3d-wrap" dir="ltr"></div>
+      <svg class="length-dimension-svg" viewBox="0 104 320 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path class="length-exponent-track" d="M${left.toFixed(2)} 113H${right.toFixed(2)}"/><g class="lv-ruler">${rulerScale}</g><g class="lv-marker">${rulerMarker}</g></svg>
+     <div class="length-scale-readout"><span>${english?'PRECISION-AWARE LINEAR RULER':'خط‌کش خطی · درجه‌بندی هوشمند'}</span><strong dir="ltr">${safeText(numberText(n))} ${safeText(from)}</strong><div class="length-ruler-metrics"><span>${english?'MAJOR INTERVAL':'فاصلهٔ درجهٔ اصلی'} <b dir="ltr">${safeText(stepLabel)} ${safeText(from)}</b></span><span>${english?'RANGE':'بازه'} <b dir="ltr">0 → ${safeText(compactTick(n))} ${safeText(from)}</b></span></div><small>${english?'Tick spacing follows the input precision where readable, then switches to a clean 1–2–5 interval to prevent clutter. The final tick always lands on the exact entered value.':'فاصلهٔ درجه‌ها تا جایی که خوانا باشد از دقت ورودی پیروی می‌کند و سپس برای جلوگیری از شلوغی به فاصله‌های استاندارد ۱، ۲ و ۵ تغییر می‌کند. آخرین درجه همیشه دقیقاً روی مقدار واردشده قرار دارد.'}</small></div>
+     <div class="length-ruler-tools" role="group" aria-label="${english?'Ruler scale controls':'تنظیمات خط‌کش'}"><div class="length-ruler-modes"><button type="button" class="length-ruler-mode${rulerMode==='auto'?' is-active':''}" data-mode="auto" aria-pressed="${rulerMode==='auto'}">${english?'Auto':'خودکار'}</button><button type="button" class="length-ruler-mode${rulerMode==='fine'?' is-active':''}" data-mode="fine" aria-pressed="${rulerMode==='fine'}">${english?'Fine':'ریزتر'}</button><button type="button" class="length-ruler-mode${rulerMode==='overview'?' is-active':''}" data-mode="overview" aria-pressed="${rulerMode==='overview'}">${english?'Overview':'نمای کلی'}</button></div><button type="button" class="length-ruler-copy">${english?'Copy measurement':'کپی مقدار'}</button></div>
+     <div class="length-visual-foot"><span>${english?'SI REFERENCE':'مرجع استاندارد SI'}</span><strong dir="auto">${safeText(siText)}</strong><small>${english?'Tick labels show the entered unit and exact endpoint. The displayed object length is smoothly scaled by the SI length, so different physical magnitudes no longer look identical.':'درجه‌ها بر حسب واحد واردشده تا انتهای دقیق مقدار ادامه دارند. طول نمایشی شکل با طول فیزیکی به‌صورت نرم تغییر می‌کند؛ بنابراین اندازه‌های متفاوت دیگر یکسان دیده نمی‌شوند.'}</small></div>`;
+    visual.querySelectorAll('.length-ruler-mode').forEach(button=>button.addEventListener('click',()=>{
+     const mode=button.dataset.mode;
+     if(!['auto','fine','overview'].includes(mode))return;
+     lengthRulerModeState=mode;
+     visual.dataset.rulerMode=mode;
+     updateWorkspace();
+     const active=resultCard.querySelector('.length-ruler-mode[data-mode="'+mode+'"]');
+     if(active)active.focus({preventScroll:true});
+    }));
+    visual.querySelector('.length-ruler-copy')?.addEventListener('click',()=>copyText(String(raw).trim()+' '+from,english?'Measurement copied':'مقدار اندازه‌گیری کپی شد'));
+    if(workspaceResult.parentNode===resultCard)workspaceResult.insertAdjacentElement('afterend',visual);else resultCard.append(visual);
+    try{window.orbitLength3D&&window.orbitLength3D(visual,{span,n,conv:converted.value,from,to,fmt:numberText,english,ticks:ticks3d});}catch(e3d){}
+     try{window.orbitLengthMotion906&&window.orbitLengthMotion906(visual,{left,span,n,conv:converted.value,from,to,fmt:numberText});}catch(e906){}
+   }
+   return;
+  }
+  if(kind==='volume'){
+   const raw=$('volumeValue').value,n=workspaceNumber('volumeValue'),from=$('volumeFrom').value,to=$('volumeTo').value,english=document.documentElement.lang==='en';
+   if(raw.trim()===''||!Number.isFinite(n))return showWorkspaceResult(english?'Enter a valid volume value.':'مقدار حجم معتبر وارد کن.',true);
+   if(n<0)return showWorkspaceResult(english?'Volume must be non-negative.':'حجم باید نامنفی باشد.',true);
+   const formatVolumeResult=v=>{
+    if(!Number.isFinite(v))return '—';if(v===0)return '0';
+    const abs=Math.abs(v);
+    if(abs>=1e7||abs<1e-4){const parts=v.toExponential(6).split('e'),mantissa=parts[0].replace(/0+$/,'').replace(/\.$/,''),exponent=Number(parts[1]);return `${mantissa}e${exponent>=0?'+':''}${exponent}`;}
+    return new Intl.NumberFormat(english?'en-US':'fa-IR',{maximumSignificantDigits:12}).format(v);
+   };
+   const converted=convertVolume(n,from,to),shown=formatVolumeResult(converted.value)+' '+converted.unit;
+   const steps=english?'How it works: Convert the volume to cubic metres, then to the selected unit.':'روش تبدیل: ابتدا حجم را به متر مکعب تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.';
+   return showWorkspaceResult((english?'Result: ':'نتیجه: ')+shown+'\n'+steps);
+  }
+  if(kind==='energy'){
+   const raw=$('energyValue').value,n=workspaceNumber('energyValue'),from=$('energyFrom').value,to=$('energyTo').value,english=document.documentElement.lang==='en';
+   if(raw.trim()===''||!Number.isFinite(n))return showWorkspaceResult(english?'Enter a valid energy value.':'مقدار انرژی معتبر وارد کن.',true);
+   const converted=convertEnergy(n,from,to),shown=fmt(converted.value)+' '+converted.unit;
+    const steps=english?'How it works: Convert the energy to joules, then to the selected unit.':'روش تبدیل: ابتدا انرژی را به ژول تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.';
+   return showWorkspaceResult((english?'Result: ':'نتیجه: ')+shown+'\n'+steps);
+  }
+  if(kind==='power'){
+    const raw=$('powerValue').value,n=workspaceNumber('powerValue'),from=$('powerFrom').value,to=$('powerTo').value,english=document.documentElement.lang==='en';
+    if(raw.trim()===''||!Number.isFinite(n))return showWorkspaceResult(english?'Enter a valid power value.':'مقدار توان معتبر وارد کن.',true);
+    try{
+     const converted=convertPower(n,from,to),shown=fmt(converted.value)+' '+converted.unit;
+     let steps;
+     if(converted.logarithmic){steps=(english?'How it works: logarithmic units use P(W) = 10^(dBW/10) and dBm = dBW + 30; linear steps use exact rational arithmetic. ':'روش تبدیل: واحدهای لگاریتمی با P(W) = 10^(dBW/10) و dBm = dBW + 30 محاسبه می‌شوند و بخش خطی با حساب دقیق گویا انجام می‌شود. ')+(converted.watts!==null?(english?'SI reference: ':'مرجع SI: ')+fmt(converted.watts)+' W':'')}
+     else{const unit=convertPower(1,from,to).value;steps=(english?'How it works: Convert the power to watts (SI reference) with exact rational arithmetic, then to the selected unit. ':'روش تبدیل: توان با حساب دقیق گویا به وات (مرجع SI) و سپس به واحد مقصد تبدیل می‌شود. ')+'1 '+from+' = '+fmt(unit)+' '+to}
+     return showWorkspaceResult((english?'Result: ':'نتیجه: ')+shown+'\n'+steps);
+    }catch(err){return showWorkspaceResult(err.message,true)}
+   }
+   if(kind==='density'){
+   const raw=$('densityValue').value,n=workspaceNumber('densityValue'),from=$('densityFrom').value,to=$('densityTo').value,english=document.documentElement.lang==='en';
+   if(raw.trim()===''||!Number.isFinite(n))return showWorkspaceResult(english?'Enter a valid density value.':'مقدار چگالی معتبر وارد کن.',true);
+   if(n<0)return showWorkspaceResult(english?'Density cannot be negative.':'چگالی نمی‌تواند منفی باشد.',true);
+   try{
+    const converted=convertDensity(n,from,to),unit=convertDensity(1,from,to).value,shown=fmt(converted.value)+' '+converted.unit;
+    const steps=(english?'How it works: Convert the density to kg/m³ (SI reference) with exact rational arithmetic, then to the selected unit. ':'روش تبدیل: چگالی با حساب دقیق گویا به kg/m³ (مرجع SI) و سپس به واحد مقصد تبدیل می‌شود. ')+'1 '+from+' = '+fmt(unit)+' '+to;
+    return showWorkspaceResult((english?'Result: ':'نتیجه: ')+shown+'\n'+steps);
+   }catch(err){return showWorkspaceResult(err.message,true)}
+  }
+  if(kind==='force'){
+   const raw=$('forceValue').value,n=workspaceNumber('forceValue'),from=$('forceFrom').value,to=$('forceTo').value,english=document.documentElement.lang==='en';
+   if(raw.trim()===''||!Number.isFinite(n))return showWorkspaceResult(english?'Enter a valid force value.':'مقدار نیرو معتبر وارد کن.',true);
+   const converted=convertForce(n,from,to),shown=fmt(converted.value)+' '+converted.unit;
+    const steps=english?'How it works: Convert the force to newtons, then to the selected unit.':'روش تبدیل: ابتدا نیرو را به نیوتن تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.';
+   return showWorkspaceResult((english?'Result: ':'نتیجه: ')+shown+'\n'+steps);
+  }
+  if(kind==='pressure'){
+   const raw=$('pressureValue').value,n=workspaceNumber('pressureValue'),from=$('pressureFrom').value,to=$('pressureTo').value,english=document.documentElement.lang==='en';
+   const gaugeNeedle=document.getElementById('pressureGaugeNeedle598'),gaugeValue=document.getElementById('pressureGaugeValue598'),gaugeState=document.getElementById('pressureGaugeState598');
+   if(gaugeNeedle&&gaugeValue&&gaugeState){
+    const pa=Number.isFinite(n)&&Number.isFinite(PRESSURE_PASCALS[from])?n*PRESSURE_PASCALS[from]:NaN;
+    const kpa=Number.isFinite(pa)?pa/1000:NaN;
+     
+     
+    const chooseGaugeMax=value=>{
+     const v=Math.max(0,Number.isFinite(value)?value:0);
+     if(v<=196)return 200;
+     const target=v*1.02;
+     if(!Number.isFinite(target)||target<=0)return v>0?v:200;
+     const exponent=Math.floor(Math.log10(target));
+     const power=Math.pow(10,exponent);
+     if(!Number.isFinite(power)||power<=0)return target;
+     const scaled=target/power;
+      
+      
+     const step=Math.ceil((scaled-1e-12)/0.05)*0.05;
+     const rawCandidate=step*power;
+     const candidate=Number.isFinite(rawCandidate)?Number(rawCandidate.toPrecision(12)):rawCandidate;
+     return Number.isFinite(candidate)&&candidate>=target?candidate:(Number.isFinite(target)?target:v);
+    };
+    const scaleMax=chooseGaugeMax(kpa);
+    const safeScaleMax=Number.isFinite(scaleMax)&&scaleMax>0?scaleMax:200;
+    const shownKpa=Number.isFinite(kpa)?Math.max(0,Math.min(safeScaleMax,kpa)):0;
+    const targetAngle=-135+shownKpa/safeScaleMax*270;
+    const scaleFormat=value=>{
+     const absValue=Math.abs(value);
+     if(!Number.isFinite(value))return '—';
+     if(absValue===0)return '0';
+      
+     if(safeScaleMax>=1e9)return value.toExponential(1).replace(/\.0e/,'e');
+     if(safeScaleMax>=10000)return value.toLocaleString(undefined,{notation:'compact',compactDisplay:'short',maximumFractionDigits:1});
+     return value.toLocaleString(undefined,{maximumFractionDigits:absValue>=100?2:absValue>=10?2:absValue>=1?3:4});
+    };
+    const scaleCaption=document.getElementById('pressureGaugeScaleCaption598');
+    if(scaleCaption){scaleCaption.textContent='0–'+scaleFormat(safeScaleMax)+' kPa';scaleCaption.title='0–'+String(safeScaleMax)+' kPa';}
+    for(let i=0;i<=4;i++){const label=document.getElementById('pressureGaugeLabel598_'+i);if(label)label.textContent=scaleFormat(safeScaleMax*i/4);}
+    pgSetNeedle908(gaugeNeedle,targetAngle);
+    const absKpa=Math.abs(kpa);
+    const gaugeText=Number.isFinite(kpa)?(absKpa===0?'0':absKpa>=1e12?kpa.toExponential(3):absKpa>=1000?kpa.toLocaleString(undefined,{maximumFractionDigits:2}):absKpa>=1?kpa.toLocaleString(undefined,{maximumFractionDigits:4}):absKpa>=1e-6?kpa.toLocaleString(undefined,{maximumFractionDigits:7}):kpa.toExponential(2)):'—';
+    gaugeValue.textContent=gaugeText;
+    gaugeValue.title=Number.isFinite(kpa)?String(kpa):'';
+    gaugeValue.classList.toggle('pg-value-long',gaugeText.length>8);
+    gaugeState.textContent=!Number.isFinite(kpa)?(english?'Outside numeric range':'خارج از محدوده عددی'):kpa<0?(english?'Negative pressure · shown at scale start':'فشار منفی · نمایش در ابتدای مقیاس'):kpa<80?(english?'Low pressure range':'محدوده فشار پایین'):kpa<=110?(english?'Near atmospheric pressure':'نزدیک فشار جو'):kpa<=160?(english?'Elevated pressure':'فشار بالاتر از جو'):(english?'High pressure range':'محدوده فشار بالا');
+    gaugeNeedle.style.opacity=Number.isFinite(kpa)?'1':'.45';
+    const gaugeScene=gaugeNeedle.closest('.pressure-gauge-scene');if(gaugeScene&&typeof gaugeScene.__pgCylState==='function')gaugeScene.__pgCylState({valid:Number.isFinite(kpa),negative:kpa<0,pa:pa});
+    if(gaugeScene)gaugeScene.setAttribute('aria-label',english?'Calculated pressure gauge, reading '+gaugeText+' kilopascals, scale zero to '+String(safeScaleMax)+' kilopascals':'فشارسنج محاسباتی، مقدار '+gaugeText+' کیلوپاسکال، مقیاس صفر تا '+String(safeScaleMax)+' کیلوپاسکال');
+   }
+   if(raw.trim()===''||!Number.isFinite(n))return showWorkspaceResult(english?'Enter a valid pressure value.':'مقدار فشار معتبر وارد کن.',true);
+   const converted=convertPressure(n,from,to),shown=fmt(converted.value)+' '+converted.unit;
+   const steps=english?'How it works: Convert the pressure to pascals, then to the selected unit.':'روش تبدیل: ابتدا فشار را به پاسکال تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.';
+   return showWorkspaceResult((english?'Result: ':'نتیجه: ')+shown+'\n'+steps);
+  }
+  if(kind==='area'){
+   const raw=$('areaValue').value,n=workspaceNumber('areaValue'),from=$('areaFrom').value,to=$('areaTo').value,english=document.documentElement.lang==='en';
+   if(raw.trim()===''||!Number.isFinite(n)){window.OrbitXArea&&window.OrbitXArea.invalid();return showWorkspaceResult(english?'Enter a valid area value.':'مقدار مساحت معتبر وارد کن.',true);}
+   if(n<0){window.OrbitXArea&&window.OrbitXArea.invalid();return showWorkspaceResult(english?'Area must be non-negative.':'مساحت باید نامنفی باشد.',true);}
+   const converted=convertArea(n,from,to),shown=fmt(converted.value)+' '+converted.unit;if(window.OrbitXArea)window.OrbitXArea.update({value:converted.value,unit:converted.unit,squareMetres:converted.squareMetres,from,to,factorFrom:AREA_SQUARE_METRES[from],factorTo:AREA_SQUARE_METRES[to]});
+    const steps=english?'How it works: Convert the area to square metres, then to the selected unit.':'روش تبدیل: ابتدا مساحت را به متر مربع تبدیل می‌کنیم و سپس به واحد مقصد می‌بریم.';
+   return showWorkspaceResult((english?'Result: ':'نتیجه: ')+shown+'\n'+steps);
+  }
+  if(kind==='stats'){
+   const english=document.documentElement.lang==='en';
+   const panelInputs=[...workspaceFields.querySelectorAll('.stats-number-input')];
+   let arr=[];
+   if(panelInputs.length){
+    if(panelInputs.some(input=>input.value.trim()===''))return showWorkspaceResult(english?'Complete every number field; enter 0 when the value is zero.':'همهٔ کادرهای عدد را کامل کن؛ برای مقدار صفر، عدد ۰ را وارد کن.',false);
+    arr=panelInputs.map(input=>Number(normalizeSolverNumber(input.value)));
+   }else{
+    const raw=($('statValues')?.value||'').trim();
+    if(raw.length>12000)return showWorkspaceResult(english?'The list is too long; enter at most 1,000 numbers.':'فهرست بیش از حد طولانی است؛ حداکثر ۱۰۰۰ عدد وارد کن.',true);
+    arr=workspaceNumberList(raw);
+   }
+   if(!arr.length||arr.some(x=>!Number.isFinite(x)))return showWorkspaceResult(english?'Enter at least one valid number and check every field.':'حداقل یک فهرست از اعداد معتبر وارد کن و همهٔ کادرها را بررسی کن.',true);
+   if(arr.length>1000)return showWorkspaceResult(english?'Enter at most 1,000 numbers.':'حداکثر ۱۰۰۰ عدد وارد کن.',true);
+   const sorted=[...arr].sort((a,b)=>a-b),sum=scaledSum(arr),mean=scaledMean(arr);
+   const quantile=p=>{const at=(sorted.length-1)*p,lo=Math.floor(at),hi=Math.ceil(at),fraction=at-lo;return lo===hi?sorted[lo]:sorted[lo]*(1-fraction)+sorted[hi]*fraction;};
+   const median=quantile(.5),q1=quantile(.25),q3=quantile(.75);
+   const range=sorted.at(-1)-sorted[0],std=populationStdDev(arr,mean),iqr=q3-q1;
+   if(![mean,median,range,std,q1,q3,iqr].every(Number.isFinite))return showWorkspaceResult(english?'Some statistics exceed the numeric display range.':'بعضی از مقادیر آماری از محدودهٔ قابل نمایش خارج شده‌اند.',true);
+   const lowerFence=q1-1.5*iqr,upperFence=q3+1.5*iqr;
+   const outliers=sorted.filter(x=>x<lowerFence||x>upperFence);
+   const inliers=sorted.filter(x=>x>=lowerFence&&x<=upperFence);
+   const whiskerMin=inliers.length?inliers[0]:sorted[0],whiskerMax=inliers.length?inliers[inliers.length-1]:sorted.at(-1);
+   const sumText=Number.isFinite(sum)?fmt(sum):(english?'outside numeric range':'خارج از محدودهٔ عددی');
+   const outlierText=outliers.length?outliers.map(fmt).join('، '):(english?'None':'ندارد');
+   const output=english
+    ?'Descriptive statistics\nMean: '+fmt(mean)+' | Median: '+fmt(median)+'\nSum: '+sumText+'\nMinimum: '+fmt(sorted[0])+' | Maximum: '+fmt(sorted.at(-1))+'\nRange: '+fmt(range)+' | Population standard deviation: '+fmt(std)+'\nQ1 (lower quartile): '+fmt(q1)+' | Q3 (upper quartile): '+fmt(q3)+'\nInterquartile range (IQR): '+fmt(iqr)+'\nOutliers (1.5 × IQR rule): '+outlierText+'\nCount: '+arr.length
+    :'نتیجهٔ آمار توصیفی\nمیانگین: '+fmt(mean)+' | میانه: '+fmt(median)+'\nمجموع: '+sumText+'\nکمینه: '+fmt(sorted[0])+' | بیشینه: '+fmt(sorted.at(-1))+'\nدامنه: '+fmt(range)+' | انحراف معیار جامعه: '+fmt(std)+'\nچارک اول (Q1): '+fmt(q1)+' | چارک سوم (Q3): '+fmt(q3)+'\nفاصلهٔ بین چارکی (IQR): '+fmt(iqr)+'\nداده‌های دورافتاده (معیار ۱٫۵ × IQR): '+outlierText+'\nتعداد داده‌ها: '+arr.length;
+   showWorkspaceResult(output);
+   renderStatsBoxplot({arr,sorted,q1,median,q3,iqr,whiskerMin,whiskerMax,outliers,lowerFence,upperFence});
+    window.orbitXStatsStory?.(workspaceResult.closest('.workspace-result'),{arr,sorted,q1,median,q3,mean,std,outliers},fmt);
+   return;
+  }
+  if(kind==='circle'){
+   const raw=$('radius').value,r=workspaceNumber('radius');if(raw.trim()===''||!Number.isFinite(r)||r<0)return showWorkspaceResult('شعاع باید عددی نامنفی باشد.',true);
+   const circumference=2*Math.PI*r,area=Math.PI*r*r,diameter=2*r;if(![circumference,area,diameter].every(Number.isFinite))return showWorkspaceResult('نتیجه خارج از محدودهٔ قابل نمایش است.',true);showWorkspaceResult('نتیجهٔ هندسهٔ دایره\nمحیط: '+fmt(circumference)+'\nمساحت: '+fmt(area)+'\nقطر: '+fmt(diameter)+'\nروش محاسبه: شعاع را در فرمول‌های محیط، مساحت و قطر قرار می‌دهیم.');return;
+  }
+  if(kind==='temperature'){
+   const raw=$('tempValue').value,n=workspaceNumber('tempValue'),mode=$('tempMode').value;if(raw.trim()===''||!Number.isFinite(n)){if(window.OrbitXThermo)window.OrbitXThermo.invalid(document.documentElement.lang==='en'?'Enter a valid temperature.':'دمای معتبر وارد کن.');}if(raw.trim()===''||!Number.isFinite(n))return showWorkspaceResult('دمای معتبر وارد کن.',true);
+   const converted=convertTemperature(n,mode);if(window.OrbitXThermo)window.OrbitXThermo.update({value:converted.value,unit:converted.unit,kelvin:converted.kelvin,input:n,mode});const tempEnglish=document.documentElement.lang==='en';const tempFormula=(tempEnglish?{'c-f':'°F = (°C × 9/5) + 32','f-c':'°C = (°F − 32) × 5/9','c-k':'K = °C + 273.15','k-c':'°C = K − 273.15','f-k':'K = (°F − 32) × 5/9 + 273.15','k-f':'°F = (K − 273.15) × 9/5 + 32'}:{'c-f':'°F = (°C × ۹/۵) + ۳۲','f-c':'°C = (°F − ۳۲) × ۵/۹','c-k':'K = °C + ۲۷۳٫۱۵','k-c':'°C = K − ۲۷۳٫۱۵','f-k':'K = (°F − ۳۲) × ۵/۹ + ۲۷۳٫۱۵','k-f':'°F = (K − ۲۷۳٫۱۵) × ۹/۵ + ۳۲'})[mode];const tempSubstitution=({'c-f':tempEnglish?`°F = (${fmt(n)} × 9/5) + 32 = ${fmt(converted.value)} °F`:`°F = (${fmt(n)} × ۹/۵) + ۳۲ = ${fmt(converted.value)} °F`,'f-c':tempEnglish?`°C = (${fmt(n)} − 32) × 5/9 = ${fmt(converted.value)} °C`:`°C = (${fmt(n)} − ۳۲) × ۵/۹ = ${fmt(converted.value)} °C`,'c-k':tempEnglish?`K = ${fmt(n)} + 273.15 = ${fmt(converted.value)} K`:`K = ${fmt(n)} + ۲۷۳٫۱۵ = ${fmt(converted.value)} K`,'k-c':tempEnglish?`°C = ${fmt(n)} − 273.15 = ${fmt(converted.value)} °C`:`°C = ${fmt(n)} − ۲۷۳٫۱۵ = ${fmt(converted.value)} °C`,'f-k':tempEnglish?`K = (${fmt(n)} − 32) × 5/9 + 273.15 = ${fmt(converted.value)} K`:`K = (${fmt(n)} − ۳۲) × ۵/۹ + ۲۷۳٫۱۵ = ${fmt(converted.value)} K`,'k-f':tempEnglish?`°F = (${fmt(n)} − 273.15) × 9/5 + 32 = ${fmt(converted.value)} °F`:`°F = (${fmt(n)} − ۲۷۳٫۱۵) × ۹/۵ + ۳۲ = ${fmt(converted.value)} °F`})[mode];const tempExplanation=tempEnglish?`Result: ${fmt(converted.value)} ${converted.unit}\nFormula: ${tempFormula}\nSubstitute: ${tempSubstitution}\nNote: Negative °C and °F values are valid. A temperature cannot be below absolute zero (0 K).`:`نتیجه: ${fmt(converted.value)} ${converted.unit}\nفرمول: ${tempFormula}\nجای‌گذاری: ${tempSubstitution}\nنکته: دمای منفی در سلسیوس و فارنهایت طبیعی است؛ فقط دمای کمتر از صفر مطلق (۰ کلوین) معتبر نیست.`;showWorkspaceResult(tempExplanation);const tempCard=workspaceResult.closest('.workspace-result');if(tempCard){tempCard.classList.remove('temp-state-cold','temp-state-mild','temp-state-hot','temp-state-subzero','temp-state-deepfreeze','temp-state-very-cold','temp-state-warm','temp-state-very-hot');const sourceIsCelsius=mode.startsWith('c-'),sourceIsFahrenheit=mode.startsWith('f-'),targetIsCelsius=mode.endsWith('-c'),targetIsFahrenheit=mode.endsWith('-f');const hasNegativeReading=((sourceIsCelsius||sourceIsFahrenheit)&&n<0)||((targetIsCelsius||targetIsFahrenheit)&&converted.value<0);let thermalClass,thermalLabel,thermalColor,thermalIcon;if(converted.kelvin<233.15){thermalClass='temp-state-very-cold';thermalLabel='خیلی سرد';thermalColor='آبی یخی';thermalIcon='❄';}else if(converted.kelvin<273.15){thermalClass='temp-state-cold';thermalLabel='سرد';thermalColor='آبی';thermalIcon='❄';}else if(converted.kelvin<303.15){thermalClass='temp-state-mild';thermalLabel='ملایم';thermalColor='سبزآبی';thermalIcon='◈';}else if(converted.kelvin<333.15){thermalClass='temp-state-warm';thermalLabel='گرم';thermalColor='کهربایی';thermalIcon='☀';}else{thermalClass='temp-state-very-hot';thermalLabel='خیلی گرم';thermalColor='قرمز یاقوتی';thermalIcon='♨';}tempCard.classList.add(thermalClass);if(converted.kelvin>=233.15&&converted.kelvin<273.15)tempCard.classList.add('temp-state-cold');if(converted.kelvin>=303.15)tempCard.classList.add('temp-state-hot');if(hasNegativeReading)tempCard.classList.add('temp-state-subzero');if(converted.kelvin<233.15)tempCard.classList.add('temp-state-deepfreeze');const badge=document.getElementById('temperatureStateBadge');if(badge){const en=document.documentElement.lang==='en';badge.textContent=en?({ 'خیلی سرد':'❄ Very cold · Ice blue','سرد':'❄ Cold · Blue','ملایم':'◈ Mild · Teal','گرم':'☀ Warm · Amber','خیلی گرم':'♨ Very hot · Ruby red'}[thermalLabel]):(thermalIcon+' '+thermalLabel+' · '+thermalColor);badge.hidden=false;}}return;
+  }
+ }catch(e){if(kind==='area'&&window.OrbitXArea)window.OrbitXArea.invalid();if(kind==='temperature'&&window.OrbitXThermo)window.OrbitXThermo.invalid(e.message);if(kind==='time')workspaceResult.closest('.workspace-result')?.querySelector('.time-conversion-visual')?.remove();showWorkspaceResult(e.message||'ورودی را بررسی کن.',true);}
+}
+function buildTimeStudio(host){
+ const english=document.documentElement.lang==='en';
+ const valueField=host.querySelector('#timeValue')?.closest('label');if(valueField)valueField.classList.add('time-value-field');
+ const fromField=host.querySelector('#timeFrom')?.closest('.workspace-unit-field');
+ const toField=host.querySelector('#timeTo')?.closest('.workspace-unit-field');
+ if(!valueField||!fromField||!toField)return;
+ fromField.dataset.tsxSide='from';toField.dataset.tsxSide='to';
+ const unitMeta=[
+  ['ps','پیکوثانیه','picosecond'],['ns','نانوثانیه','nanosecond'],['µs','میکروثانیه','microsecond'],['ms','میلی‌ثانیه','millisecond'],['s','ثانیه','second'],['min','دقیقه','minute'],['h','ساعت','hour'],['d','روز','day'],['wk','هفته','week'],['fortnight','دوهفته','fortnight'],['yr','سال ژولیوسی','Julian year'],['dec','دهه','decade'],['century','سده','century'],['millennium','هزاره','millennium']
+ ];
+ const pair=document.createElement('div');pair.className='time-unit-pair';
+ const swap=document.createElement('button');swap.type='button';swap.className='time-swap-button';swap.title=english?'Swap source and target units':'جابه‌جایی واحد مبدأ و مقصد';swap.setAttribute('aria-label',swap.title);swap.innerHTML='<span aria-hidden="true">⇄</span>';
+ const syncPicker=(field,code)=>{
+  const select=field.querySelector('select.length-unit-native');if(!select)return;
+  select.value=code;
+  const item=unitMeta.find(item=>item[0]===code)||unitMeta[0];
+  const current=field.querySelector('.length-unit-current');
+  if(current){current.replaceChildren();const strong=document.createElement('strong');strong.textContent=item[0];const small=document.createElement('small');small.textContent=english?item[2]:item[1];current.append(strong,small);}
+  field.querySelectorAll('.length-unit-option').forEach(button=>{const key=button.querySelector('strong')?.textContent;const active=key===code;button.classList.toggle('is-selected',active);button.setAttribute('aria-selected',String(active));});
+ };
+ const setPair=(from,to)=>{syncPicker(fromField,from);syncPicker(toField,to);updateWorkspace();};
+ swap.addEventListener('click',()=>{const from=host.querySelector('#timeFrom')?.value,to=host.querySelector('#timeTo')?.value;if(from&&to)setPair(to,from);});
+ pair.append(fromField,swap,toField);
+ const presets=document.createElement('section');presets.className='time-preset-section';presets.setAttribute('aria-label',english?'Popular time conversions':'تبدیل‌های پرکاربرد زمان');
+ const presetTitle=document.createElement('div');presetTitle.className='time-preset-heading';presetTitle.innerHTML='<strong>'+(english?'Quick pairs':'جفت‌واحدهای سریع')+'</strong><small>'+(english?'Tap once to set both units':'با یک لمس، هر دو واحد تنظیم می‌شوند')+'</small>';
+ const grid=document.createElement('div');grid.className='time-preset-grid';
+ const presetData=[['ms','s',english?'Milliseconds → seconds':'میلی‌ثانیه ← ثانیه',english?'÷ 1,000':'÷ ۱٬۰۰۰'],['s','min',english?'Seconds → minutes':'ثانیه ← دقیقه',english?'÷ 60':'÷ ۶۰'],['min','h',english?'Minutes → hours':'دقیقه ← ساعت',english?'÷ 60':'÷ ۶۰'],['h','d',english?'Hours → days':'ساعت ← روز',english?'÷ 24':'÷ ۲۴'],['d','wk',english?'Days → weeks':'روز ← هفته',english?'÷ 7':'÷ ۷'],['yr','d',english?'Years → days':'سال ← روز',english?'× 365.25':'× ۳۶۵٫۲۵']];
+ presetData.forEach(([from,to,title,relation])=>{const button=document.createElement('button');button.type='button';button.className='time-preset-button';button.dataset.timeFrom=from;button.dataset.timeTo=to;const strong=document.createElement('strong');strong.textContent=title;const small=document.createElement('small');small.textContent=relation;button.append(strong,small);button.addEventListener('click',()=>setPair(from,to));grid.append(button);});
+ presets.append(presetTitle,grid);
+ const note=document.createElement('p');note.className='time-precision-note';note.innerHTML='<span aria-hidden="true">ⓘ</span><span>'+(english?'A Julian year is exactly 365.25 days in this converter. Calendar months vary in length, so they are not treated as fixed units.':'در این مبدل، سال ژولیوسی دقیقاً ۳۶۵٫۲۵ روز است. طول ماه‌های تقویمی متفاوت است؛ بنابراین ماه به‌عنوان واحد ثابت در نظر گرفته نمی‌شود.')+'</span>';
+ host.replaceChildren(valueField,pair,presets,note);
+ host.dataset.timeStudioBuilt='true';
+}
+function renderTimeConversionVisual(inputValue,from,to,resultValue){
+ const softCard=workspaceResult.closest('.workspace-result');renderTimeConversionVisual._last=[inputValue,from,to,resultValue];
+ if(softCard&&window.OrbitTimeSoft&&window.OrbitTimeSoft.render(softCard,$('timeValue').value,from,to))return;
+ if(softCard)softCard.querySelectorAll('.tsx-vis').forEach(x=>x.remove());
+ return renderTimeConversionVisualLegacy(inputValue,from,to,resultValue);
+}
+window.__orbitTimeVisualRerender=()=>{const l=renderTimeConversionVisual._last;if(l&&document.getElementById('toolWorkspace')?.dataset.kind==='time')renderTimeConversionVisual(...l);};
+function renderTimeConversionVisualLegacy(inputValue,from,to,resultValue){
+ const card=workspaceResult.closest('.workspace-result');if(!card)return;
+ const english=document.documentElement.lang==='en';
+ const unitMeta={ps:['پیکوثانیه','picosecond'],ns:['نانوثانیه','nanosecond'],'µs':['میکروثانیه','microsecond'],ms:['میلی‌ثانیه','millisecond'],s:['ثانیه','second'],min:['دقیقه','minute'],h:['ساعت','hour'],d:['روز','day'],wk:['هفته','week'],fortnight:['دوهفته','fortnight'],yr:['سال ژولیوسی','Julian year'],dec:['دهه','decade'],century:['سده','century'],millennium:['هزاره','millennium']};
+ const name=code=>unitMeta[code]?(english?unitMeta[code][1]:unitMeta[code][0]):code;
+  
+ const formatters=renderTimeConversionVisual._formatters||(renderTimeConversionVisual._formatters={});
+ const locale=english?'en-US':'fa-IR';
+ const format=formatters[locale]||(formatters[locale]=new Intl.NumberFormat(locale,{maximumSignificantDigits:10}));
+ let visual=card.querySelector('.time-conversion-visual');
+ if(!visual){
+  visual=document.createElement('section');visual.className='time-conversion-visual';
+  visual.setAttribute('aria-label',english?'Time conversion equation':'معادلهٔ تبدیل زمان');
+  const head=document.createElement('div');head.className='time-visual-head';
+  const kicker=document.createElement('span');kicker.className='time-visual-kicker';kicker.dataset.part='kicker';
+  const badge=document.createElement('span');badge.className='time-visual-badge';badge.dataset.part='badge';
+  head.append(kicker,badge);
+  const equation=document.createElement('div');equation.className='time-visual-equation';
+  const makeSide=(which)=>{const side=document.createElement('div');side.className='time-visual-side';side.dataset.side=which;const label=document.createElement('small');label.dataset.part='caption';const val=document.createElement('strong');val.dataset.part='value';val.dir='ltr';const unitLabel=document.createElement('span');unitLabel.dataset.part='unit';side.append(label,val,unitLabel);return side;};
+  equation.append(makeSide('from'));const arrow=document.createElement('span');arrow.className='time-visual-arrow';arrow.setAttribute('aria-hidden','true');arrow.textContent='→';equation.append(arrow,makeSide('to'));
+  const rate=document.createElement('div');rate.className='time-visual-rate';rate.dataset.part='rate';
+  const calculation=document.createElement('div');calculation.className='time-visual-calculation';calculation.dataset.part='calculation';
+  visual.append(head,equation,rate,calculation);card.append(visual);
+ }
+ visual.setAttribute('aria-label',english?'Time conversion equation':'معادلهٔ تبدیل زمان');
+ const kicker=visual.querySelector('[data-part="kicker"]'),badge=visual.querySelector('[data-part="badge"]');
+ if(kicker)kicker.textContent=english?'TIME ORBIT · CONVERSION':'مدار زمان · تبدیل';
+ if(badge)badge.textContent=english?'LIVE RESULT':'نتیجهٔ زنده';
+ const updateSide=(which,value,unit,caption)=>{const side=visual.querySelector('.time-visual-side[data-side="'+which+'"]');if(!side)return;const label=side.querySelector('[data-part="caption"]'),val=side.querySelector('[data-part="value"]'),unitLabel=side.querySelector('[data-part="unit"]');if(label)label.textContent=caption;if(val)val.textContent=format.format(value);if(unitLabel)unitLabel.textContent=unit+' · '+name(unit);};
+ updateSide('from',inputValue,from,english?'INPUT':'ورودی');
+ updateSide('to',resultValue,to,english?'CONVERTED':'تبدیل‌شده');
+ const rate=visual.querySelector('[data-part="rate"]');if(rate){const rateText=TIME_SECONDS[from]/TIME_SECONDS[to];rate.textContent=(english?'Unit relation: ':'رابطهٔ واحدها: ')+(english?'1 ':'۱ ')+from+' = '+format.format(rateText)+' '+to;}
+ const calculation=visual.querySelector('[data-part="calculation"]');if(calculation)calculation.textContent=(english?'Calculation: ':'محاسبه: ')+format.format(inputValue)+' '+from+' × ('+format.format(TIME_SECONDS[from])+' / '+format.format(TIME_SECONDS[to])+') = '+format.format(resultValue)+' '+to;
+}
+function buildStatsNumberPanels(count=5,initialValues=null){
+ const host=$('workspaceFields');if(!host)return;
+ const english=document.documentElement.lang==='en';
+ const initial=Array.isArray(initialValues)?initialValues:[];
+ const safeCount=Math.max(1,Math.min(100,Math.trunc(Number(count)||1)));
+ let lastFieldEdited=false,guideToResultDone=false;
+ let scrollTarget=null,scrollMode='focus',scrollTimer=0,scrollFrame=0,viewportQuietTimer=0,lastViewportChange=0,scrollGeneration=0;
+ const visualViewportRef=window.visualViewport||null;
+ const clearScrollWork=()=>{if(scrollTimer)clearTimeout(scrollTimer);if(viewportQuietTimer)clearTimeout(viewportQuietTimer);if(scrollFrame)cancelAnimationFrame(scrollFrame);scrollTimer=viewportQuietTimer=scrollFrame=0;};
+ const haltNativeSmoothScroll=()=>{try{window.scrollTo({top:window.scrollY,left:window.scrollX,behavior:'instant'});}catch(_){window.scrollTo(window.scrollX,window.scrollY);}};
+ const cancelStatsScroll=()=>{scrollGeneration++;scrollTarget=null;clearScrollWork();haltNativeSmoothScroll();};
+ 
+
+ const holdStatsDataEntryViewport=()=>{window.__orbitXSuppressToolAutoScrollUntil=Math.max(window.__orbitXSuppressToolAutoScrollUntil||0,Date.now()+1800);};
+ const visibleViewport=()=>{const vv=visualViewportRef;return {top:vv?vv.offsetTop:0,bottom:vv?vv.offsetTop+vv.height:window.innerHeight};};
+ const requestStatsScroll=(target,mode='focus')=>{
+  if(!target||!target.isConnected)return;
+  
+
+  window.__orbitXSuppressToolAutoScrollUntil=Math.max(window.__orbitXSuppressToolAutoScrollUntil||0,Date.now()+850);
+   
+  haltNativeSmoothScroll();
+  scrollTarget=target;scrollMode=mode;const generation=++scrollGeneration;
+  if(scrollTimer)clearTimeout(scrollTimer);if(viewportQuietTimer)clearTimeout(viewportQuietTimer);if(scrollFrame)cancelAnimationFrame(scrollFrame);
+  const waitForViewport=()=>{
+   if(generation!==scrollGeneration||!scrollTarget||!scrollTarget.isConnected)return;
+   const quietFor=Date.now()-lastViewportChange;
+   if(visualViewportRef&&quietFor<170){viewportQuietTimer=setTimeout(waitForViewport,Math.max(35,175-quietFor));return;}
+   scrollFrame=requestAnimationFrame(()=>{
+    scrollFrame=0;
+    if(generation!==scrollGeneration||!scrollTarget||!scrollTarget.isConnected)return;
+    const targetNow=scrollTarget,modeNow=scrollMode,rect=targetNow.getBoundingClientRect(),vp=visibleViewport(),margin=modeNow==='result'?20:14;
+    
+
+    let delta=0;
+    if(modeNow==='result')delta=rect.top-(vp.top+margin);
+    else if(rect.top<vp.top+margin)delta=rect.top-(vp.top+margin);
+    else if(rect.bottom>vp.bottom-margin)delta=rect.bottom-(vp.bottom-margin);
+    if(Math.abs(delta)>1){
+     
+
+     window.scrollTo({top:Math.max(0,window.scrollY+delta),left:window.scrollX,behavior:'instant'});
+    }
+    if(modeNow==='focus'&&document.activeElement!==targetNow){scrollTarget=null;return;}
+    scrollTarget=null;
+   });
+  };
+  scrollTimer=setTimeout(waitForViewport,mode==='result'?0:95);
+ };
+  
+ const onViewportResize=()=>{lastViewportChange=Date.now();if(scrollTarget){if(viewportQuietTimer)clearTimeout(viewportQuietTimer);const target=scrollTarget,mode=scrollMode;viewportQuietTimer=setTimeout(()=>{if(scrollTarget===target)requestStatsScroll(target,mode);},185);}};
+ if(visualViewportRef)visualViewportRef.addEventListener('resize',onViewportResize,{passive:true});
+ const disposeStatsScroll=()=>{scrollGeneration++;scrollTarget=null;clearScrollWork();if(visualViewportRef)visualViewportRef.removeEventListener('resize',onViewportResize);};
+ const builder=document.createElement('section');builder.className='stats-builder';
+ builder.setAttribute('aria-label',english?'Descriptive statistics number inputs':'ورودی‌های عددی آمار توصیفی');
+ if(typeof host._disposeStatsScroll==='function')host._disposeStatsScroll();
+ builder._disposeStatsScroll=disposeStatsScroll;host._disposeStatsScroll=disposeStatsScroll;
+ const controls=document.createElement('div');controls.className='stats-builder-controls';
+ const label=document.createElement('label');label.className='stats-count-label';label.htmlFor='statsCountInput';label.textContent=english?'How many numbers?':'تعداد اعداد';
+ const countInput=document.createElement('input');countInput.id='statsCountInput';countInput.type='number';countInput.inputMode='numeric';countInput.min='1';countInput.max='100';countInput.step='1';countInput.value=String(safeCount);countInput.setAttribute('aria-describedby','statsCountHint');
+ const button=document.createElement('button');button.type='button';button.className='stats-build-button';button.innerHTML='<span aria-hidden="true">＋</span><span>'+(english?'Create number fields':'ساخت پنل‌های ورود عدد')+'</span>';
+ const hint=document.createElement('small');hint.id='statsCountHint';hint.className='stats-count-hint';hint.setAttribute('role','status');hint.setAttribute('aria-live','polite');hint.textContent=english?'Choose 1–100 values, then create matching fields.':'تعداد را از ۱ تا ۱۰۰ انتخاب کن؛ به همان تعداد کادر جداگانه ساخته می‌شود.';
+ controls.append(label,countInput,button);builder.append(controls,hint);
+ const grid=document.createElement('div');grid.className='stats-number-grid';grid.setAttribute('aria-label',english?'Number entry fields':'کادرهای ورود اعداد');
+ const createCard=i=>{
+  const card=document.createElement('label');card.className='stats-number-card';
+  const top=document.createElement('span');top.className='stats-number-card-top';
+  const index=document.createElement('span');index.className='stats-number-index';index.textContent=String(i+1).padStart(2,'0');
+  const caption=document.createElement('span');caption.textContent=english?'NUMBER '+(i+1):'عدد '+(i+1);top.append(index,caption);
+  const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.autocomplete='off';input.spellcheck=false;input.className='stats-number-input';input.id='statsValue'+(i+1);input.setAttribute('aria-label',(english?'Number ':'عدد شمارهٔ ')+(i+1));input.placeholder=english?'Enter a number':'عدد را وارد کن';
+  input.value=i<initial.length?String(initial[i]):'';
+  input.addEventListener('focus',()=>{
+    
+   holdStatsDataEntryViewport();
+   cancelStatsScroll();
+  });
+  input.addEventListener('input',()=>{
+   holdStatsDataEntryViewport();
+   const inputs=[...grid.querySelectorAll('.stats-number-input')];
+   lastFieldEdited=inputs.length>0&&inputs.at(-1)===input;
+   guideToResultDone=false;
+   updateWorkspace();
+  });
+  input.addEventListener('keydown',event=>{
+   holdStatsDataEntryViewport();
+   const imeAction=['Enter','Search','Go','Done'].includes(event.key)||
+    (event.key==='Unidentified'&&event.keyCode===84);
+   if(!imeAction||event.isComposing||event.keyCode===229)return;
+   event.preventDefault();
+   const inputs=[...grid.querySelectorAll('.stats-number-input')],at=inputs.indexOf(input);
+   if(at>=0&&at<inputs.length-1){inputs[at+1].focus();}
+   else if(at===inputs.length-1){input.blur();}
+  });
+  input.addEventListener('blur',()=>{
+   holdStatsDataEntryViewport();
+   const inputs=[...grid.querySelectorAll('.stats-number-input')];
+   const lastInput=inputs.at(-1);
+   const valid=inputs.length>0&&inputs.every(field=>field.value.trim()!==''&&Number.isFinite(Number(normalizeSolverNumber(field.value))));
+   
+
+   if(workspace.dataset.kind!=='stats'||!lastFieldEdited||guideToResultDone||lastInput!==input||!valid){
+    if(lastInput!==input)lastFieldEdited=false;
+    return;
+   }
+   lastFieldEdited=false;
+   guideToResultDone=true;
+   const resultCard=workspaceResult.closest('.workspace-result');if(resultCard)requestStatsScroll(resultCard,'result');
+  });
+  card.append(top,input);return card;
+ };
+ const reconcile=requested=>{
+  const current=grid.children.length;
+  if(requested<current){for(let i=current-1;i>=requested;i--)grid.children[i].remove();}
+  else if(requested>current){const fragment=document.createDocumentFragment();for(let i=current;i<requested;i++)fragment.append(createCard(i));grid.append(fragment);}
+ };
+ reconcile(safeCount);builder.append(grid);
+ 
+
+ const holdCountEntryViewport=()=>{
+  window.__orbitXSuppressToolAutoScrollUntil=Math.max(window.__orbitXSuppressToolAutoScrollUntil||0,Date.now()+1800);
+ };
+ countInput.addEventListener('focus',()=>{holdCountEntryViewport();lastFieldEdited=false;guideToResultDone=false;cancelStatsScroll();});
+ countInput.addEventListener('input',holdCountEntryViewport);
+ countInput.addEventListener('change',holdCountEntryViewport);
+ const makeRequested=()=>{
+  holdCountEntryViewport();
+  cancelStatsScroll();
+  const normalized=normalizeSolverNumber(countInput.value),requested=Number(normalized);
+  if(!normalized||!Number.isInteger(requested)||requested<1||requested>100){hint.textContent=english?'Enter a whole number from 1 to 100.':'یک عدد صحیح بین ۱ تا ۱۰۰ وارد کن.';hint.classList.add('is-error');countInput.setAttribute('aria-invalid','true');return;}
+  countInput.removeAttribute('aria-invalid');hint.classList.remove('is-error');
+  if(requested===grid.children.length){hint.textContent=english?'Already showing '+requested+' field'+(requested===1?'':'s')+'.':'همین حالا '+requested+' کادر وجود دارد؛ داده‌های واردشده حفظ شدند.';return;}
+  lastFieldEdited=false;guideToResultDone=false;
+  reconcile(requested);hint.textContent=english?'Created '+requested+' number field'+(requested===1?'':'s')+'.':'تعداد '+requested+' کادر ورود عدد ساخته شد.';updateWorkspace();
+ };
+ button.addEventListener('click',makeRequested);countInput.addEventListener('keydown',event=>{if(['Enter','Search','Go','Done'].includes(event.key)||(event.key==='Unidentified'&&event.keyCode===84)){event.preventDefault();makeRequested();}});
+ host.replaceChildren(builder);
+}
+
+function renderStatsBoxplot(stats){
+ const resultCard=workspaceResult.closest('.workspace-result');if(!resultCard||!stats)return;
+  const hadPrior968=!!resultCard.querySelector('.bp968-go');
+ resultCard.querySelector('.stats-boxplot-visual')?.remove();
+ const english=document.documentElement.lang==='en';
+ const {sorted,q1,median,q3,iqr,whiskerMin,whiskerMax,outliers,lowerFence,upperFence}=stats;
+ if(!Array.isArray(sorted)||!sorted.length||![q1,median,q3,iqr,whiskerMin,whiskerMax].every(Number.isFinite))return;
+ 
+
+ const centreMin=Math.min(whiskerMin,q1),centreMax=Math.max(whiskerMax,q3);
+ const centreSpan=centreMax-centreMin;
+ const centreMagnitude=Math.max(Math.abs(centreMin),Math.abs(centreMax));
+ let pad;
+ if(centreSpan>0){pad=centreSpan*.12;}
+ else if(centreMagnitude>0){pad=Math.max(centreMagnitude*.12,centreMagnitude*Number.EPSILON*8,Number.MIN_VALUE*32);}
+ else{pad=1;}
+ if(!Number.isFinite(pad)||pad<=0)pad=centreMagnitude>0?Math.max(centreMagnitude*Number.EPSILON*8,Number.MIN_VALUE*32):1;
+ let looseLow=centreMin-pad,looseHigh=centreMax+pad;
+ if(!Number.isFinite(looseLow))looseLow=centreMin;
+ if(!Number.isFinite(looseHigh))looseHigh=centreMax;
+ if(!(looseHigh>looseLow)){
+  const bump=centreMagnitude>0?Math.max(centreMagnitude*Number.EPSILON*8,Number.MIN_VALUE*32):1;
+  looseLow=centreMin-bump;looseHigh=centreMax+bump;
+  if(!Number.isFinite(looseLow))looseLow=centreMin;
+  if(!Number.isFinite(looseHigh))looseHigh=centreMax;
+ }
+ const niceStep=raw=>{
+  if(!Number.isFinite(raw)||raw<=0)return 1;
+  const exponent=Math.floor(Math.log10(raw));
+  let power=Math.pow(10,exponent);
+  if(!Number.isFinite(power)||power===0)power=raw;
+  const fraction=raw/power;
+  const factor=fraction<=1?1:fraction<=2?2:fraction<=2.5?2.5:fraction<=5?5:10;
+  const result=factor*power;
+  return Number.isFinite(result)&&result>0?result:raw;
+ };
+ let rawSpan=looseHigh-looseLow;
+ if(!Number.isFinite(rawSpan)||rawSpan<=0)rawSpan=Math.max(Math.abs(looseLow)*.2,Math.abs(looseHigh)*.2,Number.MIN_VALUE*64);
+ let step=niceStep(rawSpan/5);
+ let axisMin=looseLow,axisMax=looseHigh;
+  
+ const lowUnits=looseLow/step,highUnits=looseHigh/step;
+ if(Number.isFinite(step)&&step>0&&Number.isFinite(lowUnits)&&Number.isFinite(highUnits)&&Math.max(Math.abs(lowUnits),Math.abs(highUnits))<Number.MAX_SAFE_INTEGER){
+  const roundedMin=Math.floor(lowUnits)*step,roundedMax=Math.ceil(highUnits)*step;
+  if(Number.isFinite(roundedMin)&&Number.isFinite(roundedMax)&&roundedMax>roundedMin){axisMin=roundedMin;axisMax=roundedMax;}
+ }
+ if(!(axisMax>axisMin)||!Number.isFinite(axisMax-axisMin)){axisMin=looseLow;axisMax=looseHigh;}
+ const axisSpan=axisMax-axisMin;if(!(axisSpan>0)||!Number.isFinite(axisSpan))return;
+ const left=36,right=484,width=right-left;
+ const clamp01=value=>Math.max(0,Math.min(1,value));
+ const pos=value=>left+clamp01((value-axisMin)/axisSpan)*width;
+ const esc=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+ const fmtPlot=value=>esc(fmt(value));
+ const xMin=pos(whiskerMin),xQ1=pos(q1),xMed=pos(median),xQ3=pos(q3),xMax=pos(whiskerMax);
+ let tickValues=[];
+ if(Number.isFinite(step)&&step>0&&Math.max(Math.abs(lowUnits),Math.abs(highUnits))<Number.MAX_SAFE_INTEGER){
+  const first=Math.ceil(axisMin/step-1e-10),last=Math.floor(axisMax/step+1e-10);
+  if(Number.isFinite(first)&&Number.isFinite(last)&&last>=first&&last-first>=2&&last-first<=7){for(let i=first;i<=last;i++){const value=i*step;if(Number.isFinite(value))tickValues.push(value);}}
+ }
+ if(tickValues.length<3||tickValues.length>8){tickValues=Array.from({length:6},(_,i)=>axisMin+axisSpan*i/5).filter(Number.isFinite);}
+ const BW=520,BH=274,CY=170,AX=240,DOT_Y=218,TOP_GRID=128;
+ const f2=n=>Number(n).toFixed(2);
+ const ticks=tickValues.map((value,i)=>{
+  const x=f2(pos(value)),d=(0.2+i*0.05).toFixed(2);
+  return `<line class="bp968-a bp968-grid" style="--d:${d}s" x1="${x}" y1="${TOP_GRID}" x2="${x}" y2="${AX}"/><line class="bp968-a bp968-tick" style="--d:${d}s" x1="${x}" y1="${AX}" x2="${x}" y2="${AX+7}"/><text class="bp968-a bp968-tick-label" style="--d:${d}s" x="${x}" y="${AX+24}" text-anchor="middle">${fmtPlot(value)}</text>`;
+ }).join('');
+ const fencesValid=Number.isFinite(lowerFence)&&Number.isFinite(upperFence);
+ const inlierValues=sorted.filter(value=>fencesValid?value>=lowerFence&&value<=upperFence:!outliers.includes(value));
+ const dotOrder=[2,1,3,0,4],dotLast=[-1e9,-1e9,-1e9,-1e9,-1e9];
+ const sampleDots=inlierValues.map((value,i)=>{
+  const x=pos(value);let lane=-1;
+  for(const l of dotOrder){if(x-dotLast[l]>7.6){lane=l;break;}}
+  if(lane<0){lane=0;for(let l=1;l<5;l++)if(dotLast[l]<dotLast[lane])lane=l;}
+  dotLast[lane]=x;
+  const y=DOT_Y+(lane-2)*6.2,d=Math.min(1.1+i*0.017,2.1).toFixed(3);
+  return `<circle class="bp968-a bp968-dot" style="--d:${d}s" cx="${f2(x)}" cy="${f2(y)}" r="3"><title>${english?'Observed value: ':'مقدار داده: '}${fmtPlot(value)}</title></circle>`;
+ }).join('');
+ const outOff=[0,-15,15,-30,30],outLast=[-1e9,-1e9,-1e9,-1e9,-1e9];
+ const outlierMarkup=outliers.map((value,i)=>{
+  const d=(1.5+i*0.1).toFixed(2);
+  if(value<axisMin||value>axisMax){
+   const low=value<axisMin,y=CY+((i%5)-2)*11,tip=low?left-2:right+2,dir=low?1:-1;
+   return `<path class="bp968-a bp968-arrow" style="--d:${d}s" d="M ${tip+dir*9} ${y-6} L ${tip} ${y} L ${tip+dir*9} ${y+6}"><title>${fmtPlot(value)} · ${low?(english?'below visible scale':'کمتر از بازهٔ نمایش'):(english?'above visible scale':'بیشتر از بازهٔ نمایش')}</title></path>`;
+  }
+  const x=pos(value);let lane=-1;
+  for(let l=0;l<5;l++){if(x-outLast[l]>11){lane=l;break;}}
+  if(lane<0){lane=0;for(let l=1;l<5;l++)if(outLast[l]<outLast[lane])lane=l;}
+  outLast[lane]=x;
+  const y=CY+outOff[lane];
+  return `<g><circle class="bp968-ring bp968-ring-out" style="--d:${(2.2+i*0.3).toFixed(2)}s" cx="${f2(x)}" cy="${y}" r="5.2"/><circle class="bp968-a bp968-out" style="--d:${d}s" cx="${f2(x)}" cy="${y}" r="5"><title>${english?'Potential outlier: ':'دادهٔ دورافتاده: '}${fmtPlot(value)}</title></circle></g>`;
+ }).join('');
+  
+ const tagSrc=[['MIN',whiskerMin,xMin,'edge',152],['Q1',q1,xQ1,'quart',142],[english?'MED':'MED',median,xMed,'med',142],['Q3',q3,xQ3,'quart',142],['MAX',whiskerMax,xMax,'edge',152]];
+ const tagObjs=tagSrc.map(([label,val,x,kind,target])=>{
+  const vs=String(fmt(val)),w=Math.ceil(8+label.length*6.6+9+vs.length*7.6+8);
+  return {label,vs,x,kind,target,w,left:Math.max(2,Math.min(BW-2-w,x-w/2))};
+ }).sort((a,b)=>a.x-b.x);
+ const laneTops=[100,73,46,19],laneEnd=[-1e9,-1e9,-1e9,-1e9];
+ tagObjs.forEach((t,i)=>{
+  let lane=laneEnd.findIndex(e=>t.left-e>=5);
+  if(lane<0)lane=laneEnd.indexOf(Math.min(...laneEnd));
+  t.lane=lane;t.top=laneTops[lane];t.d=(1.3+i*0.09).toFixed(2);laneEnd[lane]=Math.max(laneEnd[lane],t.left+t.w);
+ });
+ const leaders=tagObjs.map(t=>{
+  const x1=Math.max(t.left+8,Math.min(t.left+t.w-8,t.x));
+  return `<path class="bp968-a bp968-leader bp968-leader-${t.kind}" style="--d:${(Number(t.d)-.1).toFixed(2)}s" pathLength="1" d="M ${f2(x1)} ${t.top+22} L ${f2(t.x)} ${t.target}"/><circle class="bp968-a bp968-leader-dot bp968-leader-${t.kind}" style="--d:${(Number(t.d)+.1).toFixed(2)}s" cx="${f2(t.x)}" cy="${t.target}" r="2.4"/>`;
+ }).join('');
+ const tagMarkup=tagObjs.map(t=>`<g class="bp968-a bp968-tag bp968-tag-${t.kind}" style="--d:${t.d}s"><rect class="bp968-tag-bg" x="${f2(t.left)}" y="${t.top}" width="${t.w}" height="22" rx="8"/><text class="bp968-tag-label" x="${f2(t.left+8)}" y="${t.top+15}">${t.label}</text><text class="bp968-tag-val" x="${f2(t.left+t.w-8)}" y="${t.top+15}" text-anchor="end">${esc(t.vs)}</text></g>`).join('');
+ const bx=Math.min(xQ1,xQ3),bw=Math.max(2,Math.abs(xQ3-xQ1)),by=CY-26;
+ const og=`transform-origin:${f2(xMed)}px ${CY}px;transform-box:view-box`;
+ const svgInner=
+  `<svg class="bp968-svg" viewBox="0 0 ${BW} ${BH}" role="img" aria-label="${esc(english?'The box, whiskers, observation dots and outliers all use the same horizontal numerical scale.':'جعبه، سبیل‌ها، نقاط مشاهدات و نقاط دورافتاده همگی از یک محور عددی مشترک استفاده می‌کنند.')}" focusable="false" direction="ltr">`+
+  `<defs><linearGradient id="bp968Box" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" style="stop-color:var(--a);stop-opacity:.62"/><stop offset="55%" stop-color="#63f1de" stop-opacity=".30"/><stop offset="100%" stop-color="#6f7cff" stop-opacity=".34"/></linearGradient>`+
+  `<linearGradient id="bp968Whisk" gradientUnits="userSpaceOnUse" x1="${left}" y1="0" x2="${right}" y2="0"><stop offset="0%" style="stop-color:var(--a)"/><stop offset="50%" stop-color="#8fffee"/><stop offset="100%" stop-color="#7d8bff"/></linearGradient>`+
+  `<linearGradient id="bp968Med" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff1ba"/><stop offset="50%" stop-color="#ffc65d"/><stop offset="100%" stop-color="#ff9a50"/></linearGradient>`+
+  `<linearGradient id="bp968Sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fff" stop-opacity="0"/><stop offset="50%" stop-color="#fff" stop-opacity=".42"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></linearGradient>`+
+  `<clipPath id="bp968Clip"><rect x="${f2(bx)}" y="${by}" width="${f2(bw)}" height="52" rx="10"/></clipPath></defs>`+
+  `<rect class="bp968-a bp968-band" style="--d:.45s;${og}" x="${f2(bx)}" y="${TOP_GRID}" width="${f2(bw)}" height="${AX-TOP_GRID}" rx="6"/>`+
+  ticks+
+  `<path class="bp968-a bp968-axis" pathLength="1" d="M ${left} ${AX} H ${right}"/>`+
+  `<rect class="bp968-a bp968-track" style="--d:.3s;${og}" x="${left}" y="${CY-17}" width="${width}" height="34" rx="17"/>`+
+  `<line class="bp968-guide" x1="${f2(xQ1)}" y1="${CY+26}" x2="${f2(xQ1)}" y2="${AX}"/><line class="bp968-guide" x1="${f2(xQ3)}" y1="${CY+26}" x2="${f2(xQ3)}" y2="${AX}"/>`+
+  leaders+
+  `<path class="bp968-a bp968-whisk" style="--d:.7s" pathLength="1" d="M ${f2(xQ1)} ${CY} H ${f2(xMin)}"><title>${english?'Lower whisker endpoint: ':'انتهای سبیل پایین: '}${fmtPlot(whiskerMin)}</title></path><path class="bp968-a bp968-whisk" style="--d:.7s" pathLength="1" d="M ${f2(xQ3)} ${CY} H ${f2(xMax)}"><title>${english?'Upper whisker endpoint: ':'انتهای سبیل بالا: '}${fmtPlot(whiskerMax)}</title></path>`+
+  `<line class="bp968-a bp968-cap" style="--d:1.15s;transform-origin:${f2(xMin)}px ${CY}px;transform-box:view-box" x1="${f2(xMin)}" y1="${CY-17}" x2="${f2(xMin)}" y2="${CY+17}"/><line class="bp968-a bp968-cap" style="--d:1.15s;transform-origin:${f2(xMax)}px ${CY}px;transform-box:view-box" x1="${f2(xMax)}" y1="${CY-17}" x2="${f2(xMax)}" y2="${CY+17}"/>`+
+  `<g class="bp968-a bp968-boxg" style="--d:.55s;${og}"><rect class="bp968-box" x="${f2(bx)}" y="${by}" width="${f2(bw)}" height="52" rx="10"><title>${english?'Middle 50% of observations; IQR = ':'پهنای جعبه = فاصلهٔ بین چارکی: '}${fmtPlot(iqr)}</title></rect><rect class="bp968-glass" x="${f2(bx+2)}" y="${by+2}" width="${f2(Math.max(.5,bw-4))}" height="10" rx="5"/><g clip-path="url(#bp968Clip)"><rect class="bp968-sheen" style="--bw:${f2(bw+60)}px" x="${f2(bx-52)}" y="${by}" width="46" height="52"/></g></g>`+
+  `<g class="bp968-a" style="--d:1.05s"><line class="bp968-halo" x1="${f2(xMed)}" y1="${CY-34}" x2="${f2(xMed)}" y2="${CY+34}"/></g>`+
+  `<line class="bp968-a bp968-medline" style="--d:1.0s;transform-origin:${f2(xMed)}px ${CY}px;transform-box:view-box" x1="${f2(xMed)}" y1="${CY-33}" x2="${f2(xMed)}" y2="${CY+33}"><title>${english?'Median: ':'میانه: '}${fmtPlot(median)}</title></line>`+
+  `<circle class="bp968-ring bp968-ring-med" style="--d:2.1s" cx="${f2(xMed)}" cy="${CY}" r="9"/><path class="bp968-a bp968-diamond" style="--d:1.2s" d="M ${f2(xMed)} ${CY-9} l 9 9 -9 9 -9 -9 Z"/>`+
+  `<circle class="bp968-a bp968-term" style="--d:1.1s" cx="${f2(xMin)}" cy="${CY}" r="4.2"/><circle class="bp968-a bp968-term" style="--d:1.1s" cx="${f2(xMax)}" cy="${CY}" r="4.2"/>`+
+  sampleDots+outlierMarkup+tagMarkup+
+  `<g class="bp968-cross" style="transform:translateX(${f2(xMed)}px)"><line x1="0" y1="${TOP_GRID}" x2="0" y2="${AX}"/><circle cx="0" cy="${AX}" r="4.2"/><rect x="-24" y="${AX+9}" width="48" height="22" rx="8"/><text x="0" y="${AX+24}" text-anchor="middle"></text></g>`+
+  `</svg>`;
+ const quartileTiles=[
+  [english?'LOWER QUARTILE · Q1':'چارک اول · Q1',fmt(q1),'q1'],
+  [english?'MEDIAN · Q2':'میانه · Q2',fmt(median),'median'],
+  [english?'UPPER QUARTILE · Q3':'چارک سوم · Q3',fmt(q3),'q3'],
+  [english?'INTERQUARTILE RANGE · IQR':'فاصلهٔ بین چارکی · IQR',fmt(iqr),'iqr']
+ ].map(([label,value,kind])=>'<div class="stats-quantile-tile stats-quantile-'+kind+'"><span>'+esc(label)+'</span><strong dir="auto">'+esc(value)+'</strong></div>').join('');
+ const visual=document.createElement('section');visual.className='stats-boxplot-visual stats-boxplot-visual632';visual.setAttribute('role','group');
+ visual.setAttribute('aria-label',english?'Precision box plot with an observation strip, proportional numerical axis, quartiles and outliers.':'نمودار جعبه‌ای دقیق با محور متناسب، جایگاه واقعی مشاهدات، چارک‌ها و داده‌های دورافتاده.');
+ const direction=english?'ltr':'rtl';
+ const outlierNote=outliers.length?(english?'The horizontal positions encode the numeric values. Edge arrows denote outliers outside the plotted domain; their exact values are listed below.':'موقعیت افقی هر نقطه متناسب با مقدار عددی آن است. فلش‌های کناری داده‌های دورافتادهٔ خارج از بازه را نشان می‌دهند و مقدار دقیق آن‌ها پایین آمده است.'):(english?'Every observation dot is placed on the same numeric scale as the box and whiskers.':'هر نقطهٔ مشاهده روی همان مقیاس عددی جعبه و سبیل‌ها قرار گرفته است.');
+ const exactMin=fmt(whiskerMin),exactMax=fmt(whiskerMax);
+ visual.innerHTML=
+ '<div class="stats-plot-header632"><div><span class="stats-plot-kicker632"><i></i>'+(english?'STATISTICAL INSTRUMENT · 01':'ابزار آماری · ۰۱')+'</span><h4>'+(english?'Distribution signature':'امضای توزیع داده‌ها')+'</h4><p>'+(english?'A proportional, value-locked box plot':'نمودار جعبه‌ای با مقیاس متناسب و موقعیت‌های دقیق')+'</p></div><div class="bp968-head-r"><button type="button" class="bp968-replay" aria-label="'+(english?'Replay animation':'پخش دوبارهٔ انیمیشن')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></button><span class="stats-plot-count632"><b>n</b> '+sorted.length+'</span></div></div>'+ 
+ '<div class="stats-plot-chip-row632" dir="'+direction+'"><span><i class="stats-chip-cyan632"></i>'+(english?'Whisker range':'بازهٔ سبیل‌ها')+'</span><span><i class="stats-chip-gold632"></i>'+(english?'Median anchor':'نشانگر میانه')+'</span><span><i class="stats-chip-coral632"></i>'+(english?'Outliers':'دورافتاده‌ها')+'</span></div>'+ 
+ '<div class="stats-plot-frame632 bp968-frame">'+svgInner+'</div>'+ 
+ '<div class="stats-plot-legend632" dir="'+direction+'"><span><i class="stats-legend-box632"></i>'+(english?'Middle 50% (Q1–Q3)':'۵۰٪ میانی داده‌ها (Q1 تا Q3)')+'</span><span><i class="stats-legend-median632"></i>'+(english?'Median':'میانه')+'</span><span><i class="stats-legend-observation632"></i>'+(english?'Observed values · same scale':'مشاهدات · همان مقیاس')+'</span><span><i class="stats-legend-outlier632"></i>'+(english?'Potential outlier':'دادهٔ دورافتاده')+'</span></div>'+ 
+ '<div class="stats-quantile-grid">'+quartileTiles+'</div>'+ 
+ '<div class="stats-whisker-summary stats-whisker-summary632" dir="'+direction+'"><span>'+(english?'Lower whisker endpoint':'انتهای سبیل پایین')+' <strong>'+esc(exactMin)+'</strong></span><span>'+(english?'Upper whisker endpoint':'انتهای سبیل بالا')+' <strong>'+esc(exactMax)+'</strong></span></div>'+ 
+ '<p class="stats-plot-note stats-plot-note632" dir="'+direction+'">'+(english?'Whiskers end at the most extreme observed values within Q1 − 1.5 × IQR and Q3 + 1.5 × IQR. Each observation uses the same proportional horizontal scale. ':'سبیل‌ها تا دورترین مقدار واقعی در محدودهٔ Q1 − ۱٫۵ × IQR و Q3 + ۱٫۵ × IQR امتداد دارند؛ موقعیت افقی همهٔ مشاهدات با مقیاس مشترک محاسبه شده است. ')+esc(outlierNote)+'</p>'+ 
+ (outliers.length?'<div class="stats-outlier-list stats-outlier-list632" dir="'+direction+'"><span>'+(english?'Potential outliers · exact values':'داده‌های دورافتاده · مقدارهای دقیق')+'</span><strong>'+outliers.map(fmtPlot).join(english?', ':'، ')+'</strong></div>':'');
+ if(workspaceResult.parentNode===resultCard)workspaceResult.insertAdjacentElement('afterend',visual);else resultCard.append(visual);
+  
+ {
+  const svgEl=visual.querySelector('.bp968-svg');
+  if(svgEl){
+   const replayBtn=visual.querySelector('.bp968-replay');
+   try{if(window.__orbitxMotion&&window.__orbitxMotion.reduced())svgEl.classList.add('bp968-lite');}catch(_){}
+   const play=()=>{svgEl.classList.remove('bp968-go','bp968-fast');void svgEl.getBoundingClientRect();svgEl.classList.add('bp968-go');};
+   if(hadPrior968){svgEl.classList.add('bp968-fast','bp968-go');}
+   else if('IntersectionObserver' in window){
+    const io=new IntersectionObserver(entries=>{
+     if(!svgEl.isConnected){io.disconnect();return;}
+     if(entries.some(e=>e.isIntersecting)){io.disconnect();svgEl.classList.add('bp968-go');}
+    },{threshold:.2});
+    io.observe(svgEl);
+    setTimeout(()=>{if(svgEl.isConnected&&!svgEl.classList.contains('bp968-go')){const r=svgEl.getBoundingClientRect();if(r.bottom>0&&r.top<(window.innerHeight||800))svgEl.classList.add('bp968-go');}},2400);
+   }else svgEl.classList.add('bp968-go');
+   if(replayBtn)replayBtn.addEventListener('click',()=>{replayBtn.classList.remove('spin');void replayBtn.offsetWidth;replayBtn.classList.add('spin');setTimeout(()=>replayBtn.classList.remove('spin'),750);play();});
+   const cross=svgEl.querySelector('.bp968-cross'),crossTxt=cross&&cross.querySelector('text'),crossBg=cross&&cross.querySelector('rect');
+   let hideTimer=0;
+   const showAt=ev=>{
+    const r=svgEl.getBoundingClientRect();if(!r.width||!cross)return;
+    const x=Math.max(left,Math.min(right,(ev.clientX-r.left)/r.width*520));
+    const raw=axisMin+(x-left)/width*axisSpan,dec=Math.max(0,Math.min(8,2-Math.floor(Math.log10(axisSpan)))),v=Number(raw.toFixed(dec)),t=String(fmt(v)),w=Math.ceil(t.length*7.8+18);
+    crossTxt.textContent=t;crossBg.setAttribute('x',String(-w/2));crossBg.setAttribute('width',String(w));
+    cross.style.transform='translateX('+x.toFixed(2)+'px)';cross.classList.add('on');clearTimeout(hideTimer);
+   };
+   const hideCross=delay=>{clearTimeout(hideTimer);hideTimer=setTimeout(()=>cross&&cross.classList.remove('on'),delay||0);};
+   svgEl.addEventListener('pointerdown',showAt);svgEl.addEventListener('pointermove',showAt);
+   svgEl.addEventListener('pointerleave',ev=>hideCross(ev.pointerType==='mouse'?0:900));
+   svgEl.addEventListener('pointerup',ev=>hideCross(ev.pointerType==='mouse'?0:1000));
+   svgEl.addEventListener('pointercancel',()=>hideCross(0));
+  }
+ }
+}
+
+function buildMeanNumberPanels(count=3,initialValues=null){
+ const host=$('workspaceFields');if(!host)return;
+ const english=document.documentElement.lang==='en';
+ const oldValues=[...host.querySelectorAll('.mean-number-input')].map(input=>input.value);
+ const values=Array.isArray(initialValues)?initialValues:oldValues;
+ 
+
+ let guidedEntryActive=false,nextExpectedIndex=0,guideToResultDone=false;
+ let scrollTarget=null,scrollMode='focus',scrollTimer=0,scrollFrame=0,viewportQuietTimer=0,lastViewportChange=0,scrollGeneration=0;
+ const visualViewportRef=window.visualViewport||null;
+ const clearScrollWork=()=>{if(scrollTimer)clearTimeout(scrollTimer);if(viewportQuietTimer)clearTimeout(viewportQuietTimer);if(scrollFrame)cancelAnimationFrame(scrollFrame);scrollTimer=viewportQuietTimer=scrollFrame=0;};
+ const cancelMeanScroll=()=>{scrollGeneration++;scrollTarget=null;clearScrollWork();};
+ const visibleViewport=()=>{const vv=visualViewportRef;return {top:vv?vv.offsetTop:0,bottom:vv?vv.offsetTop+vv.height:window.innerHeight};};
+ const requestMeanScroll=(target,mode='focus')=>{
+  if(!target||!target.isConnected)return;
+  scrollTarget=target;scrollMode=mode;const generation=++scrollGeneration;
+  if(scrollTimer)clearTimeout(scrollTimer);if(viewportQuietTimer)clearTimeout(viewportQuietTimer);if(scrollFrame)cancelAnimationFrame(scrollFrame);
+  const waitForViewport=()=>{
+   if(generation!==scrollGeneration||!scrollTarget||!scrollTarget.isConnected)return;
+   const quietFor=Date.now()-lastViewportChange;
+   if(visualViewportRef&&quietFor<170){viewportQuietTimer=setTimeout(waitForViewport,Math.max(35,175-quietFor));return;}
+   scrollFrame=requestAnimationFrame(()=>{
+    scrollFrame=0;
+    if(generation!==scrollGeneration||!scrollTarget||!scrollTarget.isConnected)return;
+    const targetNow=scrollTarget,modeNow=scrollMode,rect=targetNow.getBoundingClientRect(),vp=visibleViewport(),margin=modeNow==='result'?20:14;
+    const outside=rect.top<vp.top+margin||rect.bottom>vp.bottom-margin;
+    if(outside){
+     const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      
+     const behavior=(modeNow==='result'&&!reduce&&quietFor>=220)?'smooth':'auto';
+     targetNow.scrollIntoView({behavior,block:modeNow==='result'?'center':'nearest',inline:'nearest'});
+    }
+    if(modeNow==='focus'&&document.activeElement!==targetNow){scrollTarget=null;return;}
+    scrollTarget=null;
+   });
+  };
+  scrollTimer=setTimeout(waitForViewport,mode==='result'?0:95);
+ };
+ 
+
+ const onViewportResize=()=>{lastViewportChange=Date.now();if(scrollTarget){if(viewportQuietTimer)clearTimeout(viewportQuietTimer);const target=scrollTarget,mode=scrollMode;viewportQuietTimer=setTimeout(()=>{if(scrollTarget===target)requestMeanScroll(target,mode);},185);}};
+ if(visualViewportRef)visualViewportRef.addEventListener('resize',onViewportResize,{passive:true});
+ const disposeMeanScroll=()=>{scrollGeneration++;scrollTarget=null;clearScrollWork();if(visualViewportRef)visualViewportRef.removeEventListener('resize',onViewportResize);};
+ const safeCount=Math.max(1,Math.min(100,Math.trunc(Number(count)||1)));
+ const builder=document.createElement('section');builder.className='mean-builder';builder.setAttribute('aria-label',english?'Mean calculator number inputs':'ورودی‌های عددی محاسبهٔ میانگین');
+ builder._disposeMeanScroll=disposeMeanScroll;
+ const controls=document.createElement('div');controls.className='mean-builder-controls';
+ const countLabel=document.createElement('label');countLabel.className='mean-count-label';countLabel.htmlFor='meanCountInput';countLabel.textContent=english?'How many numbers?':'تعداد اعداد';
+ const countInput=document.createElement('input');countInput.id='meanCountInput';countInput.type='number';countInput.inputMode='numeric';countInput.min='1';countInput.max='100';countInput.step='1';countInput.value=String(safeCount);countInput.setAttribute('aria-describedby','meanCountHint');
+ const action=document.createElement('button');action.type='button';action.className='mean-build-button';action.innerHTML='<span aria-hidden="true">＋</span><span>'+ (english?'Create input fields':'ساخت پنل‌های ورود عدد')+'</span>';

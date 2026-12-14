@@ -1,0 +1,1000 @@
+ const label=en?`Insert fraction slash in Matrix ${which}`:`درج خط کسر در ماتریس ${which}`;
+ key.setAttribute('aria-label',label);key.title=label;
+}
+ 
+ 
+const matrixFractionLanguageObserver795=new MutationObserver(()=>{
+ const sync=()=>{matrixFractionKeyLabel795('A');matrixFractionKeyLabel795('B');};
+ sync();
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(sync);
+ setTimeout(sync,120);
+});
+matrixFractionLanguageObserver795.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ 
+ 
+document.addEventListener('orbitx:languagechange',()=>{
+ matrixFractionKeyLabel795('A');matrixFractionKeyLabel795('B');
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{matrixFractionKeyLabel795('A');matrixFractionKeyLabel795('B');});
+});
+function matrixInsertFractionSlash795(which){
+ const wrap=which==='A'?matrixAInputsEl:matrixBInputsEl;
+ let input=document.activeElement;
+ if(!(input instanceof HTMLInputElement)||!wrap.contains(input)||!input.matches('input[data-matrix-r][data-matrix-c]'))input=matrixLastFocused795[which];
+ if(!input||!input.isConnected||!wrap.contains(input))input=wrap.querySelector('input[data-matrix-r][data-matrix-c]');
+ if(!input)return;
+ matrixLastFocused795[which]=input;
+ if(document.activeElement!==input){try{input.focus({preventScroll:true});}catch(_){input.focus();}}
+ const raw=String(input.value??'');
+ const normalized=normalizeSolverNumber(raw).replace(/\s+/g,'').replace(/[⁄∕／]/g,'/');
+ const end=raw.length;
+ const moveCaret=()=>{try{input.setSelectionRange(input.value.length,input.value.length,'none');}catch(_){}};
+ if(normalized.includes('/')){moveCaret();return;}
+ const numerator=normalized.replace(/^[+-]/,'');
+  
+  
+ if(!/^(?:(?:\d+(?:\.\d*)?)|(?:\.\d+))(?:[eE][+-]?\d+)?$/.test(numerator)){moveCaret();return;}
+ const base=raw.replace(/\s+$/,'');
+ input.value=base+'/';
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+ moveCaret();
+}
+function matrixEnsureFractionKey795(which){
+ const card=document.querySelector(`#mathPanel .matrix-entry-card-${which.toLowerCase()}`);
+ const title=card?.querySelector('.matrix-entry-title');
+ if(!title)return;
+ let key=title.querySelector('.matrix-fraction-key-v795');
+ if(!key){
+  key=document.createElement('button');key.type='button';key.className='matrix-fraction-key-v795';key.dataset.matrixFractionKey=which;key.textContent='/';
+  const activate=event=>{event.preventDefault();event.stopPropagation();matrixInsertFractionSlash795(which);};
+  const keyboardClick=event=>{event.preventDefault();event.stopPropagation();if(event.detail===0)matrixInsertFractionSlash795(which);};
+  if(typeof window.PointerEvent==='function'){
+   key.addEventListener('pointerdown',event=>{
+    if(event.isPrimary===false||(event.pointerType==='mouse'&&event.button!==0))return;
+    activate(event);
+   },{passive:false});
+   key.addEventListener('click',keyboardClick);
+  }else{
+   key.addEventListener('touchstart',event=>{if(event.touches&&event.touches.length!==1)return;activate(event);},{passive:false});
+   key.addEventListener('mousedown',event=>{if(event.button!==0)return;activate(event);});
+   key.addEventListener('click',keyboardClick);
+  }
+  const size=title.querySelector('.matrix-size-pill');
+  if(size)title.insertBefore(key,size);else title.append(key);
+ }
+ matrixFractionKeyLabel795(which);
+}
+function matrixBuildInputs509(which,rows,cols,animate=true){
+ const wrap=which==='A'?matrixAInputsEl:matrixBInputsEl;
+ matrixEnsureFractionKey795(which);
+ matrixRemember509(which);
+ const defaults=which==='A'?[['1','2','3','4'],['5','6','7','8'],['9','10','11','12'],['13','14','15','16']]:[['5','6','7','8'],['9','10','11','12'],['13','14','15','16'],['17','18','19','20']];
+ wrap.replaceChildren();wrap.style.setProperty('--matrix-cols',String(cols));
+ wrap.setAttribute('aria-label',matrixText509(which==='A'?'aAria':'bAria'));wrap.setAttribute('dir','ltr');
+ const fragment=document.createDocumentFragment();
+ for(let r=1;r<=rows;r++)for(let c=1;c<=cols;c++){
+  const cell=document.createElement('div');cell.className='matrix-cell-v790';cell.dataset.matrixCell='true';
+  const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.autocomplete='off';input.spellcheck=false;
+  input.id=(which==='A'?'m':'mb')+r+c;input.dataset.matrixR=String(r);input.dataset.matrixC=String(c);
+  input.value=matrixValues[which].get(`${r},${c}`)??defaults[r-1][c-1];
+  input.setAttribute('aria-label',matrixText509('cell')(which,r,c));input.setAttribute('dir','ltr');
+   
+   
+   
+  const matrixCaretAtEnd=()=>{
+   if(!input.isConnected)return;
+   const end=String(input.value??'').length;
+   try{input.setSelectionRange(end,end,'none');}catch(_){ }
+  };
+  const matrixScheduleCaretAtEnd=()=>{
+   const apply=()=>{if(document.activeElement===input)matrixCaretAtEnd();};
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(apply);else Promise.resolve().then(apply);
+  };
+  input.addEventListener('focus',()=>{matrixLastFocused795[which]=input;matrixScheduleCaretAtEnd();});
+  input.addEventListener('pointerdown',()=>{matrixLastFocused795[which]=input;},{passive:true});
+  input.addEventListener('click',matrixScheduleCaretAtEnd);
+  input.addEventListener('pointerup',matrixScheduleCaretAtEnd,{passive:true});
+  input.addEventListener('mouseup',matrixScheduleCaretAtEnd,{passive:true});
+  const sign=document.createElement('button');sign.type='button';sign.className='matrix-sign-toggle-v790';sign.dataset.matrixSignToggle='true';
+   
+   
+   
+   
+  const applyMatrixSign790=()=>{
+   const raw=String(input.value??''),leading=(raw.match(/^\s*/)||[''])[0];
+   let body=raw.slice(leading.length);
+   const hasMinus=/^[-−﹣－]/.test(body),hasPlus=body.startsWith('+');
+   if(hasMinus)body=body.slice(1);
+   else if(hasPlus)body='-'+body.slice(1);
+   else body='-'+body;
+   input.value=leading+body;
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+    
+    
+   if(document.activeElement!==input){
+    try{input.focus({preventScroll:true});}catch(_){input.focus();}
+   }
+   matrixCaretAtEnd();
+  };
+  const handleSignKeyboardClick790=event=>{
+   event.preventDefault();event.stopPropagation();
+    
+    
+   if(event.detail===0)applyMatrixSign790();
+  };
+  if(typeof window.PointerEvent==='function'){
+   sign.addEventListener('pointerdown',event=>{
+    if(event.isPrimary===false)return;
+    if(event.pointerType==='mouse'&&event.button!==0)return;
+    event.preventDefault();event.stopPropagation();
+    applyMatrixSign790();
+   },{passive:false});
+   sign.addEventListener('click',handleSignKeyboardClick790);
+  }else{
+    
+    
+   sign.addEventListener('touchstart',event=>{
+    if(event.touches&&event.touches.length!==1)return;
+    event.preventDefault();event.stopPropagation();
+    applyMatrixSign790();
+   },{passive:false});
+   sign.addEventListener('mousedown',event=>{
+    if(event.button!==0)return;
+    event.preventDefault();event.stopPropagation();
+    applyMatrixSign790();
+   });
+   sign.addEventListener('click',handleSignKeyboardClick790);
+  }
+  input.addEventListener('input',()=>{
+   matrixValues[which].set(`${r},${c}`,input.value);
+   matrixSyncNegativeToggle790(input,sign);
+  });
+  matrixSyncNegativeToggle790(input,sign);
+  cell.append(input,sign);fragment.append(cell);
+ }
+ wrap.append(fragment);
+  
+  
+ if(animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  wrap.classList.remove('matrix-entry-reflow-v509');
+ }
+}
+function matrixUpdateSizeBadges509(){
+ const ar=matrixReadDimension509(matrixARowsEl),ac=matrixReadDimension509(matrixAColsEl),br=matrixReadDimension509(matrixBRowsEl),bc=matrixReadDimension509(matrixBColsEl);
+  
+ const setDimensionBadge=(id,rows,cols,matrix)=>{
+  const badge=$(id);badge.textContent=`${rows} × ${cols}`;badge.setAttribute('dir','ltr');badge.setAttribute('data-dimension-order','rows-by-columns');
+  badge.setAttribute('aria-label',matrixLang509()?`Matrix ${matrix}: ${rows} rows by ${cols} columns`:`ماتریس ${matrix}: ${rows} سطر و ${cols} ستون`);
+ };
+ setDimensionBadge('matrixASize',ar,ac,'A');setDimensionBadge('matrixAEntrySize',ar,ac,'A');
+ setDimensionBadge('matrixBSize',br,bc,'B');setDimensionBadge('matrixBEntrySize',br,bc,'B');
+ if(typeof matrixSyncDimensionPickers510==='function')matrixSyncDimensionPickers510();
+}
+ 
+const matrixBDimensionsWrap513=document.createElement('div');
+matrixBDimensionsWrap513.id='matrixBDimensionsWrap513';matrixBDimensionsWrap513.className='matrix-b-visibility-panel';
+const matrixBDimensionsInner513=document.createElement('div');matrixBDimensionsInner513.className='matrix-b-visibility-inner';
+const matrixBDimensionHeading513=$('matrixBDimensionHeading'),matrixBDimensionGrid513=$('matrixBDimensionGrid');
+const matrixDimensionPanel513=$('matrixDimensionPanel');
+matrixDimensionPanel513.insertBefore(matrixBDimensionsWrap513,matrixBDimensionHeading513);
+matrixBDimensionsWrap513.append(matrixBDimensionsInner513);
+matrixBDimensionsInner513.append(matrixBDimensionHeading513,matrixBDimensionGrid513);
+matrixBDimensionHeading513.hidden=false;matrixBDimensionGrid513.hidden=false;matrixBWrapEl.hidden=false;
+function matrixSetPanelVisibility513(el,show,animate=true){
+ el.hidden=false;
+ el.classList.toggle('is-visible',show);
+ el.setAttribute('aria-hidden',String(!show));
+ if('inert' in el)el.inert=!show;
+ el.style.removeProperty('transition');
+}
+function syncMatrixOperation(animate=true,rebuildB=true){
+ const op=matrixOpEl.value,needsB=['add','subtract','multiply'].includes(op),needsScalar=op==='scale';
+ matrixSetPanelVisibility513(matrixBWrapEl,needsB,animate);
+ matrixSetPanelVisibility513(matrixBDimensionsWrap513,needsB,animate);
+ const wasScalarHidden=matrixScalarWrapEl.hidden;matrixScalarWrapEl.hidden=!needsScalar;
+ if(needsScalar&&animate){matrixScalarWrapEl.classList.remove('matrix-enter');if(matrixScalarWrapEl._orbitEnterFrame)cancelAnimationFrame(matrixScalarWrapEl._orbitEnterFrame);matrixScalarWrapEl._orbitEnterFrame=requestAnimationFrame(()=>{matrixScalarWrapEl._orbitEnterFrame=0;if(!matrixScalarWrapEl.hidden&&matrixOpEl.value==='scale')matrixScalarWrapEl.classList.add('matrix-enter');});}
+ if(!needsScalar){if(matrixScalarWrapEl._orbitEnterFrame){cancelAnimationFrame(matrixScalarWrapEl._orbitEnterFrame);matrixScalarWrapEl._orbitEnterFrame=0;}matrixScalarWrapEl.classList.remove('matrix-enter');}
+ if(needsB&&animate)matrixBWrapEl.setAttribute('aria-live','polite');else matrixBWrapEl.removeAttribute('aria-live');
+ const addSub=['add','subtract'].includes(op),multiply=op==='multiply';
+ if(addSub){matrixBRowsEl.value=matrixARowsEl.value;matrixBColsEl.value=matrixAColsEl.value;matrixBRowsEl.disabled=true;matrixBColsEl.disabled=true;}
+ else if(multiply){matrixBRowsEl.value=matrixAColsEl.value;matrixBRowsEl.disabled=true;matrixBColsEl.disabled=false;}
+ else{matrixBRowsEl.disabled=false;matrixBColsEl.disabled=false;}
+ matrixUpdateSizeBadges509();
+ $('matrixDimensionHint').textContent=addSub?matrixText509('hintAdd'):multiply?matrixText509('hintMul'):matrixText509('hintGeneral');
+ if(rebuildB)matrixBuildInputs509('B',matrixReadDimension509(matrixBRowsEl),matrixReadDimension509(matrixBColsEl),animate);
+}
+function matrixDimsChanged509(which,animate=true){
+ if(which==='A'){
+  const op=matrixOpEl.value;
+  if(['add','subtract'].includes(op)){matrixBRowsEl.value=matrixARowsEl.value;matrixBColsEl.value=matrixAColsEl.value;}
+  if(op==='multiply')matrixBRowsEl.value=matrixAColsEl.value;
+  matrixBuildInputs509('A',matrixReadDimension509(matrixARowsEl),matrixReadDimension509(matrixAColsEl),animate);
+  if(['add','subtract','multiply'].includes(op))matrixBuildInputs509('B',matrixReadDimension509(matrixBRowsEl),matrixReadDimension509(matrixBColsEl),animate);
+ }else{
+  matrixBuildInputs509('B',matrixReadDimension509(matrixBRowsEl),matrixReadDimension509(matrixBColsEl),animate);
+ }
+ matrixUpdateSizeBadges509();
+}
+function matrixLocalizeUi509(){
+ const en=matrixLang509();
+  
+  
+ document.querySelectorAll('#mathPanel .matrix-dimension-grid').forEach(grid=>grid.setAttribute('dir',en?'ltr':'rtl'));
+ document.querySelector('#mathPanel [data-matrix-title]').textContent=matrixText509('title');
+ document.querySelector('#mathPanel [data-matrix-intro]').textContent=matrixText509('intro');
+ document.querySelector('#mathPanel [data-matrix-label="operation"]').textContent=matrixText509('operation');
+ document.querySelector('#mathPanel [data-matrix-label="scalar"]').textContent=matrixText509('scalar');
+ document.querySelector('#mathPanel [data-matrix-label="dimsA"]').textContent=matrixText509('dimsA');
+ document.querySelector('#mathPanel [data-matrix-label="dimsB"]').textContent=matrixText509('dimsB');
+ document.querySelectorAll('#mathPanel .matrix-dimension-grid label span[data-matrix-label]').forEach(span=>span.textContent=matrixText509(span.dataset.matrixLabel));
+ matrixDimensionPickers510.forEach(item=>item.holder.setAttribute('aria-label',matrixText509(item.key)+' — '+matrixText509(item.matrix==='A'?'a':'b')));
+ document.querySelector('#mathPanel #matrixAInputs').setAttribute('aria-label',matrixText509('aAria'));
+ document.querySelector('#mathPanel #matrixBInputs').setAttribute('aria-label',matrixText509('bAria'));
+ document.querySelector('#mathPanel [data-matrix-entry-label="A"]').textContent=matrixLang509()?'Matrix':'ماتریس';
+ document.querySelector('#mathPanel [data-matrix-entry-label="B"]').textContent=matrixLang509()?'Matrix':'ماتریس';
+ matrixFractionKeyLabel795('A');matrixFractionKeyLabel795('B');
+ $('solveMatrix').textContent=matrixText509('calculate');
+ const copy=document.querySelector('#mathPanel [data-copy-output="matrixOut"]');if(copy)copy.textContent=matrixText509('copy');
+ matrixAInputsEl.querySelectorAll('input[data-matrix-r][data-matrix-c]').forEach(input=>{
+  input.setAttribute('aria-label',matrixText509('cell')(matrixText509('a'),Number(input.dataset.matrixR),Number(input.dataset.matrixC)));
+  matrixSyncNegativeToggle790(input,input.parentElement?.querySelector('.matrix-sign-toggle-v790'));
+ });
+ matrixBInputsEl.querySelectorAll('input[data-matrix-r][data-matrix-c]').forEach(input=>{
+  input.setAttribute('aria-label',matrixText509('cell')(matrixText509('b'),Number(input.dataset.matrixR),Number(input.dataset.matrixC)));
+  matrixSyncNegativeToggle790(input,input.parentElement?.querySelector('.matrix-sign-toggle-v790'));
+ });
+ matrixUpdateSizeBadges509();syncMatrixOperation(false,false);
+}
+matrixMakeDimensionOptions509(matrixARowsEl,2);matrixMakeDimensionOptions509(matrixAColsEl,2);matrixMakeDimensionOptions509(matrixBRowsEl,2);matrixMakeDimensionOptions509(matrixBColsEl,2);
+matrixDimensionPickers510.forEach(matrixBuildDimensionPicker510);
+matrixARowsEl.addEventListener('change',()=>matrixDimsChanged509('A',true));
+matrixAColsEl.addEventListener('change',()=>matrixDimsChanged509('A',true));
+matrixBRowsEl.addEventListener('change',()=>{if(!matrixBRowsEl.disabled)matrixDimsChanged509('B',true);});
+matrixBColsEl.addEventListener('change',()=>{if(!matrixBColsEl.disabled)matrixDimsChanged509('B',true);});
+matrixOpEl.addEventListener('change',()=>{syncMatrixOperation(true);$('matrixOut').textContent=matrixLang509()?'New operation selected; enter the values and press “Calculate matrix”.':'عملیات جدید انتخاب شد؛ درایه‌ها را وارد کن و «محاسبه ماتریس» را بزن.';});
+
+
+matrixBuildInputs509('A',matrixReadDimension509(matrixARowsEl),matrixReadDimension509(matrixAColsEl),false);
+matrixBuildInputs509('B',matrixReadDimension509(matrixBRowsEl),matrixReadDimension509(matrixBColsEl),false);
+matrixLocalizeUi509();
+document.addEventListener('click',event=>{if(event.target.closest('#languageToggle'))setTimeout(matrixLocalizeUi509,0);});
+
+ 
+ 
+function mxGcd(a,b){a=a<0n?-a:a;b=b<0n?-b:b;while(b){const t=a%b;a=b;b=t;}return a||1n;}
+function mxRat(n,d=1n){if(d===0n)throw Error('تقسیم بر صفر تعریف نشده است.');if(d<0n){n=-n;d=-d;}const g=mxGcd(n,d);return{n:n/g,d:d/g};}
+function mxParseDecimalToken(token,id,raw){
+ const m=String(token).match(/^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d+))?$/);
+ if(!m)throw Error('درایهٔ '+id+' عدد یا کسر معتبر نیست: «'+raw+'». نمونهٔ مجاز: 12، -3.5، 3/4 یا 2e-4.');
+ const whole=m[2]||'0',frac=m[3]!==undefined?m[3]:(m[4]||''),exp=Number(m[5]||0);
+ if(!Number.isSafeInteger(exp)||Math.abs(exp)>1000||whole.length+frac.length>5000)throw Error('عدد '+id+' بیش از ظرفیت موتور دقیق ماتریس است.');
+ let n=BigInt((whole+frac)||'0'),d=10n**BigInt(frac.length);if(exp>0)n*=10n**BigInt(exp);else if(exp<0)d*=10n**BigInt(-exp);if(m[1]==='-')n=-n;
+ if(n.toString().length>10000||d.toString().length>10000)throw Error('عدد واردشده بیش از ظرفیت موتور دقیق ماتریس است.');
+ return mxRat(n,d);
+}
+function mxParse(raw,id){
+ const text=normalizeSolverNumber(raw).replace(/\s+/g,'').replace(/[⁄∕／]/g,'/');
+ if(!text)throw Error('درایهٔ '+id+' خالی است؛ یک عدد یا کسر مانند 3/4 وارد کن.');
+ const slash=text.indexOf('/');
+ if(slash>=0){
+  if(slash!==text.lastIndexOf('/'))throw Error('درایهٔ '+id+' فقط می‌تواند یک خط کسر داشته باشد.');
+  const numerator=text.slice(0,slash),denominator=text.slice(slash+1);
+  if(!numerator||!denominator)throw Error('کسر درایهٔ '+id+' کامل نیست؛ صورت و مخرج را وارد کن.');
+  return mxDiv(mxParseDecimalToken(numerator,id,raw),mxParseDecimalToken(denominator,id,raw));
+ }
+ return mxParseDecimalToken(text,id,raw);
+}
+function mxAdd(a,b){return mxRat(a.n*b.d+b.n*a.d,a.d*b.d);}
+function mxSub(a,b){return mxRat(a.n*b.d-b.n*a.d,a.d*b.d);}
+function mxMul(a,b){return mxRat(a.n*b.n,a.d*b.d);}
+function mxDiv(a,b){if(b.n===0n)throw Error('تقسیم بر صفر تعریف نشده است.');return mxRat(a.n*b.d,a.d*b.n);}
+function mxIsZero(a){return a.n===0n;}
+function mxFormat(a){
+ if(a.n===0n)return'0';
+ let d=a.d,two=0,five=0;while(d%2n===0n){d/=2n;two++;}while(d%5n===0n){d/=5n;five++;}
+ if(d===1n){const places=Math.max(two,five);let scaled=a.n*(10n**BigInt(places))/a.d;const neg=scaled<0n;if(neg)scaled=-scaled;let digits=scaled.toString();if(places){digits=digits.padStart(places+1,'0');digits=digits.slice(0,-places)+'.'+digits.slice(-places);digits=digits.replace(/\.0+$|(?<=\.[0-9]*?)0+$/,'').replace(/\.$/,'');}return(neg?'-':'')+digits;}
+ const fraction=a.n.toString()+'/'+a.d.toString();
+ const approx=Number(a.n)/Number(a.d);
+ return Number.isFinite(approx)?fraction+' (≈ '+approx.toPrecision(16).replace(/(?:\.0+|(?:(\.\d*?)0+))$/,'$1')+')':fraction;
+}
+function mxRead(prefix){
+ const which=prefix==='m'?'A':'B',wrap=which==='A'?matrixAInputsEl:matrixBInputsEl;
+ const rows=which==='A'?matrixReadDimension509(matrixARowsEl):matrixReadDimension509(matrixBRowsEl);
+ const cols=which==='A'?matrixReadDimension509(matrixAColsEl):matrixReadDimension509(matrixBColsEl);
+ const M=[];
+ for(let r=1;r<=rows;r++){const row=[];for(let c=1;c<=cols;c++){const input=wrap.querySelector(`input[data-matrix-r="${r}"][data-matrix-c="${c}"]`);if(!input)throw Error('یک یا چند درایهٔ ماتریس در دسترس نیست.');row.push(mxParse(input.value,`${which}${r}${c}`));}M.push(row);}
+ return M;
+}
+function mxMatrixFmt(M){return M.map(row=>'[ '+row.map(mxFormat).join('   ')+' ]').join('\n');}
+function mxZero(){return mxRat(0n);}
+function mxOne(){return mxRat(1n);}
+function mxSameShape(A,B){return A.length===B.length&&A[0].length===B[0].length;}
+function mxAddMatrices(A,B){if(!mxSameShape(A,B))throw Error('برای جمع، ابعاد دو ماتریس باید یکسان باشند.');return A.map((row,i)=>row.map((v,j)=>mxAdd(v,B[i][j])));}
+function mxSubtractMatrices(A,B){if(!mxSameShape(A,B))throw Error('برای تفریق، ابعاد دو ماتریس باید یکسان باشند.');return A.map((row,i)=>row.map((v,j)=>mxSub(v,B[i][j])));}
+function mxMultiplyMatrices(A,B){
+ if(A[0].length!==B.length)throw Error('برای ضرب ماتریس‌ها، تعداد ستون‌های A باید با تعداد سطرهای B برابر باشد.');
+ return A.map(row=>Array.from({length:B[0].length},(_,j)=>row.reduce((sum,v,k)=>mxAdd(sum,mxMul(v,B[k][j])),mxZero())));
+}
+function mxTranspose(A){return Array.from({length:A[0].length},(_,j)=>A.map(row=>row[j]));}
+function mxDetGeneral(A){
+ if(A.length!==A[0].length)throw Error('دترمینان فقط برای ماتریس مربعی تعریف شده است.');
+ const n=A.length,M=A.map(row=>row.slice());let det=mxOne(),sign=1;
+ for(let col=0;col<n;col++){
+  let pivot=col;while(pivot<n&&mxIsZero(M[pivot][col]))pivot++;
+  if(pivot===n)return mxZero();
+  if(pivot!==col){[M[pivot],M[col]]=[M[col],M[pivot]];sign=-sign;}
+  const p=M[col][col];det=mxMul(det,p);
+  for(let r=col+1;r<n;r++){
+   if(mxIsZero(M[r][col]))continue;
+   const factor=mxDiv(M[r][col],p);
+   for(let c=col+1;c<n;c++)M[r][c]=mxSub(M[r][c],mxMul(factor,M[col][c]));
+   M[r][col]=mxZero();
+  }
+ }
+ return sign<0?mxRat(-det.n,det.d):det;
+}
+function mxInverseGeneral(A){
+ if(A.length!==A[0].length)throw Error('وارون فقط برای ماتریس مربعی تعریف شده است.');
+ const n=A.length,M=A.map((row,i)=>row.concat(Array.from({length:n},(_,j)=>i===j?mxOne():mxZero())));
+ for(let col=0;col<n;col++){
+  let pivot=col;while(pivot<n&&mxIsZero(M[pivot][col]))pivot++;
+  if(pivot===n)throw Error('ماتریس تکین است؛ وارون وجود ندارد.');
+  if(pivot!==col)[M[pivot],M[col]]=[M[col],M[pivot]];
+  const divisor=M[col][col];M[col]=M[col].map(v=>mxDiv(v,divisor));
+  for(let r=0;r<n;r++){if(r===col||mxIsZero(M[r][col]))continue;const factor=M[r][col];M[r]=M[r].map((v,c)=>mxSub(v,mxMul(factor,M[col][c])));}
+ }
+ return M.map(row=>row.slice(n));
+}
+$('solveMatrix').onclick=()=>{try{
+ const A=mxRead('m'),op=$('matrixOp').value;
+ if(!['inverse','det','transpose','trace','add','subtract','multiply','scale'].includes(op))throw Error('نوع عملیات ماتریس معتبر نیست.');
+ const square=A.length===A[0].length;
+ if(['inverse','det','trace'].includes(op)&&!square)throw Error('این عملیات فقط روی ماتریس مربعی انجام می‌شود؛ تعداد سطر و ستون A را برابر انتخاب کن.');
+ const en=matrixLang509();
+ let lines=[(en?'Matrix A (':'ماتریس A (')+A.length+' × '+A[0].length+') =\n'+mxMatrixFmt(A)],result='';
+ if(op==='det'){
+  result='det(A) = '+mxFormat(mxDetGeneral(A));lines.push(en?'Step 1: The determinant was calculated using Gaussian elimination and exact rational arithmetic.':'گام ۱: دترمینان با حذف گاوسی و محاسبات کسری دقیق محاسبه شد.');
+ }else if(op==='trace'){
+  result='tr(A) = '+mxFormat(A.reduce((sum,row,i)=>mxAdd(sum,row[i]),mxZero()));lines.push(en?'Step 1: The diagonal entries were added exactly.':'گام ۱: مجموع دقیق درایه‌های قطر اصلی.');
+ }else if(op==='transpose'){
+  result='Aᵀ =\n'+mxMatrixFmt(mxTranspose(A));lines.push(en?'Step 1: The transpose is formed by swapping rows and columns. Every entry is preserved exactly, with no rounding.':'گام ۱: سطرها و ستون‌ها جابه‌جا می‌شوند؛ هر درایه بدون گردکردن و به‌صورت دقیق حفظ می‌شود.');
+ }else if(op==='inverse'){
+  const det=mxDetGeneral(A);lines.push((en?'Step 1: Calculate det(A) = ':'گام ۱: det(A) = ')+mxFormat(det)+'.');
+  if(mxIsZero(det))result=en?'The matrix is singular. Since its determinant is exactly zero, the inverse does not exist.':'ماتریس تکین است؛ چون دترمینان دقیقاً صفر است، وارون وجود ندارد.';
+  else{result='A⁻¹ =\n'+mxMatrixFmt(mxInverseGeneral(A));lines.push(en?'Step 2: Apply Gauss–Jordan elimination to [A | I] until the left side becomes I. The right side is A⁻¹; all calculations use exact fractions.':'گام ۲: حذف گاوسی–ژوردن را روی [A | I] انجام می‌دهیم تا سمت چپ به I تبدیل شود؛ سمت راست وارون A است و همهٔ محاسبات با کسرهای دقیق انجام می‌شوند.');}
+ }else if(op==='scale'){
+  const k=mxParse($('matrixScalar').value,'اسکالر');result=mxFormat(k)+'A =\n'+mxMatrixFmt(A.map(row=>row.map(x=>mxMul(x,k))));lines.push(en?'Step 1: Multiply each matrix entry by the exact scalar k = '+mxFormat(k)+'.':'گام ۱: هر درایه در اسکالر دقیق k = '+mxFormat(k)+' ضرب می‌شود.');
+ }else{
+  const B=mxRead('mb');lines.push((en?'Matrix B (':'ماتریس B (')+B.length+' × '+B[0].length+') =\n'+mxMatrixFmt(B));let C;
+  if(op==='add'){C=mxAddMatrices(A,B);result='A + B =\n'+mxMatrixFmt(C);lines.push(en?'Step 1: Add corresponding entries exactly.':'گام ۱: جمع دقیق درایه‌های هم‌مکان.');}
+  else if(op==='subtract'){C=mxSubtractMatrices(A,B);result='A − B =\n'+mxMatrixFmt(C);lines.push(en?'Step 1: Subtract corresponding entries exactly.':'گام ۱: تفاضل دقیق درایه‌های هم‌مکان.');}
+  else{C=mxMultiplyMatrices(A,B);result='A × B =\n'+mxMatrixFmt(C);lines.push(en?'Step 1: Multiply rows by columns, using exact fraction multiplication and addition.':'گام ۱: ضرب سطر در ستون با جمع و ضرب کسرهای دقیق.');}
+ }
+ lines.push((en?'Final result:\n':'نتیجهٔ نهایی:\n')+result);showOut('matrixOut',lines.join('\n\n'));
+ }catch(e){showOut('matrixOut',(matrixLang509()?'Error: ':'خطا: ')+e.message);}};
+
+const workspace=$('toolWorkspace'),workspaceFields=$('workspaceFields'),workspaceTitle=$('workspaceTitle'),workspaceResult=$('workspaceResult'),workspaceNote=$('workspaceNote');
+ 
+let lengthRulerModeState='auto';
+const toolConfigs={
+ percent:{title:'محاسبه درصد',fields:[['base','عدد اصلی','number','100'],['percent','درصد','number','15']],note:'عدد اصلی و درصد را وارد کن؛ نتیجه خودکار محاسبه می‌شود.'},
+ mean:{title:'میانگین اعداد',fields:[['values','فهرست اعداد','text','12, 18, 25']],note:'تعداد عددها را مشخص کن و مقدارها را وارد کن؛ میانگین خودکار به دست می‌آید.'},
+ quadratic:{title:'حل‌گر معادلهٔ درجه‌دو',fields:[['qa','ضریب a (x²)','number','1'],['qb','ضریب b (x)','number','-3'],['qc','ضریب c (ثابت)','number','2']],note:'ضرایب a و b و c را وارد کن؛ جواب و مراحل سادهٔ حل نمایش داده می‌شوند.'},
+ convert:{title:'تبدیل سرعت',fields:[['speedValue','سرعت','number','100'],['speedMode','تبدیل از / به','select','kmh-mph']],note:'سرعت و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ stats:{title:'آمار توصیفی',fields:[],note:'تعداد داده‌ها را مشخص کن و مقدارها را وارد کن؛ آمار و نمودار ساخته می‌شوند.'},
+ circle:{title:'محاسبات دایره',fields:[['radius','شعاع (r)','number','5']],note:'شعاع را وارد کن تا محیط، مساحت و قطر دایره محاسبه شوند.'},
+ temperature:{title:'تبدیل دما',fields:[['tempValue','مقدار دما','number','25'],['tempMode','تبدیل از / به','select','c-f']],note:'مقدار دما و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ time:{title:'استودیو تبدیل زمان',fields:[['timeValue','مقدار زمان','number','1'],['timeFrom','واحد مبدأ','select','h'],['timeTo','واحد مقصد','select','min']],note:'مقدار زمان و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ date:{title:'استودیو تبدیل تاریخ',fields:[],note:'یک تاریخ وارد کن تا معادل آن در تقویم‌های شمسی، قمری و میلادی نمایش داده شود.'},
+ length:{title:'تبدیل طول',fields:[['lengthValue','مقدار طول','number','1'],['lengthFrom','واحد مبدأ','select','m'],['lengthTo','واحد مقصد','select','cm']],note:'مقدار طول و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ area:{title:'تبدیل مساحت',fields:[['areaValue','مقدار مساحت','number','1'],['areaFrom','واحد مبدأ','select','m2'],['areaTo','واحد مقصد','select','cm2']],note:'مقدار مساحت و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ pressure:{title:'تبدیل فشار',fields:[['pressureValue','مقدار فشار','number','1'],['pressureFrom','واحد مبدأ','select','bar'],['pressureTo','واحد مقصد','select','kPa']],note:'مقدار فشار و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ volume:{title:'تبدیل حجم',fields:[['volumeValue','مقدار حجم','number','1'],['volumeFrom','واحد مبدأ','select','L'],['volumeTo','واحد مقصد','select','mL']],note:'مقدار حجم و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ energy:{title:'تبدیل انرژی',fields:[['energyValue','مقدار انرژی','number','1'],['energyFrom','واحد مبدأ','select','kWh'],['energyTo','واحد مقصد','select','J']],note:'مقدار انرژی و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ force:{title:'تبدیل نیرو',fields:[['forceValue','مقدار نیرو','number','1'],['forceFrom','واحد مبدأ','select','N'],['forceTo','واحد مقصد','select','kgf']],note:'مقدار نیرو و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ density:{title:'تبدیل چگالی',fields:[['densityValue','مقدار چگالی','number','1'],['densityFrom','واحد مبدأ','select','g/cm³'],['densityTo','واحد مقصد','select','kg/m³']],note:'مقدار چگالی و واحدهای مبدأ و مقصد را انتخاب کن. تبدیل با محاسبهٔ دقیق گویا (بدون خطای اعشاری) انجام می‌شود.'},
+ power:{title:'تبدیل توان',fields:[['powerValue','مقدار توان','number','1'],['powerFrom','واحد مبدأ','select','kW'],['powerTo','واحد مقصد','select','hp']],note:'مقدار توان و واحدهای مبدأ و مقصد را انتخاب کن. تبدیل با محاسبهٔ دقیق گویا (مرجع وات) انجام می‌شود؛ واحدهای دسی‌بل (dBW و dBm) نیز پشتیبانی می‌شوند. تعریف‌ها: hp = ۵۵۰ ft·lbf/s، PS = ۷۵ kgf·m/s، hp(el) = ۷۴۶ W، TR = ۱۲٬۰۰۰ BTU/h (BTU بین‌المللی)، cal = ۴٫۱۸۴ J.'}
+};
+function makeField([id,label,type,value]){
+ const isLengthUnit=['lengthFrom','lengthTo'].includes(id);
+ const isAreaUnit=['areaFrom','areaTo'].includes(id);
+ const isPressureUnit=['pressureFrom','pressureTo'].includes(id);
+ const isVolumeUnit=['volumeFrom','volumeTo'].includes(id);
+ const isEnergyUnit=['energyFrom','energyTo'].includes(id);
+ const isForceUnit=['forceFrom','forceTo'].includes(id);
+ const isDensityUnit=['densityFrom','densityTo'].includes(id);
+  const isPowerUnit=['powerFrom','powerTo'].includes(id);
+ const isTimeUnit=['timeFrom','timeTo'].includes(id);
+ const wrap=document.createElement(isLengthUnit||isAreaUnit||isPressureUnit||isVolumeUnit||isEnergyUnit||isForceUnit||isDensityUnit||isPowerUnit||isTimeUnit?'div':'label');
+ if(isLengthUnit||isAreaUnit||isPressureUnit||isVolumeUnit||isEnergyUnit||isForceUnit||isDensityUnit||isPowerUnit||isTimeUnit){
+  wrap.className='workspace-unit-field';
+  const title=document.createElement('span');title.className='workspace-unit-label';title.textContent=label;wrap.append(title);
+  const select=document.createElement('select');select.id=id;select.className='length-unit-native';select.setAttribute('aria-hidden','true');select.tabIndex=-1;
+  const units=isVolumeUnit
+   ?[['nL','نانو‌لیتر','nanoliter'],['µL','میکرولیتر','microliter'],['mL','میلی‌لیتر','milliliter'],['cL','سانتی‌لیتر','centiliter'],['dL','دسی‌لیتر','deciliter'],['L','لیتر','liter'],['kL','کیلو‌لیتر','kiloliter'],['mm3','میلی‌متر مکعب','cubic millimeter'],['cm3','سانتی‌متر مکعب','cubic centimeter'],['dm3','دسی‌متر مکعب','cubic decimeter'],['m3','متر مکعب','cubic meter'],['km3','کیلومتر مکعب','cubic kilometer'],['in3','اینچ مکعب','cubic inch'],['ft3','فوت مکعب','cubic foot'],['yd3','یارد مکعب','cubic yard'],['us_tsp','قاشق چای‌خوری آمریکا','US teaspoon'],['us_tbsp','قاشق غذاخوری آمریکا','US tablespoon'],['us_floz','اونس سیال آمریکا','US fluid ounce'],['us_cup','پیمانه آمریکا','US cup'],['us_pt','پینت آمریکا','US pint'],['us_qt','کوارت آمریکا','US quart'],['us_gal','گالن آمریکا','US gallon'],['imp_floz','اونس سیال بریتانیایی','Imperial fluid ounce'],['imp_pt','پینت بریتانیایی','Imperial pint'],['imp_qt','کوارت بریتانیایی','Imperial quart'],['imp_gal','گالن بریتانیایی','Imperial gallon']]
+   :isAreaUnit
+   ?[['mm2','میلی‌متر مربع','square millimeter'],['cm2','سانتی‌متر مربع','square centimeter'],['dm2','دسی‌متر مربع','square decimeter'],['m2','متر مربع','square meter'],['km2','کیلومتر مربع','square kilometer'],['ha','هکتار','hectare'],['a','آر','are'],['in2','اینچ مربع','square inch'],['ft2','فوت مربع','square foot'],['yd2','یارد مربع','square yard'],['acre','ایکر','acre'],['mi2','مایل مربع','square mile']]
+   :isPressureUnit
+    ?[['µPa','میکروپاسکال','micropascal'],['Pa','پاسکال','pascal'],['hPa','هکتوپاسکال','hectopascal'],['kPa','کیلوپاسکال','kilopascal'],['MPa','مگاپاسکال','megapascal'],['GPa','گیگاپاسکال','gigapascal'],['bar','بار','bar'],['mbar','میلی‌بار','millibar'],['kbar','کیلوبار','kilobar'],['atm','اتمسفر استاندارد','standard atmosphere'],['at','اتمسفر فنی','technical atmosphere'],['psi','پوند بر اینچ مربع','pound per square inch'],['torr','تور','torr'],['mmHg','میلی‌متر جیوه','millimeter of mercury'],['inHg','اینچ جیوه','inch of mercury'],['mmH2O','میلی‌متر ستون آب','millimeter of water column'],['cmH2O','سانتی‌متر ستون آب','centimeter of water column'],['mH2O','متر ستون آب','meter of water column'],['inH2O','اینچ ستون آب','inch of water column'],['dyn/cm2','دایِن بر سانتی‌متر مربع','dyne per square centimeter'],['kgf/cm2','کیلوگرم‌نیرو بر سانتی‌متر مربع','kilogram-force per square centimeter']]
+    :isEnergyUnit
+    ?[['J','ژول','joule'],['kJ','کیلوژول','kilojoule'],['MJ','مگاژول','megajoule'],['GJ','گیگاژول','gigajoule'],['Wh','وات‌ساعت','watt-hour'],['kWh','کیلووات‌ساعت','kilowatt-hour'],['MWh','مگاوات‌ساعت','megawatt-hour'],['cal','کالری','calorie'],['kcal','کیلوکالری','kilocalorie'],['eV','الکترون‌ولت','electronvolt'],['keV','کیلوالکترون‌ولت','kiloelectronvolt'],['MeV','مگاالکترون‌ولت','megaelectronvolt'],['GeV','گیگاالکترون‌ولت','gigaelectronvolt'],['erg','ارگ','erg'],['BTU','واحد حرارتی بریتانیا','British thermal unit'],['ft·lbf','فوت‌پوند نیرو','foot-pound force'],['therm','ترم','therm']]
+    :isTimeUnit
+    ?[['ps','پیکوثانیه','picosecond'],['ns','نانوثانیه','nanosecond'],['µs','میکروثانیه','microsecond'],['ms','میلی‌ثانیه','millisecond'],['s','ثانیه','second'],['min','دقیقه','minute'],['h','ساعت','hour'],['d','روز','day'],['wk','هفته','week'],['fortnight','دوهفته','fortnight'],['yr','سال ژولیوسی','Julian year'],['dec','دهه','decade'],['century','سده','century'],['millennium','هزاره','millennium']]
+    :isDensityUnit
+    ?DENSITY_UNIT_LIST
+    :isPowerUnit
+    ?POWER_UNIT_LIST
+    :isForceUnit
+    ?[['µN','میکرونیوتن','micronewton'],['mN','میلی‌نیوتن','millinewton'],['N','نیوتن','newton'],['kN','کیلونیوتن','kilonewton'],['MN','مگانیوتن','meganewton'],['GN','گیگانیوتن','giganewton'],['dyn','دین','dyne'],['gf','گرم‌نیرو','gram-force'],['kgf','کیلوگرم‌نیرو','kilogram-force'],['tf','تن‌نیرو','tonne-force'],['lbf','پوند‌نیرو','pound-force'],['kip','کیپ (۱۰۰۰ پوند‌نیرو)','kip (1000 pound-force)'],['pdl','پوندال','poundal']]
+   :[['nm','نانومتر','nanometer'],['µm','میکرومتر','micrometer'],['mm','میلی‌متر','millimeter'],['cm','سانتی‌متر','centimeter'],['m','متر','meter'],['km','کیلومتر','kilometer'],['in','اینچ','inch'],['ft','فوت','foot'],['yd','یارد','yard'],['mi','مایل','mile'],['nmi','مایل دریایی','nautical mile']];
+  const en=()=>document.documentElement.lang==='en';
+  const labelEn=id.endsWith('From')?'From unit':id.endsWith('To')?'To unit':'Unit';
+  const unitName=u=>en()?u[2]:u[1];
+  units.forEach(([v,fa,english])=>{const option=document.createElement('option');option.value=v;option.textContent=v+' · '+(en()?english:fa);select.append(option);});
+  select.value=value;
+  const picker=document.createElement('div');picker.className='length-unit-picker unit-picker-v452'+(isAreaUnit?' area-unit-picker-v450':'');
+  const trigger=document.createElement('button');trigger.type='button';trigger.className='length-unit-trigger';trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label',label);
+  const selected=document.createElement('span');selected.className='length-unit-current';
+  const chevron=document.createElement('span');chevron.className='length-unit-chevron';chevron.setAttribute('aria-hidden','true');chevron.textContent='⌄';trigger.append(selected,chevron);
+  const menu=document.createElement('div');menu.className='length-unit-options';menu.setAttribute('role','listbox');menu.hidden=true;
+  const options=[];
+  let areaMenuMotionToken=0;
+  const setMenuOpen=open=>{
+   const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const expanded=trigger.getAttribute('aria-expanded')==='true';
+   if(open===expanded&&(!menu.hidden||!open))return;
+   const token=++areaMenuMotionToken;
+   const running=typeof menu.getAnimations==='function'?menu.getAnimations():[];
+   const wasVisible=!menu.hidden;
+   const computed=wasVisible&&running.length?window.getComputedStyle(menu):null;
+   const currentFrame=computed?{opacity:computed.opacity,transform:computed.transform==='none'?'translate3d(0,0,0) scale(1)':computed.transform}:null;
+   running.forEach(animation=>{try{animation.cancel();}catch(_){}});
+   menu.style.removeProperty('opacity');menu.style.removeProperty('transform');menu.style.removeProperty('will-change');
+   if(document.body.classList.contains('orbitx-fullscreen-converter-stable')||reducedMotion||typeof menu.animate!=='function'){
+    menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));return;
+   }
+   if(open){
+    menu.hidden=false;trigger.setAttribute('aria-expanded','true');menu.style.willChange='opacity, transform';
+    const from=currentFrame||{opacity:0,transform:'translate3d(0,-3px,0) scale(.998)'};
+    const duration=currentFrame?Math.max(90,Math.round(190*(1-Number(currentFrame.opacity||0)))):190;
+    const animation=menu.animate([from,{opacity:1,transform:'translate3d(0,0,0) scale(1)'}],{duration:Math.round(duration*1.2),easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
+    animation.onfinish=()=>{if(token!==areaMenuMotionToken)return;try{animation.cancel();}catch(_){}menu.style.removeProperty('will-change');};
+   }else{
+    if(menu.hidden){trigger.setAttribute('aria-expanded','false');return;}
+    trigger.setAttribute('aria-expanded','false');menu.style.willChange='opacity, transform';
+    const from=currentFrame||{opacity:1,transform:'translate3d(0,0,0) scale(1)'};
+    const duration=currentFrame?Math.max(75,Math.round(145*Number(currentFrame.opacity||1))):145;
+    const animation=menu.animate([from,{opacity:0,transform:'translate3d(0,-2px,0) scale(.998)'}],{duration:Math.round(duration*1.15),easing:'cubic-bezier(.33,0,.2,1)',fill:'both'});
+    animation.onfinish=()=>{if(token!==areaMenuMotionToken)return;menu.hidden=true;try{animation.cancel();}catch(_){}menu.style.removeProperty('will-change');};
+   }
+  };
+  function sync(){
+   const english=en(),chosen=units.find(u=>u[0]===select.value)||units[0];
+    
+    
+    
+   title.textContent=english?labelEn:label;
+   wrap.setAttribute('dir',english?'ltr':'rtl');
+   picker.setAttribute('dir',english?'ltr':'rtl');
+   menu.setAttribute('dir',english?'ltr':'rtl');
+   trigger.setAttribute('aria-label',english?labelEn:label);
+   menu.setAttribute('aria-label',english?'Available units':'واحدهای قابل انتخاب');
+   [...select.options].forEach(option=>{const unit=units.find(u=>u[0]===option.value);if(unit)option.textContent=unit[0]+' · '+unitName(unit);});
+   selected.replaceChildren();
+   const symbol=document.createElement('strong');symbol.textContent=chosen[0];
+   const name=document.createElement('small');name.textContent=unitName(chosen);
+   selected.append(symbol,name);
+   options.forEach(({button,unit})=>{
+    const active=unit[0]===select.value;
+    button.classList.toggle('is-selected',active);
+    button.setAttribute('aria-selected',String(active));
+    button.innerHTML='';
+    const sym=document.createElement('strong');sym.textContent=unit[0];
+    const nm=document.createElement('small');nm.textContent=unitName(unit);
+    button.append(sym,nm);
+    button.setAttribute('aria-label',unit[0]+' · '+unitName(unit));
+   });
+  }
+  picker._orbitSyncLanguage=sync;
+  units.forEach(unit=>{const button=document.createElement('button');button.type='button';button.className='length-unit-option';button.setAttribute('role','option');button.addEventListener('click',()=>{select.value=unit[0];select.dispatchEvent(new Event('change',{bubbles:true}));setMenuOpen(false);trigger.focus({preventScroll:true});sync();});menu.append(button);options.push({button,unit});});
+  trigger.addEventListener('click',()=>{const open=isAreaUnit?trigger.getAttribute('aria-expanded')!=='true':menu.hidden;setMenuOpen(open);if(open){const active=options.find(o=>o.unit[0]===select.value);(active?.button||options[0]?.button)?.focus({preventScroll:true});}});
+  trigger.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){setMenuOpen(false);trigger.focus({preventScroll:true});}});
+  menu.addEventListener('keydown',event=>{const idx=options.findIndex(o=>o.button===document.activeElement);if(event.key==='Escape'){setMenuOpen(false);trigger.focus({preventScroll:true});}else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const delta=event.key==='ArrowDown'?1:-1;options[(idx+delta+options.length)%options.length]?.button.focus({preventScroll:true});}});
+  picker.append(trigger,menu);wrap.append(select,picker);
+  select.addEventListener('change',sync);
+  select.addEventListener('change',updateWorkspace);
+  sync();return wrap;
+ }
+ wrap.textContent=label;
+ let input;
+ if(type==='select'){
+  input=document.createElement('select');
+  (id==='tempMode'?[['c-f','°C → °F'],['f-c','°F → °C'],['c-k','°C → K'],['k-c','K → °C'],['f-k','°F → K'],['k-f','K → °F']]:[['kmh-mph','km/h → mph'],['mph-kmh','mph → km/h'],['kmh-ms','km/h → m/s'],['ms-kmh','m/s → km/h'],['mph-ms','mph → m/s'],['ms-mph','m/s → mph']]).forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;input.append(o);});
+ }else{input=document.createElement('input');input.type=type==='number'?'text':type;input.inputMode=type==='number'?'decimal':'text';input.autocomplete='off';input.spellcheck=false;input.value=value;}
+ input.id=id;if(type==='select')input.value=value;
+ input.addEventListener(type==='select'?'change':'input',updateWorkspace);
+ if(['qa','qb','qc'].includes(id)||id==='tempValue'||id==='forceValue'||id==='powerValue'){
+   const entry=document.createElement('span');entry.className='coefficient-entry'+(id==='forceValue'||id==='powerValue'?' force-sign-entry':'');
+  const sign=document.createElement('button');sign.type='button';sign.className='coefficient-sign-toggle'+(id==='forceValue'||id==='powerValue'?' force-sign-toggle':'');sign.dataset.signTarget=id;sign.textContent=id==='forceValue'?'−':'±';
+  const en=document.documentElement.lang==='en';
+  sign.title=id==='tempValue'?(en?'Toggle temperature sign':'مثبت/منفی کردن دما'):id==='forceValue'?(en?'Toggle negative force':'افزودن یا حذف علامت منفی نیرو'):(en?'Toggle sign':'تغییر علامت');
+  sign.setAttribute('aria-label',id==='tempValue'?(en?'Make temperature positive or negative':'مثبت یا منفی کردن دما'):id==='forceValue'?(en?'Make force negative or positive':'منفی یا مثبت کردن مقدار نیرو'):(en?'Toggle sign '+label:'تغییر علامت '+label));
+  sign.setAttribute('aria-pressed',normalizeSolverNumber(value).startsWith('-')?'true':'false');
+  entry.append(input,sign);wrap.append(entry);
+ }else wrap.append(input);
+ return wrap;
+}
+ 
+ 
+if(!document.documentElement.dataset.orbitUnitPickerLanguageBridgeV787){
+ document.documentElement.dataset.orbitUnitPickerLanguageBridgeV787='1';
+ document.addEventListener('orbitx:languagechange',()=>{
+  document.querySelectorAll('#toolWorkspace .workspace-unit-field .length-unit-picker').forEach(picker=>{
+   if(typeof picker._orbitSyncLanguage==='function')picker._orbitSyncLanguage();
+  });
+ });
+}
+
+ 
+ 
+if(!document.documentElement.dataset.orbitUnitPickerOutsideClickV498){
+ document.documentElement.dataset.orbitUnitPickerOutsideClickV498='1';
+ document.addEventListener('click',event=>{
+  document.querySelectorAll('.length-unit-picker').forEach(picker=>{
+   if(picker.contains(event.target))return;
+   const trigger=picker.querySelector('.length-unit-trigger');
+   const menu=picker.querySelector('.length-unit-options');
+   if(!trigger||!menu||trigger.getAttribute('aria-expanded')!=='true')return;
+   trigger.setAttribute('aria-expanded','false');
+   if(typeof menu.getAnimations==='function')menu.getAnimations().forEach(animation=>{try{animation.cancel();}catch(_){}});
+   menu.hidden=true;menu.style.removeProperty('opacity');menu.style.removeProperty('transform');menu.style.removeProperty('will-change');
+  });
+ });
+}
+
+function showWorkspaceResult(text,error=false){
+ const next=String(text),changed=workspaceResult.dataset.rawOutput!==next;
+ renderResultContent(workspaceResult,next,'tool');
+ const resultCard=workspaceResult.closest('.workspace-result');
+ resultCard?.querySelector('.circle-geometry-visual')?.remove();
+ resultCard?.querySelector('.area-conversion-visual')?.remove();
+ resultCard?.querySelector('.length-conversion-visual')?.remove();
+ resultCard?.querySelector('.volume-conversion-visual')?.remove();
+ resultCard?.querySelector('.energy-orbit-visual')?.remove();
+ resultCard?.querySelector('.percent-visual')?.remove();
+ resultCard?.querySelector('.stats-boxplot-visual')?.remove();
+ if(workspace.dataset.kind!=='time')resultCard?.querySelector('.time-conversion-visual')?.remove();
+ if(workspace.dataset.kind==='percent'&&!error){
+  const visual=document.createElement('section');visual.className='percent-visual';
+  const english=document.documentElement.lang==='en';
+  const base=workspaceNumber('base'),percent=workspaceNumber('percent');
+  if(Number.isFinite(base)&&Number.isFinite(percent)){
+   const amount=Math.abs(base)>=100?(base/100)*percent:base*(percent/100);
+   const fmtPercent=v=>new Intl.NumberFormat(english?'en-US':'fa-IR',{maximumSignificantDigits:8}).format(v);
+   const safe=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+   const clamped=Math.max(0,Math.min(100,percent));
+   const circumference=2*Math.PI*34;
+    
+    
+    
+   const dash=(circumference*clamped/100).toFixed(4);
+    
+    
+   const markerX='44.0000',markerY='10.0000';
+   const markerR=clamped<=0?0:(clamped<0.5?1.1:1.8);
+    
+    
+   const zoomStart=Math.max(0,Math.min(95,clamped-5));
+   const zoomEnd=Math.min(100,zoomStart+10);
+   const zoomSpan=Math.max(0.000001,zoomEnd-zoomStart);
+   const zoomPosition=Math.max(0,Math.min(100,((clamped-zoomStart)/zoomSpan)*100));
+   const signClass=percent<0?'is-negative':percent===0?'is-zero':percent>100?'is-overflow':'is-normal';
+   visual.classList.add(signClass);
+   if(clamped>0&&clamped<1)visual.classList.add('is-tiny');
+   const status=percent<0?(english?'NEGATIVE PERCENTAGE':'درصد منفی'):percent===0?(english?'ZERO PERCENT':'صفر درصد'):percent>100?(english?'OVER 100%':'بیشتر از ۱۰۰٪'):(english?'OF THE BASE':'از عدد اصلی');
+   const rangeNote=percent<0?(english?'Negative values are shown numerically; the scale begins at 0%.':'مقدار منفی دقیقاً نمایش داده می‌شود؛ مقیاس تصویری از صفر درصد آغاز می‌شود.'):percent>100?(english?'The ring is capped at 100%; the exact percentage remains visible.':'حلقه در ۱۰۰٪ متوقف می‌شود؛ مقدار دقیق درصد همچنان نمایش داده می‌شود.'):(english?'The ring and bar show the share on a 0–100% scale.':'حلقه و نوار، سهم را روی مقیاس صفر تا ۱۰۰٪ نشان می‌دهند.');
+   visual.setAttribute('role','group');visual.setAttribute('aria-label',english?`Percentage visualization: ${fmtPercent(percent)} percent of ${fmtPercent(base)} equals ${fmtPercent(amount)}.`:`نمایش درصد: ${fmtPercent(percent)} درصدِ ${fmtPercent(base)} برابر ${fmtPercent(amount)} است.`);
+   visual.innerHTML=`<div class="percent-visual-head"><span class="percent-visual-kicker"><i></i>${english?'PERCENTAGE SNAPSHOT':'نمای تصویری درصد'}</span><span class="percent-visual-status">${safe(status)}</span></div>
+    <div class="percent-visual-main"><div class="percent-visual-ring-wrap"><svg class="percent-visual-ring" viewBox="0 0 88 88" aria-hidden="true" focusable="false"><circle class="percent-ring-track" cx="44" cy="44" r="34"/><circle class="percent-ring-value" cx="44" cy="44" r="34" stroke-dasharray="0 ${circumference.toFixed(2)}"/><circle class="percent-ring-dot" cx="${markerX}" cy="${markerY}" r="${markerR}"/></svg><div class="percent-ring-center"><strong>${safe(fmtPercent(percent))}<small>%</small></strong><span>${english?'PERCENT':'درصد'}</span></div></div>
+     <div class="percent-visual-equation"><span>${english?'CALCULATED AMOUNT':'مقدار به‌دست‌آمده'}</span><strong dir="auto">${safe(fmtPercent(amount))}</strong><div class="percent-visual-equation-line"><b>${safe(fmtPercent(base))}</b><i>×</i><b>${safe(fmtPercent(percent))}%</b><i>=</i><b>${safe(fmtPercent(amount))}</b></div></div></div>
+    <div class="percent-scale-head"><span>${english?'SHARE OF BASE':'سهم از عدد اصلی'}</span><strong>${safe(fmtPercent(percent))}%</strong></div><div class="percent-scale" role="img" aria-label="${safe(english?`Visual scale ${fmtPercent(clamped)} of 100 percent`:`مقیاس تصویری ${fmtPercent(clamped)} از ۱۰۰ درصد`)}"><span class="percent-scale-fill" style="width:0%"></span><i></i></div><div class="percent-precision"><div class="percent-precision-head"><span>${english?'PRECISION LENS · LOCAL RANGE':'ذره‌بین دقت · بازهٔ نزدیک'}</span><strong>${safe(fmtPercent(percent))}%</strong></div><div class="percent-precision-track" role="img" aria-label="${safe(english?`Magnified range ${fmtPercent(zoomStart)} to ${fmtPercent(zoomEnd)} percent, value ${fmtPercent(clamped)} percent`:`بازهٔ بزرگ‌نمایی‌شده از ${fmtPercent(zoomStart)} تا ${fmtPercent(zoomEnd)} درصد؛ مقدار ${fmtPercent(clamped)} درصد`)}"><span class="percent-precision-fill" style="width:0%"></span><i class="percent-precision-marker" style="left:0%"></i></div><div class="percent-precision-labels"><span>${safe(fmtPercent(zoomStart))}%</span><span>${safe(fmtPercent((zoomStart+zoomEnd)/2))}%</span><span>${safe(fmtPercent(zoomEnd))}%</span></div></div><div class="percent-visual-foot">${safe(rangeNote)}</div>`;
+   workspaceResult.insertAdjacentElement('afterend',visual);
+    
+    
+    
+   const ring=visual.querySelector('.percent-ring-value');
+   const dot=visual.querySelector('.percent-ring-dot');
+   const scaleFill=visual.querySelector('.percent-scale-fill');
+   const precisionFill=visual.querySelector('.percent-precision-fill');
+   const precisionMarker=visual.querySelector('.percent-precision-marker');
+   const targetDash=circumference*clamped/100;
+   const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const setDot=(progress)=>{
+    const angle=(clamped/100)*Math.PI*2*progress;
+    dot.setAttribute('cx',(44+34*Math.cos(angle)).toFixed(4));
+    dot.setAttribute('cy',(44+34*Math.sin(angle)).toFixed(4));
+   };
+   const paintProgress=(progress)=>{
+    if(ring)ring.style.strokeDasharray=`${(targetDash*progress).toFixed(4)} ${circumference.toFixed(2)}`;
+    if(dot)setDot(progress);
+    if(scaleFill)scaleFill.style.width=(clamped*progress).toFixed(5)+'%';
+    if(precisionFill)precisionFill.style.width=(zoomPosition*progress).toFixed(4)+'%';
+    if(precisionMarker)precisionMarker.style.left=(zoomPosition*progress).toFixed(4)+'%';
+   };
+   if(ring&&dot){
+    ring.style.strokeDasharray=`0 ${circumference.toFixed(2)}`;
+    setDot(0);
+    if(reducedMotion||clamped===0){paintProgress(1);}
+    else{
+     const startTime=performance.now(),duration=2100;
+     ring.style.transition='none';
+     const tick=(now)=>{
+      if(!visual.isConnected)return;
+      const raw=Math.min(1,(now-startTime)/duration);
+       
+      const eased=OrbitMotion.fn.smootherstep(raw);  
+      paintProgress(eased);
+      if(raw<1)requestAnimationFrame(tick);
+      else paintProgress(1);  
+     };
+     requestAnimationFrame(tick);
+    }
+   }else paintProgress(1);
+  }
+ }
+ if(workspace.dataset.kind==='energy'&&!error){
+  const visual=document.createElement('div');visual.className='energy-orbit-visual';
+  const english=document.documentElement.lang==='en';
+  const from=$('energyFrom')?.value||'kWh',to=$('energyTo')?.value||'J';
+  const energyRaw=$('energyValue')?.value??'1';
+  const energyNumber=workspaceNumber('energyValue');
+  const energyMagnitude=Number.isFinite(energyNumber)?Math.abs(energyNumber):0;
+   
+   
+  const energyLevel=energyMagnitude===0?0:Math.max(0,Math.min(1,Math.log10(1+energyMagnitude)/6));
+  const coreRadius=(5.5+energyLevel*7.5).toFixed(2);
+  const auraRadius=(20+energyLevel*22).toFixed(2);
+  const orbitScale=(.78+energyLevel*.42).toFixed(3);
+  const meterCircumference=2*Math.PI*17;
+  const meterDash=(meterCircumference*energyLevel).toFixed(2);
+  const particleDuration=(8.5-energyLevel*4.5).toFixed(2)+'s';
+  const amountLabel=Number.isFinite(energyNumber)?new Intl.NumberFormat(english?'en-US':'fa-IR',{maximumSignificantDigits:7}).format(energyNumber):energyRaw;
+  const safeText=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const signClass=energyNumber<0?'is-negative':energyNumber===0?'is-zero':'is-positive';
+  const unitPair=safeText(from)+' <i>→</i> '+safeText(to);
+  visual.classList.add(signClass);
+  visual.setAttribute('role','img');
+  visual.setAttribute('aria-label',english?'Energy amount '+amountLabel+', converted from '+from+' to '+to+'. The core and orbital intensity respond to the entered amount.':'مقدار انرژی '+amountLabel+'، تبدیل از '+from+' به '+to+'؛ اندازهٔ هسته و شدت مدارها با مقدار ورودی تغییر می‌کند.');
+  visual.innerHTML=`<div class="energy-orbit-heading"><span class="energy-orbit-live"></span><span>${english?'ENERGY FIELD':'میدان انرژی'}</span><span class="energy-orbit-units" dir="ltr">${unitPair}</span></div>
+   <div class="energy-orbit-readout"><span class="energy-orbit-readout-label">${english?'INPUT MAGNITUDE':'مقدار ورودی'}</span><strong dir="auto">${safeText(amountLabel)}</strong><span class="energy-orbit-level">${energyNumber===0?(english?'ZERO':'صفر'):energyNumber<0?(english?'NEGATIVE POLARITY':'قطبیت منفی'):(english?'ACTIVE FIELD':'میدان فعال')}</span></div>
+   <svg class="energy-orbit-svg" viewBox="0 0 320 126" aria-hidden="true" focusable="false">
+    <defs><radialGradient id="orbitxEnergyCore548"><stop offset="0" stop-color="#f4ffff"/><stop offset=".2" stop-color="#a7fff5"/><stop offset=".55" stop-color="#42d9ed" stop-opacity=".82"/><stop offset="1" stop-color="#42d9ed" stop-opacity="0"/></radialGradient>
+    <linearGradient id="orbitxEnergyPath548" x1="0%" y1="0%" x2="100%" y2="0%"><stop stop-color="#62f1df" stop-opacity=".08"/><stop offset=".5" stop-color="#63e9f6" stop-opacity=".9"/><stop offset="1" stop-color="#8da8ff" stop-opacity=".14"/></linearGradient></defs>
+    <path class="energy-orbit-flow" d="M18 66 C65 24 98 28 130 62 S210 104 302 49" fill="none" stroke="url(#orbitxEnergyPath548)" stroke-width="${(0.7+energyLevel*.9).toFixed(2)}"/>
+    <g class="energy-orbit-system" transform="translate(160 62) scale(${orbitScale}) translate(-160 -62)">
+     <ellipse class="energy-orbit-ring energy-orbit-ring-a" cx="160" cy="62" rx="59" ry="22" transform="rotate(-23 160 62)"/>
+     <ellipse class="energy-orbit-ring energy-orbit-ring-b" cx="160" cy="62" rx="43" ry="34" transform="rotate(48 160 62)"/>
+     <ellipse class="energy-orbit-ring energy-orbit-ring-c" cx="160" cy="62" rx="70" ry="14" transform="rotate(13 160 62)"/>
+    </g>
+    <circle class="energy-orbit-aura" cx="160" cy="62" r="${auraRadius}" fill="url(#orbitxEnergyCore548)"/>
+    <circle class="energy-orbit-meter-track" cx="160" cy="62" r="17"/>
+    <circle class="energy-orbit-meter" cx="160" cy="62" r="17" stroke-dasharray="${meterDash} ${meterCircumference.toFixed(2)}"/>
+    <circle class="energy-orbit-core" cx="160" cy="62" r="${coreRadius}"/>
+    <circle class="energy-orbit-particle energy-orbit-p1" r="${(1.5+energyLevel*1.3).toFixed(2)}"><animateMotion dur="${particleDuration}" repeatCount="indefinite" path="M18 66 C65 24 98 28 130 62 S210 104 302 49"/></circle>
+    <circle class="energy-orbit-particle energy-orbit-p2" r="${(1.2+energyLevel*.9).toFixed(2)}"><animateMotion dur="${(Number.parseFloat(particleDuration)*1.27).toFixed(2)}s" begin="-4s" repeatCount="indefinite" path="M302 49 C210 104 130 62 98 28 S65 24 18 66"/></circle>
+    <circle class="energy-orbit-spark" cx="116" cy="34" r="${(0.8+energyLevel*1.1).toFixed(2)}"/><circle class="energy-orbit-spark" cx="209" cy="83" r="${(0.7+energyLevel*.9).toFixed(2)}"/><circle class="energy-orbit-spark" cx="184" cy="27" r="${(0.6+energyLevel*.7).toFixed(2)}"/>
+   </svg><div class="energy-orbit-meter-label"><span>${english?'FIELD INTENSITY':'شدت میدان'}</span><span>${Math.round(energyLevel*100)}%</span></div>
+   <div class="energy-orbit-intensity-track"><span style="width:${(energyLevel*100).toFixed(2)}%"></span></div>
+   <div class="energy-orbit-caption">${english?'Changing the value reshapes the core, orbit span and particle flow.':'با تغییر عدد، هسته، گسترهٔ مدار و حرکت ذرات تغییر می‌کند.'}</div>`;
+  if(workspaceResult.parentNode===resultCard)workspaceResult.insertAdjacentElement('afterend',visual);
+  else resultCard?.append(visual);
+ }
+ if(workspace.dataset.kind==='area'&&!error){
+  const visual=document.createElement('div');visual.className='area-conversion-visual';
+  const english=document.documentElement.lang==='en';
+  const from=$('areaFrom')?.value||'m2',to=$('areaTo')?.value||'cm2';
+  const labels={'mm2':['میلی‌متر مربع','mm²'],'cm2':['سانتی‌متر مربع','cm²'],'dm2':['دسی‌متر مربع','dm²'],'m2':['متر مربع','m²'],'km2':['کیلومتر مربع','km²'],'ha':['هکتار','ha'],'a':['آر','a'],'in2':['اینچ مربع','in²'],'ft2':['فوت مربع','ft²'],'yd2':['یارد مربع','yd²'],'acre':['ایکر','acre'],'mi2':['مایل مربع','mi²']};
+  const fromLabel=(labels[from]||labels.m2)[english?1:0],toLabel=(labels[to]||labels.cm2)[english?1:0];
+  const fromFactor=AREA_SQUARE_METRES[from]||1,toFactor=AREA_SQUARE_METRES[to]||1;
+  const rawArea=$('areaValue')?.value??'1';
+  const areaValue=Number.isFinite(workspaceNumber('areaValue'))&&workspaceNumber('areaValue')>=0?workspaceNumber('areaValue'):0;
+  const areaM2=areaValue*fromFactor;
+   
+   
+  const realSideMetres=areaM2>0?Math.sqrt(areaM2):0;
+  const logSide=realSideMetres>0?Math.log10(realSideMetres):-12;
+  const side=areaValue===0?18:Math.max(22,Math.min(106,54+13*logSide));
+  const x=160-side/2,y=62-side/2;
+  const unitSafe=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const numericText=Number.isFinite(areaValue)?new Intl.NumberFormat(english?'en-US':'fa-IR',{maximumSignificantDigits:7}).format(areaValue):'0';
+   
+  const sideDisplay=realSideMetres===0?'0':new Intl.NumberFormat(english?'en-US':'fa-IR',{maximumSignificantDigits:6}).format(realSideMetres);
+  const dimensionText=english?`Side ≈ ${sideDisplay} m`:`ضلع ≈ ${sideDisplay} متر`;
+  let convertedAreaValue=areaValue;
+  try{convertedAreaValue=convertArea(areaValue,from,to).value;}catch(_){convertedAreaValue=areaValue;}
+  const convertedAreaText=Number.isFinite(convertedAreaValue)?new Intl.NumberFormat(english?'en-US':'fa-IR',{maximumSignificantDigits:8}).format(convertedAreaValue):'—';
+  const areaText=english?`Area = ${convertedAreaText} ${toLabel}`:`مساحت = ${convertedAreaText} ${toLabel}`;
+  const scaleNote='';  
+  visual.setAttribute('role','group');visual.setAttribute('aria-label',english?`Square diagram. ${dimensionText}; ${areaText}.`:`شکل مربع؛ ${dimensionText}؛ ${areaText}`);
+  const squareGrid=[];
+  for(let i=1;i<=3;i++){const pos=side*i/4;squareGrid.push(`M${x+pos} ${y}V${y+side}`,`M${x} ${y+pos}H${x+side}`);}
+  visual.innerHTML=`<div class="area-square-metrics" aria-live="polite"><div class="area-square-metric area-square-side"><span>${english?'SIDE LENGTH (PHYSICAL)':'اندازهٔ واقعی ضلع'}</span><strong>${unitSafe(dimensionText)}</strong></div><div class="area-square-metric area-square-area"><span>${english?'CONVERTED AREA':'مساحتِ تبدیل‌شده'}</span><strong>${unitSafe(convertedAreaText)} ${unitSafe(toLabel)}</strong></div></div><svg viewBox="0 0 320 150" class="area-conversion-svg area-square-visual" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><defs><linearGradient id="orbitAreaSquareFillV445" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="var(--a)" stop-opacity=".32"/><stop offset="1" stop-color="var(--b)" stop-opacity=".12"/></linearGradient></defs><g class="area-visual-grid"><path d="M18 20H302M18 42H302M18 64H302M18 86H302M18 108H302M40 10V126M62 10V126M84 10V126M106 10V126M128 10V126M150 10V126M172 10V126M194 10V126M216 10V126M238 10V126M260 10V126M282 10V126"/></g><g class="area-square-shape"><rect x="${x}" y="${y}" width="${side}" height="${side}" rx="2" fill="url(#orbitAreaSquareFillV445)" stroke="var(--a)" stroke-width="2.2"/><path d="${squareGrid.join(' ')}" class="area-square-subgrid"/><path d="M${x} ${y+side+5}V${y+side+10}M${x+side} ${y+side+5}V${y+side+10}M${x} ${y+side+8}H${x+side}" class="area-visual-measure"/></g><text x="160" y="139" text-anchor="middle" class="area-visual-caption">${english?`SQUARE · ${unitSafe(fromLabel)} → ${unitSafe(toLabel)}`:`مربع · ${unitSafe(fromLabel)} ← ${unitSafe(toLabel)}`}</text></svg><div class="area-square-scale-note" hidden>${unitSafe(scaleNote)}</div>`;
+   
+  if(areaValue===0){visual.querySelector(".area-square-visual")?.remove();}
+  visual.dataset.from=from;visual.dataset.to=to;
+   
+  if(workspaceResult.parentNode===resultCard)workspaceResult.insertAdjacentElement('afterend',visual);
+  else resultCard?.append(visual);
+ }
+ if(workspace.dataset.kind==='volume'&&!error){
+  const raw=$('volumeValue')?.value??'',n=workspaceNumber('volumeValue');
+  const from=$('volumeFrom')?.value||'L',to=$('volumeTo')?.value||'mL';
+  if(raw.trim()!==''&&Number.isFinite(n)&&n>=0&&Object.prototype.hasOwnProperty.call(VOLUME_CUBIC_METRES,from)&&Object.prototype.hasOwnProperty.call(VOLUME_CUBIC_METRES,to)){
+   const english=document.documentElement.lang==='en';
+    
+    
+   const sideMetres=n>=0&&Number.isFinite(n)?Math.cbrt(n)*Math.cbrt(VOLUME_CUBIC_METRES[from]):NaN;
+   const converted=convertVolume(n,from,to);
+   const labels={'nL':['نانولیتر','nanoliter'],'µL':['میکرولیتر','microliter'],'mL':['میلی‌لیتر','milliliter'],'cL':['سانتی‌لیتر','centiliter'],'dL':['دسی‌لیتر','deciliter'],'L':['لیتر','liter'],'kL':['کیلو‌لیتر','kiloliter'],'mm3':['میلی‌متر مکعب','cubic millimeter'],'cm3':['سانتی‌متر مکعب','cubic centimeter'],'dm3':['دسی‌متر مکعب','cubic decimeter'],'m3':['متر مکعب','cubic meter'],'km3':['کیلومتر مکعب','cubic kilometer'],'in3':['اینچ مکعب','cubic inch'],'ft3':['فوت مکعب','cubic foot'],'yd3':['یارد مکعب','cubic yard'],'us_tsp':['قاشق چای‌خوری آمریکا','US teaspoon'],'us_tbsp':['قاشق غذاخوری آمریکا','US tablespoon'],'us_floz':['اونس سیال آمریکا','US fluid ounce'],'us_cup':['پیمانه آمریکا','US cup'],'us_pt':['پینت آمریکا','US pint'],'us_qt':['کوارت آمریکا','US quart'],'us_gal':['گالن آمریکا','US gallon'],'imp_floz':['اونس سیال بریتانیایی','Imperial fluid ounce'],'imp_pt':['پینت بریتانیایی','Imperial pint'],'imp_qt':['کوارت بریتانیایی','Imperial quart'],'imp_gal':['گالن بریتانیایی','Imperial gallon']};
+   const fromLabel=(labels[from]||[from,from])[english?1:0],toLabel=(labels[to]||[to,to])[english?1:0];
+   const safe=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+   const numberText=v=>{
+    if(!Number.isFinite(v))return '—';
+    if(v===0)return '0';
+    const abs=Math.abs(v);
+     
+     
+    if(abs>=1e7||abs<1e-4){
+     const parts=v.toExponential(4).split('e');
+     const mantissa=parts[0].replace(/0+$/,'').replace(/\.$/,'');
+     const exponent=Number(parts[1]);
+     return `${mantissa}e${exponent>=0?'+':''}${exponent}`;
+    }
+    return new Intl.NumberFormat(english?'en-US':'fa-IR',{maximumSignificantDigits:7}).format(v);
+   };
+   const sideText=Number.isFinite(sideMetres)?numberText(sideMetres):'—';
+    
+    
+    
+   const logSide=sideMetres>0?Math.log10(sideMetres):0;
+   const cubeScalePosition=sideMetres>0?Math.max(0,Math.min(100,(0.5+Math.atan(logSide/2.15)/Math.PI)*100)):0;
+   const cubeSize=sideMetres===0?0:10+94*(cubeScalePosition/100);
+   const displayScaleText=sideMetres===0?'0':`log₁₀ = ${logSide.toFixed(2)}`;
+   const half=cubeSize/2,offset=-half;
+   const visual=document.createElement('div');visual.className='volume-conversion-visual';
+   visual.setAttribute('role','group');
+   visual.setAttribute('aria-label',english?`Volume cube illustration. Physical side length approximately ${sideText} metres. Converted volume ${numberText(converted.value)} ${toLabel}.`:`نمایش مکعب حجم؛ طول واقعی ضلع حدود ${sideText} متر؛ حجم تبدیل‌شده ${numberText(converted.value)} ${toLabel}.`);
+   const cubeMarkup=cubeSize>0?`<div class="volume-cube-stage"><div class="volume-cube-orbit volume-cube-orbit-one"></div><div class="volume-cube-orbit volume-cube-orbit-two"></div><div class="volume-cube-hit-target" style="--cube-size:${cubeSize}px" role="presentation" aria-label="${english?'Touch and drag to rotate the cube':'برای چرخاندن مکعب لمس کنید و بکشید'}"></div><div class="volume-cube" style="--cube-size:${cubeSize}px;--cube-half:${half}px;--cube-offset:${offset}px" aria-hidden="true"><span class="volume-cube-face front"></span><span class="volume-cube-face back"></span><span class="volume-cube-face right"></span><span class="volume-cube-face left"></span><span class="volume-cube-face top"></span><span class="volume-cube-face bottom"></span></div><div class="volume-cube-floor"></div></div>`:`<div class="volume-cube-stage volume-cube-zero"><span class="volume-cube-zero-point"></span></div>`;
+   visual.innerHTML=`<div class="volume-cube-metrics"><div class="volume-cube-metric"><span>${english?'PHYSICAL CUBE SIDE':'طول واقعی ضلع مکعب'}</span><strong><span class="volume-cube-metric-number" dir="ltr">${safe(sideText)}</span><span class="volume-cube-metric-unit" dir="auto">m</span></strong></div><div class="volume-cube-metric"><span>${english?'CONVERTED VOLUME':'حجم تبدیل‌شده'}</span><strong><span class="volume-cube-metric-number" dir="ltr">${safe(numberText(converted.value))}</span><span class="volume-cube-metric-unit" dir="auto">${safe(toLabel)}</span></strong></div></div>${cubeMarkup}<div class="volume-cube-scale" role="img" aria-label="${safe(english?`Logarithmic cube display scale; side length is ${sideText} metres`: `مقیاس لگاریتمی نمایش مکعب؛ طول ضلع ${sideText} متر`)}"><div class="volume-cube-scale-labels"><span>${english?'SMALL':'کوچک'}</span><span>${english?'MEDIUM':'متوسط'}</span><span>${english?'LARGE':'بزرگ'}</span></div><div class="volume-cube-scale-track" style="--volume-scale-position:${cubeScalePosition.toFixed(2)}%"><i></i></div><div class="volume-cube-scale-meta"><span>${english?'DISPLAY SCALE':'مقیاس نمایشی'}</span><strong>${safe(displayScaleText)}</strong></div></div><div class="volume-cube-caption">${english?'VOLUME · 3D MODEL':'حجم · مدل سه‌بعدی'}</div><div class="volume-cube-note">${english?'The physical side length and converted volume above are calculated from the selected units. Cube size is smoothly logarithmic (not linear), so very small and very large values remain visible together.':'طول واقعی ضلع و حجم تبدیل‌شده در بالا از واحدهای انتخاب‌شده محاسبه شده‌اند. اندازهٔ تصویری مکعب به‌صورت لگاریتمی و پیوسته است، نه خطی؛ بنابراین مقدارهای بسیار کوچک و بسیار بزرگ در یک پنل قابل مشاهده می‌مانند.'}</div>`;
+   if(workspaceResult.parentNode===resultCard)workspaceResult.insertAdjacentElement('afterend',visual);else resultCard?.append(visual);
+  }
+ }
+ if(workspace.dataset.kind==='circle'&&!error){
+  const rawRadius=$('radius')?.value??'',r=workspaceNumber('radius');
+  if(rawRadius.trim()!==''&&Number.isFinite(r)&&r>=0){
+   const visual=document.createElement('div');visual.className='circle-geometry-visual';
+    
+   const R=r===0?0:Math.max(20,Math.min(76,28+48*r/(r+4)));
+   const cx=160,cy=91,edge=cx+R;
+   const safeLabel=String(r).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+   const isEnglish=document.documentElement.lang==='en';
+   visual.setAttribute('role','img');
+   visual.setAttribute('aria-label',isEnglish?'Circle diagram with center, radius and diameter reference':'نمودار دقیق دایره با مرکز، شعاع و خط مرجع قطر');
+   visual.innerHTML=`<svg class="circle-geometry-svg" viewBox="0 0 320 204" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <defs>
+     <linearGradient id="orbitCircleFillV327" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="var(--a)" stop-opacity=".23"/><stop offset="58%" stop-color="var(--a)" stop-opacity=".09"/><stop offset="100%" stop-color="var(--b)" stop-opacity=".12"/></linearGradient>
+     <linearGradient id="orbitCircleStrokeV327" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="var(--a)"/><stop offset="100%" stop-color="var(--b)"/></linearGradient>
+     <radialGradient id="orbitCircleSheenV327" cx="28%" cy="22%" r="75%"><stop offset="0%" stop-color="#fff" stop-opacity=".18"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>
+     
+     <marker id="orbitCircleArrowV327" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto-start-reverse"><path d="M0 0L5 2.5L0 5Z" fill="var(--b)"/></marker>
+     <marker id="orbitCircleArrowV328" markerWidth="7.5" markerHeight="7.5" refX="6.4" refY="3.75" orient="auto" markerUnits="userSpaceOnUse"><path d="M0.6 0.55L7 3.75L0.6 6.95L2.05 3.75Z" fill="var(--b)" stroke="var(--bg2)" stroke-width=".45" stroke-linejoin="round"/></marker>
+    </defs>
+    <g class="circle-diagram-grid">
+     <path d="M25 19H295 M25 43H295 M25 67H295 M25 91H295 M25 115H295 M25 139H295 M40 12V151 M64 12V151 M88 12V151 M112 12V151 M136 12V151 M160 12V151 M184 12V151 M208 12V151 M232 12V151 M256 12V151 M280 12V151"/>
+    </g>
+    <g class="circle-diagram-axes"><path d="M24 ${cy}H296 M${cx} 12V151"/><path d="M291 ${cy-3}l5 3-5 3 M${cx-3} 17l3-5 3 5"/></g>
+    ${R>0?`
+     <circle cx="${cx}" cy="${cy}" r="${R}" class="circle-outline-v328" fill="url(#orbitCircleFillV327)" stroke="url(#orbitCircleStrokeV327)" stroke-width="2.6" pathLength="1"/>
+     <circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#orbitCircleSheenV327)"/>
+     <circle cx="${cx}" cy="${cy}" r="${R}" class="circle-orbit-glint-v328" stroke-dasharray="${(Math.PI*R*.22).toFixed(2)} ${(Math.PI*R*1.78).toFixed(2)}" transform="rotate(-116 ${cx} ${cy})"/>
+     <circle cx="${cx}" cy="${cy}" r="${Math.max(1,R-4)}" class="circle-inner-ring-v327"/>
+     <path d="M${cx-R} ${cy}H${cx+R}" class="circle-diameter-v327"/>
+     <path d="M${cx} ${cy}H${edge}" class="circle-radius-line circle-radius-draw-v328" pathLength="1" marker-end="url(#orbitCircleArrowV328)"/>
+     <path d="M${cx} ${cy-R-4}V${cy-R+3} M${cx} ${cy+R-3}V${cy+R+4} M${cx-R-4} ${cy}H${cx-R+3} M${cx+R-3} ${cy}H${cx+R+4}" class="circle-cardinal-ticks-v328"/>
+     <path d="M${cx} ${cy+R+8}V${cy+R+13} M${edge} ${cy+R+8}V${cy+R+13}" class="circle-dimension-ticks-v327"/>
+     <circle cx="${edge}" cy="${cy}" r="7" class="circle-edge-halo"/>
+     <circle cx="${edge}" cy="${cy}" r="4.2" class="circle-edge-point"/>
+     <circle cx="${edge}" cy="${cy}" r="1.55" class="circle-edge-core"/>
+     <text x="${cx+R/2}" y="${cy-9}" class="circle-radius-label" text-anchor="middle">r = ${safeLabel}</text>
+     <text x="${cx}" y="${cy+R+25}" class="circle-diameter-label-v327" text-anchor="middle">${isEnglish?'diameter':'قطر'} = 2r</text>
+    `:`<circle cx="${cx}" cy="${cy}" r="4" class="circle-center-point"/><text x="${cx+10}" y="${cy-10}" class="circle-radius-label">${isEnglish?'r = 0':'r = ۰'}</text>`}
+    <circle cx="${cx}" cy="${cy}" r="4" class="circle-center-point"/>
+    <circle cx="${cx}" cy="${cy}" r="8" class="circle-center-halo-v327"/>
+    <text x="${cx-10}" y="${cy+18}" class="circle-center-label" text-anchor="end">O</text>
+    <text x="160" y="197" class="circle-diagram-caption" text-anchor="middle">${isEnglish?'CIRCLE GEOMETRY · EXACT SHAPE':'هندسهٔ دایره · شکل دقیق'}</text>
+   </svg>`;
+   try{if(window.OrbitXCircle)window.OrbitXCircle.render(visual,{r,isEnglish,fmt});}catch(_e){}
+    
+   if(workspaceResult.parentNode===resultCard)workspaceResult.insertAdjacentElement('afterend',visual);
+   else resultCard?.append(visual);
+  }
+ }
+ resultCard?.classList.toggle('is-error',!!error);
+ workspaceResult.setAttribute('aria-label',error?'خطا در نتیجهٔ ابزار':'نتیجهٔ ابزار');
+ if(changed&&workspace.dataset.kind!=='circle'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof workspaceResult.animate==='function'){const energyResult=workspace.dataset.kind==='energy';workspaceResult.animate(energyResult?[{opacity:.9},{opacity:1}]:[{opacity:.78,transform:'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],{duration:energyResult?95:160,easing:'ease-out'});}
+}
+function updateSpeedRoad(value,mode,valid=true){
+ const scene=workspace.querySelector('.speed-road-scene');if(!scene)return;
+ const english=document.documentElement.lang==='en';
+ const telemetryName=scene.querySelector('.speed-road-telemetry-names small'),telemetryLive=scene.querySelector('.speed-road-telemetry-live');
+ if(telemetryName)telemetryName.textContent=english?'VEHICLE MOTION SYSTEM':'سامانهٔ حرکت خودرو';
+ if(telemetryLive&&telemetryLive.lastChild)telemetryLive.lastChild.textContent=english?'LIVE':'فعال';
+ const caption=scene.querySelector('.speed-road-caption-text'),readout=scene.querySelector('.speed-road-readout');
+ if(!valid||!Number.isFinite(value)||value<0){
+  scene.dataset.orbitxTravelSpeedKmh436='0';scene.classList.add('speed-road-invalid');scene.classList.remove('speed-road-stopped');
+  scene.dataset.speedTier='invalid';scene.style.setProperty('--road-duration','8s');scene.style.setProperty('--car-motion-duration','1.8s');scene.style.setProperty('--car-bob','0px');
+  scene.style.setProperty('--car-tilt','0deg');scene.style.setProperty('--car-bounce','0px');scene.style.setProperty('--glow-width','0px');scene.style.setProperty('--speed-line-opacity','0');scene.style.setProperty('--motion-energy','0');scene.style.setProperty('--drive-meter-fill','0%');
+  readout.textContent=english?'Enter a valid speed':'سرعت معتبر وارد کن';caption.textContent=english?'Waiting for a valid non-negative speed':'منتظر ورود سرعت معتبر و نامنفی';return;
+ }
+ let kmh=value;if(mode.startsWith('mph-'))kmh=value*1.609344;else if(mode.startsWith('ms-'))kmh=value*3.6;
+ if(!Number.isFinite(kmh)||kmh<0){
+  scene.dataset.orbitxTravelSpeedKmh436='0';scene.classList.add('speed-road-invalid');scene.classList.remove('speed-road-stopped');scene.dataset.speedTier='invalid';scene.style.setProperty('--road-duration','8s');scene.style.setProperty('--car-motion-duration','1.8s');scene.style.setProperty('--speed-line-opacity','0');scene.style.setProperty('--motion-energy','0');scene.style.setProperty('--drive-meter-fill','0%');scene.style.setProperty('--glow-width','0px');
+  readout.textContent=english?'Speed out of range':'سرعت خارج از محدوده';caption.textContent=english?'The converted speed is outside the displayable range':'سرعت تبدیل‌شده خارج از محدودهٔ قابل نمایش است';return;
+ }
+ scene.dataset.orbitxTravelSpeedKmh436=String(kmh);
+ scene.classList.remove('speed-road-invalid');
+  
+  
+ const visualKmh=Math.min(kmh,1000);
+  
+  
+  
+ const stopped=kmh===0;
+ const tier=stopped?'stopped':kmh<1?'micro':kmh<5?'creep':kmh<15?'low':kmh<35?'lowplus':kmh<90?'cruise':kmh<180?'fast':kmh<320?'extreme':kmh<1000?'hyper':kmh<10000?'ultra':kmh<100000?'mega':'astronomical';
+ scene.dataset.speedTier=tier;scene.classList.toggle('speed-road-stopped',stopped);
+ const responseKmh=visualKmh<15?15*Math.pow(visualKmh/15,0.56):visualKmh;
+ const lowDuration=0.42+3.78/Math.pow(1+responseKmh*0.12,0.82);
+ const highDuration=4.2/Math.pow(1+visualKmh/45,1.35);
+ const handoffStart=0.42+3.78/Math.pow(1+15*0.12,0.82);
+ const handoffEnd=4.2/Math.pow(1+35/45,1.35);
+ const duration=visualKmh<15?lowDuration:visualKmh<35?handoffStart+(handoffEnd-handoffStart)*((visualKmh-15)/20):Math.max(.18,Math.min(4.2,highDuration));
+ const intensity=visualKmh<15?Math.min(1,Math.log1p(responseKmh*2.5)/Math.log1p(2500)):Math.min(1,Math.log1p(kmh*2.5)/Math.log1p(2500));
+ scene.style.setProperty('--road-duration',(stopped?18:Math.max(.22,duration)).toFixed(3)+'s');
+ const carMotionDuration=Math.max(.62,Math.min(2.4,2.4/Math.sqrt(1+responseKmh/180)));
+ scene.style.setProperty('--car-motion-duration',(stopped?2.4:carMotionDuration).toFixed(3)+'s');
+ scene.style.setProperty('--car-bob',!stopped?Math.min(1.9,Math.log1p(responseKmh*2.8)/3.4).toFixed(3)+'px':'0px');
+ scene.style.setProperty('--car-bounce',!stopped?Math.min(2.5,.12+Math.log1p(responseKmh*3.5)/2.8).toFixed(3)+'px':'0px');
+ scene.style.setProperty('--car-tilt',Math.min(1.4,Math.log1p(responseKmh*2.2)/4.4).toFixed(3)+'deg');
+  
+  
+ if(kmh<100&&!stopped){
+  const lowSpeed=Math.max(0,kmh),stepLo=Math.floor(lowSpeed/5)*5,stepHi=Math.min(100,stepLo+5),u=(lowSpeed-stepLo)/5;
+  const smooth=u*u*(3-2*u);
+  const profileAt=v=>{const t=Math.max(0,Math.min(1,v/100));const eased=Math.pow(t,.82);const bounce=.045+.235*Math.pow(t,.94),tilt=.004+.052*Math.pow(t,.96),roll=.0025+.028*Math.pow(t,.93);return {period:2.62-1.42*Math.pow(t,.74),bob:.045+.72*Math.pow(t,.88),bounce,bounceSoft:bounce*.42,tilt,pitchSoft:tilt*.18,roll,rollSoft:roll*.30,eased};};
+  const a=profileAt(stepLo),b=profileAt(stepHi),mix=(k)=>a[k]+(b[k]-a[k])*smooth;
+  scene.dataset.speedStep5=String(stepLo);
+  scene.style.setProperty('--ride-period',mix('period').toFixed(3)+'s');
+  scene.style.setProperty('--ride-lift',mix('bob').toFixed(3)+'px');
+  scene.style.setProperty('--ride-bounce',mix('bounce').toFixed(3)+'px');
+  scene.style.setProperty('--ride-bounce-soft',mix('bounceSoft').toFixed(3)+'px');
+  scene.style.setProperty('--ride-pitch',mix('tilt').toFixed(4)+'deg');
+  scene.style.setProperty('--ride-pitch-soft',mix('pitchSoft').toFixed(4)+'deg');
+  scene.style.setProperty('--ride-roll',mix('roll').toFixed(4)+'deg');
+  scene.style.setProperty('--ride-roll-soft',mix('rollSoft').toFixed(4)+'deg');
+   
+  scene.style.setProperty('--car-bob',mix('bob').toFixed(3)+'px');
+  scene.style.setProperty('--car-bounce',mix('bounce').toFixed(3)+'px');
+  scene.style.setProperty('--car-tilt',mix('tilt').toFixed(4)+'deg');
+ }else{
+  delete scene.dataset.speedStep5;
+  scene.style.removeProperty('--ride-period');scene.style.removeProperty('--ride-lift');scene.style.removeProperty('--ride-bounce');scene.style.removeProperty('--ride-bounce-soft');scene.style.removeProperty('--ride-pitch');scene.style.removeProperty('--ride-pitch-soft');scene.style.removeProperty('--ride-roll');scene.style.removeProperty('--ride-roll-soft');
+ }
+ scene.style.setProperty('--glow-width',Math.min(190,12+Math.sqrt(responseKmh*3.2)*7.2).toFixed(2)+'px');
+ scene.style.setProperty('--speed-line-opacity',(stopped?0:Math.min(.62,.025+Math.log1p(responseKmh*5)*.105)).toFixed(3));
+ scene.style.setProperty('--road-grain-opacity',(0.10+intensity*.25).toFixed(3));
+ scene.style.setProperty('--motion-energy',intensity.toFixed(4));
+ scene.style.setProperty('--drive-meter-fill',(intensity*100).toFixed(2)+'%');
+ const band=stopped?0:kmh<1?1:kmh<5?2:kmh<15?3:kmh<35?4:kmh<90?5:kmh<180?6:kmh<320?7:kmh<1000?8:kmh<10000?9:kmh<100000?10:11;
+ const fa=['توقف کامل','حرکت بسیار آهسته','خزش با سرعت کم','شتاب‌گیری در سرعت پایین','حرکت آهسته','حرکت شهری','حرکت یکنواخت در جاده','حرکت سریع در جاده','سرعت بسیار بالا','سرعت فوق‌بالا','سرعت فراتر از محدودهٔ جاده','سرعت بسیار فراتر از محدودهٔ جاده','سرعت عددی بسیار بزرگ'];
+ const en=['Fully stopped','Very slow movement','Low-speed crawl','Low-speed acceleration','Slow movement','Urban speed','Cruising speed','Fast road motion','Very high visual speed','Hyper-speed visualization','Beyond road-speed range','Extreme numerical speed','Very large numerical speed'];
+ caption.textContent=(english?en:fa)[band];
+ const speedLabel=kmh>=1e9?kmh.toExponential(4):fmt(kmh);
+ readout.textContent=speedLabel+' km/h';
+ scene.setAttribute('aria-label',(english?'Car and asphalt road animation at ':'انیمیشن ماشین روی آسفالت با سرعت ')+speedLabel+' km/h'+(kmh>1000?(english?' (visual motion smoothly capped; speed value preserved)':' (حرکت تصویری کنترل شده؛ مقدار سرعت حفظ شده)') :'') );
+}
+ 
+const ORBIT_DATE_CALENDARS = Object.freeze({
+ persian:{id:'persian',fa:'شمسی',en:'Solar Hijri',longFa:'هجری خورشیدی',longEn:'Solar Hijri',minYear:1,maxYear:3177},
+ hijri:{id:'islamic-umalqura',fa:'قمری',en:'Hijri',longFa:'هجری قمری · ام‌القری',longEn:'Hijri · Umm al-Qura',minYear:1300,maxYear:1600},
+ gregorian:{id:'gregory',fa:'میلادی',en:'Gregorian',longFa:'تقویم میلادی',longEn:'Gregorian calendar',minYear:1,maxYear:9999}
+});
+const ORBIT_DATE_DAY_MS=86400000;
+const ORBIT_DATE_PART_FORMATTERS=Object.create(null);
+const ORBIT_DATE_LONG_FORMATTERS=Object.create(null);
+ 
+const ORBIT_DATE_PART_CACHE=new Map();
+const ORBIT_DATE_SERIAL_CACHE=new Map();
+const ORBIT_DATE_CACHE_LIMIT=8192;
+function orbitDateCachePut(cache,key,value){
+ if(cache.size>=ORBIT_DATE_CACHE_LIMIT){const oldest=cache.keys().next().value;if(oldest!==undefined)cache.delete(oldest);}
+ cache.set(key,value);return value;
+}
+function orbitDateFormatter(key,calendar,longForm){
+ const cache=longForm?ORBIT_DATE_LONG_FORMATTERS:ORBIT_DATE_PART_FORMATTERS;
+ const english=document.documentElement.lang==='en';
+ const locale=english?'en-US':'fa-IR';
+ const cacheKey=key+'|'+(longForm?(english?'en':'fa'):'numeric');
+ if(cache[cacheKey])return cache[cacheKey];
+ const options=longForm?{calendar,weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}:{calendar,numberingSystem:'latn',year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'};
+ const formatter=new Intl.DateTimeFormat(locale,options);
+  
+ if(formatter.resolvedOptions().calendar!==calendar)throw new RangeError('Requested calendar is not supported: '+calendar);
+ return cache[cacheKey]=formatter;
+}
+function orbitDateSerial(year,month,day){
+ if(!Number.isInteger(year)||!Number.isInteger(month)||!Number.isInteger(day))return NaN;
+ const d=new Date(0);d.setUTCHours(0,0,0,0);d.setUTCFullYear(year,month-1,day);
+ const time=d.getTime();return Number.isFinite(time)?Math.floor(time/ORBIT_DATE_DAY_MS):NaN;
+}
+function orbitDateFromSerial(serial){return new Date(serial*ORBIT_DATE_DAY_MS+12*60*60*1000);}
+function orbitDateNumber(value){
+ const text=String(value??'').trim().replace(/[۰-۹]/g,ch=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch))).replace(/[٠-٩]/g,ch=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch))).replace(/[−–]/g,'-');
+ if(!/^\d+$/.test(text))return NaN;return Number(text);
+}
+function orbitDateParts(serial,calendarKey){
+ const cfg=ORBIT_DATE_CALENDARS[calendarKey];
+ if(!cfg||!Number.isSafeInteger(serial))throw new RangeError('Invalid calendar serial');
+ const cacheKey=calendarKey+'|'+serial;
+ if(ORBIT_DATE_PART_CACHE.has(cacheKey))return ORBIT_DATE_PART_CACHE.get(cacheKey);
+ const parts=orbitDateFormatter(calendarKey,cfg.id,false).formatToParts(orbitDateFromSerial(serial));
+ const out={};for(const part of parts){if(part.type==='year'||part.type==='month'||part.type==='day')out[part.type]=Number(part.value);}
+ 
+
+ return orbitDateCachePut(ORBIT_DATE_PART_CACHE,cacheKey,Object.freeze(out));
+}
+function orbitDateCompare(a,b){return a.year!==b.year?a.year-b.year:a.month!==b.month?a.month-b.month:a.day-b.day;}
+function orbitDateToSerial(year,month,day,calendarKey){
+ const cfg=ORBIT_DATE_CALENDARS[calendarKey];
+ if(!cfg||!Number.isInteger(year)||!Number.isInteger(month)||!Number.isInteger(day))return null;
+ if(year<cfg.minYear||year>cfg.maxYear||month<1||month>12||day<1||day>31)return null;
+ const cacheKey=calendarKey+'|'+year+'|'+month+'|'+day;
+ if(ORBIT_DATE_SERIAL_CACHE.has(cacheKey))return ORBIT_DATE_SERIAL_CACHE.get(cacheKey);
+ const target={year,month,day};let result=null;
+ try{
+  if(calendarKey==='gregorian'){
+   const serial=orbitDateSerial(year,month,day);
+   if(Number.isFinite(serial)&&orbitDateCompare(orbitDateParts(serial,calendarKey),target)===0)result=serial;
+  }else{
+    
+   const approximateGregorianYear=calendarKey==='persian'?year+621:Math.floor(622+(year-1)*(354.367/365.2425));
+   const low=orbitDateSerial(approximateGregorianYear-3,1,1),high=orbitDateSerial(approximateGregorianYear+4,1,1);
+   let left=low,right=high;
+   while(left<right){const mid=Math.floor((left+right)/2);if(orbitDateCompare(orbitDateParts(mid,calendarKey),target)>=0)right=mid;else left=mid+1;}
+   if(left<high&&orbitDateCompare(orbitDateParts(left,calendarKey),target)===0)result=left;
+  }
+ }catch(error){
+   
+  result=null;
+ }
+ return orbitDateCachePut(ORBIT_DATE_SERIAL_CACHE,cacheKey,result);
+}
+function orbitDateLocalizedNumber(value){return new Intl.NumberFormat(document.documentElement.lang==='en'?'en-US':'fa-IR',{useGrouping:false,maximumFractionDigits:0}).format(value);}
+function orbitDateDisplayParts(serial,calendarKey){
+ const p=orbitDateParts(serial,calendarKey);
+ const english=document.documentElement.lang==='en';
+ const digits=new Intl.NumberFormat(english?'en-US':'fa-IR',{useGrouping:false,maximumFractionDigits:0});
+ const pad=n=>digits.format(n).padStart(2,english?'0':'۰');
+ const yearText=digits.format(p.year),monthText=pad(p.month),dayText=pad(p.day);
+ const dateText=yearText+'/'+monthText+'/'+dayText;
+ const longText=orbitDateFormatter(calendarKey,ORBIT_DATE_CALENDARS[calendarKey].id,true).format(orbitDateFromSerial(serial));
+ return {parts:p,dateText,longText};
+}
+function buildDateStudio(host){
+ const english=document.documentElement.lang==='en';
+ host.innerHTML=`
+ <section class="orbit-date-lab" id="orbitDateStudio" aria-label="${english?'Three-calendar date converter':'مبدل سه‌گانه تاریخ'}">
+  <header class="date-lab-hero">
+   <div class="date-lab-orbit" aria-hidden="true"><span class="date-orbit-ring ring-a"></span><span class="date-orbit-ring ring-b"></span><span class="date-orbit-core">◷</span><span class="date-orbit-star star-a">✦</span><span class="date-orbit-star star-b">·</span></div>
+   <div class="date-lab-hero-copy"><div class="date-lab-kicker"><span class="date-lab-live-dot"></span><span data-date-i18n="kicker">${english?'ORBIT X · CALENDAR ENGINE':'ORBIT X · موتور تقویم'}</span></div><h3 data-date-i18n="heroTitle">${english?'Three calendars. One exact day.':'سه تقویم؛ یک روزِ مشترک.'}</h3><p data-date-i18n="heroSubtitle">${english?'Convert Solar Hijri, Hijri lunar and Gregorian dates side by side.':'معادل شمسی، قمری و میلادی را کنار هم و بر پایهٔ یک روز مشترک ببین.'}</p></div>
+   <div class="date-lab-version" aria-hidden="true"><strong>3×</strong><small>DATE</small></div>
+  </header>
+  <section class="date-source-card">

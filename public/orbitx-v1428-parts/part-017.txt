@@ -1,0 +1,1000 @@
+  let state=rangeProgressMotion.get(input);
+  if(!state){
+   state={input,current:ratio,target:ratio};
+   rangeProgressMotion.set(input,state);
+   paintRangeProgress(state);
+   return;
+  }
+  state.target=ratio;
+  if(instant||prefersReducedMotion()){
+   state.current=ratio;
+   paintRangeProgress(state);
+   return;
+  }
+  if(Math.abs(state.target-state.current)<.00045)return;
+  if(!rangeProgressFrame){rangeProgressLastTime=0;rangeProgressFrame=requestAnimationFrame(animateRangeProgress);}
+ }
+ function paintReadout(state){
+  const text=String(Math.round(state.current))+state.suffix;
+  if(state.output.textContent!==text)state.output.textContent=text;
+ }
+ function animateReadouts(now){
+  readoutFrame=0;
+  const delta=readoutLastTime?Math.max(0,Math.min(34,now-readoutLastTime)):16;
+  readoutLastTime=now;
+  let moving=false;
+  readoutMotion.forEach(state=>{
+   const distance=state.target-state.current;
+   if(Math.abs(distance)<.22){
+    state.current=state.target;
+    state.output.dataset.animating='false';
+   }else{
+    state.current+=distance*(1-Math.exp(-delta/74));
+    moving=true;
+   }
+   paintReadout(state);
+  });
+  if(moving)readoutFrame=requestAnimationFrame(animateReadouts);
+  else readoutLastTime=0;
+ }
+ function setReadoutTarget(key,value){
+  const state=readoutMotion.get(key);
+  const target=Number(value);
+  if(!state||!Number.isFinite(target))return;
+  if(state.target===target)return;
+  state.target=target;
+  if(prefersReducedMotion()){
+   state.current=target;
+   state.output.dataset.animating='false';
+   paintReadout(state);
+   return;
+  }
+  state.output.dataset.animating='true';
+  if(!readoutFrame){readoutLastTime=0;readoutFrame=requestAnimationFrame(animateReadouts);}
+ }
+ function syncStudioControlFeedback(){
+  Object.entries(controls).forEach(([key,input])=>{
+   if(!input)return;
+   syncRangeProgress(input);
+   setReadoutTarget(key,input.value);
+  });
+ }
+ const nativeGap=(()=>{try{const k=document.querySelector('#calcPanel .keypad');const n=parseFloat(k?getComputedStyle(k).columnGap:'');return Number.isFinite(n)?Math.max(4,Math.min(14,Math.round(n))):8;}catch{return 8;}})();
+ const defaults={shape:'rounded',size:100,gap:nativeGap,depth:55,touch:100};
+ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+ const clean=value=>({
+  shape:shapeNames[value?.shape]?value.shape:'rounded',
+  size:clamp(Number.isFinite(Number(value?.size))?Number(value.size):100,85,115),
+  gap:clamp(Number.isFinite(Number(value?.gap))?Number(value.gap):8,4,14),
+  depth:clamp(Number.isFinite(Number(value?.depth))?Number(value.depth):55,0,100),
+  touch:clamp(Number.isFinite(Number(value?.touch))?Number(value.touch):100,0,100)
+ });
+ const equal=(a,b)=>a.shape===b.shape&&a.size===b.size&&a.gap===b.gap&&a.depth===b.depth&&a.touch===b.touch;
+ const english=()=>root.lang==='en';
+ const saved=()=>{
+  try{
+   const raw=localStorage.getItem('orbitx-key-studio');
+   if(raw){const parsed=JSON.parse(raw);if(parsed&&typeof parsed==='object')return clean(parsed);}
+   const old=localStorage.getItem('orbitx-key-shape');
+   return clean({...defaults,shape:shapeNames[old]?old:(root.dataset.keyShape||'rounded')});
+  }catch{return clean({...defaults,shape:root.dataset.keyShape||'rounded'});}
+ };
+ let committed=saved();
+ let draft={...committed};
+ let resizeFrame=0;
+ const setText=(id,fa,en)=>{const el=document.getElementById(id);if(el)el.textContent=english()?en:fa;};
+ function readNativeMetrics(){
+  const keypad=document.querySelector('#calcPanel .keypad');
+  if(!keypad)return {height:54,gap:nativeGap,padLeft:0,padRight:0,fonts:{digit:25,op:25,fn:18},columns:4};
+  const prior=root.getAttribute('data-orbit-key-studio');
+  const priorSize=root.getAttribute('data-orbit-key-size-custom');
+  const priorGap=root.getAttribute('data-orbit-key-gap-custom');
+  root.removeAttribute('data-orbit-key-studio');
+  root.removeAttribute('data-orbit-key-size-custom');
+  root.removeAttribute('data-orbit-key-gap-custom');
+  let metrics;
+  try{
+   const key=keypad.querySelector(':scope > .key');
+   const digit=keypad.querySelector(':scope > .key.digit')||key;
+   const op=keypad.querySelector(':scope > .key.op')||key;
+   const fn=keypad.querySelector(':scope > .key.fn, :scope > .key.clear')||key;
+   const ks=key?getComputedStyle(key):null;
+   const ds=digit?getComputedStyle(digit):ks;
+   const os=op?getComputedStyle(op):ks;
+   const fs=fn?getComputedStyle(fn):ks;
+   const grid=getComputedStyle(keypad);
+   const tracks=String(grid.gridTemplateColumns||'').trim().split(/\s+/).filter(Boolean);
+   metrics={
+    height:parseFloat(ks?.height)||54,
+    gap:parseFloat(grid.columnGap)||nativeGap,
+    padLeft:parseFloat(grid.paddingLeft)||0,
+    padRight:parseFloat(grid.paddingRight)||0,
+    fonts:{digit:parseFloat(ds?.fontSize)||25,op:parseFloat(os?.fontSize)||25,fn:parseFloat(fs?.fontSize)||18},
+    columns:tracks.length>=3&&tracks.length<=6?tracks.length:4,
+    width:keypad.clientWidth||window.innerWidth||390
+   };
+  }catch{metrics={height:54,gap:nativeGap,padLeft:0,padRight:0,fonts:{digit:25,op:25,fn:18},columns:4,width:window.innerWidth||390};}
+  if(prior!==null)root.setAttribute('data-orbit-key-studio',prior);
+  if(priorSize!==null)root.setAttribute('data-orbit-key-size-custom',priorSize);
+  if(priorGap!==null)root.setAttribute('data-orbit-key-gap-custom',priorGap);
+  return metrics;
+ }
+ function updateTouchCSS(value){
+   
+   
+  const t=clamp(Number(value.touch)/100,0,1);
+  const moveLimit=Math.round(8+t*16);        
+  const edgeSlop=Math.round(1+t*6);          
+  const pressDuration=Math.round(125-t*77);  
+  const returnDuration=Math.round(320-t*140);  
+  const brightness=(1.015+t*.04).toFixed(3);
+  root.dataset.orbitKeyTouchLevel=String(Math.round(Number(value.touch)));
+  root.dataset.orbitKeyTouchMoveLimit=String(moveLimit);
+  root.dataset.orbitKeyTouchEdgeSlop=String(edgeSlop);
+  root.style.setProperty('--orbit-touch-duration',pressDuration+'ms');
+  root.style.setProperty('--orbit-touch-brightness',brightness);
+  root.style.setProperty('--orbit-key-touch-return-duration',returnDuration+'ms');
+ }
+ function updateCommittedCSS(value){
+  const metrics=readNativeMetrics();
+  root.dataset.keyShape=value.shape;
+  root.dataset.orbitKeyStudio='1';
+   
+   
+  if(value.size!==100)root.dataset.orbitKeySizeCustom='1';
+  else root.removeAttribute('data-orbit-key-size-custom');
+  if(value.gap!==nativeGap)root.dataset.orbitKeyGapCustom='1';
+  else root.removeAttribute('data-orbit-key-gap-custom');
+  root.style.setProperty('--orbit-key-gap',value.gap+'px');
+  let height=Math.max(30,Math.round(metrics.height*value.size/100));
+   
+  if(value.shape==='circle'){
+   const available=Math.max(0,metrics.width-metrics.padLeft-metrics.padRight);
+   const fit=Math.floor((available-value.gap*(metrics.columns-1))/metrics.columns);
+   if(Number.isFinite(fit)&&fit>0)height=Math.min(height,fit);
+  }
+  root.style.setProperty('--orbit-key-height',height+'px');
+  root.style.setProperty('--orbit-key-font-digit',Math.round(metrics.fonts.digit*value.size/100)+'px');
+  root.style.setProperty('--orbit-key-font-op',Math.round(metrics.fonts.op*value.size/100)+'px');
+  root.style.setProperty('--orbit-key-font-fn',Math.round(metrics.fonts.fn*value.size/100)+'px');
+  const d=value.depth/100;
+  root.style.setProperty('--orbit-key-depth',(d*5.1).toFixed(2)+'px');
+  root.style.setProperty('--orbit-key-shadow-y',(d*4.8).toFixed(2)+'px');
+  root.style.setProperty('--orbit-key-shadow-blur',(d*14).toFixed(2)+'px');
+  root.style.setProperty('--orbit-key-glow',(d*.13).toFixed(3));
+  root.style.setProperty('--orbit-key-shadow-tint',(7+d*12).toFixed(1)+'%');
+  root.style.setProperty('--orbit-key-glow-tint',(10+d*22).toFixed(1)+'%');
+  updateTouchCSS(value);
+ }
+ const setPreviewVar=(name,value)=>{
+  const next=String(value);
+  if(preview.style.getPropertyValue(name)!==next)preview.style.setProperty(name,next);
+ };
+ function renderPreview(value){
+  if(preview.dataset.keyShape!==value.shape)preview.dataset.keyShape=value.shape;
+  setPreviewVar('--preview-gap',Math.max(3,Math.round(value.gap*.62))+'px');
+  const h=Math.round(23*value.size/100+5);
+  setPreviewVar('--preview-key-height',h+'px');
+  setPreviewVar('--preview-key-font',Math.max(11,Math.round(h*.44))+'px');
+  const d=value.depth/100;
+  setPreviewVar('--preview-depth',(d*4).toFixed(2)+'px');
+  setPreviewVar('--preview-shadow-y',(d*3.6).toFixed(2)+'px');
+  setPreviewVar('--preview-blur',(d*10).toFixed(2)+'px');
+  setPreviewVar('--preview-glow',(5+d*18).toFixed(1)+'%');
+  const t=value.touch/100;
+  setPreviewVar('--preview-touch-scale',(1-(.012+t*.045)).toFixed(3));
+  setPreviewVar('--preview-touch-down-duration',Math.round(125-t*77)+'ms');
+  setPreviewVar('--preview-touch-return-duration',Math.round(320-t*140)+'ms');
+  const shapeName=shapeNames[value.shape][english()?'en':'fa'];
+  const shapeNameEl=document.getElementById('orbitKeyPreviewShapeName');
+  if(shapeNameEl&&shapeNameEl.textContent!==shapeName)shapeNameEl.textContent=shapeName;
+ }
+ function renderLive(){
+  window.__orbitXStudioCommitted={...committed};
+  window.__orbitXStudioDraft={...draft};
+  const en=english();
+  syncStudioControlFeedback();
+  const dirty=!equal(draft,committed);
+  const apply=document.getElementById('orbitKeyStudioApply');
+  const cancel=document.getElementById('orbitKeyStudioCancel');
+  if(apply&&apply.disabled===dirty)apply.disabled=!dirty;
+  if(cancel&&cancel.disabled===dirty)cancel.disabled=!dirty;
+  const status=document.getElementById('orbitKeyStudioStatus');
+  if(status){
+   const message=dirty?(en?'Preview only · not saved yet':'پیش‌نمایش است؛ هنوز ذخیره نشده'):(en?'No pending changes':'تغییر ذخیره‌نشده‌ای وجود ندارد');
+   if(status.textContent!==message)status.textContent=message;
+   status.dataset.dirty=String(dirty);
+  }
+  renderPreview(draft);
+ }
+ let liveRenderFrame=0;
+ let releaseMotionFrame=0;
+ function scheduleLiveRender(){
+  if(liveRenderFrame)return;
+  liveRenderFrame=requestAnimationFrame(()=>{liveRenderFrame=0;renderLive();});
+ }
+ function render(){
+  window.__orbitXStudioCommitted={...committed};
+  window.__orbitXStudioDraft={...draft};
+  const en=english();
+  studio.querySelectorAll('[data-fa][data-en]').forEach(el=>{const t=el.dataset[en?'en':'fa'];if(el.textContent!==t)el.textContent=t;});
+  Object.keys(controls).forEach(key=>{const v=String(draft[key]);if(controls[key].value!==v)controls[key].value=v;});
+  options.querySelectorAll('[data-key-shape]').forEach(button=>{
+   const selected=button.dataset.keyShape===draft.shape;
+   button.setAttribute('aria-pressed',String(selected));
+   button.classList.toggle('active',selected);
+   const name=shapeNames[button.dataset.keyShape];
+   const shapeLabel=(en?'Preview ':'پیش‌نمایش شکل ')+name[en?'en':'fa'];
+   if(button.getAttribute('aria-label')!==shapeLabel)button.setAttribute('aria-label',shapeLabel);
+   button.querySelectorAll('[data-fa][data-en]').forEach(el=>{const t=el.dataset[en?'en':'fa'];if(el.textContent!==t)el.textContent=t;});
+  });
+  renderLive();
+ }
+ function apply(){
+  const preferencesChanged=!equal(draft,committed);
+  const preferencesAlreadyActive=root.dataset.orbitKeyStudio==='1';
+  let persisted=true;
+  committed={...draft};
+   
+  if(preferencesChanged||preferencesAlreadyActive){
+   updateCommittedCSS(committed);
+   try{
+    localStorage.setItem('orbitx-key-studio',JSON.stringify(committed));
+    localStorage.setItem('orbitx-key-shape',committed.shape);
+   }catch{persisted=false;}
+  }
+  render();
+  const status=document.getElementById('orbitKeyStudioStatus');
+  if(status){
+   status.textContent=(preferencesChanged||preferencesAlreadyActive)
+    ?(persisted?(english()?'Applied and saved':'تغییرات اعمال و ذخیره شد'):(english()?'Applied for this session; browser storage is unavailable':'تغییرات برای این نشست اعمال شد؛ ذخیره‌سازی مرورگر در دسترس نیست'))
+    :(english()?'Key order applied; native keypad styling preserved':'چیدمان کلیدها اعمال شد؛ ظاهر اصلی صفحه‌کلید حفظ شد');
+   status.dataset.dirty='false';
+  }
+ }
+ function cancel(){draft={...committed};render();}
+ Object.entries(controls).forEach(([key,input])=>{
+  input.addEventListener('input',()=>{
+   draft[key]=Number(input.value);
+   syncRangeProgress(input);
+   setReadoutTarget(key,input.value);
+   studio.classList.add('is-adjusting-preview');
+   scheduleLiveRender();
+  },{passive:true});
+  input.addEventListener('change',()=>{
+   draft[key]=Number(input.value);
+   syncRangeProgress(input);
+   setReadoutTarget(key,input.value);
+   scheduleLiveRender();
+   if(releaseMotionFrame)cancelAnimationFrame(releaseMotionFrame);
+   releaseMotionFrame=requestAnimationFrame(()=>{
+    releaseMotionFrame=0;
+    studio.classList.remove('is-adjusting-preview');
+   });
+  });
+ });
+ options.addEventListener('click',event=>{
+  const button=event.target.closest('[data-key-shape]');
+  if(button&&shapeNames[button.dataset.keyShape]){draft.shape=button.dataset.keyShape;render();}
+ });
+ document.getElementById('orbitKeyStudioApply')?.addEventListener('click',apply);
+ document.getElementById('orbitKeyStudioCancel')?.addEventListener('click',cancel);
+ new MutationObserver(()=>render()).observe(root,{attributes:true,attributeFilter:['lang']});
+ window.addEventListener('resize',()=>{
+  if(resizeFrame)return;
+  resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(root.dataset.orbitKeyStudio==='1')updateCommittedCSS(committed);});
+ },{passive:true});
+  
+  
+ updateTouchCSS(committed);
+  
+ root.dataset.keyShape=committed.shape;
+ if((()=>{try{return !!localStorage.getItem('orbitx-key-studio')}catch{return false}})())updateCommittedCSS(committed);
+ render();
+})();
+</script>
+
+
+
+
+
+<script id="orbit-x-v109-settings-controller">
+(()=>{
+ 'use strict';
+ const panel=document.getElementById('orbitSettingsPanel');
+ const openButton=document.getElementById('settingsToggle');
+ const closeButton=document.getElementById('settingsClose');
+ const languageButton=document.getElementById('languageToggle');
+ if(!panel||!openButton||!closeButton||!languageButton)return;
+ let previousFocus=null;
+ let closeTimer=0;
+ const reducedMotion=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function open(){if(closeTimer){clearTimeout(closeTimer);closeTimer=0;}previousFocus=document.activeElement;panel.classList.remove('is-closing');panel.hidden=false;openButton.setAttribute('aria-expanded','true');closeButton.focus({preventScroll:true});}
+ function close(){if(panel.hidden||panel.classList.contains('is-closing'))return;openButton.setAttribute('aria-expanded','false');if(reducedMotion()){panel.hidden=true;}else{panel.classList.add('is-closing');closeTimer=window.setTimeout(()=>{panel.hidden=true;panel.classList.remove('is-closing');closeTimer=0;},205);}if(previousFocus&&typeof previousFocus.focus==='function')previousFocus.focus({preventScroll:true});}
+ let downOnGear=false;
+  document.addEventListener('pointerdown',e=>{downOnGear=!!(e.target&&e.target.nodeType===1&&openButton.contains(e.target));},{capture:true,passive:true});
+  openButton.addEventListener('click',e=>{
+   /* v1415: a pointer click (detail>0) whose press did not begin on the gear is a stray re-targeted click (e.g. the tail of a tab tap
+      after the layout moved), not a request for settings. Keyboard/assistive clicks (detail 0) and scripted clicks are unaffected. */
+   if(e.isTrusted&&e.detail>0&&!downOnGear){e.preventDefault();e.stopImmediatePropagation();return;}
+   openButton.getAttribute('aria-expanded')==='true'?close():open();});
+ closeButton.addEventListener('click',close);
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!panel.hidden){event.preventDefault();close();}});
+ 
+
+ document.addEventListener('click',event=>{if(panel.hidden||!event.isTrusted)return;if(!panel.contains(event.target)&&!openButton.contains(event.target))close();});
+ const title=document.getElementById('orbitSettingsTitle');
+ const subtitle=panel.querySelector('.orbit-settings-heading small');
+ const rowLabel=panel.querySelector('.orbit-settings-row strong');
+ const rowSmall=panel.querySelector('.orbit-settings-row small');
+ function syncLanguage(){const en=document.documentElement.lang==='en';openButton.title=en?'Settings':'تنظیمات';openButton.setAttribute('aria-label',en?'Settings':'تنظیمات');title.textContent=en?'Settings':'تنظیمات';subtitle.textContent=en?'Current settings and future options':'تنظیمات فعلی و گزینه‌های آینده';rowLabel.textContent=en?'App language':'زبان برنامه';rowSmall.textContent=en?'Change the interface language':'تغییر زبان رابط کاربری';const toolsTitle=panel.querySelector('.orbit-settings-tools-title strong'),toolsSmall=panel.querySelector('.orbit-settings-tools-title small');if(toolsTitle)toolsTitle.textContent=en?'Keypad layout & key feedback':'چینش اعداد و بازخورد کلیدها';if(toolsSmall)toolsSmall.textContent=en?'Less-used options live here to keep the calculator area clear.':'گزینه‌های کم‌استفاده برای آزاد ماندن فضای ماشین‌حساب به اینجا منتقل شده‌اند.';closeButton.setAttribute('aria-label',en?'Close settings':'بستن تنظیمات');}
+ new MutationObserver(records=>{if(records.some(record=>record.attributeName==='lang'))syncLanguage();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ syncLanguage();
+})();
+</script>
+
+
+
+
+<script id="orbit-fullscreen-system">
+(()=>{
+'use strict';
+const button=document.getElementById('fullscreenToggle');
+if(!button)return;
+const root=document.documentElement;
+const body=document.body;
+const app=document.querySelector('.app');
+const supportsNative=()=>!!(body.requestFullscreen||body.webkitRequestFullscreen||body.msRequestFullscreen);
+const isNative=()=>!!(document.fullscreenElement||document.webkitFullscreenElement||document.msFullscreenElement);
+let enterFrame=0;
+let cleanupTimer=0;
+const reducedMotion=()=>!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function clearEntryMotion(){
+ if(enterFrame){cancelAnimationFrame(enterFrame);enterFrame=0;}
+ if(cleanupTimer){clearTimeout(cleanupTimer);cleanupTimer=0;}
+ if(app)app.classList.remove('orbit-fullscreen-entering-v392');
+}
+function animateFullscreenEntry(){
+ clearEntryMotion();
+ if(!app)return;
+  
+ enterFrame=requestAnimationFrame(()=>{
+  enterFrame=requestAnimationFrame(()=>{
+   enterFrame=0;
+   app.classList.add('orbit-fullscreen-entering-v392');
+   cleanupTimer=window.setTimeout(()=>{
+    app.classList.remove('orbit-fullscreen-entering-v392');
+    cleanupTimer=0;
+   },120);
+  });
+ });
+}
+function update(){
+ const active=isNative()||body.classList.contains('orbit-fullscreen-fallback');
+ button.setAttribute('aria-pressed',String(active));
+ const en=document.documentElement.lang==='en';
+ button.title=active?(en?'Exit fullscreen':'خروج از تمام‌صفحه'):(en?'Fullscreen':'تمام‌صفحه');
+ button.setAttribute('aria-label',active?(en?'Exit calculator fullscreen':'خروج از تمام‌صفحه ماشین‌حساب'):(en?'Calculator fullscreen':'تمام‌صفحه ماشین‌حساب'));
+}
+async function toggle(){
+ clearEntryMotion();
+ if(isNative()){
+   
+  body.classList.remove('orbit-fullscreen-fallback');
+  try{const fn=document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen;if(fn){const r=fn.call(document);if(r&&typeof r.then==='function')await r;}}
+  catch(_){}
+ }else if(body.classList.contains('orbit-fullscreen-fallback')){
+  body.classList.remove('orbit-fullscreen-fallback');
+ }else if(supportsNative()){
+  let failed=false;
+  try{
+   const fn=body.requestFullscreen||body.webkitRequestFullscreen||body.msRequestFullscreen;
+   const result=fn.call(root);
+   if(result&&typeof result.then==='function')await result;
+   else{
+     
+    await new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;document.removeEventListener('webkitfullscreenchange',finish);document.removeEventListener('fullscreenchange',finish);resolve();};document.addEventListener('webkitfullscreenchange',finish);document.addEventListener('fullscreenchange',finish);setTimeout(finish,700);});
+   }
+  }catch(_){failed=true;}
+  if(failed||!isNative()){
+   body.classList.add('orbit-fullscreen-fallback');
+   animateFullscreenEntry();
+  }
+ }else{
+  body.classList.add('orbit-fullscreen-fallback');
+  animateFullscreenEntry();
+ }
+ update();
+}
+button.addEventListener('click',toggle);
+function onFullscreenChange(){
+ update();
+ if(isNative())animateFullscreenEntry();
+ else clearEntryMotion();
+}
+document.addEventListener('fullscreenchange',onFullscreenChange);
+document.addEventListener('webkitfullscreenchange',onFullscreenChange);
+document.addEventListener('MSFullscreenChange',onFullscreenChange);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&body.classList.contains('orbit-fullscreen-fallback')){body.classList.remove('orbit-fullscreen-fallback');clearEntryMotion();update();}});
+new MutationObserver(records=>{if(records.some(record=>record.attributeName==='lang'))update();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+update();
+})();
+</script>
+
+
+
+
+
+
+
+<script id="orbit-x-v123-keypad-motion-controller">
+(()=>{
+ 'use strict';
+ const selector='.keypad .key';
+ const activePointers=new Map();
+ const timers=new WeakMap();
+ const frames=new WeakMap();
+ const valid=el=>el instanceof HTMLElement&&!el.disabled&&el.getAttribute('aria-disabled')!=='true';
+ const clearPending=el=>{
+  const frame=frames.get(el);if(frame){cancelAnimationFrame(frame);frames.delete(el);}
+  const timer=timers.get(el);if(timer){clearTimeout(timer);timers.delete(el);}
+ };
+ const release=el=>{
+  if(!valid(el)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  clearPending(el);
+  el.classList.remove('orbit-key-release');
+   
+  const frame=requestAnimationFrame(()=>{
+   frames.delete(el);
+   if(!valid(el))return;
+   el.classList.add('orbit-key-release');
+   const timer=setTimeout(()=>{el.classList.remove('orbit-key-release');timers.delete(el);},230);
+   timers.set(el,timer);
+  });
+  frames.set(el,frame);
+ };
+ document.addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  const el=event.target&&event.target.closest?event.target.closest(selector):null;
+  if(!valid(el))return;
+  if(event.pointerId!==undefined)activePointers.set(event.pointerId,el);
+ },{capture:true,passive:true});
+ const finish=event=>{
+  const el=activePointers.get(event.pointerId);if(!el)return;
+  activePointers.delete(event.pointerId);
+  if(event.type==='pointerup')release(el);
+ };
+ document.addEventListener('pointerup',finish,{capture:true,passive:true});
+ document.addEventListener('pointercancel',finish,{capture:true,passive:true});
+ document.addEventListener('lostpointercapture',finish,{capture:true,passive:true});
+ document.addEventListener('keyup',event=>{
+  if(event.key!=='Enter'&&event.key!==' ')return;
+  const el=event.target&&event.target.closest?event.target.closest(selector):null;
+  if(valid(el))release(el);
+ },true);
+ window.addEventListener('blur',()=>{
+  activePointers.clear();
+  document.querySelectorAll('.keypad .key').forEach(el=>{clearPending(el);el.classList.remove('orbit-key-release');});
+ },{passive:true});
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+<style id="orbitx-v124-modern-keypad-result-motion">
+ 
+#calcPanel .keypad .key{
+  border-radius:clamp(14px,3.8vw,20px);
+  box-shadow:inset 0 1px 0 #ffffff12,0 4px 0 #03081288,0 8px 16px #00000018;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--key) 88%,#31445d),var(--key));
+  color:var(--text)}
+#calcPanel .keypad .key.digit{
+  background:linear-gradient(150deg,#26374b 0%,#1a283a 72%);
+  border-color:#ffffff13}
+#calcPanel .keypad .key.fn{
+  font-weight:750}
+#calcPanel .keypad .key.op{
+  color:var(--b);
+  font-weight:800}
+#calcPanel .keypad .key.clear{
+  background:linear-gradient(145deg,#3a2634,#251b2a);
+  border-color:#ff829927}
+#calcPanel .keypad .key.equal{
+  background:linear-gradient(140deg,var(--a),var(--b));
+  border-color:#ffffff42;
+  font-weight:900}
+@media(hover:hover) and (pointer:fine){
+  #calcPanel .keypad .key:hover{
+    transform:translateY(-2px);
+    box-shadow:inset 0 1px 0 #ffffff18,0 6px 0 #03081288,0 12px 22px #00000024}
+  #calcPanel .keypad .key.op:hover{border-color:color-mix(in srgb,var(--b) 48%,var(--line))}
+  #calcPanel .keypad .key.clear:hover{border-color:#ff82995c}
+}
+#calcPanel .keypad .key:active{
+  transform:translateY(2px) scale(.975);
+  box-shadow:inset 0 2px 5px #0003,0 1px 0 #03081266;
+  filter:brightness(1.06);
+  transition-duration:55ms;
+}
+#calcPanel .keypad .key.equal:active{transform:translateY(2px) scale(.98);box-shadow:inset 0 2px 5px #05232a35,0 1px 0 #0c504b}
+
+ 
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key{
+  background:linear-gradient(150deg,#ffffff,#e9eff8);
+  color:#253750}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key.digit{border-color:#d5dfed}
+@media(hover:hover) and (pointer:fine){html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key:hover{box-shadow:inset 0 1px 0 #fff,0 6px 0 #cbd6e5,0 12px 20px #20345416}}
+#answer.result-arrive{animation:orbitxV124ResultArrive 230ms var(--om-ease-out) both}
+@keyframes orbitxV124ResultArrive{
+  0%{opacity:.68;transform:translateY(4px) scale(.982);filter:drop-shadow(0 0 0 transparent)}
+  62%{opacity:1;transform:translateY(-1px) scale(1.006);filter:drop-shadow(0 0 8px color-mix(in srgb,var(--a) 22%,transparent))}
+  100%{opacity:1;transform:none;filter:none}
+}
+#display:focus-within{border-color:color-mix(in srgb,var(--a) 32%,#34445b)}
+html.orbitx-reduce-motion #calcPanel .keypad .key,html.orbitx-reduce-motion #answer.preview,html.orbitx-reduce-motion #answer.result-arrive{transition:none!important;animation:none!important}html.orbitx-reduce-motion #calcPanel .keypad .key:hover,html.orbitx-reduce-motion #calcPanel .keypad .key:active{}
+</style>
+
+
+
+
+
+
+<style id="orbit-x-v128-centered-keypad-circle-fit">
+ 
+.app{margin-inline:auto!important}
+#calcPanel{width:100%;min-width:0}
+#calcPanel .keypad{
+  width:100%;
+  max-width:500px;
+  margin-inline:auto;
+  box-sizing:border-box;
+}
+#calcPanel .keypad .key{box-sizing:border-box;min-width:0}
+html[data-key-shape="circle"] #calcPanel .keypad .key{
+  box-shadow:inset 0 1px 0 #ffffff16,0 3px 0 #03081288,0 5px 12px #00000020;
+  transition:width .28s var(--om-ease-out),border-radius .28s var(--om-ease-out),transform 135ms var(--om-ease-out),background-color 160ms ease,border-color 160ms ease,color 140ms ease,box-shadow 160ms ease}
+html[data-key-shape="circle"] #calcPanel .keypad .key.equal{
+  box-shadow:inset 0 1px 0 #ffffff55,0 3px 0 color-mix(in srgb,var(--a) 45%,#102532),0 5px 13px var(--glow);
+}
+@media(hover:hover) and (pointer:fine){
+ html[data-key-shape="circle"] #calcPanel .keypad .key:hover{transform:translateY(-1px) scale(1.025)}
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"])[data-key-shape="circle"] #calcPanel .keypad .key{
+ box-shadow:inset 0 1px 0 #ffffff,0 3px 0 #cbd6e5,0 5px 12px #2034540c;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"])[data-key-shape="circle"] #calcPanel .keypad .key.equal{
+ box-shadow:inset 0 1px 0 #ffffff9c,0 3px 0 color-mix(in srgb,var(--a) 40%,#b8d8d8),0 5px 13px #4264cf18;
+}
+@media(max-width:400px){
+ html[data-key-shape="circle"] #calcPanel .keypad{grid-auto-rows:clamp(50px,15.5vw,60px)}
+ html[data-key-shape="circle"] #calcPanel .keypad .key{width:min(100%,60px)}
+}
+html.orbitx-reduce-motion[data-key-shape="circle"] #calcPanel .keypad .key{}
+</style>
+
+
+
+
+
+<style id="orbit-x-v153-premium-header-controls">
+.header-actions{
+  align-items:center;
+  gap:9px;
+  padding:5px;
+  border:1px solid color-mix(in srgb,var(--line) 78%,transparent);
+  border-radius:19px;
+  background:color-mix(in srgb,var(--panel) 72%,transparent);
+  box-shadow:inset 0 1px 0 #ffffff0c,0 5px 18px #0000000b;
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+}
+.header-actions .round-btn{
+  position:relative;
+  isolation:isolate;
+  display:inline-grid;
+  place-items:center;
+  flex:0 0 auto;
+  width:42px;
+  height:42px;
+  min-width:42px;
+  min-height:42px;
+  padding:0;
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--line) 92%,transparent);
+  border-radius:14px;
+  background:linear-gradient(155deg,
+    color-mix(in srgb,var(--key) 92%,#ffffff 3%),
+    color-mix(in srgb,var(--panel) 96%,transparent));
+  color:color-mix(in srgb,var(--text) 76%,var(--muted));
+  box-shadow:inset 0 1px 0 #ffffff12,0 2px 5px #0000000a;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+  transition:
+    color .24s ease,
+    background .28s ease,
+    border-color .28s ease,
+    box-shadow .32s var(--om-ease-out),
+    transform .32s var(--om-ease-out);
+}
+.header-actions .round-btn::after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  border-radius:inherit;
+  background:radial-gradient(circle at 50% 0%,color-mix(in srgb,var(--a) 18%,transparent),transparent 72%);
+  opacity:0;
+  transition:opacity .28s ease;
+  pointer-events:none;
+}
+.header-actions .round-btn:hover{
+  color:var(--a);
+  border-color:color-mix(in srgb,var(--a) 40%,var(--line));
+  background:linear-gradient(155deg,
+    color-mix(in srgb,var(--a) 8%,var(--key)),
+    color-mix(in srgb,var(--panel) 94%,var(--a) 3%));
+  box-shadow:inset 0 1px 0 #ffffff1c,0 5px 14px color-mix(in srgb,var(--a) 11%,transparent);
+  transform:translateY(-1px);
+}
+.header-actions .round-btn:hover::after{opacity:1}
+.header-actions .round-btn:active{
+  box-shadow:inset 0 2px 5px #00000012,0 1px 3px #0000000a}
+.header-actions .round-btn:focus-visible{
+  outline:2px solid color-mix(in srgb,var(--a) 78%,white 4%);
+  outline-offset:3px;
+}
+.header-actions .round-btn svg{
+  width:19px;
+  height:19px;
+  display:block;
+  transition:transform .42s var(--om-ease-expo),filter .28s ease;
+}
+.header-actions .fullscreen-toggle:hover svg{transform:scale(1.08)}
+.header-actions #themeShortcut{
+  font-size:21px;
+  line-height:1;
+  font-weight:500}
+.header-actions #themeShortcut:hover{transform:translateY(-1px) rotate(-7deg)}
+.header-actions #historyShortcut{font-size:24px;line-height:1;font-weight:400}
+.header-actions #historyShortcut:hover{transform:translateY(-1px) rotate(-12deg)}
+.header-actions .settings-toggle::before{
+  inset:2px;
+  border:1px solid color-mix(in srgb,var(--a) 0%,transparent);
+  transform:scale(.9);
+  transition:transform .34s var(--om-ease-expo),opacity .25s ease,border-color .25s ease;
+}
+.header-actions .settings-toggle:hover::before{transform:scale(1);opacity:.7}
+.header-actions .settings-toggle svg{}
+.header-actions .settings-toggle[aria-expanded="true"]{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 17%,var(--key)),color-mix(in srgb,var(--a) 7%,var(--panel)))!important;
+  border-color:color-mix(in srgb,var(--a) 52%,var(--line))!important;
+  box-shadow:inset 0 1px 0 #ffffff1a,0 0 0 3px color-mix(in srgb,var(--a) 8%,transparent),0 5px 15px color-mix(in srgb,var(--a) 12%,transparent)!important;
+}
+@media(max-width:390px){
+  .header-actions{gap:5px;padding:4px;border-radius:16px}
+  .header-actions .round-btn{width:38px;height:38px;min-width:38px;min-height:38px;border-radius:12px}
+  .header-actions .round-btn svg{width:18px;height:18px}
+}
+@media(hover:none){
+  .header-actions .round-btn:hover{transform:none}
+  .header-actions .round-btn:active{transform:scale(.94);background:color-mix(in srgb,var(--a) 12%,var(--key))}
+}
+html.orbitx-reduce-motion .header-actions,html.orbitx-reduce-motion .header-actions .round-btn,html.orbitx-reduce-motion .header-actions .round-btn::after,html.orbitx-reduce-motion .header-actions .round-btn svg,html.orbitx-reduce-motion .header-actions .settings-toggle::before{
+    transition:none!important;animation:none!important;scroll-behavior:auto!important
+  }
+</style>
+
+
+
+
+
+
+
+<style id="orbit-x-v178-angle-mode-and-soft-touch">
+ 
+.controls .angle{
+  position:relative;isolation:isolate;align-items:center;
+  transition:border-color .32s ease,background .38s var(--om-ease-expo),box-shadow .38s var(--om-ease-expo)}
+.controls .angle button{
+  position:relative;z-index:1;min-width:44px;padding:7px 10px;background:transparent;
+  color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.35px;
+  line-height:1;cursor:pointer;touch-action:manipulation;
+  transition:color .28s ease,background .34s var(--om-ease-expo),
+    border-color .3s ease,box-shadow .36s var(--om-ease-expo),transform .3s var(--om-ease-expo);
+  -webkit-tap-highlight-color:transparent}
+@media(hover:hover) and (pointer:fine){
+  .controls .angle button:not(.active):hover{color:var(--text);background:color-mix(in srgb,var(--a) 5%,transparent)}
+  .controls .angle button.active:hover{border-color:color-mix(in srgb,var(--a) 34%,transparent)}
+}
+.controls .angle button:active,.controls .angle button.orbit-pressed{transform:scale(.965)}
+.controls .angle button:focus-visible{outline:2px solid color-mix(in srgb,var(--a) 72%,white);outline-offset:2px}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) .controls .angle{background:linear-gradient(145deg,#f7f9fd,#edf2f9);border-color:#d6e0ed;box-shadow:inset 0 1px 0 #fff,0 2px 7px #243b5b08}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) .controls .angle button.active{color:#087f83}
+#calcPanel .keypad .key:active,
+#calcPanel .keypad .key.orbit-pressed{
+  transform:translate3d(0,1px,0) scale(.982);
+  filter:brightness(1.012) saturate(1.01);
+  box-shadow:inset 0 1px 3px #00000020,0 1px 0 #03081244;
+  transition-duration:85ms;
+}
+#calcPanel .keypad .key.equal:active,
+#calcPanel .keypad .key.equal.orbit-pressed{
+  filter:brightness(1.018) saturate(1.025);
+  box-shadow:inset 0 1px 3px #05232a24,0 1px 0 #0c504b55;
+}
+@media(hover:hover) and (pointer:fine){
+}
+html.orbitx-reduce-motion .controls .angle,html.orbitx-reduce-motion .controls .angle button,html.orbitx-reduce-motion #calcPanel .keypad .key{transition:none!important;animation:none!important}
+</style>
+
+
+
+<script id="orbit-x-v187-touch-input-stability">
+
+
+(()=>{
+  const selector='#calcPanel .keypad .key[data-value], #calcPanel .keypad .key[data-action]';
+  const active=new Map();
+  const pendingNativeClicks=new WeakMap();
+   
+   
+  const readTouchTuning=()=>{
+    const root=document.documentElement;
+    const read=(name,fallback,min,max)=>{
+      const raw=root?.dataset?.[name];
+      const value=raw==null||raw===''?fallback:Number(raw);
+      return Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback;
+    };
+    return {
+      moveLimit:read('orbitKeyTouchMoveLimit',24,8,24),
+      edgeSlop:read('orbitKeyTouchEdgeSlop',7,1,7)
+    };
+  };
+  const SUPPRESS_WINDOW=700;
+  const closestKey=target=>target&&target.closest?target.closest(selector):null;
+
+  function prunePending(key,now=Date.now()){
+    const queue=pendingNativeClicks.get(key);
+    if(!queue)return [];
+    while(queue.length&&now-queue[0]>SUPPRESS_WINDOW)queue.shift();
+    if(!queue.length)pendingNativeClicks.delete(key);
+    return queue;
+  }
+
+  document.addEventListener('pointerdown',event=>{
+    if(event.pointerType!=='touch')return;
+    const key=closestKey(event.target);
+    if(!key||key.disabled||key.getAttribute('aria-disabled')==='true')return;
+    const record={key,x:event.clientX,y:event.clientY,multi:active.size>0};
+    if(record.multi){for(const item of active.values())item.multi=true;}
+    active.set(event.pointerId,record);
+  },{capture:true,passive:true});
+
+  document.addEventListener('pointerup',event=>{
+    const record=active.get(event.pointerId);
+    if(!record)return;
+    active.delete(event.pointerId);
+    if(record.multi||!record.key.isConnected||record.key.disabled||record.key.getAttribute('aria-disabled')==='true')return;
+    const dx=event.clientX-record.x,dy=event.clientY-record.y;
+    const touchTuning=readTouchTuning();
+    if(dx*dx+dy*dy>touchTuning.moveLimit*touchTuning.moveLimit)return;
+    const underFinger=document.elementFromPoint?.(event.clientX,event.clientY);
+    if(underFinger&&!record.key.contains(underFinger)){
+       
+       
+      const otherKey=closestKey(underFinger);
+      if(otherKey&&otherKey!==record.key)return;
+      const rect=record.key.getBoundingClientRect?.();
+      if(!rect)return;
+      const x=event.clientX,y=event.clientY;
+      const edgeSlop=touchTuning.edgeSlop;
+      const withinEdgeSlop=x>=rect.left-edgeSlop&&x<=rect.right+edgeSlop&&
+        y>=rect.top-edgeSlop&&y<=rect.bottom+edgeSlop;
+      if(!withinEdgeSlop)return;
+    }
+
+     
+     
+    const queue=prunePending(record.key);
+    queue.push(Date.now());
+    pendingNativeClicks.set(record.key,queue);
+    try{
+      record.key.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,detail:1}));
+    }catch(_){
+      const current=pendingNativeClicks.get(record.key);
+      if(current){current.pop();if(!current.length)pendingNativeClicks.delete(record.key);}
+    }
+  },{capture:true,passive:true});
+
+  const cancel=event=>{active.delete(event.pointerId);};
+  document.addEventListener('pointercancel',cancel,{capture:true,passive:true});
+  document.addEventListener('lostpointercapture',cancel,{capture:true,passive:true});
+  window.addEventListener('blur',()=>active.clear(),{passive:true});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)active.clear();},{passive:true});
+
+  document.addEventListener('click',event=>{
+    if(!event.isTrusted||event.detail===0)return;
+    const key=closestKey(event.target);
+    if(!key)return;
+    const queue=prunePending(key);
+    if(!queue.length)return;
+    queue.shift();
+    if(!queue.length)pendingNativeClicks.delete(key);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },{capture:true});
+})();
+</script>
+
+
+
+
+
+<style id="orbit-x-v189-expression-display-editing">
+  #expressionLine{gap:8px;align-items:center}
+  #expressionLine:not(.is-editing){border:1px solid transparent;border-radius:13px;}
+  #expressionLine:not(.is-editing):focus-within{border-color:color-mix(in srgb,var(--a) 35%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 8%,transparent)}
+  #expressionLine .expression{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--a) 28%,transparent) transparent;cursor:text;border-radius:8px;padding:4px 2px;outline:none;transition:color .16s ease,background-color .16s ease}
+  #expressionLine .expression:focus-visible{outline:2px solid color-mix(in srgb,var(--a) 55%,transparent);outline-offset:2px}
+  #expressionLine .expression::-webkit-scrollbar{height:3px}
+  #expressionLine .expression::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--a) 30%,transparent);border-radius:99px}
+  #expressionEditor{min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
+  #expressionEditor:focus{border-color:color-mix(in srgb,var(--a) 75%,var(--panel));box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 12%,transparent)}
+  #expressionEditor::selection{background:color-mix(in srgb,var(--a) 30%,transparent)}
+  #expressionLine .expression-actions{flex:0 0 auto;align-self:center}
+  #expressionLine .expression-icon-btn{flex:0 0 auto}
+  #answer{overflow-wrap:anywhere;word-break:normal;font-variant-numeric:tabular-nums;max-width:100%}
+  @media(max-width:420px){#expressionLine{gap:5px}#expressionLine .expression{font-size:clamp(14px,4vw,17px)}#expressionEditor{padding-inline:8px}}
+  html.orbitx-reduce-motion #expressionLine,html.orbitx-reduce-motion #expressionLine .expression,html.orbitx-reduce-motion #expressionEditor{transition:none!important}
+</style>
+
+
+<script id="orbit-x-v528-preview-direct-caret">
+(()=>{
+  'use strict';
+  const expression=document.getElementById('expression');
+  const editButton=document.getElementById('editExpressionToggle');
+  const editor=document.getElementById('expressionEditor');
+  if(!expression||!editButton||!editor)return;
+
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  function textMetrics(text,font){
+    const canvas=document.createElement('canvas');
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return null;
+    ctx.font=font;
+    const widths=[0];
+    for(let i=0;i<text.length;i++) widths.push(ctx.measureText(text.slice(0,i+1)).width);
+    return {ctx,widths,total:widths[widths.length-1]||1};
+  }
+  function tapPosition(event){
+    const shown=(expression.textContent||'').replace(/\s*=\s*$/,'');
+    const rect=expression.getBoundingClientRect();
+    const style=getComputedStyle(expression);
+    const leftPad=parseFloat(style.paddingLeft)||0;
+    const x=clamp(event.clientX-rect.left-leftPad+(expression.scrollLeft||0),0,Math.max(1,rect.width-leftPad));
+    const metrics=textMetrics(shown,style.font||`${style.fontSize} ${style.fontFamily}`);
+    if(!metrics)return clamp(x/Math.max(1,rect.width-leftPad),0,1);
+     
+     
+    let shownIndex=0,best=Infinity;
+    for(let i=0;i<metrics.widths.length;i++){
+      const d=Math.abs(metrics.widths[i]-x);
+      if(d<best){best=d;shownIndex=i;}
+    }
+    return shown.length?clamp(shownIndex/shown.length,0,1):0;
+  }
+  function rawCaretAtRatio(ratio){
+    const value=editor.value||'';
+    const style=getComputedStyle(editor);
+    const metrics=textMetrics(value,style.font||`${style.fontSize} ${style.fontFamily}`);
+    if(!metrics)return Math.round(ratio*value.length);
+    const target=metrics.total*ratio;
+    let bestIndex=0,best=Infinity;
+    for(let i=0;i<metrics.widths.length;i++){
+      const d=Math.abs(metrics.widths[i]-target);
+      if(d<best){best=d;bestIndex=i;}
+    }
+    return clamp(bestIndex,0,value.length);
+  }
+  function keepCaretVisible(position){
+    try{
+      const style=getComputedStyle(editor);
+      const metrics=textMetrics(editor.value.slice(0,position),style.font||`${style.fontSize} ${style.fontFamily}`);
+      if(!metrics)return;
+      const target=metrics.total;
+      const visibleLeft=editor.scrollLeft,visibleRight=visibleLeft+editor.clientWidth-12;
+      if(target<visibleLeft+12)editor.scrollLeft=Math.max(0,target-18);
+      else if(target>visibleRight)editor.scrollLeft=Math.max(0,target-editor.clientWidth*.62);
+    }catch(_){ }
+  }
+  function openAt(event){
+    if(!editor.hidden)return;
+    const ratio=event&&Number.isFinite(event.clientX)?tapPosition(event):1;
+    editButton.click();
+    if(editor.hidden)return;
+    const position=rawCaretAtRatio(ratio);
+    requestAnimationFrame(()=>{
+      if(editor.hidden)return;
+      editor.focus({preventScroll:true});
+      editor.setSelectionRange(position,position);
+      keepCaretVisible(position);
+    });
+  }
+  expression.addEventListener('click',openAt);
+  expression.addEventListener('keydown',event=>{
+    if(event.key==='Enter'||event.key===' '){event.preventDefault();openAt(null);}
+  });
+})();
+</script>
+
+
+
+
+
+<style id="orbit-x-v190-expression-editor-ux">
+  #expressionEditor{box-sizing:border-box;min-height:42px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:text;-webkit-user-select:text}
+  #expressionEditor:focus-visible{outline:2px solid color-mix(in srgb,var(--a) 60%,transparent);outline-offset:2px}
+  #expressionLine .expression-icon-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  @media(max-width:420px){#expressionEditor{min-height:42px;font-size:16px!important}}
+  html.orbitx-reduce-motion #expressionEditor,html.orbitx-reduce-motion #expressionLine .expression-icon-btn{transition:none!important}
+</style>
+
+
+
+
+
+<style id="orbit-x-v208-curve-visual-refinement">
+#toolWorkspace[data-kind="quadratic"] .quadratic-graph-svg .qg-curve-area{
+  fill:url(#qgCurveArea);stroke:none}
+#toolWorkspace[data-kind="quadratic"] .quadratic-graph-svg .qg-grid{
+  stroke-dasharray:1 0;
+}
+#toolWorkspace[data-kind="quadratic"] .quadratic-graph-svg .qg-zero-grid{stroke-linecap:round}
+#toolWorkspace[data-kind="quadratic"] .quadratic-graph-legend span{
+  transition:background-color .18s ease,border-color .18s ease;
+}
+@media(hover:hover){
+ #toolWorkspace[data-kind="quadratic"] .quadratic-graph-legend span:hover{
+  background:color-mix(in srgb,var(--a) 7%,var(--panel));border-color:color-mix(in srgb,var(--a) 28%,var(--line));
+ }
+}
+html.orbitx-reduce-motion #toolWorkspace[data-kind="quadratic"] .quadratic-graph-legend span{}
+</style>
+
+
+
+<style id="orbit-x-v209-precision-visual-layer">
+#toolWorkspace[data-kind="quadratic"] .quadratic-graph-svg .qg-vertex-guide{
+  fill:none;stroke:var(--a);vector-effect:non-scaling-stroke}
+#toolWorkspace[data-kind="quadratic"] .quadratic-graph-svg .qg-root-guide{
+  stroke:var(--b,var(--a));vector-effect:non-scaling-stroke}
+#toolWorkspace[data-kind="quadratic"] .quadratic-graph-svg .qg-vertex-halo{stroke:var(--a);stroke-width:1}
+html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="quadratic"] .quadratic-graph-svg .qg-curve{
+  transition:stroke-width .18s ease;
+ }
+</style>
+
+
+
+
+<style id="orbit-x-v216-stable-navigation">
+
+#toolWorkspace[data-kind="quadratic"] .quadratic-graph-control-actions button{font:inherit;font-size:11px;cursor:pointer;touch-action:manipulation}
+#toolWorkspace[data-kind="quadratic"] .quadratic-graph-control-actions button:active{transform:scale(.96)}
+
+@media(max-width:390px){#toolWorkspace[data-kind="quadratic"] .quadratic-graph-controls{padding-inline:7px;font-size:9px}}
+html.orbitx-reduce-motion #toolWorkspace[data-kind="quadratic"] .quadratic-graph-control-actions button{transition:none}
+</style>
+
+
+

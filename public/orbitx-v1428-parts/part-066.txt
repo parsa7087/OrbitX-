@@ -1,0 +1,1000 @@
+  const left=dueAt-performance.now();
+  morph(()=>{shellH=h;setShell(h,vt());},Object.assign({},NUDGE,{duration:Math.max(NUDGE.duration,Math.round(left))}),'nudge');return;
+ }
+ morph(()=>{
+  kb=true;sy=window.scrollY||0;
+  root.classList.add('obot-kb','obot-kbt','obot-kbc');
+  const hero=q('.obot-hero');if(hero)hero.style.setProperty('--hp','1');
+  shellH=h;setShell(h,vt());
+ },OPEN,'open');
+}
+function close(animate){
+ window.__obKbUntil=Date.now()+1200;clearTimeout(checkT);clearTimeout(stableT);confirmed=false;
+ if(!kb)return;
+ const apply=()=>{
+  kb=false;shellH=0;
+  root.classList.remove('obot-kbc','obot-kbt','obot-kb');
+  const hero=q('.obot-hero');if(hero)hero.style.removeProperty('--hp');
+  clearShell();
+  try{scrollTo({top:sy,left:0,behavior:'instant'});}catch(_){scrollTo(0,sy);}
+ };
+ if(!animate){settle();apply();window.__obKbMoving=false;return;}
+ morph(apply,SHUT,'shut');
+}
+
+/* ---------- events ---------- */
+function onVV(){
+ const h=vh(),lost=base-h;
+ if(document.activeElement!==input){ if(!kb&&lost<=60)base=Math.max(innerHeight,h);return; }
+ if(!eligible())return;
+ if(lost>100){
+  confirmed=true;clearTimeout(checkT);clearTimeout(stableT);
+  const take=()=>{if(document.activeElement!==input)return;const h=vh(),lost=base-h;if(lost>100){learn(Math.round(lost));open(h);}};
+  /* taller than planned: follow at once. Shorter: wait until it stops changing (some keyboards report every step) */
+  if(!kb||h<=shellH+2)take();else stableT=setTimeout(take,130);
+ }
+ else if(kb&&confirmed&&lost<=60){close(true);try{input.blur();}catch(_){}} /* the keyboard's own hide button */
+}
+window.__obKbVV=onVV;
+function begin(){
+ if(!eligible())return;
+ if(!kb)base=Math.max(innerHeight,vh(),base);
+ const k=estimate();
+ if(!kb&&k&&base-vh()<=100){
+  confirmed=false;open(base-k);
+  /* no keyboard showed up (hardware keyboard): go back quietly */
+  clearTimeout(checkT);checkT=setTimeout(()=>{if(kb&&!confirmed){hardware=true;close(true);}},1100);
+ }
+ [80,200,380,640].forEach(d=>setTimeout(onVV,d));
+}
+if(vv){vv.addEventListener('resize',onVV,{passive:true});vv.addEventListener('scroll',onVV,{passive:true});}
+addEventListener('resize',onVV,{passive:true});
+addEventListener('orientationchange',()=>{close(false);hardware=false;base=0;setTimeout(()=>{base=Math.max(innerHeight,vh());onVV();},350);});
+input.addEventListener('focus',()=>{window.__obKbUntil=Date.now()+1200;begin();});
+input.addEventListener('click',()=>{if(!kb){hardware=false;begin();}});
+input.addEventListener('blur',()=>{setTimeout(()=>{if(document.activeElement===input)return;close(true);[300,600].forEach(d=>setTimeout(onVV,d));},30);});
+send.addEventListener('mousedown',e=>e.preventDefault());
+send.addEventListener('click',()=>{if(kb)try{input.focus({preventScroll:true});}catch(_){}});
+new MutationObserver(()=>{if(!panel.classList.contains('active'))close(false);}).observe(panel,{attributes:true,attributeFilter:['class']});
+/* drag anywhere (outside the field/buttons) scrolls the chat while the keyboard is open */
+let ty=0,lt=0,vy=0,drag=false,ir=0;
+panel.addEventListener('touchstart',e=>{cancelAnimationFrame(ir);if(!kb||e.target.closest('input,textarea,button,a')||e.touches.length>1){drag=false;return;}drag=true;ty=e.touches[0].clientY;lt=e.timeStamp;vy=0;},{passive:true});
+panel.addEventListener('touchmove',e=>{if(!drag)return;if(e.cancelable)e.preventDefault();const y=e.touches[0].clientY,dy=y-ty;ty=y;log.scrollTop-=dy;const dt=Math.max(1,e.timeStamp-lt);vy=vy*.6+(dy/dt)*.4;lt=e.timeStamp;},{passive:false});
+panel.addEventListener('touchend',e=>{if(!drag)return;drag=false;let v=Math.max(-90,Math.min(90,vy*16));if(e.timeStamp-lt>90)v=0;(function f(){if(Math.abs(v)<.35)return;const b=log.scrollTop;log.scrollTop=b-v;if(log.scrollTop===b)return;v*=.955;ir=requestAnimationFrame(f);})();},{passive:true});
+panel.addEventListener('touchcancel',()=>{drag=false;},{passive:true});
+})();
+</script>
+<script id="orbitx-bot-look-v1348-js">
+(()=>{'use strict';
+/* the robot (hero + the small robots beside the latest answers) turns its head and eyes DOWN toward the field while you type,
+   follows the caret left/right, "pecks" on every key, glances up now and then, and looks up at the chat when you send. */
+const panel=document.getElementById('botPanel');if(!panel)return;
+const orb=panel.querySelector('.obot-orb'),input=panel.querySelector('.obot-compose textarea'),log=panel.querySelector('.obot-log');
+if(!orb||!input||!log)return;
+const root=document.documentElement,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const reduced=()=>root.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mctx=document.createElement('canvas').getContext('2d');
+const S=new Map();                       // element -> {gx,gv,gT}
+/* v1365: the gaze variables go on the small face parts, never on the robot's container (that also holds ~160 SVG hand nodes) */
+const part=el=>(el===orb?el.querySelector(':scope>.ox-rig')||el.querySelector('.obot-face'):el.querySelector(':scope>.ov-r'))||el;
+const unvar=el=>['--lk','--gx','--pk'].forEach(k=>part(el).style.removeProperty(k));
+let aimDirty=false,icss=null;
+addEventListener('resize',()=>{icss=null;},{passive:true});
+let lk=0,lv=0,pk=0,pv=0,sac=0,nextSac=0,glance=0,upUntil=0,lastType=0,lastAim=0,raf=0,tm=0,last=0,engaged=false;
+const want=()=>document.activeElement===input&&panel.classList.contains('active')&&!panel.classList.contains('obot-thinking')&&!document.hidden&&!reduced();
+function list(){
+ const out=[orb];
+ [...log.children].filter(m=>m.classList&&m.classList.contains('bot')&&!m.classList.contains('obot-dots')).slice(-2).forEach(m=>{const av=m.querySelector(':scope>.ov');if(av&&av.dataset.s==='rest')out.push(av);});
+ for(const [el] of S)if(!out.includes(el)){el.classList.remove('ox-look');unvar(el);S.delete(el);}
+ out.forEach(el=>{if(!S.has(el))S.set(el,{gx:0,gv:0,gT:0});});
+ return out;
+}
+function caretX(){
+ const r=input.getBoundingClientRect();
+ if(!icss){const c=getComputedStyle(input);icss={fontStyle:c.fontStyle,fontWeight:c.fontWeight,fontSize:c.fontSize,fontFamily:c.fontFamily,paddingLeft:c.paddingLeft,paddingRight:c.paddingRight,direction:c.direction};}
+ const cs=icss;mctx.font=cs.fontStyle+' '+cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;
+ const pos=input.selectionStart==null?input.value.length:input.selectionStart,w=mctx.measureText(input.value.slice(0,pos)).width;
+ const pl=parseFloat(cs.paddingLeft)||0,pr=parseFloat(cs.paddingRight)||0,rtl=cs.direction==='rtl';
+ return rtl?clamp(r.right-pr-w,r.left+pl,r.right-pr):clamp(r.left+pl+w-input.scrollLeft,r.left+pl,r.right-pr);
+}
+function aim(){aimDirty=true;}
+function doAim(){
+ aimDirty=false;const x=caretX(),span=Math.max(220,innerWidth*.85);
+ for(const [el,st] of S){const r=el.getBoundingClientRect();st.gT=clamp((x-(r.left+r.width/2))/span,-1,1);}
+}
+/* v1352: the eyes glide (instead of snapping) when they switch between idle and looking */
+function glide(els,change){
+ const eyes=els.flatMap(el=>[...el.querySelectorAll('.obot-face b')]),a=eyes.map(e=>e.getBoundingClientRect());
+ change();
+ eyes.forEach((e,i)=>{const b=e.getBoundingClientRect(),dx=a[i].left+a[i].width/2-b.left-b.width/2,dy=a[i].top+a[i].height/2-b.top-b.height/2;
+  if(Math.abs(dx)>.3||Math.abs(dy)>.3)e.animate([{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'translate(0,0)'}],{duration:320,easing:'cubic-bezier(.22,.9,.24,1)',composite:'add'});});
+}
+function engage(){
+ if(engaged)return;engaged=true;
+ if(orb.dataset.mood){delete orb.dataset.mood;orb.querySelectorAll('.obot-fx').forEach(x=>x.remove());}
+ panel.classList.add('obot-look');
+}
+function release(){
+ if(!engaged)return;engaged=false;glide([...S.keys()],()=>{panel.classList.remove('obot-look');
+ for(const [el] of S){el.classList.remove('ox-look');unvar(el);}});
+}
+function frame(now){
+ raf=0;const dt=Math.min(.034,((now-last)/1000)||.016);last=now;
+ const on=want();
+ if(on){engage();const L=list(),fresh=L.filter(el=>!el.classList.contains('ox-look'));if(fresh.length)glide(fresh,()=>fresh.forEach(el=>el.classList.add('ox-look')));}
+ const idle=now-lastType;
+ let doneAim=false;
+ if(on&&now>nextSac){sac=(Math.random()-.5)*.3;nextSac=now+1300+Math.random()*1900;if(idle>2400&&Math.random()<.4)glance=now+640;aim();}
+ else if(on&&now-lastAim>280){aim();lastAim=now;}
+ if(on&&aimDirty&&!doneAim)doAim();
+ let lkT=on?(idle<1400?1:.82):0;
+ if(on&&now<upUntil)lkT=-.45;else if(on&&now<glance)lkT=.18;
+ const n=2,h=dt/n;
+ for(let i=0;i<n;i++){
+  lv+=((lkT-lk)*170-lv*17)*h;lk+=lv*h;
+  pv+=((0-pk)*420-pv*20)*h;pk+=pv*h;
+  for(const st of S.values()){const t=on?clamp(st.gT+sac,-1,1):0;st.gv+=((t-st.gx)*150-st.gv*19.6)*h;st.gx+=st.gv*h;}
+ }
+ let still=Math.abs(lk-lkT)<.004&&Math.abs(lv)<.03&&Math.abs(pk)<.004&&Math.abs(pv)<.05;
+ for(const [el,st] of S){
+  const p=part(el),v=lk.toFixed(3)+'|'+st.gx.toFixed(3)+'|'+pk.toFixed(3);
+  if(st.p!==p||st.v!==v){st.p=p;st.v=v;p.style.setProperty('--lk',lk.toFixed(3));p.style.setProperty('--gx',st.gx.toFixed(3));p.style.setProperty('--pk',pk.toFixed(3));}
+  if(on&&Math.abs(st.gx-clamp(st.gT+sac,-1,1))>.004||Math.abs(st.gv)>.03)still=false;
+ }
+ if(!on&&still&&Math.abs(lk)<.01){release();return;}
+ if(!still){raf=requestAnimationFrame(frame);return;}
+ if(on){clearTimeout(tm);tm=setTimeout(wake,clamp(nextSac-performance.now(),40,2500));}
+}
+function wake(){if(!raf){last=performance.now();raf=requestAnimationFrame(frame);}}
+input.addEventListener('focus',()=>{icss=null;lastType=performance.now();nextSac=performance.now()+900;wake();});
+input.addEventListener('blur',()=>setTimeout(wake,120));
+input.addEventListener('input',()=>{const now=performance.now();lastType=now;pv+=16;aim();lastAim=now;wake();});
+['keyup','click','select'].forEach(ev=>input.addEventListener(ev,()=>{if(document.activeElement===input){aim();wake();}}));
+document.addEventListener('selectionchange',()=>{if(document.activeElement===input){aim();wake();}});
+new MutationObserver(()=>wake()).observe(panel,{attributes:true,attributeFilter:['class']});
+new MutationObserver(ms=>{for(const m of ms)m.addedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('me')){upUntil=performance.now()+620;pv+=26;wake();}});}).observe(log,{childList:true});
+document.addEventListener('visibilitychange',wake);
+})();
+</script>
+
+
+
+
+
+<style id="orbitx-bot-perf-v1336">
+/* ===== v1336: bot perf — only compositor-friendly motion (transform/opacity), no animated blur / shadow / paint props ===== */
+#botPanel .obot-aurora i{filter:none!important;background:radial-gradient(circle,currentColor,transparent 68%)!important;will-change:auto}
+#botPanel .obot-aurora i:nth-child(1){color:var(--a)}#botPanel .obot-aurora i:nth-child(2){color:var(--b,var(--a))}#botPanel .obot-aurora i:nth-child(3){color:var(--a)}
+#botPanel .obot-aurora i{animation-play-state:paused!important}
+#botPanel .gx-glow,#botPanel .gx-sg{display:none!important}
+#botPanel .gx-edge i{animation-duration:6s!important}
+#botPanel.obot-thinking .gx-edge i{animation-duration:2.4s!important}
+#botPanel .obot-soon,#botPanel .obot-caps span,#botPanel .obot-fab,#botPanel .obot-tools button{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#botPanel .obot-soon::before{animation:none!important}
+#botPanel .obot-compose{animation:none!important}
+#botPanel .obot-compose::before{animation:none!important}
+#botPanel .obot-msg.bot:not(.obot-dots){animation:obotBotIn .5s cubic-bezier(.16,1,.3,1) backwards!important}
+#botPanel .obot-w{filter:none!important}
+#botPanel .obot-msg.obot-dots::after{animation-duration:2.6s!important}
+#botPanel .obot-msg.obot-dots::before{animation:none!important}
+#botPanel .gx-dot,#botPanel .gx-star{will-change:auto}
+/* idle = still; loops run only while thinking / focused */
+#botPanel:not(.obot-thinking) .gx-amb i,#botPanel:not(.obot-thinking) .obot-aurora i,#botPanel:not(.obot-thinking) .gx-dot,#botPanel:not(.obot-thinking) .gx-star,#botPanel:not(.obot-thinking) .obot-orb::before,#botPanel:not(.obot-thinking) .obot-orb::after,#botPanel:not(.obot-thinking) .obot-ring,#botPanel:not(.obot-thinking) .obot-ring i,#botPanel:not(.obot-thinking) .obot-face,#botPanel:not(.obot-thinking) .obot-send::after{animation-play-state:paused!important}
+#botPanel:not(.obot-thinking) .obot-compose:not(:focus-within) .gx-edge i{animation-play-state:paused!important}
+#botPanel .obot-log{contain:layout paint style;overflow-anchor:none}
+#botPanel .obot-msg{contain:layout style}
+#botPanel .obot-hero{contain:layout style}
+
+
+html.obot-kb #botPanel .gx-amb,html.obot-kb #botPanel .obot-aurora{display:none!important}
+html.obot-scrolling #botPanel .gx-edge i,html.obot-scrolling #botPanel .gx-dot,html.obot-scrolling #botPanel .gx-star,html.obot-scrolling #botPanel .gx-amb i,html.obot-scrolling #botPanel .obot-ring{animation-play-state:paused!important}
+@keyframes obotBotIn{from{opacity:0;transform:translateY(10px) scale(.96)}}
+@keyframes obotWord{from{opacity:0;transform:translateY(4px)}}
+@keyframes obotGlow{0%,100%{opacity:1}}
+@keyframes obotPulse{50%{scale:1.06}}
+@keyframes obotPing{0%,100%{opacity:1}}
+</style>
+<script id="orbitx-bot-perf-v1336-js">
+(()=>{'use strict';
+const panel=document.getElementById('botPanel'),log=panel&&panel.querySelector('.obot-log');if(!log)return;
+const root=document.documentElement;let t=0;
+// pause decorative loops while the chat is being scrolled / when the tab is hidden
+log.addEventListener('scroll',()=>{if(!root.classList.contains('obot-scrolling'))root.classList.add('obot-scrolling');clearTimeout(t);t=setTimeout(()=>root.classList.remove('obot-scrolling'),160);},{passive:true});
+let held=[],h2=0;
+const hold=()=>{try{const arr=document.getAnimations().filter(a=>a.playState==='running'&&a.effect&&a.effect.target&&!(a.effect.target.closest&&a.effect.target.closest('#botPanel'))&&a.effect.getTiming().iterations===Infinity);arr.forEach(a=>a.pause());held=held.concat(arr);}catch(_){}};
+let freeRaf=0;
+/* v1414: resume the paused decorative loops a few per frame, after the new panel has painted, instead of ~70 at once inside the tab click */
+const free=()=>{if(freeRaf)return;let skip=2;const step=()=>{freeRaf=0;if(panel.classList.contains('active'))return;if(skip-->0){freeRaf=requestAnimationFrame(step);return;}held.splice(0,8).forEach(a=>{try{a.play()}catch(_){}});if(held.length)freeRaf=requestAnimationFrame(step);};freeRaf=requestAnimationFrame(step);};
+let was=panel.classList.contains('active');new MutationObserver(()=>{const a=panel.classList.contains('active');if(a===was)return;was=a;clearTimeout(h2);if(a){h2=setTimeout(hold,650);setTimeout(hold,1800);}else free();}).observe(panel,{attributes:true,attributeFilter:['class']});
+if(panel.classList.contains('active'))setTimeout(hold,650);
+document.addEventListener('visibilitychange',()=>{panel.style.setProperty('--obot-vis',document.hidden?'0':'1');panel.classList.toggle('obot-hidden',document.hidden);});
+})();
+</script>
+<style>#botPanel.obot-hidden *,#botPanel.obot-hidden *::before,#botPanel.obot-hidden *::after{animation-play-state:paused!important}</style>
+<style id="orbitx-bot-morph-v1337">
+/* ===== v1337: the robot melts into living colour circles at special moments, then re-forms ===== */
+#botPanel .obot-orb canvas.obot-orbs{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;pointer-events:none;opacity:0}
+#botPanel .obot-orb.om-on .obot-face{animation:none!important}
+#botPanel .obot-orb.om-on .obot-ring{opacity:.35}
+#botPanel .obot-orb .obot-ring{transition:opacity .5s}
+</style>
+<script id="orbitx-bot-morph-v1337-js">
+(()=>{'use strict';
+const panel=document.getElementById('botPanel'),orb=panel&&panel.querySelector('.obot-orb'),log=panel&&panel.querySelector('.obot-log');if(!orb||!log)return;
+const face=orb.querySelector('.obot-face');if(!face)return;
+const root=document.documentElement,N=4,S=84,dpr=Math.min(2,window.devicePixelRatio||1);
+const cv=document.createElement('canvas');cv.className='obot-orbs';cv.width=cv.height=S*dpr;cv.setAttribute('aria-hidden','true');orb.append(cv);
+const g=cv.getContext('2d');g.scale(dpr,dpr);
+const reduced=()=>root.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+let cols=['#65eadb','#8da8ff','#c9f7ff','#65eadb'],ct=0;
+const mix=(c,w)=>{g.save();g.fillStyle=c;const v=g.fillStyle;g.restore();const m=/^#([0-9a-f]{6})$/i.exec(v);if(!m)return v;const n=parseInt(m[1],16),r=n>>16,gg=n>>8&255,b=n&255;return 'rgb('+Math.round(r+(255-r)*w)+','+Math.round(gg+(255-gg)*w)+','+Math.round(b+(255-b)*w)+')';};
+function readCols(){const cs=getComputedStyle(panel),a=cs.getPropertyValue('--a').trim()||'#65eadb',b=(cs.getPropertyValue('--b').trim()||a);cols=[a,b,mix(a,.55),mix(b,.4)];}
+// motion of the circles per special moment
+const ST={
+ thinking:{R:14,w:4.4,sz:8.5,ey:.55,row:0,bob:0,bw:0,pl:.18},
+ talking: {R:8, w:1.5,sz:10.5,ey:1.1,row:.35,bob:5.5,bw:5.2,pl:.22},
+ wow:     {R:12,w:2.6,sz:9.5,ey:1,row:0,bob:0,bw:0,pl:.15},
+ merge:   {R:0, w:1.2,sz:15,ey:1,row:0,bob:0,bw:0,pl:0}
+};
+const K=Object.keys(ST.talking);let cur=Object.assign({},ST.talking),ang=0,t=0,last=0,raf=0,state='thinking';
+let m=0,mv=0,want=0,holdUntil=0,talkUntil=0,wowUntil=0,burst=0,bv=0,shake=0,wasOn=false,popT=0;
+const rowX=i=>(i-(N-1)/2)*19;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function decide(now){
+ let s=null;
+ if(now<wowUntil)s='wow';else if(panel.classList.contains('obot-thinking'))s='thinking';else if(now<talkUntil)s='talking';
+ if(s){want=1;holdUntil=now+700;return s;}
+ if(now<holdUntil)return state==='merge'?'merge':state;   // finish the current act before melting back
+ want=0;return 'merge';
+}
+function draw(now){
+ const c=S/2,sp=clamp((m-.38)/.62,0,1),T=ST[state];
+ const k=1-Math.exp(-(now-last)/1000*6);K.forEach(p=>cur[p]+=(T[p]-cur[p])*k);
+ g.clearRect(0,0,S,S);
+ for(let i=0;i<N;i++){
+  const ph=i/N*Math.PI*2,a=ang+ph;
+  const ox=Math.cos(a)*cur.R,oy=Math.sin(a)*cur.R*cur.ey;
+  const x=(ox*(1-cur.row)+rowX(i)*cur.row)*sp+Math.sin(t*9)*shake*5*(i%2?1:-1);
+  const y=(oy*(1-cur.row*.6)+Math.sin(t*cur.bw+i*1.3)*cur.bob)*sp;
+  const bx=Math.cos(ph+.6)*burst*20,by=Math.sin(ph+.6)*burst*20;
+  const rs=cur.sz*(1+Math.sin(t*3+i*1.7)*cur.pl)*(1+Math.abs(burst)*.15);
+  const r=Math.max(2,(21*(1-sp)+rs*sp)*(.55+.45*sp+ .0));   // starts as ONE circle the size of the robot's head
+  const px=c+x+bx,py=c+y+by,gr=g.createRadialGradient(px-r*.3,py-r*.3,r*.1,px,py,r);
+  gr.addColorStop(0,mix(cols[i],.35));gr.addColorStop(.55,cols[i]);gr.addColorStop(1,cols[i]);
+  g.globalAlpha=(i===0?1:clamp(sp*2.2,0,1))*.9;g.fillStyle=gr;g.beginPath();g.arc(px,py,r,0,6.2832);g.fill();
+ }
+ g.globalAlpha=1;
+}
+function paintFace(){
+ const f=clamp(m*2.1,0,1);           // 0 robot → 1 circle
+ const pop=popT>0?1+Math.sin(popT*Math.PI)*.12:1;
+ face.style.opacity=clamp(1-(m-.28)*5,0,1);
+ face.style.borderRadius=(16+5*f)+'px';
+ face.style.scale=((1-.18*f)*pop).toFixed(3);
+ face.style.rotate=(f*50*(1-clamp(m*2-1,0,1)))+'deg';
+ const eyes=1-clamp(m*4,0,1);face.querySelectorAll('b').forEach(b=>b.style.opacity=eyes);
+ cv.style.opacity=clamp((m-.2)*5,0,1);
+ orb.classList.toggle('om-on',m>.02);
+}
+function frame(now){
+ raf=0;if(document.hidden||!panel.classList.contains('active'))return;
+ const dt=Math.min(.05,(now-(last||now))/1000);if(!last)last=now;
+ t+=dt;if(!ct||now-ct>1500){ct=now;readCols();}
+ const ns=decide(now);if(ns!==state)state=ns;
+ // spring toward target: slightly under-damped → a soft "settle" when circles gather back into the robot
+ mv+=((want-m)*95-mv*13)*dt;m+=mv*dt;m=clamp(m,-.04,1.06);
+ if(want===0&&wasOn&&m<.12){popT=.001;wasOn=false;}
+ if(want===1)wasOn=true;
+ if(popT>0){popT+=dt/.55;if(popT>=1)popT=0;}
+ ang+=cur.w*dt;bv+=(-90*burst-9*bv)*dt;burst+=bv*dt;shake*=Math.exp(-dt*5);
+ paintFace();
+ if(m>.03||want===1)draw(now);else if(cv.style.opacity!=='0'){g.clearRect(0,0,S,S);}
+ last=now;
+ if(m>.003||want===1||Math.abs(mv)>.01||popT>0||Math.abs(burst)>.002)raf=requestAnimationFrame(frame);
+}
+const wake=()=>{if(raf||reduced())return;last=0;raf=requestAnimationFrame(frame);};
+if(reduced()){}else{
+ new MutationObserver(wake).observe(panel,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(wake).observe(orb,{attributes:true,attributeFilter:['class']});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();});
+ new MutationObserver(ms=>{for(const mm of ms)for(const n of mm.addedNodes){
+  if(n.nodeType!==1||!n.classList.contains('obot-msg'))continue;
+  if(n.classList.contains('me')){wowUntil=performance.now()+650;bv+=2.4;wake();}
+  else if(n.classList.contains('bot')&&!n.classList.contains('obot-dots')){
+   const ws=n.querySelectorAll('.obot-w');let end=1500;ws.forEach(w=>{end=Math.max(end,(parseFloat(w.style.getPropertyValue('--d'))||0)+600)});
+   talkUntil=performance.now()+Math.min(end,9000);
+   if(/نتونستم|نتوانستم|could not|couldn’t/i.test(n.textContent||''))shake=1;wake();
+  }}}).observe(log,{childList:true});
+ orb.addEventListener('click',()=>{wowUntil=performance.now()+1200;burst=.02;bv=9;wake();});
+}
+})();
+</script>
+<style id="orbitx-bot-avatar-morph-v1340">
+/* ===== v1339: robot beside each bot message melts into living colour circles (thinking = orbit, talking = voice wave), then re-forms.
+   Same 24px size, same status texts. Spring-driven canvas so every hand-off between states is continuous. ===== */
+#botPanel .obot-msg.bot::before,#botPanel .obot-msg.bot:not(.obot-dots)::before,#botPanel .obot-msg.obot-dots::before{content:none!important;display:none!important;animation:none!important}
+#botPanel .obot-dots::after{display:none!important}
+#botPanel .ov{position:absolute;inset-inline-start:-32px;top:1px;width:24px;height:24px;display:block;pointer-events:none;animation:ovIn .5s cubic-bezier(.34,1.6,.5,1) backwards}
+#botPanel .ov-r{position:absolute;inset:0;display:block;border-radius:9px;background:radial-gradient(circle at 28% 22%,#ffffff55,transparent 55%),linear-gradient(140deg,var(--a),var(--b,var(--a)));box-shadow:0 4px 12px -3px color-mix(in srgb,var(--a) 60%,transparent);will-change:scale,rotate,opacity}
+#botPanel .ov-r ox-e{position:absolute;top:8px;width:3.2px;height:7px;border-radius:3px;background:#fff;display:block;transform-origin:50% 50%}
+#botPanel .ov-r ox-e:first-child{inset-inline-start:7px}#botPanel .ov-r ox-e:last-child{inset-inline-end:7px}
+#botPanel .ov[data-s=rest] .ov-r ox-e{animation:ovBlink 4.6s infinite}
+#botPanel .obot-log>.obot-msg.bot:not(:nth-last-child(-n+3)) .ov[data-s=rest] .ov-r ox-e{animation:none}
+#botPanel .ov canvas{position:absolute;left:-10px;top:-10px;width:44px;height:44px;opacity:0}
+@keyframes ovBlink{0%,92%,100%{scale:1 1}95%{scale:1 .15}}
+@keyframes ovIn{from{opacity:0;scale:.2}}
+html.orbitx-reduce-motion #botPanel .ov,html.orbitx-reduce-motion #botPanel .ov *{animation:none!important;transition:none!important}
+html.orbitx-reduce-motion #botPanel .ov canvas{display:none}
+</style>
+<script id="orbitx-bot-avatar-morph-v1340-js">
+(()=>{'use strict';
+const panel=document.getElementById('botPanel'),log=panel&&panel.querySelector('.obot-log');if(!log)return;
+const root=document.documentElement,N=4,CS=44,dpr=Math.min(2,window.devicePixelRatio||1);
+const reduced=()=>root.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const sc=document.createElement('canvas').getContext('2d');
+const mix=(c,w)=>{sc.fillStyle='#000';sc.fillStyle=c;const v=sc.fillStyle,m=/^#([0-9a-f]{6})$/i.exec(v);if(!m)return v;const n=parseInt(m[1],16),r=n>>16,g=n>>8&255,b=n&255;return 'rgb('+Math.round(r+(255-r)*w)+','+Math.round(g+(255-g)*w)+','+Math.round(b+(255-b)*w)+')';};
+let cols=['#65eadb','#8da8ff','#c9f7ff','#65eadb'],ct=-9e9;
+function readCols(now){if(now-ct<1500)return;ct=now;const cs=getComputedStyle(panel),a=cs.getPropertyValue('--a').trim()||'#65eadb',b=cs.getPropertyValue('--b').trim()||a;cols=[a,b,mix(a,.55),mix(b,.4)];}
+// motion personality per state (24px avatar)
+const ST={
+ think:{R:8.6,w:3.6,sz:4.9,row:0,bob:0,bw:0,pl:.2,br:.3,ey:.8,wv:.55,tr:1,dp:.2,gl:7},
+ talk: {R:5.6,w:1.5,sz:3.7,row:.7,bob:3.8,bw:5.6,pl:.26,br:0,ey:1,wv:.15,tr:0,dp:.08,gl:5},
+ merge:{R:0,  w:1.2,sz:11, row:0,bob:0,bw:0,pl:0,br:0,ey:1,wv:0,tr:0,dp:0,gl:0}
+};
+const K=Object.keys(ST.talk),rowX=i=>(i-(N-1)/2)*7.2;
+const active=new Set();let raf=0,last=0;
+const mk=(st,instant)=>{
+ const e=document.createElement('u');e.className='ov';e.dataset.s=st;e.setAttribute('aria-hidden','true');
+ e.innerHTML='<ox-r class="ov-r"><ox-e></ox-e><ox-e></ox-e></ox-r>';
+ const r=e.firstChild,cv=document.createElement('canvas');cv.width=cv.height=CS*dpr;e.append(cv);
+ const g=cv.getContext('2d');g.scale(dpr,dpr);
+ const live=st!=='rest',key=st==='rest'?'merge':st;
+ e._o={r,cv,g,m:live&&instant?1:0,mv:0,want:live?1:0,state:key,cur:Object.assign({},ST[key==='merge'?'talk':key]),ang:Math.random()*6.28,t:0,popT:0,wasOn:live&&instant};
+ paintRobot(e._o);
+ if(live&&!reduced())wake(e);
+ return e;
+};
+function paintRobot(o){
+ const m=o.m,f=clamp(m*2.1,0,1),pop=o.popT>0?1+Math.sin(o.popT*Math.PI)*.12:1,r=o.r;
+ r.style.opacity=clamp(1-(m-.28)*5,0,1);
+ r.style.borderRadius=(9+3*f)+'px';
+ r.style.scale=((1-.18*f)*pop).toFixed(3);
+ r.style.rotate=(f*50*(1-clamp(m*2-1,0,1)))+'deg';
+ const ey=1-clamp(m*4,0,1);for(const x of r.children)x.style.opacity=ey;
+ o.cv.style.opacity=clamp((m-.2)*5,0,1);
+}
+function draw(o){
+ const g=o.g,c=CS/2,sp=clamp((o.m-.38)/.62,0,1),cur=o.cur,t=o.t,bs=1+Math.sin(t*2.6)*cur.br;
+ const tilt=t*.9,ct=Math.cos(tilt),st=Math.sin(tilt);
+ g.clearRect(0,0,CS,CS);
+ const pos=(i,ang)=>{
+  const a=ang+i/N*6.2832,ox=Math.cos(a)*cur.R*bs,oy=Math.sin(a)*cur.R*bs*cur.ey;
+  const tx=ox*ct-oy*st,ty=ox*st+oy*ct,mx=cur.ey<.99?tx:ox,my=cur.ey<.99?ty:oy;
+  return {x:(mx*(1-cur.row)+rowX(i)*cur.row)*sp,y:(my*(1-cur.row*.6)+Math.sin(t*cur.bw+i*1.3)*cur.bob)*sp,d:Math.sin(a)};
+ };
+ const order=[0,1,2,3].map(i=>[i,Math.sin(o.ang+i/N*6.2832)]).sort((u,v)=>u[1]-v[1]);   // far circles first → depth
+ for(const [i] of order){
+  const col=cols[i],rs=cur.sz*(1+Math.sin(t*3+i*1.7)*cur.pl);
+  const p0=pos(i,o.ang),dep=1+p0.d*cur.dp*(1-cur.row);
+  const base=Math.max(1.4,(12*(1-sp)+rs*sp)*(.55+.45*sp))*dep;
+  if(cur.tr>.02&&sp>.2){for(let k=3;k>=1;k--){const pk=pos(i,o.ang-k*.2),rk=base*(1-k*.17);
+   g.globalAlpha=.2*cur.tr*sp/k;g.fillStyle=col;g.beginPath();g.arc(c+pk.x,c+pk.y,rk,0,6.2832);g.fill();}}
+  const px=c+p0.x,py=c+p0.y,gr=g.createRadialGradient(px-base*.32,py-base*.34,base*.08,px,py,base);
+  gr.addColorStop(0,mix(col,.6));gr.addColorStop(.5,col);gr.addColorStop(1,col);
+  g.save();g.shadowColor=col;g.shadowBlur=cur.gl*sp;
+  g.globalAlpha=(i===0?1:clamp(sp*2.2,0,1))*.95;g.fillStyle=gr;g.beginPath();g.arc(px,py,base,0,6.2832);g.fill();g.restore();
+ }
+ g.globalAlpha=1;
+}
+function frame(now){
+ raf=0;if(document.hidden||!panel.classList.contains('active'))return;   /* v1414: sleep while the bot tab is not shown */
+ const dt=Math.min(.05,(now-(last||now))/1000);last=now;readCols(now);
+ for(const e of [...active]){
+  const o=e._o;if(!e.isConnected){active.delete(e);continue;}
+  o.t+=dt;
+  const T=ST[o.state],k=1-Math.exp(-dt*6);for(const p of K)o.cur[p]+=(T[p]-o.cur[p])*k;
+  o.mv+=((o.want-o.m)*95-o.mv*13)*dt;o.m=clamp(o.m+o.mv*dt,-.04,1.06);   // slightly under-damped: soft settle
+  if(o.want===0&&o.wasOn&&o.m<.12){o.popT=.001;o.wasOn=false;}
+  if(o.want===1)o.wasOn=true;
+  if(o.popT>0){o.popT+=dt/.55;if(o.popT>=1)o.popT=0;}
+  o.ang+=o.cur.w*dt*(1+o.cur.wv*Math.sin(o.t*1.7));   // surges and eases like a breath
+  paintRobot(o);
+  if(o.m>.03||o.want===1)draw(o);else o.g.clearRect(0,0,CS,CS);
+  if(!(o.m>.003||o.want===1||Math.abs(o.mv)>.01||o.popT>0)){o.m=0;o.mv=0;paintRobot(o);o.g.clearRect(0,0,CS,CS);active.delete(e);}
+ }
+ if(active.size)raf=requestAnimationFrame(frame);
+}
+function wake(e){active.add(e);if(!raf&&!reduced()){last=0;raf=requestAnimationFrame(frame);}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active.size&&!raf){last=0;raf=requestAnimationFrame(frame);}});
+new MutationObserver(()=>{if(panel.classList.contains('active')&&active.size&&!raf&&!document.hidden){last=0;raf=requestAnimationFrame(frame);}}).observe(panel,{attributes:true,attributeFilter:['class']});
+const set=(av,st)=>{if(!av||av.dataset.s===st)return;av.dataset.s=st;const o=av._o;o.want=st==='rest'?0:1;o.state=st==='rest'?'merge':st;wake(av);};
+window.__obotAvSet=set;
+const wordsEnd=n=>{let e=1400;n.querySelectorAll('.obot-w').forEach(w=>{e=Math.max(e,(parseFloat(w.style.getPropertyValue('--d'))||0)+700)});return Math.min(e,9000);};
+const keep=new WeakMap();
+function attach(n){
+ if(n.nodeType!==1||!n.classList.contains('obot-msg')||!n.classList.contains('bot'))return;
+ if(n.querySelector(':scope>.ov'))return;
+ if(keep.has(n)){n.append(keep.get(n));return;}
+ if(n.classList.contains('obot-dots')){const av=mk('think',false);keep.set(n,av);n._av=av;n.append(av);return;}
+ const fresh=n.isConnected&&!n.classList.contains('obot-in');   // greeting is a plain robot
+ // an answer arrives while the circles are already orbiting → hand over seamlessly, then talk, then re-form
+ const av=mk(fresh?'think':'rest',true);keep.set(n,av);n.append(av);
+ if(fresh){requestAnimationFrame(()=>requestAnimationFrame(()=>set(av,'talk')));setTimeout(()=>set(av,'rest'),wordsEnd(n));}
+}
+log.querySelectorAll('.obot-msg.bot').forEach(attach);
+new MutationObserver(ms=>{const seen=new Set();for(const m of ms){m.addedNodes.forEach(attach);const t=m.target&&m.target.closest&&m.target.closest('.obot-msg.bot');if(t&&!seen.has(t)){seen.add(t);attach(t);}}}).observe(log,{childList:true,subtree:true});
+})();
+</script>
+<style id="orbitx-bot-greet-3d-v1341">
+/* ===== v1341-a: the very first AI message is "typed" as one continuous, soft reveal with a gliding light caret ===== */
+/* inline (not inline-block) words keep mixed Persian/English order correct: "ORBIT AI" no longer flips */
+#botPanel .obot-w{display:inline!important}
+#botPanel .og-w{display:inline;animation:ogWord .8s cubic-bezier(.22,.68,.22,1) var(--d,0ms) backwards}
+@keyframes ogWord{from{opacity:0;color:var(--a)}55%{color:color-mix(in srgb,var(--a) 45%,var(--text))}}
+#botPanel .obot-msg.bot .gx-caret.og-c{transition:transform .12s linear,opacity .35s;width:9px;height:9px;box-shadow:0 0 12px var(--a),0 0 3px var(--a)}
+/* ===== v1341-b: the hero robot is a real 3D object: perspective, tilt, extruded body, spring-physics touch ===== */
+#botPanel .obot-orb{perspective:190px;perspective-origin:50% 45%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#botPanel .obot-orb.ox-grab{cursor:grabbing}
+#botPanel .ox-rig{position:absolute;inset:0;display:grid;place-items:center;transform-style:preserve-3d;will-change:transform;transform-origin:50% 52%}
+#botPanel .ox-rig .obot-face{transform-style:preserve-3d}
+#botPanel .ox-shadow{position:absolute;left:50%;bottom:-9px;width:40px;height:9px;margin-left:-20px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);filter:blur(2.5px);opacity:.5;pointer-events:none;will-change:transform,opacity}
+#botPanel .obot-face::after{background:radial-gradient(circle at var(--gx,28%) var(--gy,22%),#ffffff66,transparent 55%)}
+html.orbitx-reduce-motion #botPanel .ox-rig{transform:none!important}
+</style>
+<script id="orbitx-bot-greet-v1341-js">
+(()=>{'use strict';
+const panel=document.getElementById('botPanel'),log=panel&&panel.querySelector('.obot-log');if(!log)return;
+const el=log.querySelector('.obot-msg.bot[data-bt="hello"]');if(!el)return;
+const reduced=()=>document.documentElement.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+// the old word-streamer (random inline-block words, wiped the avatar, snapped back at the end) no longer touches the greeting
+const oldStream=window.__obotStream;if(oldStream)window.__obotStream=(h,...a)=>{if(h&&h.dataset&&h.dataset.bt==='hello')return;return oldStream(h,...a);};
+let started=false;
+function run(){
+ if(started)return;started=true;
+ const text=el.textContent;if(!text.trim()||reduced())return;
+ const parts=text.split(/(\s+)/),frag=document.createDocumentFragment(),spans=[],ds=[];let acc=0,n=0;
+ parts.forEach(p=>{
+  if(!p.trim()){frag.append(p);return;}
+  const sp=document.createElement('span');sp.className='og-w';sp.style.setProperty('--d',Math.round(acc)+'ms');sp.textContent=p;
+  frag.append(sp);spans.push(sp);ds.push(acc);
+  const warm=n<3?[1.5,1.25,1.1][n]:1;   // gentle start, then an even flowing pace
+  acc+=(52+Math.max(0,p.length-4)*5)*warm+(/[.!؟?]$/.test(p)?230:/[:؛،,]$/.test(p)?120:0);n++;
+ });
+ const total=acc+500;
+ [...el.childNodes].filter(x=>x.nodeType===3).forEach(x=>x.remove());el.insertBefore(frag,el.firstChild);
+ const av=el.querySelector(':scope>.ov'),setAv=window.__obotAvSet;if(av&&setAv)setAv(av,'talk');
+ const caret=document.createElement('i');caret.className='gx-caret og-c';caret.setAttribute('aria-hidden','true');el.append(caret);
+ const rtl=getComputedStyle(el).direction==='rtl',P=[];
+ const pos=i=>{if(P[i])return P[i];const w=spans[i];if(!w.isConnected)return null;const r=w.getBoundingClientRect(),er=el.getBoundingClientRect();
+  return P[i]={x:(rtl?r.left-er.left-13:r.right-er.left+5),y:r.top-er.top+r.height/2-4.5};};
+ const t0=performance.now();let dead=false;
+ const finish=()=>{if(dead)return;dead=true;caret.classList.remove('on');setTimeout(()=>caret.remove(),400);
+  if(el.querySelector('.og-w')){[...el.querySelectorAll('.og-w')].forEach(w=>w.replaceWith(document.createTextNode(w.textContent)));el.normalize();}
+  if(av&&setAv)setAv(av,'rest');};
+ const mo=new MutationObserver(ms=>{if(ms.some(m=>[...m.removedNodes].some(x=>x.nodeType===3||(x.classList&&x.classList.contains('og-w')))&&!dead&&!el.querySelector('.og-w'))){dead=true;mo.disconnect();caret.remove();if(av&&setAv)setAv(av,'rest');}});
+ mo.observe(el,{childList:true});
+ (function f(now){
+  if(dead||!el.isConnected)return;
+  const t=now-t0;let i=-1;for(let k=0;k<ds.length;k++){if(ds[k]<=t)i=k;else break;}
+  if(i>=0){const a=pos(i),b=i+1<ds.length?pos(i+1):null;
+   if(a){let x=a.x,y=a.y;if(b&&Math.abs(b.y-a.y)<4){const u=Math.min(1,(t-ds[i])/Math.max(1,ds[i+1]-ds[i]));x=a.x+(b.x-a.x)*u;}
+    caret.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px)';caret.classList.add('on');}}
+  if(t>=total-400)caret.classList.remove('on');
+  if(t>=total){mo.disconnect();finish();return;}
+  requestAnimationFrame(f);
+ })(t0);
+}
+const arm=()=>{if(panel.classList.contains('active')&&!started){started=true;setTimeout(()=>{started=false;if(panel.classList.contains('active'))run();},460);}};
+arm();
+new MutationObserver(arm).observe(panel,{attributes:true,attributeFilter:['class']});
+})();
+</script>
+<script id="orbitx-bot-robot3d-v1341-js">
+(()=>{'use strict';
+const panel=document.getElementById('botPanel'),orb=panel&&panel.querySelector('.obot-orb');if(!orb)return;
+const face=orb.querySelector('.obot-face');if(!face)return;
+const root=document.documentElement,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const reduced=()=>root.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+// rig: everything in the orb moves together in 3D, the orb itself keeps its own mood animations
+const rig=document.createElement('div');rig.className='ox-rig';
+while(orb.firstChild)rig.appendChild(orb.firstChild);
+const sh=document.createElement('i');sh.className='ox-shadow';sh.setAttribute('aria-hidden','true');
+orb.append(sh,rig);
+if(reduced())return;
+// spring state (value, velocity) — under-damped on purpose: it wobbles like a soft toy when released
+const X={rx:[0,0],ry:[0,0],z:[0,0],sq:[0,0]},T={rx:0,ry:0,z:0,sq:0};
+const K={rx:[190,13],ry:[190,13],z:[260,15],sq:[320,10]};
+let hx=0,hy=0,hover=false,pressed=false,drag=false,moved=false,sx=0,sy=0,pu=0,pv=0,dx=0,dy=0,lastX=0,lastY=0,lastT=0,gyX=0,gyY=0,g0=null;
+let raf=0,last=0,t=0,pid=-1,lastBox='',lastTf='',lastSh='',pRx=99,pRy=99,pZ=99,seen=true;
+const rel=(cx,cy)=>{const r=orb.getBoundingClientRect();return [clamp((cx-(r.left+r.width/2))/(r.width/2),-1.4,1.4),clamp((cy-(r.top+r.height/2))/(r.height/2),-1.4,1.4)];};
+const rub=(d,m)=>m*Math.tanh(d/m);                       // rubber band: easy at first, resists further out
+function targets(){
+ let rx=0,ry=0,z=0,sq=0;
+ if(pressed){
+  if(drag){ry=rub(dx*.8,40);rx=-rub(dy*.8,40);z=-4;sq=.35;}
+  else{ry=pu*17;rx=-pv*17;z=-9;sq=1;}                   // pressing a side pushes that side in
+ }else if(hover){ry=hx*20;rx=-hy*14;z=4;}
+ rx+=Math.sin(t*.8)*2+gyY;ry+=Math.cos(t*.6)*3+gyX;     // breathing + device tilt
+ T.rx=rx;T.ry=ry;T.z=z;T.sq=sq;
+}
+function step(dt){for(const k in X){const v=X[k],[s,c]=K[k];v[1]+=((T[k]-v[0])*s-v[1]*c)*dt;v[0]+=v[1]*dt;}}
+function paint(){
+ const rx=X.rx[0],ry=X.ry[0],z=X.z[0],sq=X.sq[0];
+ const tf='translateZ('+z.toFixed(2)+'px) rotateX('+rx.toFixed(2)+'deg) rotateY('+ry.toFixed(2)+'deg) scale('+(1+.06*sq).toFixed(4)+','+(1-.07*sq).toFixed(4)+')';
+ if(tf!==lastTf){rig.style.transform=tf;lastTf=tf;}
+ /* v1355: box-shadow / gradient / shadow repaint only on a visible change (idle breathing is GPU-only) */
+ const step=pressed?.35:1.2;
+ if(Math.abs(rx-pRx)<step&&Math.abs(ry-pRy)<step&&Math.abs(z-pZ)<step)return;
+ pRx=rx;pRy=ry;pZ=z;
+ // extruded body: layers slide opposite to the tilt so the slab shows real thickness
+ const ox=-Math.sin(ry*Math.PI/180)*1.15,oy=Math.sin(rx*Math.PI/180)*1.15+.5;let b='';
+ for(let k=1;k<=7;k++)b+=(ox*k).toFixed(2)+'px '+(oy*k).toFixed(2)+'px 0 0 color-mix(in srgb,var(--a) '+(62-k*5)+'%,#04070e),';
+ b+='0 '+(8-z*.4).toFixed(1)+'px 18px color-mix(in srgb,var(--a) 20%,transparent)';
+ if(b!==lastBox){face.style.boxShadow=b;lastBox=b;}
+ face.style.setProperty('--gx',(32-ry*1.1).toFixed(1)+'%');face.style.setProperty('--gy',(24+rx*1.1).toFixed(1)+'%');
+ const st='translateX('+(ry*.45).toFixed(2)+'px) scale('+clamp(1+z*.035-Math.abs(rx)*.004,.55,1.3).toFixed(3)+',1)';
+ if(st!==lastSh){sh.style.transform=st;lastSh=st;sh.style.opacity=clamp(.5-z*.04,.25,.9).toFixed(2);}
+}
+function frame(now){
+ raf=0;if(document.hidden||!seen||!panel.classList.contains('active'))return;
+ const dt=Math.min(.033,(now-(last||now))/1000);last=now;t+=dt;
+ targets();step(dt/2);step(dt/2);paint();
+ raf=requestAnimationFrame(frame);
+}
+const wake=()=>{if(!raf){last=0;raf=requestAnimationFrame(frame);}};
+new MutationObserver(wake).observe(panel,{attributes:true,attributeFilter:['class']});
+document.addEventListener('visibilitychange',wake);wake();
+if(window.IntersectionObserver)new IntersectionObserver(es=>{seen=es[es.length-1].isIntersecting;if(seen)wake();}).observe(orb);
+// pointer: desktop hover → the robot turns to look at you
+panel.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const r=orb.getBoundingClientRect(),w=Math.max(panel.clientWidth,200)/2;
+ hx=clamp((e.clientX-(r.left+r.width/2))/w,-1,1);hy=clamp((e.clientY-(r.top+r.height/2))/w,-1,1);hover=true;},{passive:true});
+panel.addEventListener('pointerleave',()=>{hover=false;});
+// press / drag / release
+orb.addEventListener('pointerdown',e=>{
+ if(e.button>0)return;pressed=true;drag=false;moved=false;pid=e.pointerId;sx=e.clientX;sy=e.clientY;dx=dy=0;lastX=e.clientX;lastY=e.clientY;lastT=e.timeStamp;
+ [pu,pv]=rel(e.clientX,e.clientY);try{orb.setPointerCapture(pid);}catch(_){}
+ orb.classList.add('ox-grab');try{navigator.vibrate&&navigator.vibrate(7);}catch(_){}wake();});
+orb.addEventListener('pointermove',e=>{
+ if(!pressed||e.pointerId!==pid)return;dx=e.clientX-sx;dy=e.clientY-sy;
+ if(!drag&&Math.hypot(dx,dy)>5){drag=true;moved=true;}
+ if(!drag){[pu,pv]=rel(e.clientX,e.clientY);}
+ lastX=e.clientX;lastY=e.clientY;lastT=e.timeStamp;});
+const up=e=>{
+ if(!pressed||(e&&e.pointerId!==pid))return;
+ const wasDrag=drag;pressed=false;drag=false;orb.classList.remove('ox-grab');
+ try{orb.releasePointerCapture(pid);}catch(_){}
+ // fling: whatever the finger carried stays in the spring's velocity, so it swings past centre and settles
+ if(wasDrag){X.ry[1]+=clamp(dx*1.4,-120,120);X.rx[1]+=clamp(-dy*1.4,-120,120);try{navigator.vibrate&&navigator.vibrate(5);}catch(_){}}
+ else X.sq[1]-=9;                                        // tap: a little rebound squish
+ wake();};
+orb.addEventListener('pointerup',up);orb.addEventListener('pointercancel',up);
+orb.addEventListener('click',e=>{if(moved){e.stopImmediatePropagation();e.preventDefault();moved=false;}},true);
+orb.addEventListener('lostpointercapture',()=>up());
+// phones: tilt the device and the robot catches the light
+if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission!=='function'){
+ addEventListener('deviceorientation',e=>{if(e.gamma==null||e.beta==null)return;if(!g0)g0=[e.gamma,e.beta];
+  gyX=clamp((e.gamma-g0[0])/4,-6,6);gyY=clamp(-(e.beta-g0[1])/5,-5,5);},{passive:true});
+}
+})();
+</script>
+<style id="orbitx-v1342-bot-playground-css">
+/* ===== v1342: ORBIT AI playground — a physical room where the robot can be grabbed, shaken, thrown, charged and fed ===== */
+#botPanel .ox-play{display:flex;flex-direction:column;gap:9px;padding:10px;border-radius:22px;border:1px solid color-mix(in srgb,var(--a) 24%,var(--line));background:radial-gradient(120% 80% at 50% 0,color-mix(in srgb,var(--a) 11%,transparent),transparent 70%),var(--panel);box-shadow:0 10px 30px -18px color-mix(in srgb,var(--a) 60%,transparent)}
+#botPanel .ox-head{display:flex;align-items:center;gap:8px;min-width:0}
+#botPanel .ox-ttl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#botPanel .ox-ttl strong{font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#botPanel .ox-ttl span{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#botPanel .ox-hud{display:flex;align-items:center;gap:6px;flex:none}
+#botPanel .ox-pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:99px;font-size:11px;font-weight:700;color:var(--text);background:color-mix(in srgb,var(--a) 11%,transparent);border:1px solid color-mix(in srgb,var(--a) 22%,var(--line));white-space:nowrap}
+#botPanel .ox-pill b{font-weight:800;color:var(--a)}
+#botPanel .ox-xp{position:relative;display:block;width:34px;height:5px;border-radius:9px;background:color-mix(in srgb,var(--text) 14%,transparent);overflow:hidden}
+#botPanel .ox-xp u{position:absolute;inset:0;width:100%;transform-origin:0 50%;transform:scaleX(var(--p,0));background:linear-gradient(90deg,var(--a),var(--b,var(--a)));border-radius:9px;transition:transform .5s cubic-bezier(.16,1,.3,1)}
+#botPanel .ox-pill.ox-pop{animation:oxPop .6s cubic-bezier(.2,1.4,.4,1)}
+#botPanel .ox-ib{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:11px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;transition:color .25s,border-color .25s,background .25s,transform .15s}
+#botPanel .ox-ib:hover{color:var(--a);border-color:color-mix(in srgb,var(--a) 45%,var(--line))}
+#botPanel .ox-ib svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s cubic-bezier(.16,1,.3,1)}
+#botPanel .ox-snd[aria-pressed="false"]{color:color-mix(in srgb,var(--muted) 70%,transparent)}
+#botPanel .ox-snd .ox-x{opacity:0}
+#botPanel .ox-snd[aria-pressed="false"] .ox-x{opacity:1}
+#botPanel .ox-snd[aria-pressed="false"] .ox-w{opacity:0}
+#botPanel .ox-fold[aria-expanded="false"] svg{transform:rotate(180deg)}
+#botPanel .ox-body{display:flex;flex-direction:column;gap:9px}
+#botPanel .ox-play.is-folded .ox-body{display:none}
+#botPanel .ox-stage{position:relative;direction:ltr;height:clamp(214px,36vh,282px);border-radius:18px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;cursor:default;border:1px solid color-mix(in srgb,var(--a) 18%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--bg,#050810) 88%,var(--a)) 0%,color-mix(in srgb,var(--bg,#050810) 94%,var(--b,var(--a))) 100%);outline:0;isolation:isolate}
+#botPanel .ox-stage.ox-over{cursor:grab}
+#botPanel .ox-stage.ox-held{cursor:grabbing}
+#botPanel .ox-stage:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+#botPanel .ox-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#botPanel .ox-bubble{position:absolute;left:0;top:0;z-index:3;width:max-content;max-width:min(214px,82%);padding:7px 12px;border-radius:14px;font-size:12px;line-height:1.7;color:var(--text);text-align:center;unicode-bidi:plaintext;pointer-events:none;background:color-mix(in srgb,var(--panel) 90%,var(--a));border:1px solid color-mix(in srgb,var(--a) 42%,var(--line));box-shadow:0 8px 24px -10px rgba(0,0,0,.6);opacity:0;will-change:transform,opacity}
+#botPanel .ox-bubble.show{opacity:1;transition:opacity .22s}
+#botPanel .ox-bubble:not(.show){transition:opacity .35s}
+#botPanel .ox-bubble::after{content:"";position:absolute;left:50%;bottom:-5px;width:9px;height:9px;margin-left:-5px;transform:rotate(45deg);background:inherit;border-right:1px solid color-mix(in srgb,var(--a) 42%,var(--line));border-bottom:1px solid color-mix(in srgb,var(--a) 42%,var(--line))}
+#botPanel .ox-combo{position:absolute;top:10px;left:50%;z-index:2;transform:translateX(-50%);display:flex;align-items:baseline;gap:5px;pointer-events:none;font-weight:900;color:#ffd54a;text-shadow:0 0 18px rgba(255,190,40,.55),0 2px 0 rgba(0,0,0,.35);opacity:0}
+#botPanel .ox-combo b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+#botPanel .ox-combo span{font-size:11px;letter-spacing:.08em;opacity:.9}
+#botPanel .ox-combo.show{opacity:1;animation:oxCombo .42s cubic-bezier(.2,1.5,.4,1)}
+#botPanel .ox-combo.end{opacity:0;transition:opacity .6s .5s}
+#botPanel .ox-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#botPanel .ox-tip{min-height:18px;text-align:center;font-size:11px;line-height:1.7;color:var(--muted);transition:opacity .4s}
+#botPanel .ox-tip.out{opacity:0}
+#botPanel .ox-actions{display:flex;flex-wrap:wrap;gap:6px}
+#botPanel .ox-actions button{flex:1 1 0;min-width:0;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 4px;border-radius:13px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:11.5px;cursor:pointer;transition:border-color .25s,background .25s,box-shadow .25s,transform .15s}
+#botPanel .ox-actions button:hover{border-color:color-mix(in srgb,var(--a) 50%,var(--line))}
+#botPanel .ox-actions button[aria-pressed="true"]{border-color:var(--a);background:color-mix(in srgb,var(--a) 15%,var(--panel));box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 12%,transparent)}
+#botPanel .ox-actions .ox-e{font-size:19px;line-height:1}#botPanel .ox-actions button>span:last-child{font-size:10.5px;white-space:nowrap}
+@keyframes oxPop{0%{transform:scale(1)}35%{transform:scale(1.22)}100%{transform:scale(1)}}
+@keyframes oxCombo{0%{transform:translateX(-50%) scale(.5)}100%{transform:translateX(-50%) scale(1)}}
+html.orbitx-reduce-motion #botPanel .ox-bubble,html.orbitx-reduce-motion #botPanel .ox-combo{animation:none!important}
+/* v1342-fix: playroom must never overlap the chat — the bot page scrolls as a whole, the composer stays pinned, and the playroom folds away while typing */
+html.obot-full #botPanel .ox-play{flex:0 0 auto}
+html.obot-kbmin #botPanel .ox-play{display:none!important}
+html.obot-full:not(.obot-kb) #botPanel .obot{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding-bottom:80px}
+html.obot-full:not(.obot-kb) #botPanel .obot-logwrap{flex:1 0 auto;min-height:min(250px,38dvh)}
+html.obot-full:not(.obot-kb) #botPanel .obot-compose{position:sticky;bottom:0;z-index:6;flex:0 0 auto}
+html.obot-full:not(.obot-kb) #botPanel .ox-stage{height:clamp(170px,28dvh,282px)}
+@media(max-height:820px){#botPanel .ox-tip{display:none}}
+</style>
+<script id="orbitx-v1342-bot-playground-js">
+(()=>{'use strict';
+const panel=document.getElementById('botPanel');if(!panel||panel.dataset.oxPlay)return;
+const hero=panel.querySelector('.obot-hero'),log=panel.querySelector('.obot-log');if(!hero)return;
+panel.dataset.oxPlay='1';
+const root=document.documentElement;
+const isEn=()=>root.lang==='en';
+const reduced=()=>root.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+const TAU=Math.PI*2,PI=Math.PI;
+const wrap=a=>{a%=TAU;if(a>PI)a-=TAU;else if(a<-PI)a+=TAU;return a;};
+const FA='۰۱۲۳۴۵۶۷۸۹';
+const nf=n=>isEn()?String(n):String(n).replace(/\d/g,d=>FA[d]);
+
+/* ---------------- text ---------------- */
+const TX={
+fa:{title:'اتاق بازی ربات',sub:'بگیر، تکون بده، پرتاب کن',lv:'سطح',best:'رکورد پرتاب پشت‌سرهم',snd:'صدا',fold:'نمایش یا پنهان‌کردن اتاق بازی',stage:'اتاق بازی ربات. با ماوس یا انگشت ربات را بگیر و حرکتش بده. با فاصله بزن تا ستاره بیفتد. کلیدها: فاصله برای پرش، چپ و راست برای حرکت، S ستاره، D رقص.',
+ act:{grav:['زمین','ماه','بی‌وزنی'],dance:'رقص',star:'ستاره',sleep:'خواب',flip:'فلیپ'},
+ tips:['ربات را بگیر و بالا ببر؛ مثل یک عروسک آویزان می‌شود','تکونش بده تا ستاره بریزد ✨','پرتابش کن و ببین چطور از دیوار برمی‌گردد','نگه‌دار و تکان نده تا شارژ شود، بعد رها کن ⚡','وقتی در هواست، روش بزن و پشت‌سرهم بالا نگهش دار','روی صحنه بزن تا ستاره بیفتد و ربات بخوردش','دو بار پشت‌هم بزن تا فلیپ بزند','انگشتت را روی سرش آرام بکش؛ عاشق نوازش است'],
+ say:{
+ hello:['سلام! بیا بازی کنیم 👋','اینجام! بگیر، تکونم بده 😄'],
+ boop:['هی!','اوه!','بوپ!','جان؟','بامزه‌ای!','قلقلکم نده 😄'],
+ tickle:['هاهاها! قلقلکم میاد 😂','نه نه نه! هیهی 😆','وای بس کن! 😹'],
+ dizzy:['سرم گیج رفت… 😵‍💫','دنیا داره می‌چرخه!','اووف… چند تا ستاره دیدم'],
+ lift:['واااای! دارم پرواز می‌کنم! 🚀','منو نندازی ها!','بلندم کردی! 😮','ارتفاع من خوبه!'],
+ land:['آخ!','پخ!','فرود سخت!','بوم! 💥'],
+ eat:['ممم! خوشمزه ⭐','دمت گرم!','انرژی گرفتم!','یه دونه دیگه!'],
+ level:['ارتقا! سطح {n} 🎉','وای! سطح {n} شدم!'],
+ wake:['هان؟! بیدار شدم! 😳','چی شد؟! 😲'],
+ sleepy:['خوابم میاد… 😪','زززز…'],
+ dance:['بزن بریم! 🎶','موزیک پلی شد! 🕺'],
+ flip:['فلیپ! 🤸','ووو! 🌀'],
+ super:['سوپر پرش! 🚀','شارژ کامل! ⚡'],
+ charge:['شارژ می‌شم… ⚡','نگه‌دار… داره پر می‌شه!'],
+ shake:['ستاره ریخت! ✨','تکونم دادی! ریختن!'],
+ throw:['وییی!','بپر!!'],
+ pet:['اوم… خیلی خوبه 💜','نوازش… 🥰'],
+ combo:['{n} تا پشت‌هم! 🔥','{n} بار! حرفه‌ای شدی!'],
+ record:['رکورد جدید: {n}! 🏆'],
+ idle:['یه ستاره بنداز! ⭐','بیا باهام بازی کنیم','فلیپ بلدم، ببین!'],
+ earth:['جاذبهٔ زمین 🌍'],moon:['جاذبهٔ ماه 🌙 سبک شدم!'],zero:['بی‌وزنی! 🛰️ شناورم!']}},
+en:{title:'Robot playroom',sub:'Grab it, shake it, throw it!',lv:'Lv',best:'Best juggle streak',snd:'Sound',fold:'Show or hide the playroom',stage:'Robot playroom. Use mouse or finger to grab and move the robot. Tap empty space to drop a star. Keys: Space to hop, Left and Right to move, S for a star, D to dance.',
+ act:{grav:['Earth','Moon','Zero-G'],dance:'Dance',star:'Star',sleep:'Sleep',flip:'Flip'},
+ tips:['Grab and lift it — it dangles like a toy','Shake it and stars fall out ✨','Throw it and watch it bounce off the walls','Hold still to charge up, then let go ⚡','Tap it in mid-air to juggle it','Tap the stage to drop a star for it to eat','Double-tap to make it backflip','Gently stroke its head — it loves pets'],
+ say:{
+ hello:['Hi! Wanna play? 👋','I\'m here! Grab me, shake me 😄'],
+ boop:['Hey!','Oh!','Boop!','Yes?','Cute!','That tickles 😄'],
+ tickle:['Hahaha! Tickles! 😂','No no no! Hehe 😆','Stop it! 😹'],
+ dizzy:['I\'m dizzy… 😵‍💫','The world is spinning!','Ooof… saw some stars'],
+ lift:['Wheee! I\'m flying! 🚀','Don\'t drop me!','You lifted me! 😮','Nice view up here!'],
+ land:['Ouch!','Thud!','Hard landing!','Boom! 💥'],
+ eat:['Yum! ⭐','Nice one!','Energy up!','One more!'],
+ level:['Level up! Lv {n} 🎉','Wow! I\'m level {n}!'],
+ wake:['Huh?! I\'m awake! 😳','What happened?! 😲'],
+ sleepy:['So sleepy… 😪','Zzz…'],
+ dance:['Let\'s go! 🎶','Music on! 🕺'],
+ flip:['Backflip! 🤸','Woo! 🌀'],
+ super:['Super jump! 🚀','Fully charged! ⚡'],
+ charge:['Charging up… ⚡','Hold on… almost full!'],
+ shake:['Stars fell out! ✨','You shook them loose!'],
+ throw:['Weeee!','Incoming!!'],
+ pet:['Mmm… so nice 💜','Pets… 🥰'],
+ combo:['{n} in a row! 🔥','{n} hits! Pro!'],
+ record:['New record: {n}! 🏆'],
+ idle:['Drop me a star! ⭐','Come play with me','I can backflip, watch!'],
+ earth:['Earth gravity 🌍'],moon:['Moon gravity 🌙 so light!'],zero:['Zero-G! 🛰️ floating!']}}
+};
+const T=()=>TX[isEn()?'en':'fa'];
+
+/* ---------------- persistent progress ---------------- */
+const KEY='orbitx.bot.playroom.v1';
+let save={lv:1,xp:0,best:0,sound:true,fold:false};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&typeof s==='object')Object.assign(save,{lv:clamp(+s.lv||1,1,99),xp:Math.max(0,+s.xp||0),best:Math.max(0,+s.best||0),sound:s.sound!==false,fold:!!s.fold});}catch(_){}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch(_){}};
+const need=lv=>3+lv*2;
+
+/* ---------------- DOM ---------------- */
+const sec=document.createElement('section');sec.className='ox-play obot-in';
+sec.innerHTML='<div class="ox-head"><div class="ox-ttl"><strong data-ox="title"></strong><span data-ox="sub"></span></div>'+
+'<div class="ox-hud"><span class="ox-pill ox-lvp"><b class="ox-lvt"></b><i class="ox-xp"><u></u></i></span><span class="ox-pill ox-bestp">🏆 <b class="ox-bestt">0</b></span></div>'+
+'<button type="button" class="ox-ib ox-snd" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="ox-w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="ox-x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>'+
+'<button type="button" class="ox-ib ox-fold" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg></button></div>'+
+'<div class="ox-body"><div class="ox-stage" tabindex="0" role="group"><canvas aria-hidden="true"></canvas><div class="ox-bubble" aria-hidden="true"></div><div class="ox-combo" aria-hidden="true"><b>0</b><span>COMBO</span></div><div class="ox-live" aria-live="polite"></div></div>'+
+'<div class="ox-tip"></div>'+
+'<div class="ox-actions"><button type="button" data-act="grav"><span class="ox-e">🌍</span><span data-ox="grav"></span></button><button type="button" data-act="dance" aria-pressed="false"><span class="ox-e">🎵</span><span data-ox="dance"></span></button><button type="button" data-act="star"><span class="ox-e">⭐</span><span data-ox="star"></span></button><button type="button" data-act="flip"><span class="ox-e">🤸</span><span data-ox="flip"></span></button><button type="button" data-act="sleep" aria-pressed="false"><span class="ox-e">😴</span><span data-ox="sleep"></span></button></div></div>';
+hero.after(sec);
+const $=s=>sec.querySelector(s);
+const stage=$('.ox-stage'),cv=$('canvas'),g=cv.getContext('2d'),bubble=$('.ox-bubble'),comboEl=$('.ox-combo'),live=$('.ox-live'),tipEl=$('.ox-tip');
+const lvT=$('.ox-lvt'),xpU=$('.ox-xp u'),bestT=$('.ox-bestt'),lvP=$('.ox-lvp'),bestP=$('.ox-bestp'),sndB=$('.ox-snd'),foldB=$('.ox-fold');
+const btn=k=>sec.querySelector('[data-act="'+k+'"]');
+const gravB=btn('grav'),danceB=btn('dance'),sleepB=btn('sleep');
+
+/* ---------------- colours (theme aware, resolved through a probe) ---------------- */
+const probe=document.createElement('i');probe.style.cssText='position:absolute;width:0;height:0;visibility:hidden;pointer-events:none';stage.append(probe);
+const pc=document.createElement('canvas');pc.width=pc.height=1;const pg=pc.getContext('2d',{willReadFrequently:true});
+function rgbOf(v,fb){probe.style.color='';probe.style.color=v;const css=getComputedStyle(probe).color;pg.clearRect(0,0,1,1);pg.fillStyle='#000';pg.fillStyle=css||'#000';pg.fillRect(0,0,1,1);const d=pg.getImageData(0,0,1,1).data;return d[3]?[d[0],d[1],d[2]]:fb;}
+let CA=[90,200,255],CB=[130,110,255],CT=[235,242,255],colT=-1e9;
+function readCols(now){if(now-colT<450)return;colT=now;CA=rgbOf('var(--a)',CA);CB=rgbOf('var(--b,var(--a))',CA);CT=rgbOf('var(--text)',CT);}
+const rgba=(c,a)=>'rgba('+(c[0]|0)+','+(c[1]|0)+','+(c[2]|0)+','+a+')';
+const mixc=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+const lit=(c,t)=>mixc(c,[255,255,255],t),drk=(c,t)=>mixc(c,[0,0,0],t);
+
+/* ---------------- audio (tiny synth, optional) ---------------- */
+let ac=null,master=null,noiseBuf=null;const AC=window.AudioContext||window.webkitAudioContext;
+function audio(){if(!save.sound||!AC)return null;if(!ac){try{ac=new AC();master=ac.createGain();master.gain.value=.55;master.connect(ac.destination);}catch(_){ac=null;return null;}}if(ac.state==='suspended')ac.resume().catch(()=>{});return ac;}
+function tone(f,d,o){const A=audio();if(!A)return;o=o||{};const t=A.currentTime+(o.at||0),osc=A.createOscillator(),e=A.createGain();osc.type=o.type||'sine';osc.frequency.setValueAtTime(f,t);if(o.to)osc.frequency.exponentialRampToValueAtTime(o.to,t+d);e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(o.g||.2,t+.012);e.gain.exponentialRampToValueAtTime(.0001,t+d);osc.connect(e);e.connect(master);osc.start(t);osc.stop(t+d+.03);}
+function noise(d,gn,fc,o){const A=audio();if(!A)return;o=o||{};if(!noiseBuf){noiseBuf=A.createBuffer(1,A.sampleRate*.6,A.sampleRate);const ch=noiseBuf.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=Math.random()*2-1;}const t=A.currentTime+(o.at||0),s=A.createBufferSource(),f=A.createBiquadFilter(),e=A.createGain();s.buffer=noiseBuf;f.type=o.filter||'lowpass';f.frequency.setValueAtTime(fc,t);if(o.to)f.frequency.exponentialRampToValueAtTime(o.to,t+d);e.gain.setValueAtTime(gn,t);e.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(e);e.connect(master);s.start(t);s.stop(t+d+.02);}
+const SFX={
+ boop(){tone(520,.13,{to:900,g:.16});},
+ jump(){tone(280,.2,{to:640,type:'triangle',g:.16});},
+ land(v){const k=clamp(v/1100,.15,1);tone(130,.16,{to:48,g:.28*k});noise(.1,.18*k,900);},
+ star(i){const n=[880,1109,1319,1760];tone(n[i%4],.16,{type:'triangle',g:.14});tone(n[i%4]*2,.1,{g:.05,at:.04});},
+ level(){[523,659,784,1047].forEach((f,i)=>tone(f,.22,{type:'triangle',g:.15,at:i*.09}));},
+ giggle(){for(let i=0;i<5;i++)tone(640+(i%2)*190+i*14,.075,{type:'square',g:.045,at:i*.075});},
+ dizzy(){tone(340,.7,{to:190,type:'sawtooth',g:.05});tone(345,.7,{to:195,type:'sine',g:.07,at:.02});},
+ whoosh(v){noise(.28,.12*clamp(v/1400,.3,1),500,{filter:'bandpass',to:2600});},
+ charge(){tone(180,1.05,{to:900,type:'sawtooth',g:.05});},
+ super(){tone(200,.45,{to:1300,type:'triangle',g:.17});noise(.4,.15,1200,{filter:'highpass'});},
+ wake(){tone(420,.1,{to:760,g:.14});tone(760,.12,{to:520,g:.1,at:.09});},
+ pet(){tone(660,.2,{type:'sine',g:.07});tone(830,.22,{type:'sine',g:.06,at:.1});},
+ flip(){tone(300,.34,{to:900,type:'triangle',g:.14});},
+ shake(){tone(1200,.07,{type:'triangle',g:.1});tone(1600,.07,{type:'triangle',g:.08,at:.07});}
+};
+
+/* ---------------- world ---------------- */
+let W=320,H=230,S=64,R=36,dpr=1,GY=206;           // stage size, body size, collision radius, ground line
+const GRAV=[1500,380,0];let gm=0;
+const b={x:160,y:100,vx:0,vy:0,a:0,w:0,q:0,qv:0,ant:0,antw:0,al:0,alw:0,ar:0,arw:0,leg:0,legw:0,onGround:false,air:0,blink:0,blinkT:2.5};
+const gz={x:0,y:0};
+const mood={happy:0,laugh:0,dizzy:0,love:0,talk:0,yawn:0,wow:0,asleep:false,joy:0};
+let stars=[],parts=[],time=0,idleT=0,idleNext=7,hopCd=0,zzzT=0,floatT=0;
+let held=false,pid=-1,px=0,py=0,pvx=0,pvy=0,prevPx=0,prevPy=0,prevPT=0,lx=0,ly=0,downT=0,downX=0,downY=0,movedTot=0,wasAir=false;
+let hoverIn=false,hx=0,hy=0,hvx=0,hvy=0,hpT=0;
+let stillT=0,holdX=0,holdY=0,charge=0,chargeOn=false;
+let revs=[],lastSgn=0,lastShake=-9,shakeN=0,shakeT=-9;
+let taps=[],tickle=0,pet=0,spinAcc=0;
+let combo=0,comboEnd=0,flips=0,lastTapT=-9,lastTapX=0,eatStreak=0,eatT=-9;
+let dance=null,bubT=0,bubKind='',bubCd=0,bubW=120,bubH=34,lastSay=-9,lastLand=-9;
+let rafId=0,last=0,vis=true,entered=false,speakEnd=0;
+
+function layout(){
+ const r=stage.getBoundingClientRect(),w=stage.clientWidth||r.width||320,h=stage.clientHeight||r.height||230;
+ if(!w||!h)return;W=w;H=h;dpr=Math.min(window.devicePixelRatio||1,2);
+ const nw=Math.round(W*dpr),nh=Math.round(H*dpr);if(cv.width!==nw||cv.height!==nh){cv.width=nw;cv.height=nh;}
+ S=clamp(Math.min(W*.21,H*.3),52,80);R=S*.56;GY=H-Math.max(18,H*.09);
+ b.x=clamp(b.x,R+3,W-R-3);b.y=Math.min(b.y,GY-R);
+ bg.length=0;for(let i=0;i<34;i++)bg.push({x:Math.random(),y:Math.random()*.72,r:rnd(.5,1.5),p:rnd(0,TAU),s:rnd(.6,2)});
+}
+const bg=[];
+const floorY=()=>GY-R;
+
+/* ---------------- speech bubble ---------------- */
+function say(kind,force,n){
+ if(!force&&time-lastSay<1.5)return;
+ const arr=T().say[kind];if(!arr)return;let s=pick(arr);if(n!=null)s=s.replace('{n}',nf(n));
+ lastSay=time;bubble.textContent=s;bubble.classList.add('show');bubT=time+clamp(1.5+s.length*.04,1.6,3);bubKind=kind;
+ bubW=bubble.offsetWidth||bubW;bubH=bubble.offsetHeight||bubH;mood.talk=Math.max(mood.talk,Math.min(1.6,.5+s.length*.035));
+}
+function announce(s){live.textContent='';setTimeout(()=>{live.textContent=s;},40);}
+
+/* ---------------- particles ---------------- */
+const GOLD=[255,213,74],PINK=[255,107,154];
+function P(o){if(parts.length>190)parts.shift();parts.push(Object.assign({x:0,y:0,vx:0,vy:0,g:0,life:1,max:1,r:3,rot:0,vr:0,t:'spark',c:CA,drag:0},o));}
+function burst(x,y,n,o){o=o||{};if(reduced())n=Math.ceil(n*.5);for(let i=0;i<n;i++){const a=rnd(0,TAU),v=rnd(o.v0||60,o.v1||260);P({t:o.t||'spark',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(o.up||0),g:o.g==null?600:o.g,life:rnd(.5,1)*(o.life||1),max:1,r:rnd(o.r0||1.6,o.r1||3.6),c:o.c||pick([CA,CB,GOLD,[255,255,255]]),rot:rnd(0,TAU),vr:rnd(-9,9),drag:o.drag==null?1.4:o.drag});}}
+function ring(x,y,c,sz){P({t:'ring',x,y,life:.6,max:.6,r:sz||R*.6,c:c||CA});}
+function confetti(x,y,n){if(reduced())n=Math.ceil(n*.4);for(let i=0;i<n;i++){const a=rnd(-PI*.95,-PI*.05),v=rnd(180,520);P({t:'conf',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,g:650,life:rnd(1.1,2),max:1,r:rnd(3,6),c:pick([CA,CB,GOLD,PINK,[255,255,255]]),rot:rnd(0,TAU),vr:rnd(-12,12),drag:1.1});}}
+function dust(x,y,k){const n=reduced()?2:Math.round(3+k*5);for(let i=0;i<n;i++){const s=i%2?1:-1;P({t:'dust',x:x+s*rnd(4,R*.7),y,vx:s*rnd(30,120)*k,vy:-rnd(5,50),g:-20,life:rnd(.35,.6),max:1,r:rnd(3,6),c:CT,drag:2.5});}}
+
+/* ---------------- progress ---------------- */
+function paintHud(){
+ lvT.textContent=T().lv+' '+nf(save.lv);xpU.style.setProperty('--p',clamp(save.xp/need(save.lv),0,1).toFixed(3));bestT.textContent=nf(save.best);
+ lvP.title=T().lv+' '+nf(save.lv);bestP.title=T().best;
+}
+function gain(n){
+ save.xp+=n;let up=false;while(save.xp>=need(save.lv)){save.xp-=need(save.lv);save.lv++;up=true;}
+ paintHud();persist();
+ if(up){lvP.classList.remove('ox-pop');void lvP.offsetWidth;lvP.classList.add('ox-pop');SFX.level();confetti(b.x,b.y-R*.4,46);ring(b.x,b.y,GOLD,R);mood.happy=2.4;say('level',true,save.lv);announce(T().lv+' '+nf(save.lv));if(!reduced()){b.vy=-520;b.w=7;}}
+}
+function setBest(n){if(n>save.best){const first=save.best>0;save.best=n;paintHud();persist();if(first&&n>=3){say('record',true,n);announce(bestP.title+' '+nf(n));SFX.level();confetti(W/2,28,30);}}}
+
+/* ---------------- stars (collectibles) ---------------- */
+function dropStar(x,y,vx,vy){if(stars.length>=7)stars.shift();stars.push({x,y,vx:vx||0,vy:vy||0,t:0,life:28,ph:rnd(0,TAU),rot:0,got:false});burst(x,y,6,{v0:20,v1:90,g:0,r0:1,r1:2.2,c:GOLD,life:.5});}
+function eatStar(s){
+ s.got=true;eatStreak=time-eatT<2.2?eatStreak+1:0;eatT=time;SFX.star(eatStreak);
+ burst(s.x,s.y,12,{c:GOLD,v0:70,v1:260,g:380});P({t:'ring',x:s.x,y:s.y,life:.45,max:.45,r:10,c:GOLD});
+ mood.happy=Math.max(mood.happy,1.6);b.qv+=-3;b.alw+=rnd(-6,6);b.arw+=8;
+ if(!mood.asleep&&Math.random()<.5)say('eat');
+ gain(1);
+}
+
+/* ---------------- actions ---------------- */
+function wakeUp(loud){if(!mood.asleep)return;mood.asleep=false;sleepB.setAttribute('aria-pressed','false');mood.wow=1.1;idleT=0;b.qv+=-4;SFX.wake();if(loud!==false)say('wake',true);}
+function hop(dir,pw,spin){
+ const gr=GRAV[gm],base=gm===0?1:gm===1?.62:.45;
+ b.vy=-(pw||430)*(gm===1?1.55:gm===2?1.2:1);if(dir)b.vx=dir;b.qv+=4.2;if(spin)b.w+=spin;SFX.jump();
+}
+function flip(dir){
+ const d=dir||(Math.random()<.5?-1:1);
+ const air=gm===0?1:gm===1?1.7:1.35;b.vy=-(590*air);b.vx+=d*120;b.w=d*(gm===0?8.6:gm===1?5.6:6.5);b.qv+=4;flips++;mood.happy=1.4;SFX.flip();
+ burst(b.x,b.y+R*.7,6,{v0:30,v1:120,g:300,c:CT,r0:1,r1:2.2,life:.6});if(flips%2===1)say('flip');
+}
+function launchSuper(ch){
+ const top=GY-(R+4+S*.9),rise=top*lerp(.5,.95,ch);
+ const gr=GRAV[gm];b.vy=gr>50?-Math.sqrt(2*gr*rise):-640*ch-200;b.vx*=.25;b.w=ch>.8?(Math.random()<.5?-9:9):b.w;b.qv+=6;
+ SFX.super();confetti(b.x,b.y+R*.4,Math.round(18+30*ch));ring(b.x,b.y+R*.5,GOLD,R*.8);ring(b.x,b.y+R*.5,CA,R*.5);mood.happy=2;say('super',true);
+}
+function toggleSleep(on){
+ if(on===undefined)on=!mood.asleep;
+ if(on){mood.asleep=true;sleepB.setAttribute('aria-pressed','true');stopDance(true);mood.happy=mood.laugh=mood.dizzy=0;say('sleepy',true);}
+ else wakeUp();
+}
+function cycleGrav(){
+ gm=(gm+1)%3;const ic=['🌍','🌙','🛰️'];gravB.querySelector('.ox-e').textContent=ic[gm];gravB.querySelector('[data-ox="grav"]').textContent=T().act.grav[gm];
+ if(mood.asleep)wakeUp(false);say(['earth','moon','zero'][gm],true);
+ if(gm===2){b.vy-=120;b.w+=rnd(-2,2);}else b.vy-=(gm===1?160:0);
+ burst(b.x,b.y,10,{v0:30,v1:140,g:0,c:[CA,CB,[255,255,255]][gm],r0:1,r1:2.6});
+}
+
+/* ---------------- dance (visual beat + scheduled synth) ---------------- */
+const BPM=112,STEP=60/BPM/2,BASS=[55,55,82.4,55,73.4,55,82.4,98],LEAD=[440,523,587,659,784,659,587,523];
+function startDance(){
+ if(mood.asleep)wakeUp(false);
+ const A=audio();const now=performance.now()/1000;
+ dance={tp:now+.12,beat:-1,until:now+17,n:0,na:A?A.currentTime+.12:0,tw:0,side:1};
+ danceB.setAttribute('aria-pressed','true');say('dance',true);
+}
+function stopDance(quiet){if(!dance)return;dance=null;danceB.setAttribute('aria-pressed','false');}
+function sched(){
+ const A=ac&&save.sound?ac:null;if(!A||!dance||!dance.na)return;
+ while(dance.na<A.currentTime+.14){
+  const n=dance.n,t=dance.na-A.currentTime;
+  if(n%4===0){tone(150,.14,{to:42,g:.34,at:t});noise(.04,.1,1500,{at:t});}
+  if(n%4===2){noise(.09,.11,6000,{filter:'highpass',at:t});}
+  if(n%2===1)noise(.03,.05,9000,{filter:'highpass',at:t});
+  if(n%2===0)tone(BASS[(n>>1)%BASS.length],.22,{type:'triangle',g:.15,at:t});
+  tone(LEAD[(n*3+(n>>3))%LEAD.length],.12,{type:'square',g:.035,at:t});
+  dance.na+=STEP;dance.n++;
+ }
+}
+function danceUpdate(dt){
+ if(!dance)return;
+ const now=performance.now()/1000;if(now>dance.until){stopDance();return;}
+ sched();
+ const k=Math.floor((now-dance.tp)/(STEP*2));
+ if(k>dance.beat&&now>=dance.tp){
+  dance.beat=k;if(!held&&b.onGround){const s=(k%2?1:-1);b.vy=-(gm===1?640:gm===2?440:400);b.vx=s*(k%4<2?46:-46)*.9;b.w=s*3.6;b.qv+=4.5;dance.side=s;mood.happy=.5;b.arw+=s*9;}
+  if(k%2===0)P({t:'note',x:b.x+rnd(-R,R),y:b.y-R*1.2,vx:rnd(-30,30),vy:-rnd(50,90),g:0,life:1.2,max:1.2,r:rnd(13,19),c:pick([CA,CB,GOLD,PINK]),rot:rnd(-.4,.4)});
+  if(k%4===0)ring(b.x,GY,CA,R*.6);
+ }
+}
+
+/* ---------------- input ---------------- */
+function loc(e){const r=stage.getBoundingClientRect(),f=r.width?W/r.width:1;return [(e.clientX-r.left)*f,(e.clientY-r.top)*f];}
+const near=(x,y,m)=>Math.hypot(x-b.x,y-b.y)<R*(m||1.35);
+const inAir=()=>b.y<floorY()-R*.35;
+
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+stage.addEventListener('pointerdown',e=>{
+ if(e.button>0)return;const [x,y]=loc(e);audio();wake();
+ if(!near(x,y)){
+  // empty space → drop a star right there
+  if(mood.asleep)wakeUp(false);
+  dropStar(clamp(x,12,W-12),clamp(y,12,GY-8),rnd(-30,30),0);idleT=0;stage.focus({preventScroll:true});return;
+ }
+ e.preventDefault();stage.focus({preventScroll:true});
+ if(mood.asleep)wakeUp();
+ stopDance();
+ pid=e.pointerId;try{stage.setPointerCapture(pid);}catch(_){}
+ held=true;px=x;py=y;prevPx=x;prevPy=y;prevPT=e.timeStamp;pvx=pvy=0;downT=e.timeStamp;downX=x;downY=y;movedTot=0;wasAir=inAir();
+ const c=Math.cos(b.a),s=Math.sin(b.a),dx=x-b.x,dy=y-b.y;
+ lx=c*dx+s*dy;ly=-s*dx+c*dy;const lm=Math.hypot(lx,ly);if(lm<R*.5){const k=lm<.01?1:R*.5/lm;if(lm<.01){lx=0;ly=-R*.5;}else{lx*=k;ly*=k;}}
+ stillT=0;holdX=x;holdY=y;charge=0;chargeOn=false;revs.length=0;lastSgn=0;
+ stage.classList.add('ox-held');mood.wow=.9;idleT=0;
+ try{navigator.vibrate&&navigator.vibrate(8);}catch(_){}
+ if(!wasAir)say('lift');
+});
+stage.addEventListener('pointermove',e=>{
+ const [x,y]=loc(e),now=e.timeStamp;
+ if(held&&e.pointerId===pid){
+  px=clamp(x,6,W-6);py=clamp(y,6,H-6);
+  const dt=Math.max(.004,(now-prevPT)/1000),vx=(x-prevPx)/dt,vy=(y-prevPy)/dt;pvx=lerp(pvx,vx,.45);pvy=lerp(pvy,vy,.45);movedTot+=Math.hypot(x-prevPx,y-prevPy);prevPx=x;prevPy=y;prevPT=now;
+  // shake detector: reversals of the dominant axis velocity
+  const dom=Math.abs(pvx)>Math.abs(pvy)?pvx:pvy;
+  if(Math.abs(dom)>520){const sg=dom>0?1:-1;if(lastSgn&&sg!==lastSgn){revs.push(time);}lastSgn=sg;}
+  while(revs.length&&time-revs[0]>.95)revs.shift();
+  if(revs.length>=4&&time-lastShake>.85){onShake();revs.length=0;}
+  return;
+ }
+ if(e.pointerType==='touch')return;
+ hoverIn=true;hx=x;hy=y;
+ stage.classList.toggle('ox-over',near(x,y));
+ wake();
+},{passive:true});
+stage.addEventListener('pointerleave',()=>{hoverIn=false;stage.classList.remove('ox-over');});
+const release=e=>{
+ if(!held||(e&&e.pointerId!==pid))return;
+ held=false;stage.classList.remove('ox-held');try{stage.releasePointerCapture(pid);}catch(_){}
+ const dur=((e&&e.timeStamp)||performance.now())-downT,tap=movedTot<9&&dur<380;
+ const x=(e&&e.type==='pointerup')?loc(e)[0]:b.x;
+ if(chargeOn&&charge>.28&&!tap){launchSuper(charge);}
+ else if(tap){onTap(downX,downY,wasAir);}
+ else{
+  // fling: keep what the finger gave the body, plus a bit of the pointer's own speed
+  const k=.55;b.vx=clamp(b.vx*.6+pvx*k,-2300,2300);b.vy=clamp(b.vy*.6+pvy*k,-2300,2300);
+  const sp=Math.hypot(b.vx,b.vy);if(sp>650){SFX.whoosh(sp);if(Math.random()<.55)say('throw');b.arw+=10;}
+  try{navigator.vibrate&&navigator.vibrate(6);}catch(_){}
+ }
+ charge=0;chargeOn=false;stillT=0;
+};
+stage.addEventListener('pointerup',release);stage.addEventListener('pointercancel',release);stage.addEventListener('lostpointercapture',e=>release(e));
+window.addEventListener('blur',()=>release());
+
+function onTap(x,y,air){
+ const now=time;taps=taps.filter(t=>now-t<1);taps.push(now);
+ const dir=clamp((b.x-x)*5.2,-330,330);
+ if(air){
+  combo++;comboEnd=0;b.vy=-(gm===0?680:gm===1?980:560);b.vx=dir*.9+b.vx*.2;b.w+=clamp((x-b.x)/R*6,-8,8);b.qv+=3;SFX.boop();
+  burst(x,y,8,{v0:50,v1:190,g:200,c:GOLD,r0:1.2,r1:2.8,life:.6});ring(x,y,GOLD,12);mood.happy=.8;
+  comboShow();setBest(combo);if(combo===3||combo===6||combo===10||combo===15||combo===25)say('combo',true,combo);
+  return;
+ }
+ if(now-lastTapT<.32&&Math.abs(x-lastTapX)<R*1.5){lastTapT=-9;flip(dir<0?-1:1);return;}
+ lastTapT=now;lastTapX=x;
+ if(taps.length>=4){mood.laugh=2;SFX.giggle();say('tickle',true);taps.length=0;burst(b.x,b.y-R*.3,8,{v0:40,v1:150,g:300,t:'heart',c:PINK,r0:5,r1:8});return;}
+ hop(dir,330+Math.random()*80,clamp((x-b.x)/R*-3,-5,5));SFX.boop();mood.happy=.9;burst(x,y,5,{v0:40,v1:130,g:200,c:[255,255,255],r0:1,r1:2.2,life:.5});
+ if(Math.random()<.6)say('boop');
+}
+function onShake(){
+ lastShake=time;shakeN=time-shakeT<3.2?shakeN+1:1;shakeT=time;
+ SFX.shake();b.antw+=rnd(-14,14);b.alw+=rnd(-9,9);b.arw+=rnd(-9,9);
+ if(stars.length<7)dropStar(b.x+rnd(-8,8),b.y-R*.8,rnd(-170,170),-rnd(200,380));
+ burst(b.x,b.y-R*.4,6,{v0:40,v1:150,g:300,c:GOLD,r0:1,r1:2.4,life:.6});
+ if(shakeN===1)say('shake');
+ if(shakeN>=3){makeDizzy(2.6);shakeN=0;}
+ try{navigator.vibrate&&navigator.vibrate([6,20,6]);}catch(_){}
+}
+function makeDizzy(t){if(mood.dizzy>0.3)return;mood.dizzy=t;SFX.dizzy();say('dizzy',true);}
+
+stage.addEventListener('keydown',e=>{
+ const k=e.key;
+ if(k===' '||k==='Enter'){e.preventDefault();audio();if(mood.asleep)wakeUp();if(b.onGround){hop(0,440,rnd(-2,2));mood.happy=.9;SFX.boop();}else onTap(b.x+rnd(-8,8),b.y+R*.4,true);}
+ else if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();audio();if(mood.asleep)wakeUp();const d=k==='ArrowLeft'?-1:1;if(b.onGround)hop(d*210,360,d*2);else b.vx+=d*160;}
+ else if(k==='ArrowUp'){e.preventDefault();if(mood.asleep)wakeUp();flip(Math.random()<.5?-1:1);}
+ else if(k==='s'||k==='S'){audio();dropStar(rnd(30,W-30),12,rnd(-30,30),0);}
+ else if(k==='d'||k==='D'){audio();dance?stopDance():startDance();}
+ wake();
+});
+
+/* ---------------- buttons ---------------- */
+sec.querySelector('.ox-actions').addEventListener('click',e=>{
+ const bt=e.target.closest('button[data-act]');if(!bt)return;audio();wake();
+ const a=bt.dataset.act;
+ if(a==='grav')cycleGrav();
+ else if(a==='dance')dance?stopDance():startDance();
+ else if(a==='star'){for(let i=0;i<3;i++)setTimeout(()=>dropStar(rnd(34,W-34),10,rnd(-40,40),rnd(0,80)),i*130);if(mood.asleep)wakeUp(false);}
+ else if(a==='flip'){if(mood.asleep)wakeUp(false);flip();}
+ else if(a==='sleep')toggleSleep();
+});
+sndB.addEventListener('click',()=>{save.sound=!save.sound;sndB.setAttribute('aria-pressed',String(save.sound));persist();if(save.sound){audio();SFX.boop();}});
+foldB.addEventListener('click',()=>{save.fold=!save.fold;applyFold();persist();});
+function applyFold(){sec.classList.toggle('is-folded',save.fold);foldB.setAttribute('aria-expanded',String(!save.fold));if(!save.fold){requestAnimationFrame(()=>{layout();wake();});}}
+
+/* ---------------- combo HUD ---------------- */

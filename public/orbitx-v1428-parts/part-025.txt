@@ -1,0 +1,1000 @@
+
+<style id="orbit-x-v326-circle-geometry-visual">
+ 
+#toolsPanel .circle-geometry-visual{position:relative;isolation:isolate;overflow:hidden;width:100%;margin:2px 0 12px;border:1px solid color-mix(in srgb,var(--a) 20%,var(--line));box-sizing:border-box;animation:orbitCircleDrawIn .34s var(--om-ease-out) both}
+#toolsPanel .circle-geometry-svg{display:block;width:100%;height:auto;color:var(--text)}
+#toolsPanel .circle-diagram-grid path{fill:none;stroke:var(--line);vector-effect:non-scaling-stroke}
+#toolsPanel .circle-radius-line{fill:none;vector-effect:non-scaling-stroke}
+#toolsPanel .circle-radius-label{fill:var(--text);stroke-linejoin:round}
+#toolsPanel .circle-center-label{fill:var(--muted);font-size:10px;font-weight:800}
+#toolsPanel .circle-diagram-caption{fill:var(--muted);font-weight:800;opacity:.9}
+@keyframes orbitCircleDrawIn{from{opacity:0;transform:translateY(4px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+html.orbitx-reduce-motion #toolsPanel .circle-geometry-visual{}
+</style>
+
+
+
+
+
+<style id="orbit-x-v327-circle-geometry-refinement">
+#toolsPanel .circle-geometry-visual{
+  padding:8px 8px 3px;
+  border-radius:18px;
+  background:
+    radial-gradient(ellipse at 50% 42%,color-mix(in srgb,var(--a) 7%,transparent),transparent 66%),
+    linear-gradient(145deg,color-mix(in srgb,var(--a) 6%,var(--bg2)),color-mix(in srgb,var(--b) 5%,var(--bg2)));
+  box-shadow:inset 0 1px 0 #ffffff0a,0 8px 22px #0000000a;
+}
+#toolsPanel .circle-geometry-svg{max-height:260px;overflow:visible}
+#toolsPanel .circle-diagram-grid path{stroke-width:.7;opacity:.34}
+#toolsPanel .circle-diagram-axes path{fill:none;stroke:var(--muted);stroke-width:.8;opacity:.45;vector-effect:non-scaling-stroke}
+#toolsPanel .circle-halo-v327{fill:var(--a);opacity:.22}
+#toolsPanel .circle-inner-ring-v327{fill:none;stroke:#ffffff;stroke-opacity:.16;stroke-width:.8;vector-effect:non-scaling-stroke}
+#toolsPanel .circle-diameter-v327{fill:none;stroke:var(--muted);stroke-width:1.1;stroke-dasharray:2 4;opacity:.62;vector-effect:non-scaling-stroke}
+#toolsPanel .circle-radius-line{stroke:var(--b);stroke-dasharray:none;opacity:.98}
+#toolsPanel .circle-center-point{fill:var(--a);stroke:var(--bg2);stroke-width:1.5}
+#toolsPanel .circle-center-halo-v327{fill:none;stroke:var(--a);stroke-width:1;opacity:.52}
+#toolsPanel .circle-dimension-ticks-v327{fill:none;stroke:var(--b);stroke-width:1;opacity:.7}
+#toolsPanel .circle-diameter-label-v327{fill:var(--muted);font-size:8px;font-weight:750;paint-order:stroke;stroke:var(--bg2);stroke-width:2.5px;stroke-linejoin:round}
+#toolsPanel .circle-radius-label{font-size:10.5px;font-weight:850;paint-order:stroke;stroke:var(--bg2);stroke-width:3.5px}
+#toolsPanel .circle-diagram-caption{font-size:7.5px;letter-spacing:1.1px}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolsPanel .circle-geometry-visual{box-shadow:inset 0 1px #ffffffcc,0 8px 20px #24334b0c}
+@media(max-width:380px){#toolsPanel .circle-geometry-visual{padding-inline:4px}#toolsPanel .circle-geometry-svg{max-height:230px}}
+html.orbitx-reduce-motion #toolsPanel .circle-geometry-visual{animation:none!important}
+</style>
+
+
+
+<style id="orbit-x-v332-circle-point-arrow-design">
+#toolsPanel .circle-edge-halo{fill:var(--b);opacity:0;filter:drop-shadow(0 0 2px color-mix(in srgb,var(--b) 24%,transparent));animation:orbitCircleLabelAppearV329 .28s ease-out 1.38s forwards}
+#toolsPanel .circle-edge-point{r:4.2px;fill:var(--bg2);stroke:var(--b);stroke-width:2.1;filter:drop-shadow(0 1px 2px color-mix(in srgb,var(--b) 24%,transparent))}
+#toolsPanel .circle-edge-core{fill:var(--b);opacity:0;animation:orbitCircleLabelAppearV329 .28s ease-out 1.38s forwards}
+#toolsPanel .circle-radius-line{stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}
+html.orbitx-reduce-motion #toolsPanel .circle-edge-halo,html.orbitx-reduce-motion #toolsPanel .circle-edge-core{animation:none;opacity:.18}html.orbitx-reduce-motion #toolsPanel .circle-edge-point{opacity:1}
+</style>
+
+
+
+<style id="orbit-x-v340-matrix-picker-native-hide">
+ 
+#mathPanel select.matrix-op-native-v339{
+  position:absolute!important;
+  width:1px!important;height:1px!important;min-height:1px!important;
+  padding:0!important;margin:-1px!important;
+  overflow:hidden!important;clip:rect(0,0,0,0)!important;
+  clip-path:inset(50%)!important;white-space:nowrap!important;
+  border:0!important;opacity:0!important;pointer-events:none!important;
+}
+</style>
+
+
+
+
+
+<style id="orbit-x-v350-memory-panel-motion">
+html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]){
+    animation: orbitXMemoryPanelRevealV350 380ms var(--om-ease-out) both !important;
+    transform-origin: top center;
+    backface-visibility: hidden;
+    will-change: opacity, transform;
+  }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-hub-heading,html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-hub-divider,html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-display-row{
+    animation: orbitXMemoryContentRevealV350 320ms var(--om-ease-out) both !important;
+  }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-hub-heading{ animation-delay: 35ms !important; }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-hub-divider{ animation-delay: 80ms !important; }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-display-row{ animation-delay: 105ms !important; }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-actions{
+    animation: none !important;
+  }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-actions button{
+    animation: orbitXMemoryButtonRevealV350 330ms var(--om-ease-out) both !important;
+  }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-actions button:nth-child(1){ animation-delay: 48ms !important; }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-actions button:nth-child(2){ animation-delay: 62ms !important; }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-actions button:nth-child(3){ animation-delay: 76ms !important; }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-actions button:nth-child(4){ animation-delay: 90ms !important; }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel:not([hidden]) .memory-actions button:nth-child(5){ animation-delay: 104ms !important; }
+@keyframes orbitXMemoryPanelRevealV350 {
+  0% { opacity: 0; transform: translate3d(0,-9px,0) scale(.987); }
+  68% { opacity: 1; transform: translate3d(0,1px,0) scale(1.002); }
+  100% { opacity: 1; transform: translate3d(0,0,0) scale(1); }
+}
+@keyframes orbitXMemoryContentRevealV350 {
+  from { opacity: 0; transform: translate3d(0,6px,0); }
+  to { opacity: 1; transform: translate3d(0,0,0); }
+}
+@keyframes orbitXMemoryButtonRevealV350 {
+  from { opacity: 0; transform: translate3d(0,5px,0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0,0,0) scale(1); }
+}
+html.orbitx-reduce-motion #memoryHubPanel.memory-hub-panel:not([hidden]),html.orbitx-reduce-motion #memoryHubPanel.memory-hub-panel:not([hidden]) *,html.orbitx-reduce-motion #memoryHubToggle,html.orbitx-reduce-motion #memoryHubToggle *{
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    filter: none !important;
+    will-change: auto !important;
+  }
+</style>
+
+
+
+
+
+
+<style id="orbit-x-v356-luminous-arrowhead-motion">
+html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit{
+    cursor: pointer;
+    transform: none !important;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    position: relative;
+    isolation: isolate;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--a) 10%,transparent),
+                inset 0 0 25px color-mix(in srgb,var(--a) 13%,transparent),
+                0 5px 18px color-mix(in srgb,var(--a) 9%,transparent);
+    transition: transform .32s var(--om-ease-out),
+                box-shadow .32s ease, border-color .32s ease, filter .32s ease;
+  }html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit::before{
+    content: "";
+    position: absolute;
+    inset: -5px;
+    z-index: -1;
+    border: 1px solid color-mix(in srgb,var(--a) 30%,transparent);
+    border-radius: 22px;
+    opacity: 0;
+    box-shadow: 0 0 16px color-mix(in srgb,var(--a) 24%,transparent),
+                0 0 30px color-mix(in srgb,var(--a) 10%,transparent);
+    pointer-events: none;
+  }html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit::after{
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1px solid color-mix(in srgb,var(--a) 22%,transparent);
+    border-radius: 13px;
+    opacity: .72;
+    pointer-events: none;
+    transition: inset .32s var(--om-ease-out), opacity .32s ease, border-color .32s ease;
+  }html:not(.orbitx-reduce-motion) #historyPanel .history-hero:hover .history-hero-orbit,html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit:active,html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit.is-spinning{
+    transform: none !important;
+  }html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit > .history-arrow-mark{
+    display: inline-grid;
+    place-items: center;
+    position: relative;
+    z-index: 1;
+    width: 36px;
+    height: 36px;
+    color: var(--a);
+    filter: drop-shadow(0 1px 2px color-mix(in srgb,var(--a) 24%,transparent));
+  }html:not(.orbitx-reduce-motion) #historyPanel .history-arrow-svg{ width: 100%; height: 100%; overflow: visible; }html:not(.orbitx-reduce-motion) #historyPanel .history-arrow-track{ opacity: .9; }html:not(.orbitx-reduce-motion) #historyPanel .history-arrow-head{
+    transform-box: view-box;
+    transform-origin: 20px 20px;
+  }html:not(.orbitx-reduce-motion) #historyPanel.active .history-arrow-head{
+    animation: orbitXHistoryArrowheadOrbitV356 720ms linear 1 both;
+  }html:not(.orbitx-reduce-motion) #historyPanel.active .history-hero-orbit.has-user-spun:not(.is-spinning) .history-arrow-head{
+    animation: none;
+  }html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit.is-spinning .history-arrow-head{
+    animation: orbitXHistoryArrowheadOrbitV356 720ms linear 1 both !important;
+  }html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit:active,html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit.is-spinning{
+    transform: translateY(1px) scale(.97);
+    border-color: color-mix(in srgb,var(--a) 58%,var(--line));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--a) 23%,transparent),
+                inset 0 0 27px color-mix(in srgb,var(--a) 19%,transparent),
+                0 2px 8px color-mix(in srgb,var(--a) 16%,transparent);
+    filter: saturate(1.12);
+  }html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit.is-spinning::before{
+    animation: orbitXHistoryHaloPulseV353 760ms ease-out 1 both;
+  }html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit:active::after,html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit.is-spinning::after{
+    inset: 2px;
+    opacity: 1;
+    border-color: color-mix(in srgb,var(--a) 48%,transparent);
+  }html:not(.orbitx-reduce-motion) #historyPanel .history-hero-orbit:focus-visible{
+    outline: 2px solid color-mix(in srgb,var(--a) 78%,white);
+    outline-offset: 3px;
+  }
+@keyframes orbitXHistoryArrowheadOrbitV356 {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@keyframes orbitXHistoryHaloPulseV353 {
+  0% { opacity: .15; transform: scale(.94); }
+  45% { opacity: .95; transform: scale(1.08); }
+  100% { opacity: .28; transform: scale(1.02); }
+}
+html.orbitx-reduce-motion #historyPanel .history-hero-orbit,html.orbitx-reduce-motion #historyPanel .history-hero-orbit::before,html.orbitx-reduce-motion #historyPanel .history-hero-orbit::after,html.orbitx-reduce-motion #historyPanel .history-hero-orbit .history-arrow-head{
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    will-change: auto !important;
+  }
+</style>
+
+
+
+
+<style id="orbit-x-v360-touch-bar-fluid-close">
+:root{--orbit-touch-ease:var(--om-ease-out);--orbit-close-ease:var(--om-ease-standard)}
+ 
+.orbit-settings-panel #keyLayoutBar{gap:10px;touch-action:pan-y;isolation:isolate}
+.orbit-settings-panel #keyLayoutTrigger,.orbit-settings-panel #feedbackTrigger{
+ position:relative;min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+ transition:transform 170ms var(--orbit-touch-ease),background-color 190ms ease,border-color 190ms ease,box-shadow 210ms ease!important;
+}
+.orbit-settings-panel #keyLayoutTrigger{padding-inline:12px;}
+.orbit-settings-panel #feedbackTrigger{min-width:44px;min-height:44px;width:44px;flex-basis:44px;}
+.orbit-settings-panel #keyLayoutTrigger:active,.orbit-settings-panel #feedbackTrigger:active{transform:scale(.975);}
+.orbit-settings-panel #keyLayoutTrigger[aria-expanded="true"],.orbit-settings-panel #feedbackTrigger[aria-expanded="true"]{transform:translateY(-1px);}
+.orbit-settings-panel .key-layout-option,.orbit-settings-panel .feedback-toggle,.orbit-settings-panel .feedback-test,.orbit-settings-panel .feedback-close{touch-action:manipulation;}
+.orbit-settings-panel .key-layout-option{transition:transform 160ms var(--orbit-touch-ease),background-color 180ms ease,border-color 180ms ease,box-shadow 180ms ease!important;}
+.orbit-settings-panel .key-layout-option:active,.orbit-settings-panel .feedback-toggle:active,.orbit-settings-panel .feedback-test:active,.orbit-settings-panel .feedback-close:active{transform:scale(.975);}
+ 
+#keyLayoutMenu.is-closing,#feedbackPopover.is-closing{pointer-events:none;animation:orbitSubpanelClose 190ms var(--orbit-close-ease) both!important;}
+#keyLayoutMenu.is-closing *,#feedbackPopover.is-closing *{animation:none!important;}
+@keyframes orbitSubpanelClose{0%{opacity:1;transform:translate3d(0,0,0) scale(1)}100%{opacity:0;transform:translate3d(0,-5px,0) scale(.985)}}
+@media(hover:hover) and (pointer:fine){.orbit-settings-panel #keyLayoutTrigger:hover,.orbit-settings-panel #feedbackTrigger:hover{filter:brightness(1.045)}}
+html.orbitx-reduce-motion .orbit-settings-panel #keyLayoutTrigger,html.orbitx-reduce-motion .orbit-settings-panel #feedbackTrigger,html.orbitx-reduce-motion .orbit-settings-panel .key-layout-option,html.orbitx-reduce-motion .orbit-settings-panel .feedback-toggle,html.orbitx-reduce-motion .orbit-settings-panel .feedback-test,html.orbitx-reduce-motion .orbit-settings-panel .feedback-close,html.orbitx-reduce-motion #keyLayoutMenu.is-closing,html.orbitx-reduce-motion #feedbackPopover.is-closing{animation:none!important;transition:none!important;transform:none!important;filter:none!important}
+</style>
+
+
+
+
+
+<style id="orbit-x-v369-symbol-motion">
+#morePanel{box-sizing:border-box;max-height:min(62dvh,560px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable;scroll-behavior:smooth;transform-origin:top center;will-change:clip-path,opacity,transform;
+    contain:paint}
+#morePanel .symbol-grid{min-height:min-content;overflow:visible;}
+#morePanel.open{display:block;animation:orbitV369MoreEnter 340ms var(--om-ease-expo) both!important;}
+#morePanel.closing{max-height:var(--orbit-more-close-height,min(62dvh,560px));overflow:hidden!important}
+#morePanel.closing *{}
+@keyframes orbitV369MoreEnter{0%{opacity:0;transform:translate3d(0,-5px,0) scale(.998)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+
+#morePanel .symbol{scroll-margin-block:12px;}
+#morePanel:focus-visible{outline:2px solid color-mix(in srgb,var(--a) 65%,transparent);outline-offset:2px;}
+@media(max-height:560px){#morePanel{max-height:55dvh;}}
+html.orbitx-reduce-motion #morePanel,html.orbitx-reduce-motion #morePanel.open,html.orbitx-reduce-motion #morePanel.closing{scroll-behavior:auto!important;transition:none!important;}html.orbitx-reduce-motion #morePanel.closing{max-height:min(62dvh,560px);}
+</style>
+
+
+
+
+
+<style id="orbit-x-v373-fraction-zero-error-clean">
+#mathPanel #fractionOut .orbit-v373-fraction-error{display:block;margin:8px 0 5px;padding:11px 13px;border:1px solid rgba(239,68,68,.48);border-radius:12px;background:linear-gradient(135deg,rgba(239,68,68,.12),rgba(127,29,29,.055));color:#ef4444;font-weight:850;line-height:1.85;overflow-wrap:anywhere;}
+#mathPanel #fractionOut .orbit-v373-fraction-help{display:block;margin:0;padding:10px 12px;border-inline-start:3px solid #ef4444;border-radius:8px;background:rgba(239,68,68,.075);color:var(--text,var(--fg,#d1d5db));font-size:12px;line-height:1.9;overflow-wrap:anywhere;}
+#mathPanel #fractionOut .orbit-v373-fraction-error[dir="ltr"],#mathPanel #fractionOut .orbit-v373-fraction-help[dir="ltr"]{text-align:left;}
+</style>
+
+
+<script id="orbit-x-v373-fraction-zero-error-clean">
+(()=>{
+ const button=document.getElementById('solveFraction');
+ const output=document.getElementById('fractionOut');
+ if(!button||!output)return;
+ const readInt=id=>{
+   const input=document.getElementById(id);if(!input)return null;
+   let raw=typeof normalizeSolverNumber==='function'?normalizeSolverNumber(input.value):String(input.value||'');
+   raw=String(raw).trim();if(!/^[+-]?\d+$/.test(raw))return null;
+   try{return BigInt(raw)}catch{return null}
+ };
+ button.addEventListener('click',event=>{
+   const d1=readInt('fD1'),d2=readInt('fD2');
+   if(d1!==0n&&d2!==0n)return;
+   event.preventDefault();event.stopImmediatePropagation();
+   const en=document.documentElement.lang==='en';
+   const message=en?'Error: The denominator cannot be zero.':'خطا: مخرج کسر نمی‌تواند صفر باشد.';
+   const helpText=en
+     ?'Each fraction denominator must be a non-zero integer. Change the denominator from 0, then press “Calculate Fraction” again.'
+     :'مخرج هر کسر باید عدد صحیحی غیر از صفر باشد. مخرج ۰ را تغییر بده و دوباره «محاسبه کسر» را بزن.';
+   output.replaceChildren();
+   output.dataset.rawOutput=message+'\n'+helpText;
+   output.dataset.problem='fraction';
+   output.classList.remove('matrix-result','updated');
+   const error=document.createElement('span');error.className='orbit-v373-fraction-error';error.setAttribute('role','alert');error.setAttribute('aria-live','assertive');error.textContent=message;
+   const help=document.createElement('span');help.className='orbit-v373-fraction-help';help.textContent=helpText;
+   if(en){error.setAttribute('dir','ltr');help.setAttribute('dir','ltr');}else{error.setAttribute('dir','rtl');help.setAttribute('dir','rtl');}
+   output.append(error,help);
+   const card=output.closest('.solver-card');
+   const toggle=card?.querySelector('.solver-explain-toggle');
+   if(toggle){toggle.setAttribute('aria-expanded','true');toggle.innerHTML=en?'<span class="solver-explain-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span><span>Hide explanation</span>':'<span class="solver-explain-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span><span>پنهان کردن توضیح</span>';}
+ },true);
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<style id="orbit-x-v377-temperature-negative-entry">
+ 
+#toolWorkspace[data-kind="temperature"] #workspaceFields .coefficient-entry{display:flex;align-items:stretch;gap:6px;min-width:0;width:100%}
+#toolWorkspace[data-kind="temperature"] #workspaceFields .coefficient-entry input{flex:1 1 0;min-width:0;width:0;direction:ltr;text-align:center}
+#toolWorkspace[data-kind="temperature"] #workspaceFields .coefficient-sign-toggle{flex:0 0 42px;width:42px;min-width:42px;min-height:47px;padding:0 5px;border:1px solid color-mix(in srgb,var(--a) 38%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--a) 8%,var(--bg2));color:var(--a);font:inherit;font-size:18px;font-weight:850;cursor:pointer;touch-action:manipulation;transition:background .16s,border-color .16s,transform .16s}
+#toolWorkspace[data-kind="temperature"] #workspaceFields .coefficient-sign-toggle:hover,#toolWorkspace[data-kind="temperature"] #workspaceFields .coefficient-sign-toggle:focus-visible{outline:none;border-color:var(--a);background:color-mix(in srgb,var(--a) 16%,var(--bg2))}
+#toolWorkspace[data-kind="temperature"] #workspaceFields .coefficient-sign-toggle:active{transform:scale(.95)}
+#toolWorkspace[data-kind="temperature"] #workspaceFields .coefficient-sign-toggle[aria-pressed="true"]{background:color-mix(in srgb,var(--a) 17%,var(--bg2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 28%,transparent)}
+@media(max-width:400px){#toolWorkspace[data-kind="temperature"] #workspaceFields .coefficient-sign-toggle{flex-basis:38px;width:38px;min-width:38px}}
+html.orbitx-reduce-motion #toolWorkspace[data-kind="temperature"] #workspaceFields .coefficient-sign-toggle{transition:none!important}
+</style>
+
+
+
+
+
+
+
+
+
+<style id="orbit-x-v381-temperature-explanation-neutral-initials">
+ 
+#toolWorkspace[data-kind="temperature"] #workspaceResult>.result-line.primary:not(:first-child)::first-letter{
+  color:inherit!important;
+  text-shadow:none!important;
+}
+</style>
+
+
+<script id="orbit-x-v381-temperature-local-language-refresh">
+(()=>{
+ 'use strict';
+ const languageButton=document.getElementById('languageToggle');
+ const workspace=document.getElementById('toolWorkspace');
+ if(!languageButton||!workspace)return;
+  
+  
+  
+ let lastLanguage=document.documentElement.lang;
+ const syncLanguage=()=>{
+  const next=document.documentElement.lang;if(next===lastLanguage)return;lastLanguage=next;
+  if(workspace.dataset.kind==='temperature'&&!workspace.hidden&&typeof updateWorkspace==='function')updateWorkspace();
+ };
+ const observer=new MutationObserver(records=>{if(records.some(r=>r.attributeName==='lang'))syncLanguage();});
+ observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ document.addEventListener('orbitx:languagechange',syncLanguage);
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<style id="orbit-x-v389-consolidated-memory-panel-motion">
+html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel.orbit-memory-closing-v384{
+    overflow: hidden !important;
+    transition: none !important;
+    animation: none !important;
+    transform-origin: top center;
+    backface-visibility: hidden;
+    pointer-events: none !important;
+    box-shadow: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    will-change: height, opacity, transform, padding-top, padding-bottom;
+  }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel.orbit-memory-closing-v384::before,html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel.orbit-memory-closing-v384::after{
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+    filter: none !important;
+    backdrop-filter: none;
+  }html:not(.orbitx-reduce-motion) #memoryHubPanel.memory-hub-panel.orbit-memory-closing-v384 > *{
+    animation: none !important;
+    transition: none !important;
+  }
+html.orbitx-reduce-motion #memoryHubPanel.memory-hub-panel.orbit-memory-closing-v384{
+    will-change: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+</style>
+
+
+
+
+
+<style id="orbit-x-v396-compact-smooth-copy">
+#copy.copy{
+  will-change:transform}
+@media(hover:hover){}
+@keyframes orbitCopySuccess396{0%{transform:scale(.96)}60%{transform:scale(1.035)}100%{transform:scale(1)}}
+@keyframes orbitCopyIcon396{0%{opacity:.78;transform:scale(.92)}65%{opacity:1;transform:scale(1.035)}100%{opacity:1;transform:scale(1)}}
+@media(max-width:400px){}
+html.orbitx-reduce-motion #copy.copy{will-change:auto}
+</style>
+
+
+
+
+
+<style id="orbit-x-v397-extra-compact-copy">
+@keyframes orbitCopySuccess397{0%{transform:scale(.97)}60%{transform:scale(1.025)}100%{transform:scale(1)}}
+@keyframes orbitCopyIcon397{0%{opacity:.82;transform:scale(.94)}65%{opacity:1;transform:scale(1.025)}100%{opacity:1;transform:scale(1)}}
+@media(max-width:400px){}
+html.orbitx-reduce-motion #copy.copy,html.orbitx-reduce-motion #copy.copy svg{}
+</style>
+
+
+
+
+
+<style id="orbit-x-v399-ultra-compact-copy">
+#copy.copy{flex-basis:25px}
+@keyframes orbitCopySuccess399{0%{transform:scale(.98)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
+@keyframes orbitCopyIcon399{0%{opacity:.86;transform:scale(.96)}65%{opacity:1;transform:scale(1.02)}100%{opacity:1;transform:scale(1)}}
+@media(max-width:400px){}
+html.orbitx-reduce-motion #copy.copy,html.orbitx-reduce-motion #copy.copy svg{}
+</style>
+
+
+
+
+
+<style id="orbit-x-v400-discreet-copy">
+#copy.copy{
+  flex:0 0 24px;width:24px;height:24px;min-width:24px;min-height:24px;
+  border-radius:6px;border-color:color-mix(in srgb,var(--a) 15%,var(--line));
+  background:color-mix(in srgb,var(--a) 3.5%,var(--panel));
+  color:color-mix(in srgb,var(--a) 58%,var(--muted));
+  box-shadow:none;
+  transition:transform .12s var(--om-ease-out),background-color .14s ease,border-color .14s ease,color .14s ease;
+}
+#copy.copy svg{width:12px;height:12px;stroke-width:1.7;transition:transform .13s var(--om-ease-out),opacity .13s ease}
+@media(hover:hover){#copy.copy:hover{transform:none;box-shadow:none;background:color-mix(in srgb,var(--a) 7%,var(--panel));border-color:color-mix(in srgb,var(--a) 32%,var(--line));color:color-mix(in srgb,var(--a) 72%,var(--text))}}
+#copy.copy:active{transform:scale(.96);box-shadow:none}
+#copy.copy.is-copied{animation:orbitCopySuccess400 .18s ease-out}
+#copy.copy.is-copied svg{animation:orbitCopyIcon400 .18s ease-out}
+@keyframes orbitCopySuccess400{0%{transform:scale(.97)}65%{transform:scale(1.015)}100%{transform:scale(1)}}
+@keyframes orbitCopyIcon400{0%{opacity:.9;transform:scale(.97)}100%{opacity:1;transform:scale(1)}}
+@media(max-width:400px){#copy.copy{flex-basis:24px;width:24px;height:24px;min-width:24px;min-height:24px;border-radius:6px}#copy.copy svg{width:12px;height:12px}}
+html.orbitx-reduce-motion #copy.copy,html.orbitx-reduce-motion #copy.copy svg{transition:none!important;animation:none!important;will-change:auto!important}
+</style>
+
+
+
+
+
+<style id="orbitx-v402-speed-road-design">
+#toolWorkspace .speed-road-scene{
+ border-color:color-mix(in srgb,var(--a) 30%,var(--line));
+ background:linear-gradient(180deg,#0d1b2b 0%,#14283a 41%,#20384a 42%,#101923 100%)}
+#toolWorkspace .speed-road-horizon{
+ height:11px}
+#toolWorkspace .speed-road-cloud{height:2px;width:34px;border-radius:2px;background:color-mix(in srgb,var(--a) 32%,#b8d5e3);filter:none}
+#toolWorkspace .speed-road-cloud:before,#toolWorkspace .speed-road-cloud:after{display:none}
+#toolWorkspace .speed-road-asphalt:before{pointer-events:none}
+#toolWorkspace .speed-road-status-dot{background:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 12%,transparent)}
+#toolWorkspace .speed-road-readout{letter-spacing:.01em}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolWorkspace .speed-road-sky{background:radial-gradient(ellipse at 50% 100%,#65eadb40,transparent 56%),linear-gradient(180deg,#d8e9f0,#aecbd9)}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolWorkspace .speed-road-horizon{background:linear-gradient(180deg,#6c9a91,#446d68)}
+@media(max-width:420px){}
+</style>
+
+
+
+
+
+
+
+<style id="orbitx-v406-lamborghini-inspired-digital-car">
+#toolWorkspace .speed-road-car{height:auto;overflow:visible;filter:drop-shadow(0 2px 2px #0007)}
+#toolWorkspace .speed-car-wheels{animation:none;transform-origin:center}
+#toolWorkspace .speed-road-scene.speed-road-stopped .speed-road-car{filter:drop-shadow(0 1px 1px #0006)}
+@media(max-width:420px){}
+</style>
+
+
+
+
+<style id="orbitx-v407-speed-dynamics">
+#toolWorkspace .speed-road-scene{--speed-line-opacity:0;--road-grain-opacity:.18;--road-duration:4s;--car-bob:0px;--car-tilt:0deg}
+#toolWorkspace .speed-road-speedlines{position:absolute;z-index:1;inset:0 auto 0 0;width:calc(100% + 116px);pointer-events:none;mask-image:linear-gradient(90deg,transparent 0%,#000 18%,#000 82%,transparent 100%);will-change:transform}
+#toolWorkspace .road-lane-markers{z-index:2;}
+#toolWorkspace .speed-road-car{z-index:3}
+#toolWorkspace .speed-road-motion-glow{z-index:2}
+#toolWorkspace .speed-road-scene[data-speed-tier="cruise"] .speed-road-motion-glow{opacity:.78}
+#toolWorkspace .speed-road-scene[data-speed-tier="fast"] .speed-road-motion-glow,#toolWorkspace .speed-road-scene[data-speed-tier="extreme"] .speed-road-motion-glow{opacity:1;filter:blur(7px)}
+#toolWorkspace .speed-road-scene.speed-road-stopped .speed-road-speedlines,#toolWorkspace .speed-road-scene.speed-road-invalid .speed-road-speedlines{animation-play-state:paused}
+#toolWorkspace .speed-road-scene.speed-road-invalid .speed-road-asphalt:before{animation-play-state:paused}
+@keyframes orbitxSpeedLines407{from{transform:translate3d(0,0,0)}to{transform:translate3d(-116px,0,0)}}
+@keyframes orbitxRoadGrain407{from{transform:translate3d(0,0,0)}to{transform:translate3d(-64px,0,0)}}
+@media(max-width:420px){#toolWorkspace .speed-road-asphalt:before{background-size:auto 100%}#toolWorkspace .speed-road-speedlines{background-size:auto 100%}}
+html.orbitx-reduce-motion #toolWorkspace .speed-road-speedlines,html.orbitx-reduce-motion #toolWorkspace .speed-road-asphalt:before{}html.orbitx-reduce-motion #toolWorkspace .speed-road-scene{transition:none!important}html.orbitx-reduce-motion #toolWorkspace .speed-road-car,html.orbitx-reduce-motion #toolWorkspace .speed-road-motion-glow{transition:none!important}
+</style>
+
+
+
+
+
+<style id="orbitx-v408-clean-road-design">
+ 
+#toolWorkspace .speed-road-speedlines{display:none!important;opacity:0!important;animation:none!important;background:none!important}
+#toolWorkspace .speed-road-asphalt{
+}
+#toolWorkspace .speed-road-asphalt:before{
+  content:"";position:absolute;inset:0;width:100%!important;right:0!important;
+  opacity:.16!important;animation:none!important;will-change:auto!important;
+  background:radial-gradient(ellipse at 50% 0%,#9db2c00d 0%,transparent 72%)!important;
+  mask-image:none!important;
+}
+#toolWorkspace .road-edge{height:1px!important;}
+#toolWorkspace .road-edge-top{top:7px!important}
+#toolWorkspace .road-edge-bottom{bottom:7px!important}
+#toolWorkspace .road-lane-markers{}
+#toolWorkspace .road-lane-markers i{
+}
+#toolWorkspace .speed-road-horizon{
+  clip-path:polygon(0 100%,0 76%,18% 66%,34% 78%,50% 62%,68% 75%,84% 65%,100% 74%,100% 100%)!important;
+}
+#toolWorkspace .speed-road-cloud{opacity:.24!important}
+#toolWorkspace .speed-road-scene[data-speed-tier="extreme"] .road-edge{box-shadow:none!important}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolWorkspace .speed-road-asphalt{
+  background:linear-gradient(180deg,#52616d 0%,#43515d 36%,#35434f 72%,#2c3945 100%)!important;
+  box-shadow:inset 0 4px 9px #101a2230,inset 0 -5px 10px #101a2235!important;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolWorkspace .speed-road-asphalt:before{opacity:.12!important}
+html.orbitx-reduce-motion #toolWorkspace .speed-road-asphalt:before{animation:none!important}
+</style>
+
+
+
+
+
+<style id="orbitx-v409-seamless-road-loop">
+ 
+#toolWorkspace .road-lane-markers i{
+  animation-name:orbitxRoadFlow409!important;
+  animation-duration:var(--road-duration,4s)!important;
+  animation-timing-function:linear!important;
+  animation-iteration-count:infinite!important;
+  animation-delay:0s!important;
+  animation-fill-mode:none!important;
+  will-change:transform;
+}
+@keyframes orbitxRoadFlow409{
+  from{transform:translate3d(0,0,0)}
+  to{transform:translate3d(-250%,0,0)}
+}
+#toolWorkspace .speed-road-scene.speed-road-stopped .road-lane-markers i,
+#toolWorkspace .speed-road-scene.speed-road-invalid .road-lane-markers i{animation-play-state:paused!important}
+html.orbitx-reduce-motion #toolWorkspace .road-lane-markers i{animation:none!important;transform:none!important;will-change:auto!important}
+</style>
+
+
+
+
+<style id="orbitx-v410-precision-speed-dynamics">
+#toolWorkspace .speed-road-scene{
+  --car-bounce:0px;--motion-energy:0;
+  transition:box-shadow .28s ease,border-color .28s ease;
+}
+ 
+#toolWorkspace .road-lane-markers i{
+}
+#toolWorkspace .speed-road-car{
+  animation:orbitxCarSuspension410 var(--car-motion-duration,1.8s) ease-in-out infinite;
+  transition:filter .28s ease;
+  transform-origin:center;
+}
+@keyframes orbitxCarSuspension410{
+  0%,100%{transform:translate(-50%,-50%) translateY(var(--car-bob,0px)) rotate(var(--car-tilt,0deg))}
+  50%{transform:translate(-50%,-50%) translateY(calc(var(--car-bob,0px) + var(--car-bounce,0px))) rotate(var(--car-tilt,0deg))}
+}
+#toolWorkspace .speed-road-motion-glow{
+  width:var(--glow-width,0px);
+  transition:width .24s ease,opacity .24s ease,filter .24s ease}
+#toolWorkspace .speed-road-scene[data-speed-tier="fast"] .speed-road-motion-glow,
+#toolWorkspace .speed-road-scene[data-speed-tier="extreme"] .speed-road-motion-glow{
+  filter:blur(8px);
+}
+#toolWorkspace .speed-road-scene.speed-road-stopped .speed-road-car,
+#toolWorkspace .speed-road-scene.speed-road-invalid .speed-road-car{
+  animation:none!important;
+  transform:translate(-50%,-50%)!important;
+}
+#toolWorkspace .speed-road-scene.speed-road-invalid .speed-road-motion-glow{opacity:0!important;width:0!important}
+html.orbitx-reduce-motion #toolWorkspace .speed-road-car{animation:none!important;transform:translate(-50%,-50%)!important}html.orbitx-reduce-motion #toolWorkspace .road-lane-markers i{}html.orbitx-reduce-motion #toolWorkspace .speed-road-motion-glow{transition:none!important}
+</style>
+
+
+
+
+
+
+<style id="orbitx-v411-extended-speed-range">
+#toolWorkspace .speed-road-scene[data-speed-tier="hyper"] .speed-road-motion-glow,
+#toolWorkspace .speed-road-scene[data-speed-tier="ultra"] .speed-road-motion-glow,
+#toolWorkspace .speed-road-scene[data-speed-tier="mega"] .speed-road-motion-glow,
+#toolWorkspace .speed-road-scene[data-speed-tier="astronomical"] .speed-road-motion-glow{
+  opacity:1!important;filter:blur(9px) saturate(1.2)!important;
+}
+#toolWorkspace .speed-road-scene[data-speed-tier="ultra"] .road-edge,
+#toolWorkspace .speed-road-scene[data-speed-tier="mega"] .road-edge,
+#toolWorkspace .speed-road-scene[data-speed-tier="astronomical"] .road-edge{
+  opacity:.82!important;box-shadow:0 0 5px color-mix(in srgb,var(--a) 30%,transparent);
+}
+#toolWorkspace .speed-road-scene[data-speed-tier="astronomical"] .speed-road-car{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--a) 50%,transparent))!important}
+html.orbitx-reduce-motion #toolWorkspace .speed-road-scene[data-speed-tier] .speed-road-car{filter:none!important}html.orbitx-reduce-motion #toolWorkspace .speed-road-scene[data-speed-tier] .road-edge{box-shadow:none!important}
+</style>
+
+
+
+
+
+<style id="orbitx-v413-micro-speed-calibration">
+ 
+#toolWorkspace .speed-road-scene[data-speed-tier="micro"] .speed-road-motion-glow{opacity:.34!important;transition:width .18s linear,opacity .18s linear!important}
+#toolWorkspace .speed-road-scene[data-speed-tier="creep"] .speed-road-motion-glow{opacity:.48!important;transition:width .18s linear,opacity .18s linear!important}
+#toolWorkspace .speed-road-scene[data-speed-tier="low"] .speed-road-motion-glow{opacity:.62!important}
+#toolWorkspace .speed-road-scene.speed-road-stopped .speed-road-motion-glow{opacity:0!important;width:0!important}
+html.orbitx-reduce-motion #toolWorkspace .speed-road-scene .speed-road-motion-glow{transition:none!important}
+</style>
+
+
+
+
+<style id="orbitx-v429-horizontal-only-stable">
+ #toolWorkspace .speed-road-scene .speed-road-asphalt{position:relative;overflow:hidden;touch-action:none;}
+ #toolWorkspace .speed-road-scene .speed-road-car{
+   --orbitx-car-x429:0px;
+   transform:translate(calc(-50% + var(--orbitx-car-x429)), -50%)!important;
+   animation:none!important;
+   transition:transform .28s var(--om-ease-out),filter .18s ease!important;
+   outline:none!important;box-shadow:none!important;scale:1!important;
+   -webkit-tap-highlight-color:transparent;touch-action:none;
+   user-select:none;-webkit-user-select:none;-webkit-user-drag:none;
+   cursor:grab;
+ }
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-horizontal-drag429{
+   transition:none!important;animation:none!important;cursor:grabbing;
+   filter:drop-shadow(0 2px 2px #0005)!important;
+ }
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-horizontal-settle429{
+   transition:transform .28s var(--om-ease-out),filter .18s ease!important;
+ }
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-car-touch-press423,
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-car-touch-jolt423,
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-dragging426,
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-horizontal-drag428,
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-horizontal-settle428,
+ #toolWorkspace .speed-road-scene .speed-road-car:focus,
+ #toolWorkspace .speed-road-scene .speed-road-car:focus-visible{
+   animation:none!important;transform:translate(calc(-50% + var(--orbitx-car-x429)), -50%)!important;
+   scale:1!important;outline:none!important;box-shadow:none!important;
+ }
+ html.orbitx-reduce-motion #toolWorkspace .speed-road-scene .speed-road-car{transition:none!important}
+#toolWorkspace .speed-road-scene .speed-road-car.orbitx-vertical-drag434{transition:none!important;filter:drop-shadow(0 2px 3px #0007)!important;cursor:grabbing!important}
+#toolWorkspace .speed-road-scene .speed-road-car.orbitx-vertical-touch434{transition:translate .34s var(--om-ease-out),transform .28s var(--om-ease-out),filter .2s ease!important}
+html.orbitx-reduce-motion #toolWorkspace .speed-road-scene .speed-road-car.orbitx-vertical-touch434{transition:none!important}
+</style>
+
+
+
+<style id="orbitx-v435-no-throw-on-release">
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-v435-direct-position,
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-v435-direct-position.orbitx-horizontal-settle429,
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-v435-direct-position.orbitx-vertical-touch434{
+   transition:none!important;animation:none!important;scroll-behavior:auto!important;
+ }
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-v435-direct-position.orbitx-horizontal-drag429,
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-v435-direct-position.orbitx-vertical-drag434{
+   transition:none!important;animation:none!important;
+ }
+</style>
+
+
+<script id="orbitx-v435-direct-manual-horizontal-vertical-touch-controller">
+(function(){
+ 'use strict';
+ const workspace=document.getElementById('toolWorkspace');
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ function bind(scene){
+  if(!scene||scene.dataset.orbitxRoadDrag434==='1')return;
+  const car=scene.querySelector('.speed-road-car'),road=scene.querySelector('.speed-road-asphalt');
+  if(!car||!road)return;
+  scene.dataset.orbitxRoadDrag434='1';
+  car.classList.add('orbitx-v435-direct-position');
+  let activeId=null,startX=0,startY=0,startOffsetX=0,startOffsetY=0,dragging=false,gesture=false;
+  let laneXSign=Number(scene.dataset.carLane432||0);if(laneXSign!==-1&&laneXSign!==1)laneXSign=0;
+  let laneYSign=Number(scene.dataset.carLaneSign||scene.dataset.carLane434||0);if(laneYSign!==-1&&laneYSign!==1)laneYSign=0;
+  function currentX(){const v=parseFloat(car.style.getPropertyValue('--orbitx-car-x429'));return Number.isFinite(v)?v:0;}
+  function currentY(){const v=parseFloat(getComputedStyle(car).getPropertyValue('--orbitx-lane-y424'));return Number.isFinite(v)?v:0;}
+  function bounds(){
+   const rr=road.getBoundingClientRect(),cr=car.getBoundingClientRect();
+   const rw=rr.width||road.clientWidth||0,rh=rr.height||road.clientHeight||76;
+   const cw=car.offsetWidth||cr.width||0,ch=car.offsetHeight||cr.height||0;
+   const edgeX=Math.min(4,Math.max(1,rw*.012)),edgeY=Math.min(3,Math.max(1,rh*.035));
+   const maxX=Math.max(0,(rw-cw)/2-edgeX),maxY=Math.max(0,(rh-ch)/2-edgeY);
+   return {rw,rh,minX:-maxX,maxX,maxY};
+  }
+  function setX(v){
+   const b=bounds(),requested=Number.isFinite(v)?v:0,x=clamp(requested,b.minX,b.maxX);
+   if(requested<=b.minX+.5){scene.classList.add('orbitx-v603-edge-left');scene.classList.remove('orbitx-v603-edge-right');if(!car.classList.contains('orbitx-v603-boundary-contact'))car.classList.add('orbitx-v603-boundary-contact');}
+   else if(requested>=b.maxX-.5){scene.classList.add('orbitx-v603-edge-right');scene.classList.remove('orbitx-v603-edge-left');if(!car.classList.contains('orbitx-v603-boundary-contact'))car.classList.add('orbitx-v603-boundary-contact');}
+   else{scene.classList.remove('orbitx-v603-edge-left','orbitx-v603-edge-right');}
+   car.style.setProperty('--orbitx-car-x429',x.toFixed(2)+'px');scene.dataset.carRoadX434=x.toFixed(2);return x;
+  }
+  function setY(v){const b=bounds(),y=clamp(Number.isFinite(v)?v:0,-b.maxY,b.maxY);car.style.setProperty('--orbitx-lane-y424',y.toFixed(2)+'px');scene.dataset.carRoadY434=y.toFixed(2);return y;}
+  function snapX(sign){const b=bounds();return setX(sign===0?0:clamp(sign*b.rw*.22,b.minX,b.maxX));}
+  function snapY(sign){const b=bounds();return setY(sign===0?0:sign*b.maxY*.72);}
+  function updateLabels(){
+   scene.dataset.carLane432=String(laneXSign);scene.dataset.carLane=laneXSign<0?'left':laneXSign>0?'right':'center';
+   scene.dataset.carLaneSign=String(laneYSign);scene.dataset.carLane434=String(laneYSign);
+   const en=document.documentElement.lang==='en';
+   car.setAttribute('aria-label',en
+    ?('Car position: '+(laneYSign<0?'upper':laneYSign>0?'lower':'middle')+' road, '+(laneXSign<0?'left':laneXSign>0?'right':'center')+' horizontally; drag in any direction to move on asphalt')
+    :('موقعیت ماشین: '+(laneYSign<0?'بخش بالایی':laneYSign>0?'بخش پایینی':'وسط')+' آسفالت، '+(laneXSign<0?'چپ':laneXSign>0?'راست':'وسط')+' افقی؛ برای حرکت روی آسفالت در هر جهت لمس و بکش'));
+  }
+  function clearLegacy(){car.classList.remove('orbitx-car-touch-press423','orbitx-car-touch-jolt423','orbitx-dragging426','orbitx-horizontal-drag428','orbitx-horizontal-settle428');}
+  function stop(e){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}
+  function releaseEdgeHintSoon(){
+   if(Number(scene.dataset.orbitxTravelSpeedKmh436)>0&&!scene.classList.contains('speed-road-invalid')){
+    window.setTimeout(()=>{if(activeId===null)scene.classList.remove('orbitx-v603-edge-left','orbitx-v603-edge-right')},280);
+   }
+  }
+  function down(e){
+   if(activeId!==null||e.isPrimary===false||(e.pointerType==='mouse'&&e.button!==0))return;
+   if(e.target.closest('.speed-road-caption,.speed-road-readout')||!e.target.closest('.speed-road-asphalt,.speed-road-car'))return;
+   stop(e);
+    
+    
+   const rollingOffset=parseFloat(car.style.getPropertyValue('--orbitx-speed-x436'));
+   const visibleOffset=currentX()+(Number.isFinite(rollingOffset)?rollingOffset:0);
+   car.style.setProperty('--orbitx-speed-x436','0px');car.style.opacity='1';
+   startOffsetX=setX(visibleOffset);startOffsetY=currentY();
+   delete scene.dataset.orbitxMotionResume437;
+   activeId=e.pointerId;startX=e.clientX;startY=e.clientY;dragging=false;gesture=true;
+   clearLegacy();car.classList.remove('orbitx-horizontal-settle429');car.classList.add('orbitx-vertical-touch434');
+   try{scene.setPointerCapture(e.pointerId)}catch(_){try{car.setPointerCapture(e.pointerId)}catch(__){}}
+  }
+  function move(e){
+   if(activeId===null||e.pointerId!==activeId)return;stop(e);
+   const dx=e.clientX-startX,dy=e.clientY-startY;
+   if(!dragging){if(Math.hypot(dx,dy)<3.5)return;dragging=true;car.classList.add('orbitx-horizontal-drag429','orbitx-vertical-drag434');}
+   setX(startOffsetX+dx);setY(startOffsetY+dy);
+  }
+  function finish(e){
+   if(activeId===null||(e&&e.pointerId!==activeId))return;if(e)stop(e);
+   const id=activeId;activeId=null;
+   
+
+   car.classList.remove('orbitx-horizontal-drag429','orbitx-vertical-drag434','orbitx-horizontal-settle429');
+   if(Number(scene.dataset.orbitxTravelSpeedKmh436)>0&&!scene.classList.contains('speed-road-invalid'))scene.dataset.orbitxMotionResume437='1';
+   laneXSign=currentX() < -2 ? -1 : currentX() > 2 ? 1 : 0;
+   laneYSign=currentY() < -2 ? -1 : currentY() > 2 ? 1 : 0;
+   updateLabels();dragging=false;car.classList.remove('orbitx-vertical-touch434');
+   try{if(scene.hasPointerCapture(id))scene.releasePointerCapture(id)}catch(_){}
+   releaseEdgeHintSoon();
+  }
+  scene.addEventListener('pointerdown',down,{capture:true,passive:false});
+  scene.addEventListener('pointermove',move,{capture:true,passive:false});
+  scene.addEventListener('pointerup',finish,{capture:true,passive:false});
+  scene.addEventListener('pointercancel',finish,{capture:true,passive:false});
+  scene.addEventListener('lostpointercapture',function(e){if(activeId===e.pointerId){activeId=null;dragging=false;car.classList.remove('orbitx-horizontal-drag429','orbitx-vertical-drag434','orbitx-horizontal-settle429','orbitx-vertical-touch434');if(Number(scene.dataset.orbitxTravelSpeedKmh436)>0&&!scene.classList.contains('speed-road-invalid'))scene.dataset.orbitxMotionResume437='1';laneXSign=currentX() < -2 ? -1 : currentX() > 2 ? 1 : 0;laneYSign=currentY() < -2 ? -1 : currentY() > 2 ? 1 : 0;updateLabels();releaseEdgeHintSoon();}},true);
+  car.addEventListener('animationend',function(e){if(e.animationName==='orbitxV603BoundaryContact')car.classList.remove('orbitx-v603-boundary-contact')});
+  scene.addEventListener('click',function(e){if(gesture&&e.target.closest('.speed-road-asphalt,.speed-road-car')){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}gesture=false;},{capture:true});
+  car.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();},{capture:true});
+  if(typeof ResizeObserver==='function')new ResizeObserver(()=>{setX(currentX());setY(currentY());}).observe(road);
+  snapX(laneXSign);snapY(laneYSign);updateLabels();
+ }
+ function scan(){(workspace?workspace.querySelectorAll('.speed-road-scene'):[]).forEach(bind)}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan,{once:true});else scan();
+ if(workspace)new MutationObserver(scan).observe(workspace,{subtree:true,childList:true});
+})();
+</script>
+
+
+
+
+
+
+<style id="orbitx-v437-speed-distance-smoothing">
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-v435-direct-position{
+   transform:translate(calc(-50% + var(--orbitx-car-x429,0px) + var(--orbitx-speed-x436,0px)),
+                       calc(-50% + var(--orbitx-lane-y424,0px)))!important;
+ }
+ #toolWorkspace .speed-road-scene .speed-road-car.orbitx-v435-direct-position.orbitx-v437-traversing{
+   transition:none!important;will-change:transform,opacity;filter:drop-shadow(0 2px 3px #0007)!important;
+ }
+ html.orbitx-reduce-motion #toolWorkspace .speed-road-scene .speed-road-car.orbitx-v435-direct-position{
+     --orbitx-speed-x436:0px!important;transition:none!important;opacity:1!important;
+   }
+</style>
+
+
+<script id="orbitx-v437-speed-distance-controller">
+(function(){
+ 'use strict';
+ const workspace=document.getElementById('toolWorkspace');
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const states=new Map();
+ const reduceQuery=typeof window.matchMedia==='function'?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+ function reduce(){return !!(reduceQuery&&reduceQuery.matches);}
+ function inViewport(scene){
+  if(!scene||!scene.isConnected||document.hidden)return false;
+  const rect=scene.getBoundingClientRect();
+  const w=window.innerWidth||document.documentElement.clientWidth||0;
+  const h=window.innerHeight||document.documentElement.clientHeight||0;
+  if(!(rect.width>0&&rect.height>0&&rect.right>0&&rect.bottom>0&&rect.left<w&&rect.top<h))return false;
+  for(let node=scene;node&&node.nodeType===1;node=node.parentElement){
+   const style=getComputedStyle(node);
+   if(style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return false;
+  }
+  return true;
+ }
+ function bind(scene){
+  if(!scene||scene.dataset.orbitxTravelBound437==='1')return;
+  const road=scene.querySelector('.speed-road-asphalt'),car=scene.querySelector('.speed-road-car');
+  if(!road||!car)return;
+  scene.dataset.orbitxTravelBound437='1';
+  const state={scene,road,car,raf:null,running:false,lastTime:0,progress:0,lastWidth:0,phase:'travel',phaseElapsed:0,widthInitialized:false,inViewport:false,io:null,speedObserver:null};
+  states.set(scene,state);
+  function pause(){
+   car.style.setProperty('--orbitx-speed-x436','0px');car.style.opacity='1';
+   car.classList.remove('orbitx-v437-traversing','orbitx-v603-arriving');
+   scene.classList.remove('orbitx-v603-arriving');
+  }
+  function stopLoop(reset){
+   state.running=false;scene.classList.add('orbitx-visual-idle');
+   if(state.raf!==null&&typeof cancelAnimationFrame==='function')cancelAnimationFrame(state.raf);
+   state.raf=null;state.lastTime=0;
+   if(reset)pause();else car.classList.remove('orbitx-v437-traversing');
+  }
+  function canRun(){
+   const speed=Number(scene.dataset.orbitxTravelSpeedKmh436);
+   const dragging=car.classList.contains('orbitx-horizontal-drag429')||car.classList.contains('orbitx-vertical-drag434')||car.classList.contains('orbitx-vertical-touch434');
+   return !document.hidden&&state.inViewport&&scene.isConnected&&!reduce()&&typeof requestAnimationFrame==='function'&&Number.isFinite(speed)&&speed>0&&
+    !scene.classList.contains('speed-road-invalid')&&!scene.classList.contains('speed-road-stopped')&&!dragging;
+  }
+  function syncLoop(){
+   const runnable=canRun();
+   scene.classList.toggle('orbitx-visual-idle',!runnable);
+   if(runnable){
+    if(!state.running&&typeof requestAnimationFrame==='function'){
+     state.running=true;state.lastTime=0;state.raf=requestAnimationFrame(tick);
+    }
+    return;
+   }
+   const speed=Number(scene.dataset.orbitxTravelSpeedKmh436);
+   const dragging=car.classList.contains('orbitx-horizontal-drag429')||car.classList.contains('orbitx-vertical-drag434')||car.classList.contains('orbitx-vertical-touch434');
+   const reset=!document.hidden&&state.inViewport&&scene.isConnected&&(!Number.isFinite(speed)||speed<=0||scene.classList.contains('speed-road-invalid')||scene.classList.contains('speed-road-stopped')||reduce()||dragging);
+   stopLoop(reset);
+  }
+  function pathProgress(p){
+    
+   if(p<=.86)return p;
+   if(p>=.96)return 1;
+   const u=(p-.86)/.10;
+   const eased=.7142857*u+1.5714286*u*u-1.2857143*u*u*u;
+   return .86+.14*clamp(eased,0,1);
+  }
+  function timeForPath(position){
+   const target=clamp(position,0,1);
+   if(target<=.86)return target;
+   if(target>=1)return .999;
+   let lo=.86,hi=.96;
+   for(let i=0;i<16;i++){const mid=(lo+hi)/2;if(pathProgress(mid)<target)lo=mid;else hi=mid;}
+   return (lo+hi)/2;
+  }
+  function tick(now){
+   state.raf=null;
+   if(!state.running)return;
+   if(!canRun()){
+    const speed=Number(scene.dataset.orbitxTravelSpeedKmh436);
+    const dragging=car.classList.contains('orbitx-horizontal-drag429')||car.classList.contains('orbitx-vertical-drag434')||car.classList.contains('orbitx-vertical-touch434');
+    const reset=!document.hidden&&state.inViewport&&scene.isConnected&&(!Number.isFinite(speed)||speed<=0||scene.classList.contains('speed-road-invalid')||scene.classList.contains('speed-road-stopped')||reduce()||dragging);
+    stopLoop(reset);return;
+   }
+   if(!state.lastTime)state.lastTime=now;
+   const dt=Math.min(.05,Math.max(0,(now-state.lastTime)/1000));state.lastTime=now;
+   const rr=road.getBoundingClientRect(),cr=car.getBoundingClientRect();
+   const rw=rr.width||road.clientWidth||0,cw=car.offsetWidth||cr.width||0;
+   if(rw<=cw||!Number.isFinite(rw)){stopLoop(true);return;}
+   const maxTravel=Math.max(0,(rw-cw)/2-3);
+   if(maxTravel<=1){stopLoop(true);return;}
+   const storedBase=parseFloat(car.style.getPropertyValue('--orbitx-car-x429'));
+   const base=clamp(Number.isFinite(storedBase)?storedBase:0,-maxTravel,maxTravel);
+   if(scene.dataset.orbitxMotionResume437==='1'){
+    delete scene.dataset.orbitxMotionResume437;
+    state.progress=clamp(timeForPath((base+maxTravel)/(2*maxTravel)),0,.999);
+    state.phase='travel';state.phaseElapsed=0;state.lastTime=now;
+    car.style.setProperty('--orbitx-speed-x436','0px');car.style.opacity='1';
+    car.classList.remove('orbitx-v603-arriving');scene.classList.remove('orbitx-v603-arriving');
+    state.raf=requestAnimationFrame(tick);return;
+   }
+   if(Math.abs(rw-state.lastWidth)>1){
+    const hadValidWidth=state.widthInitialized;
+    state.widthInitialized=true;state.lastWidth=rw;
+    state.progress=hadValidWidth?clamp(timeForPath((base+maxTravel)/(2*maxTravel)),0,.999):0;
+    state.phase='travel';state.phaseElapsed=0;
+   }
+   car.classList.add('orbitx-v437-traversing');
+   const speed=Number(scene.dataset.orbitxTravelSpeedKmh436);
+   const traversalSeconds=clamp(2.4*Math.sqrt(100/Math.max(speed,.0001)),.42,150);
+   let mapped=state.progress,opacity=1,arriving=false;
+   if(state.phase==='travel'){
+    state.progress+=dt/traversalSeconds;
+    if(state.progress>=1){state.progress=1;state.phase='arrival-hold';state.phaseElapsed=0;}
+    mapped=pathProgress(state.progress);
+    opacity=state.progress<.035?state.progress/.035:1;
+    arriving=state.progress>=.86;
+   }else if(state.phase==='arrival-hold'){
+    state.phaseElapsed+=dt;mapped=1;opacity=1;arriving=true;
+    if(state.phaseElapsed>=.14){state.phase='arrival-fade';state.phaseElapsed=0;}
+   }else{
+    state.phaseElapsed+=dt;mapped=1;opacity=1-clamp(state.phaseElapsed/.12,0,1);arriving=true;
+    if(state.phaseElapsed>=.12){state.phase='travel';state.phaseElapsed=0;state.progress=0;mapped=0;opacity=0;arriving=false;}
+   }
+   const minMotion=-maxTravel-base;
+   const x=minMotion+2*maxTravel*mapped;
+   car.style.setProperty('--orbitx-speed-x436',x.toFixed(2)+'px');
+   car.style.opacity=String(clamp(opacity,0,1));
+   car.classList.toggle('orbitx-v603-arriving',arriving);
+   scene.classList.toggle('orbitx-v603-arriving',arriving);
+   state.raf=requestAnimationFrame(tick);
+  }
+  function onPointerActivity(){syncLoop();}
+  function dispose(){
+   stopLoop(false);scene.classList.remove('orbitx-visual-idle');
+   if(state.io)state.io.disconnect();
+   if(state.speedObserver)state.speedObserver.disconnect();
+   scene.removeEventListener('pointerdown',onPointerActivity);
+   scene.removeEventListener('pointermove',onPointerActivity);
+   scene.removeEventListener('pointerup',onPointerActivity);
+   scene.removeEventListener('pointercancel',onPointerActivity);
+   scene.removeEventListener('lostpointercapture',onPointerActivity);
+   if(reduceQuery&&typeof reduceQuery.removeEventListener==='function')reduceQuery.removeEventListener('change',syncLoop);
+   scene.removeAttribute('data-orbitx-travel-bound437');
+   states.delete(scene);
+  }
+  state.syncLoop=syncLoop;state.dispose=dispose;
+  scene.addEventListener('pointerdown',onPointerActivity,{passive:true});
+  scene.addEventListener('pointermove',onPointerActivity,{passive:true});
+  scene.addEventListener('pointerup',onPointerActivity,{passive:true});
+  scene.addEventListener('pointercancel',onPointerActivity,{passive:true});
+  scene.addEventListener('lostpointercapture',onPointerActivity,{passive:true});
+  if(reduceQuery&&typeof reduceQuery.addEventListener==='function')reduceQuery.addEventListener('change',syncLoop);
+  state.speedObserver=new MutationObserver(syncLoop);
+  state.speedObserver.observe(scene,{attributes:true,attributeFilter:['data-orbitx-travel-speed-kmh436']});
+  if(typeof IntersectionObserver==='function'){
+   state.io=new IntersectionObserver(entries=>{
+    for(const entry of entries){if(entry.target!==scene)continue;
+     state.inViewport=!!entry.isIntersecting&&entry.intersectionRatio>0;
+     syncLoop();
+    }
+   },{threshold:[0,.01]});
+   state.io.observe(scene);
+  }else state.inViewport=inViewport(scene);
+  syncLoop();
+ }
+ function scan(){
+  (workspace?workspace.querySelectorAll('.speed-road-scene'):[]).forEach(bind);
+  for(const [scene,state] of states){
+   if(!scene.isConnected||!scene.matches('#toolWorkspace .speed-road-scene'))state.dispose();
+   else if(!state.io){state.inViewport=inViewport(scene);state.syncLoop();}
+  }
+ }
+ document.addEventListener('visibilitychange',()=>{for(const state of states.values())state.syncLoop();},{passive:true});
+ window.addEventListener('scroll',()=>{for(const state of states.values())if(!state.io){state.inViewport=inViewport(state.scene);state.syncLoop();}},{capture:true,passive:true});
+ window.addEventListener('resize',()=>{for(const state of states.values())if(!state.io){state.inViewport=inViewport(state.scene);state.syncLoop();}},{passive:true});
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan,{once:true});else scan();
+ if(workspace)new MutationObserver(scan).observe(workspace,{subtree:true,childList:true});
+})();
+</script>
+
+
+
+
+
+
+<style id="orbitx-v438-speed-keyboard-visibility">
+@media(max-width:700px){html.orbitx-speed-keyboard-open #toolsPanel .workspace-result{position:relative;z-index:2;scroll-margin-bottom:16px}html.orbitx-speed-keyboard-open #toolsPanel #toolWorkspace{scroll-margin-bottom:14px}}
+</style>
+
+

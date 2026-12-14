@@ -1,0 +1,1000 @@
+   const el=sourceNode(mathNode('span','limit-math-function'),node.sourceStart,node.sourceEnd);el.append(sourceToken('span','limit-math-function-name',node.name,node.nameStart,node.nameEnd),mathNode('span','limit-math-group'));
+   el.lastElementChild.append(sourceToken('span','limit-math-paren','(',node.openStart,node.openEnd),renderPreviewNode(node.value),sourceToken('span','limit-math-paren',')',node.closeStart,node.closeEnd));return el;
+  }
+  return document.createTextNode('');
+ }
+ let pointEditorFrame=0,pointCaret=null,pointMeasureCanvas=null,pointMeasureContext=null;
+ const pointSuperscript={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','+':'⁺','-':'⁻'};
+ function pointVisualPrefix(source){
+  const value=normalize(source).replace(/\s+/g,'');let out='',i=0;const stack=[];
+  while(i<value.length){
+   const rest=value.slice(i),before=i?value[i-1]:'';let match;
+   if(!/[A-Za-z_]/.test(before)&&(match=rest.match(/^sqrt\s*\(/i))){out+='√';stack.push('sqrt');i+=match[0].length;continue;}
+   if(!/[A-Za-z_]/.test(before)&&(match=rest.match(/^pi(?![A-Za-z_])/i))){out+='π';i+=match[0].length;continue;}
+   if(value[i]==='('){out+='(';stack.push('group');i++;continue;}
+   if(value[i]===')'){const kind=stack.pop();if(kind!=='sqrt')out+=')';i++;continue;}
+   if(value[i]==='^'){
+    match=rest.match(/^\^\(?([+\-]?\d+)\)?/);
+    if(match){out+=[...match[1]].map(ch=>pointSuperscript[ch]||ch).join('');i+=match[0].length;continue;}
+    out+='^';i++;continue;
+   }
+   const ch=value[i++];out+=ch==='*'?'×':ch==='/'?'÷':ch==='-'?'−':ch;
+  }
+  return out;
+ }
+ function syncPointMirrorGeometry(){
+  if(!pointMathMirror||!pointLabel||!point)return;
+  const style=getComputedStyle(point);
+  pointMathMirror.style.left=point.offsetLeft+'px';
+  pointMathMirror.style.top=point.offsetTop+'px';
+  pointMathMirror.style.width=point.offsetWidth+'px';
+  pointMathMirror.style.height=point.offsetHeight+'px';
+  pointMathMirror.style.fontFamily=style.fontFamily;
+  pointMathMirror.style.fontSize=style.fontSize;
+  pointMathMirror.style.fontWeight=style.fontWeight;
+  pointMathMirror.style.fontStyle=style.fontStyle;
+  pointMathMirror.style.lineHeight=style.lineHeight;
+  pointMathMirror.style.letterSpacing=style.letterSpacing;
+  pointMathMirror.style.padding=style.padding;
+  pointMathMirror.style.textAlign=style.textAlign;
+ }
+ function pointMeasure(text){
+  if(!pointMeasureCanvas){pointMeasureCanvas=document.createElement('canvas');pointMeasureContext=pointMeasureCanvas.getContext('2d');}
+  if(!pointMeasureContext)return String(text||'').length*7;
+  const style=getComputedStyle(pointMathMirror||point);
+  pointMeasureContext.font=style.font||`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  const width=pointMeasureContext.measureText(pointVisualPrefix(text)).width;
+  return width+Math.max(0,pointVisualPrefix(text).length-1)*(parseFloat(style.letterSpacing)||0);
+ }
+ function pointRenderedBounds(){
+  if(!pointMathMirror)return{left:0,width:0};
+  const mirrorRect=pointMathMirror.getBoundingClientRect();let min=Infinity,max=-Infinity;
+  for(const node of pointMathMirror.childNodes){
+   if(node===pointCaret)continue;
+   let rect=null;
+   if(node.nodeType===Node.ELEMENT_NODE)rect=node.getBoundingClientRect();
+   else if(node.nodeType===Node.TEXT_NODE&&node.textContent){const range=document.createRange();range.selectNodeContents(node);rect=range.getBoundingClientRect();}
+   if(rect&&rect.width){min=Math.min(min,rect.left);max=Math.max(max,rect.right);}
+  }
+  return Number.isFinite(min)?{left:min-mirrorRect.left,width:max-min}:{left:Math.max(0,(pointMathMirror.clientWidth-pointMeasure(point.value))/2),width:pointMeasure(point.value)};
+ }
+ function syncPointMathEditor(){
+  if(!pointMathMirror||!pointLabel||!point)return;
+  if(pointEditorFrame)cancelAnimationFrame(pointEditorFrame);
+  pointEditorFrame=requestAnimationFrame(()=>{
+   pointEditorFrame=0;syncPointMirrorGeometry();
+   const focused=document.activeElement===point;
+   const start=Number.isInteger(point.selectionStart)?point.selectionStart:point.value.length;
+   const end=Number.isInteger(point.selectionEnd)?point.selectionEnd:start;
+   const hasSelection=focused&&start!==end;
+   pointLabel.classList.toggle('orbitx-limit-point-native-selection-v735',hasSelection);
+   if(!focused||hasSelection){pointCaret?.remove();return;}
+   if(!pointCaret){pointCaret=document.createElement('span');pointCaret.className='orbitx-limit-point-caret-v735';pointCaret.setAttribute('aria-hidden','true');}
+   if(!pointCaret.isConnected)pointMathMirror.appendChild(pointCaret);
+   const bounds=pointRenderedBounds();
+   const prefix=point.value.slice(0,Math.max(0,Math.min(point.value.length,start)));
+   const x=start>=point.value.length?bounds.left+bounds.width:bounds.left+pointMeasure(prefix);
+   pointCaret.style.left=Math.max(0,Math.min(pointMathMirror.clientWidth-2,x))+'px';
+  });
+ }
+ 
+
+ function pruneEmptyPointRadicals(node){
+  if(node===null||node===undefined)return null;
+  if(typeof node!=='object')return node;
+  if(node.type==='function'&&node.name==='sqrt'){
+   
+
+   if(!node.value||node.value.type==='placeholder')return node;
+   node.value=pruneEmptyPointRadicals(node.value);
+   if(!node.value)node.value={type:'placeholder'};
+   return node;
+  }
+  if('left' in node)node.left=pruneEmptyPointRadicals(node.left);
+  if('right' in node)node.right=pruneEmptyPointRadicals(node.right);
+  if('value' in node)node.value=pruneEmptyPointRadicals(node.value);
+  if('base' in node)node.base=pruneEmptyPointRadicals(node.base);
+  if('exponent' in node)node.exponent=pruneEmptyPointRadicals(node.exponent);
+  return node;
+ }
+ function updatePointMathMirror(raw){
+  if(!pointMathMirror)return;
+  const source=String(raw??'').trim();
+  if(!source){
+   pointMathMirror.replaceChildren();
+   pointMathMirror.dataset.invalid='false';
+   pointMathMirror.dataset.empty='true';
+   syncPointMathEditor();
+   return;
+  }
+  try{
+   const tree=pruneEmptyPointRadicals(parsePreviewMath(source));
+   if(tree)pointMathMirror.replaceChildren(renderPreviewNode(tree));else pointMathMirror.replaceChildren();
+   pointMathMirror.dataset.invalid='false';
+  }catch{pointMathMirror.textContent=source;pointMathMirror.dataset.invalid='true';}
+  pointMathMirror.dataset.empty='false';
+  syncPointMathEditor();
+ }
+ if(pointMathMirror&&point){
+  ['input','keyup','keydown','focus','blur','select','scroll'].forEach(type=>point.addEventListener(type,syncPointMathEditor,{passive:true}));
+  document.addEventListener('selectionchange',()=>{if(document.activeElement===point)syncPointMathEditor();},{passive:true});
+  point.addEventListener('click',event=>{
+   requestAnimationFrame(()=>{
+    if(document.activeElement!==point||point.selectionStart!==point.selectionEnd)return;
+    const bounds=pointRenderedBounds(),rect=pointMathMirror.getBoundingClientRect();
+    const target=Math.max(0,event.clientX-rect.left-bounds.left);let best=0,distance=Infinity;
+    for(let i=0;i<=point.value.length;i++){const width=i===point.value.length?bounds.width:pointMeasure(point.value.slice(0,i));const delta=Math.abs(width-target);if(delta<distance){distance=delta;best=i;}}
+    try{point.setSelectionRange(best,best);}catch{}
+    syncPointMathEditor();
+   });
+  });
+  const pointResizeObserver=typeof ResizeObserver==='function'?new ResizeObserver(()=>{syncPointMirrorGeometry();syncPointMathEditor();}):null;
+  pointResizeObserver?.observe(point);pointResizeObserver?.observe(pointLabel);
+  window.addEventListener('resize',syncPointMirrorGeometry,{passive:true});
+ }
+ function updateLiveMath(){
+  if(!livePreview||!livePoint||!livePointValue||!liveSign||!liveExpression)return;
+  const pointRaw=point?.value??'',exprRaw=expression?.value||'';
+  
+
+  updatePointMathMirror(pointRaw);
+   
+  try{
+   const pointTree=pruneEmptyPointRadicals(parsePreviewMath(pointRaw));
+   if(pointTree)livePointValue.replaceChildren(renderPreviewNode(pointTree));else livePointValue.replaceChildren();
+   livePointValue.dataset.invalid='false';
+   livePointValue.dataset.empty=pointRaw.trim()?'false':'true';
+  }catch{livePointValue.textContent=pointRaw;livePointValue.dataset.invalid='true';livePointValue.dataset.empty='false';}
+  const infinite=infSign();if(infinite){livePointValue.textContent=infinite>0?'∞':'−∞';livePointValue.dataset.invalid='false';}
+  const hasOneSidedDirection=!infinite&&(approach==='left'||approach==='right');
+  liveSign.hidden=!hasOneSidedDirection;
+  liveSign.textContent=approach==='left'?'−':approach==='right'?'+':'';
+  liveSign.dataset.direction=approach;
+  liveSign.setAttribute('aria-hidden',String(!hasOneSidedDirection));
+  livePoint.dataset.direction=approach;
+  livePreview.dataset.approach=approach;
+  try{
+   const expressionTree=parsePreviewMath(exprRaw);
+   liveExpression.replaceChildren(renderPreviewNode(expressionTree));liveExpression.dataset.invalid='false';
+   
+
+   if(expressionMathMirror){expressionMathMirror.replaceChildren(renderPreviewNode(expressionTree));expressionMathMirror.dataset.invalid='false';expressionMathMirror.hidden=false;}
+  }catch{
+   liveExpression.textContent=exprRaw||'…';liveExpression.dataset.invalid='true';
+   if(expressionMathMirror){expressionMathMirror.textContent=exprRaw;expressionMathMirror.dataset.invalid='true';expressionMathMirror.hidden=!exprRaw;}
+  }
+  if(expressionMathMirror){
+   expressionMathMirror.scrollLeft=expression?.scrollLeft||0;
+   if(!exprRaw){expressionMathMirror.textContent=expression?.placeholder||'';expressionMathMirror.dataset.empty='true';}
+   else expressionMathMirror.dataset.empty='false';
+  }
+  livePreview.setAttribute('aria-label',(en()?'Limit notation: ':'نماد حد: ')+'lim x approaches '+pointRaw+(approach==='left'?' from the left':approach==='right'?' from the right':'')+', f(x) = '+exprRaw);
+ }
+ function evaluatePoint(raw,mode){
+  const value=normalize(raw).replace(/\s+/g,'');
+  if(!value)throw Error('point');
+  const result=mathEvaluate(value,mode);
+  if(!Number.isFinite(result))throw Error('point');
+  return result;
+ }
+ function evaluateAt(source,x,mode){
+  const literal='('+((Object.is(x,-0)?0:x).toPrecision(17))+')';
+  
+
+  const substituted=source.replace(/(^|[^A-Za-z_])x(?=$|[^A-Za-z_])/gi,(_match,prefix)=>prefix+literal);
+  return mathEvaluate(stabilizeLogarithmAt(stabilizeExponentialAt(substituted,mode),mode),mode);
+ }
+ function matchingClose(source,open){let depth=0;for(let i=open;i<source.length;i++){if(source[i]==='(')depth++;else if(source[i]===')'&&--depth===0)return i;}return -1;}
+ function stabilizeLogarithmAt(source,mode){
+  let out='',i=0;
+  while(i<source.length){
+   const rest=source.slice(i),call=rest.match(/^(ln|log)\s*\(/i);
+   if(call){
+    const name=call[1].toLowerCase(),open=i+call[0].lastIndexOf('('),close=matchingClose(source,open);
+    if(close>=0){
+     const inner=source.slice(open+1,close),nearOne=inner.match(/^\s*1\s*([+-])\s*([\s\S]+)$/);
+     if(nearOne){
+      try{const delta=mathEvaluate(nearOne[2],mode)*(nearOne[1]==='-'?-1:1);if(Number.isFinite(delta)&&delta>-1){const value=Math.log1p(delta)/(name==='log'?Math.LN10:1);out+='('+value.toPrecision(17)+')';i=close+1;continue;}}catch{}
+     }
+    }
+   }
+   out+=source[i++];
+  }
+  return out;
+ }
+ function stronglyContractingToZero(valid){
+  const values=valid.filter(r=>r.valid&&r.y!==0).slice(-5).map(r=>Math.abs(r.y));
+  if(values.length<4)return false;
+  for(let i=1;i<values.length;i++)if(!(values[i]>0&&values[i]<values[i-1]*.85))return false;
+  return true;
+ }
+ function stabilizeExponentialAt(source,mode){
+  let out='',i=0;
+  while(i<source.length){
+   const rest=source.slice(i),oneMinus=rest.match(/^1\s*-\s*exp\s*\(/i);
+   if(oneMinus){
+    const open=i+oneMinus[0].lastIndexOf('('),close=matchingClose(source,open);
+    if(close>=0){
+     try{const exponent=mathEvaluate(source.slice(open+1,close),mode);if(Number.isFinite(exponent)){out+='('+(-Math.expm1(exponent)).toPrecision(17)+')';i=close+1;continue;}}catch{}
+    }
+   }
+   const expCall=rest.match(/^exp\s*\(/i);
+   if(expCall){
+    const open=i+expCall[0].lastIndexOf('('),close=matchingClose(source,open);
+    if(close>=0){
+     try{
+      const exponent=mathEvaluate(source.slice(open+1,close),mode);
+      if(Number.isFinite(exponent)){
+       const tail=source.slice(close+1).match(/^\s*-\s*1(?![\d.])/);
+       if(tail){out+='('+Math.expm1(exponent).toPrecision(17)+')';i=close+1+tail[0].length;continue;}
+       if(Math.exp(exponent)===0){out+='0';i=close+1;continue;}
+      }
+     }catch{}
+    }
+   }
+   out+=source[i++];
+  }
+  return out;
+ }
+ function cancelSquareConstant(argument,square){
+  let text=argument.trim();
+  if(text[0]==='('&&matchingClose(text,0)===text.length-1)text=text.slice(1,-1).trim();
+  const token=String(square).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  let m=text.match(new RegExp('^([\\s\\S]+?)\\s*\\+\\s*'+token+'$'));
+  if(m)return m[1].trim()||'0';
+  m=text.match(new RegExp('^'+token+'\\s*\\+\\s*([\\s\\S]+)$'));
+  if(m)return m[1].trim()||'0';
+  return null;
+ }
+ function rewriteStableForms(source){
+  let out='',i=0;
+  while(i<source.length){
+   const rest=source.slice(i),boundary=i===0||!/[a-zA-Z0-9_.]/.test(source[i-1]);
+    
+   const oneMinusCos=boundary?rest.match(/^1\s*-\s*cos\s*\(/i):null;
+   if(oneMinusCos){const open=i+oneMinusCos[0].lastIndexOf('('),close=matchingClose(source,open);if(close>=0){const arg=source.slice(open+1,close);out+='(2*(sin(('+arg+')/2)^2))';i=close+1;continue;}}
+    
+   const cosLead=boundary?rest.match(/^cos\s*\(/i):null;
+   if(cosLead){const open=i+cosLead[0].lastIndexOf('('),close=matchingClose(source,open);if(close>=0){const tail=source.slice(close+1),minusOne=tail.match(/^\s*-\s*1(?![\d.])/);if(minusOne){const arg=source.slice(open+1,close);out+='(-2*(sin(('+arg+')/2)^2))';i=close+1+minusOne[0].length;continue;}}}
+    
+   const radical=rest.match(/^sqrt\s*\(/i);
+   if(radical){const open=i+radical[0].lastIndexOf('('),close=matchingClose(source,open);if(close>=0){const tail=source.slice(close+1),minus=tail.match(/^\s*-\s*(\d+(?:\.\d*)?|\.\d+)(?![\w.])/);if(minus){const arg=source.slice(open+1,close),c=Number(minus[1]);if(c!==0){const square=c*c,reduced=cancelSquareConstant(arg,square),numerator=reduced===null?'(('+arg+')-('+square+'))':'('+reduced+')';out+='(('+numerator+')/(sqrt('+arg+')+('+c+')))';i=close+1+minus[0].length;continue;}}}}
+    
+   const reverseRoot=boundary?rest.match(/^(\d+(?:\.\d*)?|\.\d+)\s*-\s*sqrt\s*\(/i):null;
+   if(reverseRoot){const open=i+reverseRoot[0].lastIndexOf('('),close=matchingClose(source,open);if(close>=0){const arg=source.slice(open+1,close),c=Number(reverseRoot[1]);if(c!==0){out+='((('+c*c+')-('+arg+'))/(('+c+')+sqrt('+arg+')))';i=close+1;continue;}}}
+   out+=source[i++];
+  }
+  return out;
+ }
+ function median(values){const a=[...values].sort((x,y)=>x-y);return a[Math.floor(a.length/2)];}
+ function analyseSide(source,a,sign,mode){
+  const rows=[],base=Math.abs(a)||1;
+  
+
+  const magnitude=Math.abs(a);
+  let firstStep=magnitude>0&&magnitude<=0.1
+   ? Math.pow(10,Math.floor(Math.log10(magnitude))-1)
+   : 0.1;
+  firstStep=Math.max(firstStep,Number.EPSILON*magnitude*1e5,Number.MIN_VALUE*16);
+  for(let k=0;k<15;k++){
+   const h=firstStep*Math.pow(10,-k),x=a+sign*h;
+   if(!Number.isFinite(x)||x===a)continue;
+   try{const y=evaluateAt(source,x,mode);if(Number.isFinite(y))rows.push({h,x,y,valid:true});else rows.push({h,x,y:null,valid:false});}
+   catch{rows.push({h,x,y:null,valid:false});}
+  }
+  let valid=rows.filter(r=>r.valid);
+  if(valid.length<5)return{kind:'undefined',rows,valid};
+  
+
+  if(a===0&&stronglyContractingToZero(valid)){
+   for(const k of [20,30,40,60,80,100,150,200,250,280,300,310,315,320,323]){
+    const h=base*Math.pow(10,-k),x=a+sign*h;if(!Number.isFinite(x)||x===a)continue;
+    try{const y=evaluateAt(source,x,mode);if(Number.isFinite(y))rows.push({h,x,y,valid:true});else rows.push({h,x,y:null,valid:false});}catch{rows.push({h,x,y:null,valid:false});}
+   }
+   valid=rows.filter(r=>r.valid);
+  }
+  const tail=valid.slice(-5),vals=tail.map(r=>r.y),abs=vals.map(Math.abs);
+   
+   
+  let stable=null;
+  for(let end=valid.length;end>=5;end--){
+   const window=valid.slice(end-5,end),vals=window.map(r=>r.y),med=median(vals),spread=Math.max(...vals)-Math.min(...vals),tol=2e-7*Math.max(1,Math.abs(med))+1e-12;
+    
+    
+   const allExactZero=vals.every(v=>v===0),priorNonzero=end-5>0?[...valid.slice(0,end-5)].reverse().find(r=>r.y!==0):null;
+   if(allExactZero&&priorNonzero&&Math.abs(priorNonzero.y)>1e-10)continue;
+   if(spread<=tol){stable={window,spread,tolerance:tol};break;}
+  }
+  if(stronglyContractingToZero(valid))return{kind:'finite',value:0,rows,valid,spread:Math.max(...abs)};
+  if(stable){
+   const recent=stable.window.slice(-3).map(r=>r.y),estimate=recent.reduce((a,b)=>a+b/recent.length,0);
+   return{kind:'finite',value:estimate,rows,valid,spread:stable.spread,tolerance:stable.tolerance};
+  }
+   
+   
+  const nonzeroTail=abs.filter(v=>v>0).slice(-4),zeroRatios=nonzeroTail.slice(1).map((v,i)=>v/nonzeroTail[i]);
+  const tendingToZero=abs[abs.length-1]<1e-7&&nonzeroTail.length>=3&&zeroRatios.every(r=>r>0&&r<0.9);
+  const lastNonzero=[...valid].reverse().find(r=>r.y!==0);
+  const underflowZeroTail=abs.slice(-3).every(v=>v===0)&&!!lastNonzero&&Math.abs(lastNonzero.y)<1e-7;
+  if(tendingToZero||underflowZeroTail)return{kind:'finite',value:0,rows,valid,spread:Math.max(...abs)};
+   
+   
+   
+   
+  const poleCandidates=[];
+  for(let start=0;start<=valid.length-6;start++){
+   const window=valid.slice(start,start+6),ys=window.map(r=>r.y),mags=ys.map(Math.abs);
+   if(ys.every(y=>Number.isFinite(y)&&y!==0&&Math.sign(y)===Math.sign(ys[0]))){
+    const ratios=mags.slice(1).map((v,i)=>v/mags[i]);
+    const totalGrowth=mags[mags.length-1]/mags[0];
+    if(ratios.every(r=>r>1.35)&&totalGrowth>100){poleCandidates.push({sign:Math.sign(ys[0]),growth:totalGrowth,count:window.length});}
+   }
+  }
+  if(poleCandidates.length){
+   const best=poleCandidates.sort((a,b)=>b.growth-a.growth)[0];
+   return{kind:'infinite',sign:best.sign,rows,valid,poleDetected:true};
+  }
+  const sameSign=vals.every(v=>Math.sign(v)===Math.sign(vals[0])&&v!==0);
+  const monotone=abs.every((v,i)=>i===0||v>=abs[i-1]*(1-1e-8));
+  const growth=abs[abs.length-1]-abs[0];
+  if(sameSign&&monotone&&growth>Math.max(4,abs[0]*0.15)&&abs[abs.length-1]>abs[0]*1.15){
+   return{kind:'infinite',sign:Math.sign(vals[0]),rows,valid};
+  }
+  return{kind:'unstable',rows,valid,spread:Math.max(...abs)-Math.min(...abs)};
+ }
+ function closeEnough(a,b){return Math.abs(a-b)<=2e-8*Math.max(Number.MIN_VALUE,Math.abs(a),Math.abs(b));}
+ function classify(source,a,mode){
+  const left=approach==='right'?null:analyseSide(source,a,-1,mode);
+  const right=approach==='left'?null:analyseSide(source,a,1,mode);
+  if(approach==='left')return{kind:left.kind==='finite'?'finite':left.kind,left,right,value:left.value,sign:left.sign,side:'left'};
+  if(approach==='right')return{kind:right.kind==='finite'?'finite':right.kind,value:right.value,sign:right.sign,left,right,side:'right'};
+  if(left.kind==='finite'&&right.kind==='finite'){
+   return closeEnough(left.value,right.value)?{kind:'finite',value:left.value/2+right.value/2,left,right}:{kind:'different',left,right};
+  }
+  if(left.kind==='infinite'&&right.kind==='infinite'&&left.sign===right.sign)return{kind:'infinite',sign:left.sign,left,right,both:true};
+  if(left.kind==='undefined'&&right.kind==='undefined')return{kind:'undefined',left,right};
+  if(left.kind==='finite'||right.kind==='finite'||left.kind==='infinite'||right.kind==='infinite')return{kind:'different',left,right};
+  return{kind:'unstable',left,right};
+ }
+ function fmt(value){
+  if(!Number.isFinite(value))return String(value);
+   
+  const nearest=Math.round(value),noiseTolerance=1e-12*Math.max(1,Math.min(Math.abs(value),100));
+  if(Math.abs(value-nearest)<=noiseTolerance)value=nearest;
+  if(typeof window.OrbitMathEngine?.fmt==='function')return window.OrbitMathEngine.fmt(value);
+  return Number(value.toPrecision(12)).toString();
+ }
+ function localized(kind,data){
+  const isEn=en();
+  const t=(fa,eng)=>isEn?eng:fa;
+  let state='warning',headline='',detail='';
+  if(kind==='finite'){
+   state='success';headline=t('حد متناهی','Finite limit')+' = '+fmt(data.value);
+   detail=data.side?t(data.side==='left'?'حد از چپ':'حد از راست',data.side==='left'?'Left-hand limit':'Right-hand limit')+' · ':'';
+   detail+=data.both?t('مقادیر دو طرف به یک عدد نزدیک می‌شوند.','Both sides approach the same value.'):t('از نظر عددی همگرا شد','Numerically convergent');
+  }else if(kind==='infinite'){
+   state='warning';headline=t('حد بی‌نهایت','Infinite limit')+' = '+(data.sign>0?'+∞':'−∞');
+   detail=data.both?t('هر دو سمت به یک بی‌نهایت یکسان میل می‌کنند.','Both sides approach the same infinity.'):t(data.sign>0?'رفتار تابع در این سمت به بی‌نهایت مثبت میل می‌کند.':'رفتار تابع در این سمت به بی‌نهایت منفی میل می‌کند.',data.sign>0?'The function grows without bound (+∞).':'The function decreases without bound (−∞).');
+  }else if(kind==='different'){
+   state='warning';headline=t('حد دوطرفه وجود ندارد','The two-sided limit does not exist');
+   const l=data.left,r=data.right;
+   if(l?.kind==='finite'&&r?.kind==='finite')detail=t('حدهای چپ و راست با هم برابر نیستند.','The left- and right-hand limits are different.')+'  ('+t('چپ','Left')+': '+fmt(l.value)+' · '+t('راست','Right')+': '+fmt(r.value)+')';
+   else if(l?.kind==='finite'&&r?.kind==='undefined'||r?.kind==='finite'&&l?.kind==='undefined')detail=t('حد فقط از یک سمت قابل بررسی است؛ تابع در سمت دیگر تعریف نشده است.','The limit can only be examined from one side; the function is undefined on the other side.');
+   else detail=t('رفتار دو سمت یکسان و پایدار نیست.','The two sides do not show matching stable behaviour.');
+  }else if(kind==='undefined'){
+   state='error';headline=t('نمونهٔ کافی برای تحلیل موجود نیست.','There are not enough valid samples to analyse the limit.');detail=t('تابع در این سمت به‌اندازهٔ کافی تعریف‌پذیر نیست.','The function is not defined sufficiently on this side.');
+  }else{
+   state='warning';headline=t('همگرایی عددی تأیید نشد','Numerical convergence was not confirmed');detail=t('نمونه‌ها نوسانی یا ناپایدارند؛ حد عددی قابل تأیید نیست.','Samples oscillate or are unstable; a numerical limit cannot be confirmed.');
+  }
+  return{state,headline,detail};
+ }
+ function setAnswerState(state,labelFa,labelEn){
+  if(!answerCard)return;answerCard.dataset.state=state;
+  if(answerState)answerState.textContent=en()?labelEn:labelFa;
+ }
+ function setDirection(pointValue){
+  updateLiveMath();
+ }
+ function showQuickAnswer(result,meta,summary){
+  if(!answerCard||!answerValue)return;
+  let value='—',caption=summary.headline,state=summary.state;
+  if(result.kind==='finite')value=fmt(result.value);
+  else if(result.kind==='infinite')value=result.sign>0?'+∞':'−∞';
+  else if(result.kind==='different')value='∄';
+  else if(result.kind==='unstable')value='?';
+  else if(result.kind==='undefined')value='—';
+  answerValue.textContent=value;
+  if(answerCaption)answerCaption.textContent=caption;
+  if(answerMeta)answerMeta.textContent='lim  x → '+fmt(meta.point)+(approach==='left'?'⁻':approach==='right'?'⁺':'')+'   f(x) = '+meta.expression;
+  const stateFa=result.kind==='finite'?'همگرا':result.kind==='infinite'?'بی‌نهایت':result.kind==='different'?'حد موجود نیست':result.kind==='undefined'?'تعریف‌نشده':'نامطمئن';
+  const stateEn=result.kind==='finite'?'Convergent':result.kind==='infinite'?'Infinite':result.kind==='different'?'Does not exist':result.kind==='undefined'?'Undefined':'Uncertain';
+  setAnswerState(state,stateFa,stateEn);
+  if(answerSides){
+   const sideText=(side,fa,enText)=>side?(side.kind==='finite'?fa+': '+fmt(side.value):side.kind==='infinite'?fa+': '+(side.sign>0?'+∞':'−∞'):fa+': —'):'';
+   const left=meta.result.left,right=meta.result.right;
+   const parts=[];
+   if(left)parts.push({text:sideText(left,'چپ','Left'),english:left.kind==='finite'?'Left: '+fmt(left.value):left.kind==='infinite'?'Left: '+(left.sign>0?'+∞':'−∞'):'Left: —'});
+   if(right)parts.push({text:sideText(right,'راست','Right'),english:right.kind==='finite'?'Right: '+fmt(right.value):right.kind==='infinite'?'Right: '+(right.sign>0?'+∞':'−∞'):'Right: —'});
+   answerSides.hidden=parts.length===0;
+   answerLeft.textContent=parts[0]?(en()?parts[0].english:parts[0].text):'';
+   answerRight.textContent=parts[1]?(en()?parts[1].english:parts[1].text):'';
+  }
+  answerCard.classList.remove('answer-arrive');void answerCard.offsetWidth;answerCard.classList.add('answer-arrive');
+ }
+ function showQuickError(message){
+  if(!answerCard||!answerValue)return;answerValue.textContent='—';if(answerCaption)answerCaption.textContent=en()?'Check the expression and target point.':'عبارت تابع و نقطهٔ نزدیک‌شدن را بررسی کن.';if(answerMeta)answerMeta.textContent='x → '+(point.value||'—');if(answerSides)answerSides.hidden=true;setAnswerState('error','ورودی نامعتبر','Invalid input');
+ }
+ function localizeControls(){
+  const english=en();root.querySelectorAll('[data-fa][data-en]').forEach(node=>{const value=node.dataset[english?'en':'fa'];if(value&&node.textContent!==value)node.textContent=value;});
+  const explanationSummary=explanationDetails?.querySelector('summary');
+  if(explanationSummary){explanationSummary.setAttribute('aria-label',english?'Open or close the limit explanation':'باز و بسته کردن توضیح راه‌حل حد');explanationSummary.setAttribute('aria-expanded',String(!!explanationDetails.open));}
+  root.querySelectorAll('[data-limit-approach]').forEach(button=>{const key=button.dataset.limitApproach;button.textContent=english?({both:'Two-sided',left:'From left',right:'From right'}[key]):({both:'دوطرفه',left:'از چپ',right:'از راست'}[key]);});
+  expression.setAttribute('aria-label',english?'Function f(x)':'تابع f(x)');
+  point.setAttribute('aria-label',english?'Target point approached by x':'نقطه‌ای که x به آن نزدیک می‌شود');
+  const liveCaption=$('limitLiveCaption');if(liveCaption)liveCaption.textContent=english? (approach==='left'?'The superscript − means x approaches from values smaller than the target.':approach==='right'?'The superscript + means x approaches from values larger than the target.':'No superscript means a two-sided limit.'): (approach==='left'?'علامت بالانویس − یعنی x از مقادیر کوچک‌تر به نقطه نزدیک می‌شود.':approach==='right'?'علامت بالانویس + یعنی x از مقادیر بزرگ‌تر به نقطه نزدیک می‌شود.':'نبود علامت بالانویس یعنی حدگیری از هر دو سمت.');
+  angle.setAttribute('aria-label',english?'Angle unit for trigonometric functions':'واحد زاویه در توابع مثلثاتی');
+  expression.placeholder=english?'e.g. (x^2-1)/(x-1)':'مثلاً (x^2-1)/(x-1)';
+  $('limitKeypadGrid')?.setAttribute('aria-label',english?'Mathematical keys':'کلیدهای ریاضی');
+  $('limitApproachSwitch')?.setAttribute('aria-label',english?'Choose the direction of approach':'انتخاب جهت نزدیک‌شدن');
+  $('limitKeypadHint')?.setAttribute('aria-live','polite');
+ }
+ function formatSampleNumber(value){
+  if(!Number.isFinite(value))return String(value);
+  const rounded=Number(value.toPrecision(15));
+  if(rounded===0)return '0';
+  const magnitude=Math.abs(rounded);
+  if(magnitude>=1e-10&&magnitude<1e12){
+   const decimals=Math.min(10,Math.max(0,Math.ceil(-Math.log10(magnitude))+14));
+   const fixed=rounded.toFixed(decimals);
+   return fixed.includes('.')?fixed.replace(/0+$/,'').replace(/\.$/,''):fixed;
+  }
+  return rounded.toExponential(14).replace(/0+e/,'e').replace(/\.e/,'e').replace('e+','e');
+ }
+ function appendSamples(result){
+  samplesBody.replaceChildren();
+  const all=[];
+  
+
+  if(result.left)for(const r of result.left.rows.slice(0,5))all.push({...r,side:'left'});
+  if(result.right)for(const r of result.right.rows.slice(0,5))all.push({...r,side:'right'});
+  all.forEach((r,index)=>{
+   const tr=document.createElement('tr');
+   tr.className=(r.side==='left'?'limit-sample-left':'limit-sample-right')+(index%2?' is-alt':'');
+   const cells=[formatSampleNumber(r.h),formatSampleNumber(r.x),r.valid?formatSampleNumber(r.y):(en()?'undefined':'تعریف‌نشده'),en()?(r.side==='left'?'Left':'Right'):(r.side==='left'?'چپ':'راست')];
+   cells.forEach((value,column)=>{const td=document.createElement('td');td.textContent=value;if(column===1)td.classList.add('limit-sample-x');if(column===3)td.classList.add('limit-sample-direction');tr.append(td);});samplesBody.append(tr);
+  });
+  samplesWrap.hidden=all.length===0;
+ }
+ function explanationNode(tag,className,text){
+  const node=document.createElement(tag);
+  if(className)node.className=className;
+  if(text!==undefined)node.textContent=String(text);
+  return node;
+ }
+ function render(result,meta){
+  const t=(fa,eng)=>en()?eng:fa;
+  const summary=localized(result.kind,result);
+  output.dataset.state=summary.state;
+  output.replaceChildren();
+  const plain=[];
+  const addPlain=value=>{if(value)plain.push(String(value));};
+  const heading=explanationNode('div','limit-explanation-heading-v725');
+  heading.append(
+   explanationNode('span','limit-explanation-kicker-v725',t('از ورودی تا نتیجه','FROM INPUT TO RESULT')),
+   explanationNode('strong','limit-explanation-title-v725',t('قدم‌به‌قدم بررسی کنیم','Let’s work through it step by step')),
+   explanationNode('p','limit-explanation-intro-v725',t('برای فهمیدن حد، فقط به مقدار تابع در نقطهٔ موردنظر نگاه نمی‌کنیم؛ بررسی می‌کنیم وقتی x به آن نقطه نزدیک‌تر می‌شود، مقدار تابع چه رفتاری دارد.','To understand a limit, we do not rely only on the function value at the target. We examine what happens to the function as x gets closer to that point.'))
+  );
+  output.append(heading);
+  addPlain(t('توضیح مرحله‌به‌مرحلهٔ حد','Step-by-step limit explanation'));
+  addPlain(t('تابع','Function')+': '+meta.expression);
+  addPlain(t('نقطهٔ نزدیک‌شدن','Target point')+': x → '+fmt(meta.point));
+
+  const formula=explanationNode('div','limit-explanation-formula-v725');
+  formula.setAttribute('dir','ltr');
+  formula.append(
+   explanationNode('span','limit-explanation-formula-label-v725','lim'),
+   explanationNode('span','limit-explanation-formula-sub-v725','x → '+fmt(meta.point)),
+   explanationNode('span','limit-explanation-formula-eq-v725','f(x) = '+meta.expression)
+  );
+  output.append(formula);
+
+  const makeStep=(number,title,description)=>{
+   const card=explanationNode('section','limit-explanation-step-v725');
+   card.append(explanationNode('span','limit-explanation-step-number-v725',String(number)),explanationNode('div','limit-explanation-step-copy-v725'));
+   const copy=card.lastElementChild;
+   copy.append(explanationNode('strong','limit-explanation-step-title-v725',title),explanationNode('p','limit-explanation-step-description-v725',description));
+   output.append(card);
+   addPlain(number+'. '+title);
+   addPlain(description);
+   return card;
+  };
+  const directionText=approach==='left'
+   ?t('در این محاسبه فقط از چپ نزدیک می‌شویم؛ یعنی x از عددهای کوچک‌تر از نقطهٔ هدف به آن نزدیک می‌شود.','This calculation approaches from the left only: x comes toward the target through smaller values.')
+   :approach==='right'
+    ?t('در این محاسبه فقط از راست نزدیک می‌شویم؛ یعنی x از عددهای بزرگ‌تر از نقطهٔ هدف به آن نزدیک می‌شود.','This calculation approaches from the right only: x comes toward the target through larger values.')
+    :t('چون حد دوطرفه انتخاب شده، باید هر دو مسیر را بررسی کنیم: یک‌بار x از سمت عددهای کوچک‌تر و یک‌بار از سمت عددهای بزرگ‌تر به نقطه نزدیک می‌شود.','Because a two-sided limit is selected, we must check both paths: x approaching through smaller values and through larger values.');
+  makeStep(1,t('جهت نزدیک‌شدن را مشخص می‌کنیم','Choose the direction of approach'),directionText);
+  makeStep(2,t('رفتار تابع را اطراف نقطه می‌سنجیم','Examine the function near the target'),t('به‌جای تکیه بر جایگذاری مستقیم x در نقطهٔ هدف، مقدار تابع را برای xهایی که به آن نزدیک‌ترند بررسی می‌کنیم. کوچک‌شدن فاصلهٔ x تا نقطه کمک می‌کند الگوی نزدیک‌شدن را ببینیم.','Rather than relying only on direct substitution at the target, we evaluate the function at nearby x-values. Shrinking the distance to the target helps reveal the approaching pattern.'));
+
+  const left=result.left||null,right=result.right||null;
+  const sideName=side=>side==='left'?t('از چپ','From the left'):t('از راست','From the right');
+  const sideValue=side=>{
+   if(!side)return t('بررسی نشده','Not examined');
+   if(side.kind==='finite')return t('نزدیک به '+fmt(side.value),'Near '+fmt(side.value));
+   if(side.kind==='infinite')return side.sign>0?'+∞':'−∞';
+   if(side.kind==='undefined')return t('نمونهٔ معتبر کافی نیست','Not enough valid samples');
+   return t('الگوی پایدار تأیید نشد','No stable pattern confirmed');
+  };
+  const sideDescription=side=>{
+   if(!side)return t('این سمت در تنظیم فعلی بررسی نشده است.','This side was not selected for this calculation.');
+   if(side.kind==='finite')return t('با نزدیک‌تر شدن x، مقدار تابع به عدد '+fmt(side.value)+' نزدیک می‌شود.','As x gets closer, the function approaches '+fmt(side.value)+'.');
+   if(side.kind==='infinite')return side.sign>0?t('مقادیر تابع در این سمت بدون کران بزرگ‌تر می‌شوند و به +∞ میل می‌کنند.','Function values grow without bound on this side and tend to +∞.'):t('مقادیر تابع در این سمت بدون کران کوچک‌تر می‌شوند و به −∞ میل می‌کنند.','Function values decrease without bound on this side and tend to −∞.');
+   if(side.kind==='undefined')return t('در این سمت، تعداد نمونه‌های قابل محاسبه برای نتیجه‌گیری کافی نبود.','There were not enough evaluable samples on this side to reach a conclusion.');
+   return t('مقادیر نمونه‌برداری‌شده الگوی نزدیک‌شدن یکنواخت و قابل اتکایی نشان ندادند.','The sampled values did not show a consistent, reliable approaching pattern.');
+  };
+  const sampleLine=side=>{
+   const values=(side?.valid||[]).slice(-4).map(row=>fmt(row.y));
+   return values.length?t('نمونه‌های نزدیک‌تر f(x): ','Nearby f(x) samples: ')+values.join('  →  '):t('نمونهٔ عددی معتبر در دسترس نیست.','No valid numeric samples are available.');
+  };
+  const step3=makeStep(3,t('هر سمت را جداگانه می‌خوانیم','Read each side separately'),t('این کار مهم است؛ چون ممکن است تابع از چپ و راست رفتار متفاوتی داشته باشد. نتیجهٔ یک سمت به‌تنهایی برای اثبات حد دوطرفه کافی نیست.','This matters because the function may behave differently on the two sides. One side alone cannot establish a two-sided limit.'));
+  const sidesWrap=explanationNode('div','limit-explanation-sides-v725');
+  const sideEntries=[];
+  if(left)sideEntries.push({key:'left',data:left});
+  if(right)sideEntries.push({key:'right',data:right});
+  sideEntries.forEach(entry=>{
+   const card=explanationNode('div','limit-explanation-side-v725');
+   card.append(
+    explanationNode('span','limit-explanation-side-label-v725',sideName(entry.key)),
+    explanationNode('strong','limit-explanation-side-value-v725',sideValue(entry.data)),
+    explanationNode('p','limit-explanation-side-description-v725',sideDescription(entry.data)),
+    explanationNode('small','limit-explanation-side-samples-v725',sampleLine(entry.data))
+   );
+   sidesWrap.append(card);
+   addPlain(sideName(entry.key)+': '+sideValue(entry.data));
+   addPlain(sideDescription(entry.data));
+   addPlain(sampleLine(entry.data));
+  });
+  if(!sideEntries.length){
+   sidesWrap.append(explanationNode('p','limit-explanation-side-description-v725',t('برای این ورودی نمونهٔ کافی جهت نمایش تحلیل هر سمت در دسترس نیست.','There are not enough samples to display a side-by-side analysis for this input.')));
+  }
+  step3.querySelector('.limit-explanation-step-copy-v725').append(sidesWrap);
+
+  let conclusion='';
+  if(result.kind==='finite'){
+   if(approach==='both')conclusion=t('چون مقدارهای نزدیک‌شونده از چپ و راست به یک عدد مشترک می‌رسند، حد دوطرفه برابر '+fmt(result.value)+' است.','Since values from both the left and right approach the same number, the two-sided limit is '+fmt(result.value)+'.');
+   else conclusion=t('در سمتی که انتخاب کردیم، مقدار تابع به '+fmt(result.value)+' نزدیک می‌شود؛ بنابراین حد یک‌طرفه در همین سمت برابر '+fmt(result.value)+' است.','On the selected side, the function approaches '+fmt(result.value)+', so the one-sided limit is '+fmt(result.value)+'.');
+  }else if(result.kind==='infinite'){
+   if(approach==='both')conclusion=t('هر دو سمت به یک بی‌نهایت با علامت یکسان میل می‌کنند؛ پس حد دوطرفه به '+(result.sign>0?'+∞':'−∞')+' میل می‌کند.','Both sides tend to the same signed infinity, so the two-sided limit tends to '+(result.sign>0?'+∞':'−∞')+'.');
+   else conclusion=t('در سمت انتخاب‌شده، مقدار تابع بدون کران به '+(result.sign>0?'+∞':'−∞')+' میل می‌کند؛ این یک حد یک‌طرفهٔ نامتناهی است.','On the selected side, the function grows without bound toward '+(result.sign>0?'+∞':'−∞')+'. This is a one-sided infinite limit.');
+  }else if(result.kind==='different'){
+   if(left?.kind==='finite'&&right?.kind==='finite')conclusion=t('حد چپ '+fmt(left.value)+' و حد راست '+fmt(right.value)+' است. چون این دو مقدار برابر نیستند، حد دوطرفه وجود ندارد.','The left-hand limit is '+fmt(left.value)+' while the right-hand limit is '+fmt(right.value)+'. Since they are different, the two-sided limit does not exist.');
+   else if((left?.kind==='finite'&&right?.kind==='undefined')||(right?.kind==='finite'&&left?.kind==='undefined'))conclusion=t('از یک سمت می‌توان رفتار تابع را تعیین کرد، اما در سمت دیگر نمونهٔ معتبر کافی به دست نیامد؛ بنابراین حد دوطرفه با این داده‌ها تأیید نمی‌شود.','The behaviour can be determined on one side, but not enough valid samples were available on the other; the two-sided limit is therefore not confirmed.');
+   else conclusion=t('رفتار دو سمت یکسان نیست؛ ممکن است یک سمت به مقدار متناهی و سمت دیگر به بی‌نهایت یا رفتاری متفاوت میل کند. پس حد دوطرفه وجود ندارد.','The two sides do not match: one may approach a finite value while the other tends to infinity or behaves differently. Therefore, the two-sided limit does not exist.');
+  }else if(result.kind==='undefined'){
+   conclusion=t('برای یکی یا هر دو سمت، نمونه‌های معتبر کافی به دست نیامد. پس ابزار نمی‌تواند از این محاسبه دربارهٔ مقدار حد نتیجهٔ قابل اتکایی بدهد.','There were not enough valid samples on one or both sides. This calculation cannot provide a reliable limit value.');
+  }else{
+   conclusion=t('نمونه‌ها الگوی پایدار و قابل تأییدی نشان ندادند. این نتیجه یعنی روش عددی نتوانسته حد را با اطمینان مشخص کند؛ برای تصمیم قطعی باید عبارت را به روش نمادین و جبری هم بررسی کرد.','The samples did not reveal a stable, confirmable pattern. This means the numerical method could not determine the limit reliably; a symbolic or algebraic analysis is needed for a definite conclusion.');
+  }
+  const step4=makeStep(4,t('نتیجه را جمع‌بندی می‌کنیم','Put the result together'),conclusion);
+  const conclusionBox=explanationNode('div','limit-explanation-final-v725');
+  conclusionBox.append(explanationNode('span','limit-explanation-final-label-v725',t('نتیجهٔ این بررسی','RESULT OF THIS ANALYSIS')),explanationNode('strong','limit-explanation-final-value-v725',summary.headline),explanationNode('p','limit-explanation-final-description-v725',summary.detail));
+  step4.querySelector('.limit-explanation-step-copy-v725').append(conclusionBox);
+  addPlain(t('جمع‌بندی','Conclusion')+': '+conclusion);
+  addPlain(summary.headline);
+  addPlain(summary.detail);
+
+  const keyIdea=explanationNode('aside','limit-explanation-key-idea-v725');
+  keyIdea.append(explanationNode('strong','',t('نکتهٔ مهم','Key idea')),explanationNode('p','',t('برای وجود حد لازم نیست خودِ تابع در نقطهٔ هدف تعریف شده باشد؛ مهم این است که مقدارهای تابع هنگام نزدیک‌شدن x به آن نقطه چه رفتاری دارند.','The function does not have to be defined at the target for a limit to exist. What matters is how its values behave as x approaches the target.')));
+  output.append(keyIdea);
+  addPlain(t('نکتهٔ مهم: برای وجود حد لازم نیست خود تابع در نقطه تعریف شده باشد؛ رفتار اطراف نقطه مهم است.','Key idea: the function need not be defined at the target; nearby behaviour matters.'));
+  const foot=explanationNode('p','limit-explanation-footnote-v725',t('یادآوری: این نتیجه از نمونه‌برداری عددی به دست آمده و به‌تنهایی اثبات نمادین نیست.','Note: this result is based on numerical sampling and is not, by itself, a symbolic proof.'));
+  output.append(foot);
+  addPlain(t('یادآوری: نتیجهٔ عددی به‌تنهایی اثبات نمادین نیست.','Note: a numerical result alone is not a symbolic proof.'));
+  output.dataset.rawOutput=plain.join('\n');
+  output.setAttribute('aria-label',t('توضیح مرحله‌به‌مرحلهٔ روش محاسبهٔ حد','Step-by-step explanation of the limit calculation'));
+
+  status.textContent=summary.detail||t('از نظر عددی همگرا شد','Numerically convergent');
+  showQuickAnswer(result,meta,summary);
+  setDirection(meta.point);
+  appendSamples(result);
+  
+
+  if(explanationDetails&&explanationBody&&!explanationDetails.open){
+   explanationDetails.querySelector(':scope > summary')?.click();
+  }
+ }
+
+ function fail(message=''){
+  output.dataset.state='error';output.textContent=en()?'Invalid input. Use a valid expression containing x and a valid approach point.':(message==='point'?'عدد واردشده معتبر نیست.':'عبارت تابع یا نقطهٔ نزدیک‌شدن معتبر نیست. ورودی‌ها را بررسی کن.');
+  output.dataset.rawOutput=output.textContent;status.textContent=en()?'Check the expression and try again.':'ورودی‌ها را اصلاح کن و دوباره تلاش کن.';
+  showQuickError(message);samplesWrap.hidden=true;samplesBody.replaceChildren();
+ }
+ const infSign=()=>{const m=normalize(point.value).replace(/\s+/g,'').match(/^([+\-]?)(∞|inf|infinity)$/i);return m?(m[1]==='-'?-1:1):0;};
+function renderInfinity(meta){
+ const t=(a,b)=>en()?b:a,r=meta.result,P=meta.sign>0?'+∞':'−∞';
+ const value=r.kind==='finite'?fmt(r.value):r.kind==='infinite'?(r.sign>0?'+∞':'−∞'):'?';
+ const state=r.kind==='finite'?'success':'warning';
+ const head=r.kind==='finite'||r.kind==='infinite'?t('وقتی x به '+P+' میل می‌کند، حد برابر '+value+' است.','As x → '+P+', the limit is '+value+'.'):r.kind==='undefined'?t('تابع در این سمت برای مقادیر بزرگ تعریف نشده است.','The function is undefined for large values on this side.'):t('رفتار پایداری پیدا نشد؛ حد ممکن است وجود نداشته باشد یا بسیار کند همگرا شود.','No stable behaviour found; the limit may not exist or converges very slowly.');
+ answerValue.textContent=value;if(answerCaption)answerCaption.textContent=head;
+ if(answerMeta)answerMeta.textContent='lim  x → '+P+'   f(x) = '+meta.expression;
+ if(answerSides)answerSides.hidden=true;
+ setAnswerState(state,r.kind==='finite'?'همگرا':r.kind==='infinite'?'بی‌نهایت':'نامطمئن',r.kind==='finite'?'Convergent':r.kind==='infinite'?'Infinite':'Uncertain');
+ output.dataset.state=state;
+ output.textContent=head+' '+t('روش: بررسی عددی با دقت بالا برای x‌های بسیار بزرگ و شتاب‌دهی همگرایی (اثبات تحلیلی نیست).','Method: high-precision numerical sampling at very large x with convergence acceleration (not an analytic proof).');
+ output.dataset.rawOutput=output.textContent;status.textContent=t('بررسی انجام شد','Analysis complete');
+ samplesWrap.hidden=true;samplesBody.replaceChildren();
+}
+function calculate(){
+  const raw=normalize(expression.value).replace(/\s+/g,'');
+  if(!raw||raw.length>1024||!/(^|[^a-z])x([^a-z]|$)/i.test(raw)||/[=<>;]/.test(raw)){fail('expression');return;}
+  try{
+   const sign=infSign();
+    if(sign){const mode=angle.value==='DEG'?'DEG':'RAD';lastRaw=raw;lastData={inf:true,sign,expression:raw,mode,result:OrbitInfLimit.solve(raw,sign,mode==='DEG')};renderInfinity(lastData);return;}
+    const mode=angle.value==='DEG'?'DEG':'RAD',a=evaluatePoint(point.value,mode),stableExpression=rewriteStableForms(raw);
+   const result=classify(stableExpression,a,mode);lastRaw=raw;lastData={expression:raw,point:a,result,mode};render(result,lastData);
+  }catch(error){fail(String(error?.message||'expression')==='point'?'point':'expression');}
+ }
+ $('solveLimit').addEventListener('click',calculate);
+$('limitInfinityKey')?.addEventListener('click',()=>{point.value=infSign()===1?'-∞':'∞';point.dispatchEvent(new Event('input',{bubbles:true}));});
+ [expression,point].forEach(input=>input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();calculate();}}));
+ root.querySelectorAll('[data-limit-approach]').forEach(button=>button.addEventListener('click',()=>{
+  approach=button.dataset.limitApproach;updateLiveMath();localizeControls();
+  root.querySelectorAll('[data-limit-approach]').forEach(b=>{const active=b===button;b.classList.toggle('is-active',active);b.setAttribute('aria-pressed',String(active));});
+  const numericPoint=(()=>{try{return evaluatePoint(point.value,angle.value==='DEG'?'DEG':'RAD')}catch{return null}})();
+  if(numericPoint!==null)setDirection(numericPoint);
+   
+  if(expression.value.trim()&&point.value.trim())calculate();
+ }));
+ const examples={
+  cancel:{expression:'(x^2-1)/(x-1)',point:'1',mode:'RAD',approach:'both'},
+  sine:{expression:'sin(x)/x',point:'0',mode:'RAD',approach:'both'},
+  pole:{expression:'1/x^2',point:'0',mode:'RAD',approach:'both'},
+  root:{expression:'sqrt(x)',point:'0',mode:'RAD',approach:'right'}
+ };
+ root.querySelectorAll('[data-limit-example]').forEach(button=>button.addEventListener('click',()=>{
+  const item=examples[button.dataset.limitExample];if(!item)return;
+  expression.value=item.expression;point.value=item.point;angle.value=item.mode;updateLiveMath();
+  setPadTarget(expression,false);
+  const target=root.querySelector('[data-limit-approach="'+item.approach+'"]');if(target)target.click();else calculate();
+ }));
+ let padTarget=expression;
+ 
+
+ let keypadPointerSelection=null;
+ keypad?.addEventListener('pointerdown',event=>{
+  const key=event.target?.closest?.('button');
+  if(!key)return;
+  const target=padTarget;
+  if(target&&document.activeElement===target){
+   const start=Number.isInteger(target.selectionStart)?target.selectionStart:target.value.length;
+   const end=Number.isInteger(target.selectionEnd)?target.selectionEnd:start;
+   keypadPointerSelection={target,start,end};
+  }else keypadPointerSelection=null;
+ },true);
+ keypad?.addEventListener('click',event=>{
+  if(!keypadPointerSelection)return;
+  const saved=keypadPointerSelection;keypadPointerSelection=null;
+  if(!saved.target?.isConnected)return;
+  saved.target.focus({preventScroll:true});
+  try{saved.target.setSelectionRange(saved.start,saved.end);}catch{}
+ },true);
+ function setPadTarget(target,focus=true){
+  padTarget=target===point?point:expression;
+  root.querySelectorAll('[data-limit-pad-target]').forEach(button=>{const active=button.dataset.limitPadTarget===(padTarget===point?'point':'expression');button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));});
+  if(keypad){
+   keypad.querySelectorAll('[data-limit-expr-only]').forEach(button=>{
+    const pointCompatible=button.hasAttribute('data-limit-point-compatible');
+    button.hidden=padTarget===point&&!pointCompatible;
+   });
+   keypad.querySelectorAll('[data-limit-point-only]').forEach(button=>{button.hidden=padTarget!==point;});
+  }
+  const hint=$('limitKeypadHint');if(hint)hint.textContent=en()?(padTarget===point?'Enter the target value.':'Enter the function f(x).'):(padTarget===point?'مقدار نقطهٔ هدف را وارد کن.':'عبارت تابع f(x) را وارد کن.');
+  if(focus)padTarget.focus({preventScroll:true});
+ }
+ root.querySelectorAll('[data-limit-pad-target]').forEach(button=>button.addEventListener('click',()=>setPadTarget(button.dataset.limitPadTarget==='point'?point:expression,true)));
+ [expression,point].forEach(input=>input.addEventListener('focus',()=>setPadTarget(input,false)));
+ 
+
+ function isFractionPartSelection(target,start,end){
+  if(target!==expression)return false;
+  const source=target.value||'';
+  for(let open=0;open<source.length;open++){
+   if(source[open]!=='(')continue;
+   const functionPrefix=source.slice(0,open).match(/([A-Za-z_][A-Za-z_0-9]*)\s*$/);
+   if(functionPrefix&&/^(?:sin|cos|tan|sqrt|ln|log|exp|abs|asin|acos|atan|sinh|cosh|tanh|sec|csc|cot|floor|ceil|round)$/i.test(functionPrefix[1]))continue;
+   const numeratorClose=matchingClose(source,open);
+   if(numeratorClose<=open)continue;
+   let slash=numeratorClose+1;
+   while(/\s/.test(source[slash]||''))slash++;
+   if(source[slash]!=='/')continue;
+   let denominatorOpen=slash+1;
+   while(/\s/.test(source[denominatorOpen]||''))denominatorOpen++;
+   if(source[denominatorOpen]!=='(')continue;
+   const denominatorClose=matchingClose(source,denominatorOpen);
+   if(denominatorClose<=denominatorOpen)continue;
+   const inNumerator=start>=open+1&&end<=numeratorClose;
+   const inDenominator=start>=denominatorOpen+1&&end<=denominatorClose;
+   if(inNumerator||inDenominator)return true;
+  }
+  return false;
+ }
+ 
+
+ function keepTrailingOperatorInsideOpenFraction(target,value,start,end){
+  if(target!==expression||!(/^[+-]$/.test(String(value)))||start!==end)return {start,end,moved:false};
+  const source=target.value||'';
+  for(let open=0;open<source.length;open++){
+   if(source[open]!=='(')continue;
+   const numeratorClose=matchingClose(source,open);
+   if(numeratorClose<open+1||source.slice(numeratorClose,numeratorClose+3)!==')/(')continue;
+   const denominatorOpen=numeratorClose+2;
+   const denominatorClose=matchingClose(source,denominatorOpen);
+   if(denominatorClose<denominatorOpen)continue;
+   const numerator=source.slice(open+1,numeratorClose).trim();
+   const denominator=source.slice(denominatorOpen+1,denominatorClose).trim();
+   const denominatorPending=!denominator||denominator==='□';
+   
+
+   if(denominatorPending&&numerator&&start===numeratorClose+1){
+    const next=numeratorClose;
+    try{target.setSelectionRange(next,next);}catch{}
+    return {start:next,end:next,moved:true};
+   }
+  }
+  return {start,end,moved:false};
+ }
+ function insertAtCursor(value){
+  if(!padTarget)return;
+  padTarget.focus({preventScroll:true});
+  let start=Number.isInteger(padTarget.selectionStart)?padTarget.selectionStart:padTarget.value.length;
+  let end=Number.isInteger(padTarget.selectionEnd)?padTarget.selectionEnd:start;
+  const corrected=keepTrailingOperatorInsideOpenFraction(padTarget,value,start,end);
+  start=corrected.start;end=corrected.end;
+  
+
+  const functionMatch=/^(sin|cos|tan|sqrt|ln|log|abs)\($/i.test(value);
+  const fractionFunction=functionMatch&&isFractionPartSelection(padTarget,start,end);
+  const insertion=fractionFunction?value+')':value;
+  if(typeof padTarget.setRangeText==='function')padTarget.setRangeText(insertion,start,end,'end');
+  else padTarget.value=padTarget.value.slice(0,start)+insertion+padTarget.value.slice(end);
+  if(fractionFunction){
+   const argumentCaret=start+value.length;
+   try{padTarget.setSelectionRange(argumentCaret,argumentCaret);}catch{}
+  }
+  padTarget.dispatchEvent(new Event('input',{bubbles:true}));
+  setPadTarget(padTarget,false);
+ }
+ keypad?.querySelectorAll('[data-limit-insert]').forEach(button=>button.addEventListener('click',()=>insertAtCursor(button.dataset.limitInsert)));
+  
+ expression.addEventListener('keydown',event=>{
+  if((event.key!=='+'&&event.key!=='-')||event.ctrlKey||event.metaKey||event.altKey)return;
+  const start=Number.isInteger(expression.selectionStart)?expression.selectionStart:expression.value.length;
+  const end=Number.isInteger(expression.selectionEnd)?expression.selectionEnd:start;
+  const corrected=keepTrailingOperatorInsideOpenFraction(expression,event.key,start,end);
+  if(corrected.moved){
+   try{expression.setSelectionRange(corrected.start,corrected.end);}catch{}
+  }
+ });
+ 
+
+ function deleteAtCursor(target,direction='backward'){
+  if(!target)return;
+  const value=target.value||'';
+  const start=Number.isInteger(target.selectionStart)?target.selectionStart:value.length;
+  const end=Number.isInteger(target.selectionEnd)?target.selectionEnd:start;
+  let from=start,to=end;
+  if(start===end){
+   let matched=null;
+   
+
+   if(direction==='backward'){
+    const before=value.slice(0,start);
+    const emptyClosed=/(^|[^A-Za-z_])sqrt\(\)$/i.exec(before);
+    if(emptyClosed){
+     const tokenStart=emptyClosed.index+emptyClosed[1].length;
+     matched={start:tokenStart,end:start};
+    }else{
+     const emptyOpen=/(^|[^A-Za-z_])sqrt\($/i.exec(before);
+     if(emptyOpen){
+      const tokenStart=emptyOpen.index+emptyOpen[1].length;
+      matched={start:tokenStart,end:start+(value[start]===')'?1:0)};
+     }
+    }
+   }
+   if(!matched){
+    const re=/(^|[^A-Za-z_])(pi|π)(?=$|[^A-Za-z_])/ig;let m;
+    while((m=re.exec(value))){
+     const tokenStart=m.index+m[1].length,tokenEnd=tokenStart+m[2].length;
+     if((direction==='backward'&&tokenStart<start&&start<=tokenEnd)||(direction==='forward'&&tokenStart<=start&&start<tokenEnd)){
+      matched={start:tokenStart,end:tokenEnd};break;
+     }
+    }
+   }
+   if(matched){from=matched.start;to=matched.end;}
+   else if(direction==='backward'&&start>0){from=start-1;to=start;}
+   else if(direction==='forward'&&start<value.length){from=start;to=start+1;}
+   else return false;
+  }
+  if(typeof target.setRangeText==='function')target.setRangeText('',from,to,'start');
+  else{target.value=value.slice(0,from)+value.slice(to);try{target.setSelectionRange(from,from);}catch{}}
+  target.dispatchEvent(new Event('input',{bubbles:true}));
+  return true;
+ }
+ point.addEventListener('keydown',event=>{
+  if((event.key==='Backspace'||event.key==='Delete')&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!event.shiftKey){
+   event.preventDefault();deleteAtCursor(point,event.key==='Delete'?'forward':'backward');
+  }
+ });
+ keypad?.querySelectorAll('[data-limit-action]').forEach(button=>button.addEventListener('click',()=>{
+  padTarget.focus({preventScroll:true});
+  if(button.dataset.limitAction==='clear'){
+   padTarget.value='';try{padTarget.setSelectionRange(0,0);}catch{}
+   padTarget.dispatchEvent(new Event('input',{bubbles:true}));
+  }else deleteAtCursor(padTarget,'backward');
+  padTarget.focus({preventScroll:true});
+ }));
+ expression.addEventListener('input',()=>{setPadTarget(expression,false);updateLiveMath();});
+  expression.addEventListener('scroll',()=>{if(expressionMathMirror)expressionMathMirror.scrollLeft=expression.scrollLeft;},{passive:true});
+ point.addEventListener('input',()=>{setPadTarget(point,false);updateLiveMath();try{setDirection(evaluatePoint(point.value,angle.value==='DEG'?'DEG':'RAD'));}catch{}});
+ angle.addEventListener('change',()=>{updateLiveMath();try{setDirection(evaluatePoint(point.value,angle.value==='DEG'?'DEG':'RAD'));}catch{}});
+ const observer=new MutationObserver(()=>{localizeControls();if(lastData)lastData.inf?renderInfinity(lastData):render(lastData.result,lastData);});
+ observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ localizeControls();setPadTarget(expression,false);updateLiveMath();
+ try{const initialPoint=evaluatePoint(point.value,angle.value==='DEG'?'DEG':'RAD');setDirection(initialPoint);}catch{}
+  
+ if(expression.value.trim()&&point.value.trim())calculate();
+ root.dataset.limitEngineV702='ready';root.dataset.limitEngineV701='ready';root.dataset.limitEngineV700='ready';
+})();
+</script>
+
+
+
+
+<style id="orbit-x-v704-limit-math-refinement">
+ 
+#mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704{
+ position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+ width:100%;min-width:0;min-height:47px;padding:5px 2px;border:1px solid color-mix(in srgb,var(--a) 18%,var(--line));
+ border-radius:var(--key-radius,16px);overflow:hidden;
+ background-image:linear-gradient(150deg,color-mix(in srgb,var(--key) 90%,white 10%),var(--key) 74%);
+ background-color:var(--key);color:var(--text);
+ box-shadow:0 3px 0 color-mix(in srgb,var(--bg) 72%,#000),inset 0 1px 0 #ffffff14,0 6px 13px #0000000b;
+ transition:transform .13s var(--om-ease-out),filter .16s,border-color .18s,background .18s,box-shadow .18s,color .18s;
+}
+#mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704::after{
+ content:"";position:absolute;inset:2px;border:1px solid color-mix(in srgb,#fff 5%,transparent);border-radius:calc(var(--key-radius,16px) - 2px);pointer-events:none;opacity:.8
+}
+#mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704 .limit-angle-copy-v704{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;width:100%;min-width:0}
+#mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704 .limit-angle-copy-v704 strong{font:850 11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.4px}
+#mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704 .limit-angle-copy-v704 small{font-size:8.5px;line-height:1.1;font-weight:750;white-space:nowrap;color:inherit;opacity:.82}
+#mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704.is-active{
+ color:var(--a);border-color:color-mix(in srgb,var(--a) 42%,var(--line));
+ background-image:linear-gradient(150deg,color-mix(in srgb,var(--a) 19%,var(--key)),color-mix(in srgb,var(--a) 8%,var(--key)) 74%);
+ box-shadow:0 3px 0 color-mix(in srgb,var(--a) 32%,var(--bg)),inset 0 1px 0 #ffffff1c,0 6px 15px color-mix(in srgb,var(--a) 10%,transparent)
+}
+#mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704:active{transform:translateY(2px) scale(.985);filter:brightness(1.06);box-shadow:inset 0 2px 4px #00000020,0 1px 0 color-mix(in srgb,var(--bg) 72%,#000)}
+#mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704{background-image:linear-gradient(150deg,#fff,#e8eef7 78%);border-color:#d3deeb;color:#33465e;box-shadow:0 3px 0 #cbd5e5,inset 0 1px 0 #fff,0 6px 14px #2034540c}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704.is-active{background-image:linear-gradient(150deg,#effdfb,#dcefeb 78%);border-color:#a9dcd4;color:#087f78;box-shadow:0 3px 0 #b8dcd7,inset 0 1px 0 #fff,0 6px 15px #328e8a12}
+
+ 
+#mathPanel .limit-keypad-grid button.limit-key-fraction-v704{display:grid;place-items:center;background:linear-gradient(150deg,color-mix(in srgb,var(--a) 13%,var(--key)),color-mix(in srgb,var(--key) 92%,var(--bg)));border-color:color-mix(in srgb,var(--a) 35%,var(--line));color:var(--a);box-shadow:inset 0 1px 0 #ffffff17,0 3px 0 color-mix(in srgb,var(--bg) 70%,#000),0 5px 11px #00000012}
+#mathPanel .limit-frac-key-v704{display:grid;grid-template-rows:1fr 1px 1fr;align-items:center;justify-items:center;width:23px;height:27px;line-height:1;font-family:Georgia,'Times New Roman',serif;font-size:10px;font-weight:700}
+#mathPanel .limit-frac-key-v704 i{display:block;width:100%;height:1px;background:currentColor;opacity:.9}
+#mathPanel .limit-keypad-grid button.limit-key-fraction-v704:active{transform:translateY(1px) scale(.97)}
+#mathPanel .limit-keypad-grid button.limit-key-fraction-v704[hidden]{display:none!important}
+#mathPanel .limit-fraction-hint-v704{margin:7px 1px 0;padding:6px 8px;border-inline-start:2px solid color-mix(in srgb,var(--a) 48%,var(--line));border-radius:5px 8px 8px 5px;background:color-mix(in srgb,var(--a) 5%,transparent);color:var(--muted);font-size:9px;line-height:1.55}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .limit-keypad-grid button.limit-key-fraction-v704{background:linear-gradient(150deg,#eefbf9,#dcefeb);border-color:#b5ddd7;color:#087f78;box-shadow:inset 0 1px 0 #fff,0 3px 0 #c6ddd8,0 5px 11px #328e8a0b}
+
+ 
+#mathPanel .limit-math-placeholder-v704{display:inline-grid;place-items:center;min-width:.82em;height:.92em;margin:0 .03em;border:1px dashed color-mix(in srgb,var(--a) 45%,var(--line));border-radius:3px;color:color-mix(in srgb,var(--a) 76%,var(--muted));font:600 .72em/1 ui-monospace,monospace;vertical-align:middle;opacity:.82}
+#mathPanel .limit-equation-rendered{min-height:43px;padding:5px 3px;overflow-y:visible}
+#mathPanel .limit-equation-rendered .limit-live-expression{align-items:center;line-height:1.75}
+#mathPanel .limit-math-fraction{grid-template-rows:auto 1.5px auto;min-width:1.15em;margin:0 .19em;padding:0 .1em;line-height:1.18;vertical-align:middle}
+#mathPanel .limit-math-numerator,#mathPanel .limit-math-denominator{min-height:1.12em;padding-inline:.2em;white-space:nowrap}
+#mathPanel .limit-math-numerator{padding-bottom:.13em}
+#mathPanel .limit-math-denominator{padding-top:.13em}
+#mathPanel .limit-math-fraction-rule{height:1.5px;border-radius:2px;opacity:.9}
+#mathPanel .limit-math-power{align-items:flex-start;line-height:1.45;padding-top:.08em}
+#mathPanel .limit-math-power>sup{top:-.38em;margin-left:1px;font-size:.62em;line-height:1.05}
+#mathPanel .limit-math-sqrt{align-items:stretch;padding-top:.02em}
+#mathPanel .limit-math-radical{font-size:1.4em;line-height:1;transform:translateY(.06em)}
+#mathPanel .limit-math-radicand{align-items:center;min-height:1.12em;border-top:1.5px solid currentColor;padding:.04em .12em 0 .1em;margin-left:-.04em}
+#mathPanel .limit-math-paren{font-size:1.24em;line-height:1.2;transform:scaleY(1.12)}
+#mathPanel .limit-math-function-name{font-size:.9em;font-style:normal;letter-spacing:-.025em}
+#mathPanel .limit-math-binary{padding-inline:.17em}
+#mathPanel .limit-math-multiply{padding-inline:.13em;font-size:.76em}
+@media(max-width:380px){
+ #mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704{min-height:43px;gap:3px;padding:5px 1px}
+ #mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704 .limit-angle-copy-v704 strong{font-size:10px}
+ #mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704 .limit-angle-copy-v704 small{font-size:7.5px}
+}
+html.orbitx-reduce-motion #mathPanel .limit-angle-segment-v703 button.limit-angle-key-v704{transition:none!important;transform:none!important}
+</style>
+
+<script id="orbit-x-v739-guided-fraction-entry">
+(()=>{
+ 'use strict';
+ const root=document.getElementById('limitCalculatorCard');
+ if(!root||root.dataset.limitFractionEntryV739==='ready')return;
+ const input=document.getElementById('limitExpression');
+ const keypad=root.querySelector('#limitKeypadGrid');
+ const button=root.querySelector('[data-limit-fraction]');
+ const hint=root.querySelector('.limit-fraction-hint-v704');
+ if(!input||!keypad||!button||!hint)return;
+ let slot=null;
+ const english=()=>document.documentElement.lang==='en';
+ const blank=value=>value===''||value==='□';
+ const getMatchingClose=(text,open)=>{
+  let depth=0;
+  for(let i=open;i<text.length;i++){
+   if(text[i]==='(')depth++;
+   else if(text[i]===')'&&--depth===0)return i;
+  }
+  return -1;
+ };
+ 
+
+ const trackSlotEdit=()=>{
+  if(!slot||slot.input!==input)return;
+  const current=input.value,previous=typeof slot.lastValue==='string'?slot.lastValue:current;
+  let prefix=0;
+  while(prefix<previous.length&&prefix<current.length&&previous[prefix]===current[prefix])prefix++;
+  let suffix=0;
+  while(suffix<previous.length-prefix&&suffix<current.length-prefix&&previous[previous.length-1-suffix]===current[current.length-1-suffix])suffix++;
+  const oldChangedEnd=previous.length-suffix,newChangedEnd=current.length-suffix;
+  const delta=newChangedEnd-oldChangedEnd;
+  if(delta){
+   if(prefix<=slot.start){slot.start+=delta;slot.separatorIndex+=delta;slot.denominatorCloseIndex+=delta;}
+   else if(prefix<=slot.separatorIndex){slot.separatorIndex+=delta;slot.denominatorCloseIndex+=delta;}
+   else if(prefix<=slot.denominatorCloseIndex){slot.denominatorCloseIndex+=delta;}
+  }
+  slot.lastValue=current;
+ };
+ const readFraction=()=>{
+  if(!slot||slot.input!==input)return null;
+  const value=input.value,open=slot.start;
+  if(value[open]!=='(')return null;
+  let slash=Number.isInteger(slot.separatorIndex)?slot.separatorIndex:-1;
+  if(slash<open+2||value[slash]!=='/')return null;
+  let numeratorClose=slash-1;
+  while(numeratorClose>open&&/\s/.test(value[numeratorClose]||''))numeratorClose--;
+  let denominatorOpen=slash+1;
+  while(/\s/.test(value[denominatorOpen]||''))denominatorOpen++;
+  if(value[numeratorClose]!==')'||value[denominatorOpen]!=='(')return null;
+  let denominatorClose=Number.isInteger(slot.denominatorCloseIndex)?slot.denominatorCloseIndex:-1;
+  if(denominatorClose<=denominatorOpen||value[denominatorClose]!==')'){
+   denominatorClose=getMatchingClose(value,denominatorOpen);
+   if(denominatorClose<denominatorOpen+1)return null;
+   slot.denominatorCloseIndex=denominatorClose;
+  }
+  return {
+   open,numeratorStart:open+1,numeratorEnd:numeratorClose,
+   denominatorStart:denominatorOpen+1,denominatorEnd:denominatorClose,
+   numerator:value.slice(open+1,numeratorClose),
+   denominator:value.slice(denominatorOpen+1,denominatorClose)
+  };
+ };
+ const controls=document.createElement('div');
+ controls.className='limit-fraction-slots-v739';
+ controls.hidden=true;
+ controls.setAttribute('role','group');
+ controls.setAttribute('aria-label',english()?'Choose fraction part to edit':'انتخاب بخش کسر برای ورود عدد');
+ const makePartButton=(part,fa,en,faHelp,enHelp)=>{
+  const control=document.createElement('button');
+  control.type='button';
+  control.className='limit-fraction-part-v739';
+  control.dataset.fractionPart=part;
+  control.setAttribute('aria-pressed','false');
+  const name=document.createElement('span');name.className='limit-fraction-part-name-v739';name.textContent=english()?en:fa;
+  const help=document.createElement('small');help.className='limit-fraction-part-help-v739';help.textContent=english()?enHelp:faHelp;
+  control.append(name,help);
+  control.addEventListener('click',()=>selectPart(part));
+  return control;
+ };
+ const numeratorButton=makePartButton('numerator','صورت','Numerator','انتخاب برای ورود','Select to enter');
+ const denominatorButton=makePartButton('denominator','مخرج','Denominator','انتخاب برای ورود','Select to enter');
+ const state=document.createElement('div');
+ state.className='limit-fraction-state-v739';
+ state.setAttribute('role','status');state.setAttribute('aria-live','polite');
+ controls.append(numeratorButton,denominatorButton,state);
