@@ -38,6 +38,11 @@ const memory=await readFile(path.join(root,'public','orbitx-memory-bridge-v1428.
 for(const marker of ['/api/memory/bootstrap','/api/memory/conversation','ORBITAI_CHAT_MEMORY','orbitx-chat-conversation-v2'])if(!memory.includes(marker))throw new Error('Neon bridge marker missing: '+marker);
 const server=await readFile(path.join(root,'server.js'),'utf8');
 for(const marker of ["app.post('/api/chat'","app.post('/api/chat/cloudflare'","app.get('/api/chat/status","trackChatProgress","webSources: webSearchResults.slice(0, 5)","app.get('/ORBIT_X_v1428.html'","cloudflareWebSearch(message)","orbitx-message-renderer.css","orbitx-message-renderer.js","orbitx-latex-document-renderer.js","api.oncillaai.com/v1/audio/speech","gemini-3.8-flash-lite-tts","v1beta/interactions"])if(!server.includes(marker))throw new Error('Server bridge marker missing: '+marker);
+const v1428Route=server.slice(server.indexOf("app.get('/ORBIT_X_v1428.html'"),server.indexOf("app.use(express.static"));
+if(v1428Route.includes('message renderer must be injected exactly once'))throw new Error('v1428 route must not reject renderer assets already present in the page parts.');
+for(const marker of ['v=2.0.0-table-pointer-drag','v=1.1.0-mixed-doc-math-env','v=1.8.0-horizontal-table-drag','countOccurrences(orbitV1428Html, asset) !== 1'])if(!v1428Route.includes(marker))throw new Error('v1428 route asset/version integrity check missing: '+marker);
+const v1428Part=await readFile(path.join(root,'public','orbitx-v1428-parts','part-005.txt'),'utf8');
+for(const marker of ['orbitx-message-renderer.css?v=2.0.0-table-pointer-drag','orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env','orbitx-message-renderer.js?v=1.8.0-horizontal-table-drag'])if(!v1428Part.includes(marker))throw new Error('v1428 page head is missing active renderer asset: '+marker);
 const ttsRoute=server.slice(server.indexOf("app.post('/api/tts/persian'"),server.indexOf("app.post('/api/chat', chatLimiter"));
 if(!ttsRoute.includes("https://generativelanguage.googleapis.com/v1beta/interactions"))throw new Error('Gemini 3.8 TTS must use the documented Interactions endpoint.');
 if(!ttsRoute.includes("response_format: { type: 'audio' }")||!ttsRoute.includes("speech_config: [{ voice: voiceName }]"))throw new Error('Gemini Interactions speech configuration is invalid.');
