@@ -233,7 +233,7 @@ function replyPayload(text) {
   });
   sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
   assert.equal(await sandbox.__reply('سلام', { tools: [], attachments: [] }), 'offline recovery answer');
-  assert.deepEqual(calls, ['/api/chat', '/healthz', localUrl]);
+  assert.deepEqual(calls, ['/healthz', localUrl]);
   assert.equal(sandbox.__reply.usedOfflineLocal, true);
 }
 {
