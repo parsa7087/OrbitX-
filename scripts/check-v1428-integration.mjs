@@ -11,8 +11,25 @@ if(/(?:GROQ_API_KEY|CLOUDFLARE_API_TOKEN)\s*[:=]\s*['"][^'"]+['"]/.test(html))th
 const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];let checked=0;
 for(let i=0;i<scripts.length;i++){const attrs=scripts[i][1]||'',body=scripts[i][2]||'';if(/\bsrc\s*=/i.test(attrs)||!body.trim())continue;const type=(attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i)||[])[1]||'text/javascript';if(!/^(?:text|application)\/(?:javascript|ecmascript)$/i.test(type))continue;try{new vm.Script(body,{filename:'ORBIT_X_v1428_inline_'+(i+1)+'.js'});checked++;}catch(error){throw new Error('v1428 inline script '+(i+1)+' failed syntax: '+error.message);}}
 if(checked<200)throw new Error('Unexpectedly few inline scripts validated: '+checked);
+const messageRuntime=await readFile(path.join(root,'public','orbitx-v1428-parts','part-064.txt'),'utf8');
+for(const marker of ['window.ORBITXMessageRenderer','renderer.render(el,raw)','document.addEventListener(\'orbitx:message-renderer-ready\'','obot-rich-content'])if(!messageRuntime.includes(marker))throw new Error('v1428 rich message renderer bridge missing: '+marker);
+if(messageRuntime.includes('if(rich){streamRich(el);return;}'))throw new Error('Rich messages must not be split into per-word spans.');
+
+const speechRuntime=await readFile(path.join(root,'public','orbitx-v1428-parts','part-067.txt'),'utf8');
+for(const marker of ["fetch('/api/tts/persian'","X-TTS-Session","response.arrayBuffer()"])if(!speechRuntime.includes(marker))throw new Error('v1428 server-backed speech bridge missing: '+marker);
+if(speechRuntime.includes('new SpeechSynthesisUtterance'))throw new Error('The speaker action must use the configured server-side TTS model.');
+
+const rendererCss=await readFile(path.join(root,'public','orbitx-message-renderer.css'),'utf8');
+if(!rendererCss.includes('overflow-wrap:normal;word-break:normal;hyphens:none'))throw new Error('Persian message words must not be broken between letters.');
+
 const memory=await readFile(path.join(root,'public','orbitx-memory-bridge-v1428.js'),'utf8');
 for(const marker of ['/api/memory/bootstrap','/api/memory/conversation','ORBITAI_CHAT_MEMORY','orbitx-chat-conversation-v2'])if(!memory.includes(marker))throw new Error('Neon bridge marker missing: '+marker);
 const server=await readFile(path.join(root,'server.js'),'utf8');
-for(const marker of ["app.post('/api/chat'","app.post('/api/chat/cloudflare'","app.get('/api/chat/status","trackChatProgress","webSources: webSearchResults.slice(0, 5)","app.get('/ORBIT_X_v1428.html'","cloudflareWebSearch(message)"])if(!server.includes(marker))throw new Error('Server bridge marker missing: '+marker);
-console.log('ORBIT X v1428 integration checks passed: '+checked+' inline scripts; both model routes; Exa source list; live processing status; Neon history.');
+for(const marker of ["app.post('/api/chat'","app.post('/api/chat/cloudflare'","app.get('/api/chat/status","trackChatProgress","webSources: webSearchResults.slice(0, 5)","app.get('/ORBIT_X_v1428.html'","cloudflareWebSearch(message)","orbitx-message-renderer.css","orbitx-message-renderer.js","api.oncillaai.com/v1/audio/speech","gemini-3.8-flash-lite-tts","v1beta/interactions"])if(!server.includes(marker))throw new Error('Server bridge marker missing: '+marker);
+const ttsRoute=server.slice(server.indexOf("app.post('/api/tts/persian'"),server.indexOf("app.post('/api/chat', chatLimiter"));
+if(!ttsRoute.includes("https://generativelanguage.googleapis.com/v1beta/interactions"))throw new Error('Gemini 3.8 TTS must use the documented Interactions endpoint.');
+if(!ttsRoute.includes("response_format: { type: 'audio' }")||!ttsRoute.includes("speech_config: [{ voice: voiceName }]"))throw new Error('Gemini Interactions speech configuration is invalid.');
+if(!ttsRoute.includes("payload.steps.flatMap")||!ttsRoute.includes("item?.type === 'audio'"))throw new Error('Gemini Interactions audio response parsing is missing.');
+if(/temperature\s*:\s*1/.test(ttsRoute)||ttsRoute.includes('generateContent'))throw new Error('Unsupported legacy Gemini TTS request format remains.');
+if(!ttsRoute.includes("'Authorization': 'Bearer ' + cillaApiKey")||!ttsRoute.includes("'cilla-mini-v2'"))throw new Error('Cilla v2 OpenAI-compatible configuration is missing.');
+console.log('ORBIT X v1428 integration checks passed: '+checked+' inline scripts; KaTeX message bridge; Persian TTS bridge; both model routes; Exa source list; live processing status; Neon history.');

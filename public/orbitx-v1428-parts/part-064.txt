@@ -944,8 +944,22 @@ function obRender(raw){
 function fmtRich(el){
  const raw=el.textContent;
  if(!raw||!raw.trim()||raw.length>8000)return false;
- let f;try{f=obRender(raw);}catch(e){console.warn('[ORBIT AI] format skipped',e);return false;}
- el.dataset.src=raw;el.dataset.fmt='1';el.textContent='';el.append(f);return true;
+ el.dataset.src=raw;
+ el.dataset.fmt='1';
+ el.classList.add('obot-rich-content');
+ const renderer=window.ORBITXMessageRenderer;
+ if(renderer&&typeof renderer.render==='function'){
+  renderer.render(el,raw);
+ }else{
+  el.dataset.orbitRaw=raw;
+  el.dataset.orbitxRenderState='pending';
+  el.classList.add('ox-markdown-pending');
+  document.addEventListener('orbitx:message-renderer-ready',()=>{
+   const ready=window.ORBITXMessageRenderer;
+   if(ready&&typeof ready.render==='function'&&el.isConnected)ready.render(el,raw,true);
+  },{once:true});
+ }
+ return true;
 }
 function streamRich(el){
  const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null),nodes=[];let nd;
@@ -974,7 +988,7 @@ function streamRich(el){
 function stream(el){
  const rich=!el.dataset.bt&&el.dataset.fmt!=='1'&&fmtRich(el);
  if(reduced()||window.__oxRestoring)return;
- if(rich){streamRich(el);return;}
+ if(rich){el.classList.add('obot-rich-content');return;}
  if(el.dataset.fmt==='1')return;
  const t=el.textContent;if(!t||t.length>2000)return;
  const parts=t.split(/(\s+)/),n=parts.filter(p=>p.trim()).length;if(!n)return;
