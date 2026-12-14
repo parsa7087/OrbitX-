@@ -241,9 +241,9 @@ function replyPayload(text) {
   assert.equal(sandbox.__reply.usedOfflineLocal, false);
 }
 
-const submitStart = providerUi.indexOf('function submit(value)');
-const submitDelay = providerUi.indexOf('setTimeout(async()=>', submitStart);
-const submitPreflight = providerUi.indexOf('offlinePreflight=orbitRemoteReply', submitStart);
+const submitStart = runtime.indexOf('function submit(value)');
+const submitDelay = runtime.indexOf('setTimeout(async()=>', submitStart);
+const submitPreflight = runtime.indexOf('offlinePreflight=orbitRemoteReply', submitStart);
 if (submitStart < 0 || submitPreflight < submitDelay) {
   throw new Error('Offline localhost request must start during the send gesture, before the delayed chat animation.');
 }
