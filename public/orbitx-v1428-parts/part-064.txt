@@ -733,45 +733,125 @@ function orbitRunLanguageRecognitionTests(){
  const results=cases.map(c=>{let actual=null,error='';try{actual=chatIntent(c.text)}catch(e){error=String(e&&e.message||e)}return{name:c.name,text:c.text,actual,passed:c.allow.includes(actual),error}});
  return{total:results.length,passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length,results};
 }
-let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};
-function orbitSetRemote(config){const endpoint=String(config?.endpoint||'').trim();if(endpoint){let u;try{u=new URL(endpoint,location.href);}catch(_){throw new Error('نشانی سرویس معتبر نیست.');}if(u.protocol!=='https:'&&u.hostname!=='localhost'&&u.hostname!=='127.0.0.1')throw new Error('برای اتصال بیرونی فقط HTTPS مجاز است.');}ORBIT_REMOTE_CONFIG={endpoint,model:String(config?.model||''),enabled:!!endpoint};return {enabled:!!endpoint,endpoint:endpoint?new URL(endpoint,location.href).origin:'',note:'کلید API را در فایل HTML قرار ندهید؛ آن را فقط در سرور واسط نگه دارید.'};}
+function orbitIsLocalServerEndpoint(value){
+ try{
+  const url=new URL(String(value||''),location.href);
+  const host=String(url.hostname||'').toLowerCase().replace(/^\[|\]$/g,'');
+  return host==='localhost'||host.endsWith('.localhost')||host==='127.0.0.1'||host==='::1';
+ }catch(_){return false;}
+}
+function orbitValidateRemoteEndpoint(value,offlineOnly=false){
+ const url=new URL(String(value||''),location.href);
+ const local=orbitIsLocalServerEndpoint(url.href);
+ if(url.protocol!=='https:'&&!(local&&url.protocol==='http:'))throw new Error('برای اتصال بیرونی فقط HTTPS مجاز است.');
+ if(offlineOnly&&!local)throw new Error('سرور پشتیبان آفلاین باید روی همین دستگاه (localhost) باشد.');
+ if(url.username||url.password)throw new Error('نام کاربری و رمز را داخل نشانی سرویس قرار ندهید.');
+ return url;
+}
+async function orbitMainServerUnavailable(){
+ if(typeof navigator!=='undefined'&&navigator.onLine===false)return true;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);
+ try{
+  await fetch('/healthz',{method:'GET',cache:'no-store',credentials:'same-origin',signal:controller.signal});
+  return false;
+ }catch(_){return true;}
+ finally{clearTimeout(timer);}
+}
+let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',offlineEndpoint:'',offlineModel:'',enabled:false};
+function orbitSetRemote(config){
+ let endpoint=String(config?.endpoint||'').trim();
+ let model=String(config?.model||'');
+ let offlineEndpoint=String(config?.offlineEndpoint||'').trim();
+ let offlineModel=String(config?.offlineModel||'');
+ if(endpoint){
+  orbitValidateRemoteEndpoint(endpoint);
+  if(orbitIsLocalServerEndpoint(endpoint)){
+   offlineEndpoint=endpoint;
+   offlineModel=model;
+   endpoint='/api/chat';
+   model='';
+  }
+ }
+ if(offlineEndpoint)orbitValidateRemoteEndpoint(offlineEndpoint,true);
+ if(!endpoint&&offlineEndpoint)endpoint='/api/chat';
+ if(endpoint)orbitValidateRemoteEndpoint(endpoint);
+ ORBIT_REMOTE_CONFIG={endpoint,model,offlineEndpoint,offlineModel,enabled:!!(endpoint||offlineEndpoint)};
+ return{enabled:ORBIT_REMOTE_CONFIG.enabled,endpoint:endpoint?new URL(endpoint,location.href).origin:'',offlineBackupConfigured:!!offlineEndpoint,note:'کلید API را در فایل HTML قرار ندهید؛ آن را فقط در سرور واسط نگه دارید.'};
+}
 async function orbitRemoteReply(message,extra){
  if(!ORBIT_REMOTE_CONFIG.enabled||!ORBIT_REMOTE_CONFIG.endpoint)return null;
- const controller=new AbortController();orbitRemoteReply.abort=()=>controller.abort();
  const requestId=String(extra?.requestId||'');
- const timer=setTimeout(()=>controller.abort(),extra?.attachments?.length||extra?.tools?.includes('web_search')||extra?.tools?.includes('deep_think')?90000:30000);
- let pollActive=false,pollTimer=0;
- const endpointUrl=new URL(ORBIT_REMOTE_CONFIG.endpoint,location.href);
- const canPoll=endpointUrl.origin===location.origin&&/^\/api\/chat(?:\/cloudflare)?$/.test(endpointUrl.pathname)&&/^[0-9a-f-]{36}$/i.test(requestId);
- const poll=async()=>{
-  if(!pollActive||controller.signal.aborted)return;
+ const timeoutMs=extra?.attachments?.length||extra?.tools?.includes('web_search')||extra?.tools?.includes('deep_think')?90000:30000;
+ let userAborted=false,activeController=null;
+ orbitRemoteReply.usedOfflineLocal=false;
+ const send=async(target,targetModel)=>{
+  const controller=new AbortController();
+  activeController=controller;
+  orbitRemoteReply.abort=()=>{userAborted=true;activeController?.abort();};
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  let pollActive=false,pollTimer=0;
+  const endpointUrl=new URL(target,location.href);
+  const localCall=!!ORBIT_REMOTE_CONFIG.offlineEndpoint&&target===ORBIT_REMOTE_CONFIG.offlineEndpoint;
+  const canPoll=!localCall&&endpointUrl.origin===location.origin&&/^\/api\/chat(?:\/cloudflare)?$/.test(endpointUrl.pathname)&&/^[0-9a-f-]{36}$/i.test(requestId);
+  const poll=async()=>{
+   if(!pollActive||controller.signal.aborted)return;
+   try{
+    const statusResponse=await fetch('/api/chat/status?id='+encodeURIComponent(requestId),{cache:'no-store',credentials:'same-origin'});
+    if(statusResponse.ok){
+     const status=await statusResponse.json();
+     window.dispatchEvent(new CustomEvent('orbitx:server-progress',{detail:{requestId,phase:String(status?.phase||'pending')}}));
+     if(status?.phase==='complete'||status?.phase==='failed'){pollActive=false;return;}
+    }
+   }catch(_){}
+   if(pollActive&&!controller.signal.aborted)pollTimer=setTimeout(poll,650);
+  };
   try{
-   const statusResponse=await fetch('/api/chat/status?id='+encodeURIComponent(requestId),{cache:'no-store',credentials:'same-origin'});
-   if(statusResponse.ok){
-    const status=await statusResponse.json();
-    window.dispatchEvent(new CustomEvent('orbitx:server-progress',{detail:{requestId,phase:String(status?.phase||'pending')}}));
-    if(status?.phase==='complete'||status?.phase==='failed'){pollActive=false;return;}
+   if(canPoll){pollActive=true;void poll();}
+   const response=await fetch(target,{
+    method:'POST',
+    headers:{'Content-Type':'application/json',...(requestId&&!localCall?{'X-Orbit-Request-Id':requestId}:{})},
+    body:JSON.stringify({message,model:targetModel||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments:extra?.attachments||[]}),
+    signal:controller.signal,credentials:'same-origin'
+   });
+   let data={};try{data=await response.json();}catch(_){}
+   if(!response.ok){
+    const error=new Error(typeof data?.error==='string'&&data.error.trim()?data.error:'سرویس هوش مصنوعی پاسخگو نبود ('+response.status+').');
+    error.status=response.status;
+    throw error;
    }
-  }catch(_){}
-  if(pollActive&&!controller.signal.aborted)pollTimer=setTimeout(poll,650);
+   const answer=typeof data==='string'?data:(data.reply||data.answer||data.output_text||data.choices?.[0]?.message?.content||data.response||'');
+   if(typeof answer!=='string'||!answer.trim())throw new Error('پاسخ سرویس خالی یا با قالب ناشناخته بود.');
+   return{
+    answer:answer.trim(),
+    sources:window.orbitxSources?.normalize(data,answer)||[],
+    reasoning:typeof (data?.reasoning||data?.thinking||data?.choices?.[0]?.message?.reasoning_content||data?.choices?.[0]?.message?.reasoning)==='string'?(data.reasoning||data.thinking||data.choices?.[0]?.message?.reasoning_content||data.choices?.[0]?.message?.reasoning):''
+   };
+  }finally{
+   pollActive=false;
+   if(pollTimer)clearTimeout(pollTimer);
+   clearTimeout(timer);
+  }
  };
- try{
-  if(canPoll){pollActive=true;void poll();}
-  const response=await fetch(ORBIT_REMOTE_CONFIG.endpoint,{
-   method:'POST',
-   headers:{'Content-Type':'application/json',...(requestId?{'X-Orbit-Request-Id':requestId}:{})},
-   body:JSON.stringify({message,model:ORBIT_REMOTE_CONFIG.model||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments:extra?.attachments||[]}),
-   signal:controller.signal,credentials:'same-origin'
-  });
-  let data={};try{data=await response.json();}catch(_){}
-  if(!response.ok)throw new Error(typeof data?.error==='string'&&data.error.trim()?data.error:'سرویس هوش مصنوعی پاسخگو نبود ('+response.status+').');
-  const answer=typeof data==='string'?data:(data.reply||data.answer||data.output_text||data.choices?.[0]?.message?.content||data.response||'');
-  if(typeof answer!=='string'||!answer.trim())throw new Error('پاسخ سرویس خالی یا با قالب ناشناخته بود.');
-  orbitRemoteReply.sources=window.orbitxSources?.normalize(data,answer)||[];
-  const why=data?.reasoning||data?.thinking||data?.choices?.[0]?.message?.reasoning_content||data?.choices?.[0]?.message?.reasoning;
-  orbitRemoteReply.reasoning=typeof why==='string'?why:'';
-  return answer.trim();
- }finally{pollActive=false;if(pollTimer)clearTimeout(pollTimer);clearTimeout(timer);}
+ const offlineEndpoint=ORBIT_REMOTE_CONFIG.offlineEndpoint;
+ const offlineAtStart=!!offlineEndpoint&&typeof navigator!=='undefined'&&navigator.onLine===false;
+ let result,usedOfflineLocal=false;
+ if(offlineAtStart){
+  result=await send(offlineEndpoint,ORBIT_REMOTE_CONFIG.offlineModel);
+  usedOfflineLocal=true;
+ }else{
+  try{
+   result=await send(ORBIT_REMOTE_CONFIG.endpoint,ORBIT_REMOTE_CONFIG.model);
+  }catch(error){
+   const transportFailure=error?.name==='TypeError'||error?.name==='AbortError';
+   if(!offlineEndpoint||userAborted||!transportFailure||!(await orbitMainServerUnavailable()))throw error;
+   result=await send(offlineEndpoint,ORBIT_REMOTE_CONFIG.offlineModel);
+   usedOfflineLocal=true;
+  }
+ }
+ orbitRemoteReply.usedOfflineLocal=usedOfflineLocal;
+ orbitRemoteReply.sources=result.sources;
+ orbitRemoteReply.reasoning=result.reasoning;
+ return result.answer;
 }
 function respond(raw){
  let text=String(raw||'').trim();if(!text)return TXT[lang()].error;
