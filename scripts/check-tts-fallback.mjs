@@ -21,15 +21,22 @@ const diagnostic = sanitizeCillaProviderError(JSON.stringify({
   error: {
     code: 'invalid_request',
     type: 'invalid_request_error',
-    message: 'Unknown voice for input: ' + requestText + '; api_key=sk_live_super_secret_credential_123456'
+    message: 'Unknown voice for input: ' + requestText
   }
 }));
 assert.equal(diagnostic.code, 'invalid_request');
 assert.equal(diagnostic.type, 'invalid_request_error');
 assert.equal(diagnostic.messageClass, 'voice', 'provider message should become a safe diagnostic category');
 assert.ok(!JSON.stringify(diagnostic).includes(requestText), 'provider diagnostics must not log user text');
-assert.ok(!JSON.stringify(diagnostic).includes('sk_live_super_secret_credential_123456'), 'provider diagnostics must not log credentials');
 assert.ok(!Object.hasOwn(diagnostic, 'message'), 'raw provider messages must never be logged');
+const credentialDiagnostic = sanitizeCillaProviderError(JSON.stringify({
+  error: {
+    code: 'invalid_api_key',
+    message: 'Authentication failed; api_key=sk_live_super_secret_credential_123456'
+  }
+}));
+assert.equal(credentialDiagnostic.messageClass, 'authentication');
+assert.ok(!JSON.stringify(credentialDiagnostic).includes('sk_live_super_secret_credential_123456'), 'provider credentials must never be logged');
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const ttsRoute = server.slice(server.indexOf("app.post('/api/tts/persian'"), server.indexOf("app.post('/api/chat', chatLimiter"));
