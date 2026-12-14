@@ -107,24 +107,11 @@ fence,
 '\\begin{tabular}{lc}',
 '\\textbf{نماد} & \\textbf{فرمول} \\\\',
 'x & $x^2+1$ \\\\',
-'y & $1/y
-assert.ok(code.includes('<pre><code class="language-javascript">'),'javascript code fences must stay code');
-const inlineCode=render('Use '+tick+'\\frac{a}{b}'+tick+' as literal code.');
-assert.ok(inlineCode.includes('<code>'),'inline code must remain literal code');
-const prose=render('A normal square bracket [not math] should stay prose.');
-const tableScrollHtml=render('| ستون اول | ستون دوم |\n|---|---|\n| مقدار یک | مقدار دو |');
-assert.ok(tableScrollHtml.includes('class="ox-table-scroll"')&&tableScrollHtml.includes('tabindex="0"'),'Markdown tables must be placed in a keyboard-focusable horizontal scroll region.');
-const rendererCss=await readFile(new URL('../public/orbitx-message-renderer.css',import.meta.url),'utf8');
-assert.ok(rendererCss.includes('direction:ltr;touch-action:pan-x pan-y')&&rendererCss.includes('width:max-content!important'),'table scroll CSS must enable horizontal touch panning and intrinsic table width.');
-assert.ok(!prose.includes('class="katex"'),'ordinary bracket prose must not become math');
-const listHtml=render('- قانون گاوس: $\\nabla \\cdot \\mathbf{E}=\\frac{\\rho}{\\epsilon_0}$\n- قانون مغناطیس: $\\nabla \\cdot \\mathbf{B}=0$');
-assert.ok((listHtml.match(/class=\"katex\"/g)||[]).length>=2,'both formulas in a Markdown list must render independently');
-console.log('LaTeX renderer regression checks passed: '+cases.length+' math cases, list formula count, and code/prose preservation.');
-,
+'y & $1/y$',
 '\\end{tabular}',
 '\\end{table}',
 '\\end{document}'
-].join('\\n');
+].join('\n');
 const mixedDocumentHtml=render(mixedLatexDocument);
 assert.ok(mixedDocumentHtml.includes('<pre><code class="language-javascript">'),'JavaScript fences inside full LaTeX documents must remain literal code.');
 assert.ok(mixedDocumentHtml.includes('const example ='),'the preserved code fence must keep its source text.');
