@@ -1726,9 +1726,9 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
       // v1428 already owns its renderer tags in part-005. Validate and version those
       // exact tags instead of injecting a second copy into the document head.
       const rendererAssets = [
-        '<link rel="stylesheet" href="/orbitx-message-renderer.css?v=2.0.0-table-pointer-drag">',
+        '<link rel="stylesheet" href="/orbitx-message-renderer.css?v=2.1.0-code-touch-lifecycle">',
         '<script defer src="/orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env"></script>',
-        '<script defer src="/orbitx-message-renderer.js?v=1.8.0-horizontal-table-drag"></script>'
+        '<script defer src="/orbitx-message-renderer.js?v=1.9.0-code-touch-lifecycle"></script>'
       ];
       for (const asset of rendererAssets) {
         if (countOccurrences(orbitV1428Html, asset) !== 1) {
