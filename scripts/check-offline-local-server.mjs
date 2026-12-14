@@ -325,7 +325,7 @@ if (!runtime.includes('targetAddressSpace:localAddressSpace') ||
   throw new Error('Browser local/loopback network permission handling is missing.');
 }
 if (!runtime.includes("url.protocol!=='https:'&&!(local&&url.protocol==='http:')") ||
-    !ui.includes("U.protocol!=='https:'&&!(U.protocol==='http:'&&aiIsLocalServerEndpoint(U.href))")) {
+    !providerUi.includes("U.protocol!=='https:'&&!(U.protocol==='http:'&&aiIsLocalServerEndpoint(U.href))")) {
   throw new Error('Only HTTPS external endpoints and HTTP verified-local endpoints may be configured.');
 }
 
