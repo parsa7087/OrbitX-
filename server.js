@@ -2057,7 +2057,8 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
         }
       }
       if (!orbitV1428Html.trimStart().startsWith('<!DOCTYPE html>') ||
-          !orbitV1428Html.includes("[[2,'Groq','/api/chat']") ||
+          !orbitV1428Html.includes("[[1,'GapGPT','/api/chat/gapgpt'") ||
+          !orbitV1428Html.includes("[2,'Groq','/api/chat']") ||
           !orbitV1428Html.includes("[3,'Cloudflare','/api/chat/cloudflare']") ||
           !orbitV1428Html.includes('orbitx-bot-think-v1423') ||
           !orbitV1428Html.includes('orbitx-memory-bridge-v1428.js')) {
