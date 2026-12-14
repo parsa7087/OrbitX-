@@ -591,7 +591,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         });
 
         let activeModel = modelId;
-        let upstream = await requestCillaSpeech(activeModel);
+        upstream = await requestCillaSpeech(activeModel);
         let errorBody = '';
         let diagnostic = { messageClass: 'unclassified' };
         if (!upstream.ok) {
