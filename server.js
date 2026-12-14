@@ -269,9 +269,11 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Invalid Persian speech text.', code: 'TTS_BAD_REQUEST' });
     }
   
-    const modelId = String(process.env.CILLA_TTS_MODEL || 'cilla-mini').trim().toLowerCase();
+    const configuredCillaModel = String(process.env.CILLA_TTS_MODEL || 'cilla-mini-v2').trim().toLowerCase();
+    const modelId = configuredCillaModel === 'cilla-mini' ? 'cilla-mini-v2' :
+      configuredCillaModel === 'cilla-lite' ? 'cilla-lite-v2' : configuredCillaModel;
     const voiceId = String(process.env.CILLA_TTS_VOICE || 'parisa').trim().toLowerCase();
-    if (!['cilla-mini', 'cilla-lite', 'cilla-mini-v2', 'cilla-lite-v2'].includes(modelId) ||
+    if (!['cilla-mini-v2', 'cilla-lite-v2'].includes(modelId) ||
         !['parisa', 'mana', 'mahtab', 'neda', 'milad', 'shahin'].includes(voiceId)) {
       return res.status(503).json({ error: 'Persian speech provider configuration is invalid.', code: 'TTS_NOT_CONFIGURED' });
     }
@@ -425,7 +427,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       if (ttsSession && isCurrentTtsRequest()) ttsSession.controller = controller;
       const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
       res.once('close', abortOnClose);
-      const timeout = setTimeout(() => controller.abort(), 60000);
+      const timeout = setTimeout(() => controller.abort(), 28000);
       try {
         let upstream;
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -547,31 +549,31 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
     // One bounded request budget for the original call and transient retries.
     const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
     res.once('close', abortOnClose);
-    const timeout = setTimeout(() => controller.abort(), 35000);
+    const timeout = setTimeout(() => controller.abort(), 85000);
     try {
       let upstream = null;
       let upstreamStatus = 0;
       let upstreamDetail = '';
       for (let attempt = 0; attempt < 3; attempt++) {
-        upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' +
-          encodeURIComponent(modelId) + ':generateContent', {
+        upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
           method: 'POST',
           headers: { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{
-              role: 'user',
-              parts: [{
+            model: modelId,
+            input: [{
+              type: 'user_input',
+              content: [{
+                type: 'text',
                 text: input,
-                speechMetadata: {
-                  style: 'Read this transcript in natural, clear Iranian Persian (fa-IR). Preserve the wording exactly; do not translate, summarize, or add words.'
-                }
+                annotations: [{
+                  type: 'speech_metadata',
+                  style: 'Speak in natural, clear Iranian Persian (fa-IR). Read the transcript exactly as written. Do not translate, summarize, or add words.'
+                }]
               }]
             }],
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: { voice: voiceName }
-              }
+            response_format: { type: 'audio' },
+            generation_config: {
+              speech_config: [{ voice: voiceName }]
             }
           }),
           signal: controller.signal
@@ -581,7 +583,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         upstreamStatus = upstream.status;
         let errorPayload = null;
         try { errorPayload = await upstream.json(); } catch (_) {}
-        upstreamDetail = String(errorPayload?.error?.message || '')
+        upstreamDetail = String(errorPayload?.error?.message || errorPayload?.message || '')
           .replace(/(?:key|token|secret)[^,;]*/gi, '[redacted]').slice(0, 180);
         const exhaustedQuota = /exceeded.*quota|quota.*exceeded|billing|daily limit|free.?tier.*limit/i.test(upstreamDetail);
         const transientCapacity = /resource exhausted|try again later|rate.?limit|high demand|temporarily unavailable/i.test(upstreamDetail);
@@ -592,9 +594,9 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         if (!retryable || attempt === 2) break;
 
         const retryAfterSeconds = Number(upstream.headers.get('retry-after') || 0);
-        const backoffMs = Math.min(3500, retryAfterSeconds > 0
+        const backoffMs = Math.min(2500, retryAfterSeconds > 0
           ? retryAfterSeconds * 1000
-          : (800 * (2 ** attempt) + Math.floor(Math.random() * 350)));
+          : (650 * (2 ** attempt)));
         console.warn('[ORBIT X] Gemini Persian TTS transient failure; retrying:', {
           status: upstreamStatus, attempt: attempt + 1, delayMs: backoffMs
         });
@@ -615,11 +617,14 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       }
 
       const payload = await upstream.json();
-      const audioPart = payload?.candidates?.[0]?.content?.parts?.find(part => part?.inlineData?.data);
-      const mimeType = String(audioPart?.inlineData?.mimeType || 'audio/wav').toLowerCase();
-      const encoded = audioPart?.inlineData?.data;
+      const audioPart = Array.isArray(payload?.steps)
+        ? payload.steps.flatMap(step => Array.isArray(step?.content) ? step.content : [])
+            .find(item => item?.type === 'audio' && item?.data)
+        : null;
+      const mimeType = String(audioPart?.mime_type || audioPart?.mimeType || 'audio/wav').toLowerCase();
+      const encoded = audioPart?.data;
       if (!encoded || !mimeType.startsWith('audio/') || !/^[A-Za-z0-9+/=]+$/.test(encoded)) {
-        const reason = String(payload?.promptFeedback?.blockReason || payload?.candidates?.[0]?.finishReason || 'no_audio').slice(0, 60);
+        const reason = String(payload?.status || payload?.error?.status || 'no_audio').slice(0, 60);
         console.error('[ORBIT X] Gemini Persian TTS returned no audio:', { reason });
         return res.status(502).json({ error: 'Persian speech generation returned no audio.', code: 'TTS_PROVIDER_UNAVAILABLE' });
       }
