@@ -467,7 +467,7 @@ const A={
   const generation=ttsGeneration;
   const controller=new AbortController();
   ttsController=controller;
-  const timeoutId=setTimeout(()=>controller.abort(),75000);
+  const timeoutId=setTimeout(()=>controller.abort(),105000);
   ttsTimeoutId=timeoutId;
   let context=null,resumePromise=Promise.resolve();
   try{
@@ -508,7 +508,10 @@ const A={
      await player.play();
     }
    }catch(error){
-    if(error&&error.name==='AbortError')return;
+    if(error&&error.name==='AbortError'){
+     if(generation===ttsGeneration&&cur===b){stopSpeak();flash(b,'زمان ساخت صوت طولانی شد؛ دوباره تلاش کن');}
+     return;
+    }
     if(generation===ttsGeneration&&cur===b){
      stopSpeak();
      flash(b,/^[\u0600-\u06FF]/.test(t)?'تبدیل متن به گفتار ناموفق بود؛ دوباره تلاش کن':'Speech playback failed; try again');
