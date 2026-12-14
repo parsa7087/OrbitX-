@@ -104,7 +104,7 @@ function bareTexMath(state,silent){
   if(ch==='\\'){
    if(tail.startsWith('\\)',cursor)||tail.startsWith('\\]',cursor)){cursor+=2;started=true;continue;}
    if(tail.startsWith('\\\\)',cursor)||tail.startsWith('\\\\]',cursor)){cursor+=3;started=true;continue;}
-   const command=/^\\(?:[A-Za-z]+|[^A-Za-z])/.exec(rest);
+   const command=/^\\([A-Za-z]+|[^A-Za-z])/.exec(rest);
    if(!command)break;
    const name=command[1]||'';
    commands++;
