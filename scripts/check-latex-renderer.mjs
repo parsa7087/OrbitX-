@@ -78,7 +78,8 @@ const fullLatexDocument = [
 const fullDocumentHtml=render(fullLatexDocument);
 assert.ok(fullDocumentHtml.includes('class="ox-table-scroll"'),'full LaTeX table must become a scrollable HTML table');
 assert.ok(fullDocumentHtml.includes('<table>')&&fullDocumentHtml.includes('<th>'),'full LaTeX tabular must create semantic table markup');
-assert.ok(fullDocumentHtml.includes('class="katex"')&&!fullDocumentHtml.includes('\\pi r'),'math inside LaTeX table cells must render through KaTeX');
+console.log('LATEX_FULL_DOCUMENT_DEBUG:',fullDocumentHtml.slice(0,4500));
+assert.ok(fullDocumentHtml.includes('class="katex"')&&!fullDocumentHtml.includes('\\pi r'),'math inside LaTeX table cells must render through KaTeX: '+fullDocumentHtml.slice(0,1800));
 assert.ok(!fullDocumentHtml.includes('\\begin{document}')&&!fullDocumentHtml.includes('\\usepackage'),'LaTeX document wrappers and preamble must not leak into the answer');
 assert.ok((fullDocumentHtml.match(/<td>/g)||[]).length>=8,'all rows and columns in the LaTeX table must be retained');
 const rawLatexFence=render(fence+'text\n'+fullLatexDocument+'\n'+fence);
