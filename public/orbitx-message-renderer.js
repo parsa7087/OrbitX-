@@ -1,9 +1,9 @@
 (()=>{'use strict';
-const SCRIPT_MD='/vendor/markdown-it/markdown-it.umd.min.js';
-const SCRIPT_TEX='/vendor/katex/katex.min.js';
-const STYLE_TEX='/vendor/katex/katex.min.css';
+const SCRIPT_MD='/vendor/markdown-it/markdown-it.umd.min.js?v=15.0.3';
+const SCRIPT_TEX='/vendor/katex/katex.min.js?v=0.19.1';
+const STYLE_TEX='/vendor/katex/katex.min.css?v=0.19.1';
 let md=null,observer=null,observedLog=null,bootPromise=null,cssReady=false,nextRetry=0,touchPolicyObserver=null,policyPanel=null,tableDragPanel=null,mountObserver=null,refreshQueued=false;
-const mathHtmlCache=new Map();
+const pendingRenders=new Map();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nextFrame=fn=>typeof requestAnimationFrame==='function'?requestAnimationFrame(fn):fn();
 function loadScript(src,test){if(test())return Promise.resolve(true);return new Promise(resolve=>{const script=document.createElement('script');script.src=src;script.async=true;script.onload=()=>resolve(!!test());script.onerror=()=>resolve(false);document.head.appendChild(script);});}
@@ -19,14 +19,13 @@ function attachTableDrag(panel){
 }
 function syncChatTouchPolicy(){if(typeof document.getElementById!=='function')return;const panel=document.getElementById('botPanel');if(!panel)return;attachTableDrag(panel);if(policyPanel!==panel){if(touchPolicyObserver)touchPolicyObserver.disconnect();touchPolicyObserver=null;policyPanel=panel;}if(touchPolicyObserver||typeof MutationObserver==='undefined')return;const body=document.body;if(!body||!panel.classList||!body.classList)return;const update=()=>{const active=panel.classList.contains('active');if(active){body.classList.add('orbitx-chat-pan-both');queueRefresh();}else body.classList.remove('orbitx-chat-pan-both');};update();touchPolicyObserver=new MutationObserver(update);touchPolicyObserver.observe(panel,{attributes:true,attributeFilter:['class']});}
 function watchChatMounts(){const root=document.documentElement;if(mountObserver||!root||typeof MutationObserver==='undefined')return;const isChatMount=node=>{if(!node||node.nodeType!==1)return false;if(node.id==='botPanel'||node.matches&&node.matches('.obot-log'))return true;return !!(node.querySelector&&node.querySelector('#botPanel,.obot-log'));};mountObserver=new MutationObserver(records=>{if(records.some(record=>[...(record.addedNodes||[]),...(record.removedNodes||[])].some(isChatMount)))queueRefresh();});mountObserver.observe(root,{childList:true,subtree:true});}
-function readBalancedGroup(src,openAt){
- let depth=0;
- for(let i=openAt;i<src.length;i++){
-  if(src[i]==='(')depth++;
-  else if(src[i]===')'){depth--;if(depth===0)return{inner:src.slice(openAt+1,i),end:i+1};}
- }
+function readBalancedGroup(src,openAt){return readBalancedPair(src,openAt,'(',')');}
+function readBalancedPair(src,openAt,openChar,closeChar){
+ if(src[openAt]!==openChar)return null;let depth=0;
+ for(let i=openAt;i<src.length;i++){if(escapedAt(src,i))continue;if(src[i]===openChar)depth++;else if(src[i]===closeChar){depth--;if(depth===0)return{inner:src.slice(openAt+1,i),end:i+1};}}
  return null;
 }
+function readBalancedTexGroup(src,openAt){return readBalancedPair(src,openAt,'{','}');}
 function escapedAt(src,index){
  let n=0;for(let i=index-1;i>=0&&src[i]==='\\';i--)n++;
  return(n&1)===1;
@@ -34,10 +33,21 @@ function escapedAt(src,index){
 function findClose(src,token,from,dollar){
  for(let i=from;i<=src.length-token.length;i++){
   if(src.slice(i,i+token.length)!==token||escapedAt(src,i))continue;
-  if(dollar&&(src[i-1]==='$'||src[i+1]==='$'))continue;
+  if(dollar&&token==='$'&&(src[i-1]==='$'||src[i+1]==='$'))continue;
+  if(dollar&&token==='$$'&&(src[i-1]==='$'||src[i+2]==='$'))continue;
   return i;
  }
  return-1;
+}
+function looksLikeInlineMath(source){
+ const s=String(source||'').trim();
+ if(!s||s.length>6000||/^\d+(?:[.,]\d+)?$/.test(s))return false;
+ if(/\\(?:[A-Za-z]+|[,;! ])/.test(s))return true;
+ if(/[=<>+*/^_≤≥≠≈±×÷∑∫√∞∂∇∈∉⊂⊆∪∩·]/.test(s))return true;
+ if(/[Α-Ωα-ω]/u.test(s))return true;
+ if(/^[A-Za-z]$/u.test(s))return true;
+ if(/^[A-Za-z]{2}$/u.test(s)&&!/[aeiou]{2}/i.test(s))return true;
+ return false;
 }
 function stripOuterMathDelimiters(value){
  let s=String(value||'').trim();
@@ -57,7 +67,9 @@ function normalizeTex(tex){
   .replace(/\\begin\{alignat\*?\}(\s*\{\d+\})/g,'\\begin{alignedat}$1').replace(/\\end\{alignat\*?\}/g,'\\end{alignedat}')
   .replace(/\\begin\{(?:align|flalign|eqnarray)\*?\}/g,'\\begin{aligned}').replace(/\\end\{(?:align|flalign|eqnarray)\*?\}/g,'\\end{aligned}')
   .replace(/\\begin\{gather\*?\}/g,'\\begin{gathered}').replace(/\\end\{gather\*?\}/g,'\\end{gathered}')
-  .replace(/\\begin\{multline\*?\}/g,'\\begin{gathered}').replace(/\\end\{multline\*?\}/g,'\\end{gathered}');
+  .replace(/\\begin\{multline\*?\}/g,'\\begin{gathered}').replace(/\\end\{multline\*?\}/g,'\\end{gathered}')
+  .replace(/\\begin\{split\}/g,'\\begin{aligned}').replace(/\\end\{split\}/g,'\\end{aligned}')
+  .replace(/\\label\s*\{[^{}]*\}/g,'').replace(/\\(?:nonumber|notag)\b/g,'');
  return s;
 }
 function plainMath(state,silent){
@@ -79,17 +91,35 @@ function plainMath(state,silent){
    tex=(cube?'\\sqrt[3]{':'\\sqrt{')+atom[0]+'}';length=1+atom[0].length;
   }
  }else{
-  const power=/^([A-Za-zΑ-Ωα-ωΔπ]|[0-9]+)\s*\^\s*(\{[^{}\n]{1,80}\}|[+-]?\d{1,5})/u.exec(tail);
-  const sub=/^([A-Za-zΑ-Ωα-ωΔπ])_([A-Za-z0-9]+|\{[^{}\n]{1,50}\})/u.exec(tail);
-  const supers=/^([A-Za-zΑ-Ωα-ωΔπ0-9])([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)/u.exec(tail);
-  const subs=/^([A-Za-zΑ-Ωα-ωΔπ])([₀₁₂₃₄₅₆₇₈₉₊₋]+)/u.exec(tail);
-  if(power){const exponent=power[2][0]==='{'?power[2].slice(1,-1):power[2];tex=power[1]+'^{'+exponent+'}';length=power[0].length;}
-  else if(sub){const index=sub[2][0]==='{'?sub[2].slice(1,-1):sub[2];tex=sub[1]+'_{'+index+'}';length=sub[0].length;}
-  else if(supers){const map={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-'};tex=supers[1]+'^{'+[...supers[2]].map(x=>map[x]).join('')+'}';length=supers[0].length;}
-  else if(subs){const map={'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','₅':'5','₆':'6','₇':'7','₈':'8','₉':'9','₊':'+','₋':'-'};tex=subs[1]+'_{'+[...subs[2]].map(x=>map[x]).join('')+'}';length=subs[0].length;}
-  else return false;
+  const base=/^(?:[A-Za-zΑ-Ωα-ωΔπ]|\\[A-Za-z]+|[0-9]+)/u.exec(tail);
+  if(!base)return false;
+  let cursor=base[0].length,scriptCount=0,body=base[0];
+  while(scriptCount<2){
+   let p=cursor;while(p<tail.length&&/\s/.test(tail[p]))p++;
+   const operator=tail[p];if(operator!=='^'&&operator!=='_')break;
+   let value='',next=p+1;while(next<tail.length&&/\s/.test(tail[next]))next++;
+   if(tail[next]==='{'){
+    const group=readBalancedTexGroup(src,pos+next);
+    if(!group||!group.inner.trim())break;
+    value=group.inner;cursor=group.end-pos;
+   }else{
+    const atom=/^(?:[+-]?\d+|[A-Za-zΑ-Ωα-ωΔπ]|\\[A-Za-z]+)/u.exec(tail.slice(next));
+    if(!atom)break;value=atom[0];cursor=next+atom[0].length;
+   }
+   body+=operator==='^'?'^{'+value+'}':'_{'+value+'}';scriptCount++;
+  }
+  if(scriptCount){tex=body;length=cursor;}
+  else{
+   const supers=/^([A-Za-zΑ-Ωα-ωΔπ0-9])([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)/u.exec(tail);
+   const subs=/^([A-Za-zΑ-Ωα-ωΔπ])([₀₁₂₃₄₅₆₇₈₉₊₋]+)/u.exec(tail);
+   if(supers){const map={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-'};tex=supers[1]+'^{'+[...supers[2]].map(x=>map[x]).join('')+'}';length=supers[0].length;}
+   else if(subs){const map={'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','₅':'5','₆':'6','₇':'7','₈':'8','₉':'9','₊':'+','₋':'-'};tex=subs[1]+'_{'+[...subs[2]].map(x=>map[x]).join('')+'}';length=subs[0].length;}
+   else return false;
+  }
  }
  if(!length)return false;
+ const before=src[pos-1]||'',after=src[pos+length]||'';
+ if(/[A-Za-zΑ-Ωα-ω0-9]/u.test(before)||/[A-Za-zΑ-Ωα-ω0-9]/u.test(after))return false;
  if(!silent){const token=state.push('ox_math_inline','math',0);token.content=tex;}
  state.pos+=length;return true;
 }
@@ -106,7 +136,7 @@ function mathInline(state,silent){
  if(end<0||end===start)return false;
  const content=src.slice(start,end).trim();
  if(!content)return false;
- if(singleDollar&&/[0-9]/.test(content)&&/^\d+(?:[.,]\d+)?$/.test(content))return false;
+ if(singleDollar&&!looksLikeInlineMath(content))return false;
  let tex=normalizeTex(content);
  if(inlineDisplay&&!/\\displaystyle\b/.test(tex))tex='\\displaystyle '+tex;
  if(!silent){const token=state.push('ox_math_inline','math',0);token.content=tex;}
@@ -168,37 +198,10 @@ function mathFence(state,startLine,endLine,silent){
  return true;
 }
 function mathBlock(state,startLine,endLine,silent){
- const pos=state.bMarks[startLine]+state.tShift[startLine],max=state.eMarks[startLine];
- const line=state.src.slice(pos,max).trim();let open='',close='',env='';
- if(line.startsWith('$$')){open='$$';close='$$';}
- else if(line.startsWith('\\[')){open='\\[';close='\\]';}
- else{
-  const m=/^\\begin\{(equation\*?|displaymath|align\*?|gather\*?|multline\*?|aligned|gathered|split|cases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix|array)\}/.exec(line);
-  if(!m)return false;env=m[1];open=m[0];close='\\end{'+env+'}';
- }
- let first=line.slice(open.length),chunks=[],lastLine=startLine,at=findClose(first,close,0,false),content='';
- if(at>=0){
-  if(first.slice(at+close.length).trim())return false;
-  content=first.slice(0,at);
- }else{
-  chunks.push(first);let found=false;
-  for(let next=startLine+1;next<endLine;next++){
-   const p=state.bMarks[next]+state.tShift[next],e=state.eMarks[next],part=state.src.slice(p,e);
-   const index=findClose(part,close,0,false);
-   if(index>=0){
-    if(part.slice(index+close.length).trim())return false;
-    chunks.push(part.slice(0,index));found=true;lastLine=next;break;
-   }
-   chunks.push(part);lastLine=next;
-  }
-  if(!found)return false;
-  content=chunks.join('\n');
- }
- if(env&&!/^(?:equation\*?|displaymath)$/.test(env))content='\\begin{'+env+'}\n'+content+'\n\\end{'+env+'}';
- content=normalizeTex(content);
- if(!content)return false;
- if(silent)return true;
- const token=state.push('ox_math_block','div',0);token.block=true;token.content=content;token.map=[startLine,lastLine+1];state.line=lastLine+1;return true;
+ const pos=state.bMarks[startLine]+state.tShift[startLine],max=state.eMarks[startLine],line=state.src.slice(pos,max).trim();let open='',close='',env='',envArg='';
+ if(line.startsWith('$$')){open='$$';close='$$';}else if(line.startsWith('\\[')){open='\\[';close='\\]';}else{const m=/^\\begin\{(equation\*?|displaymath|align\*?|alignat\*?|flalign\*?|eqnarray\*?|gather\*?|multline\*?|aligned|alignedat|gathered|split|cases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|smallmatrix|array)\}(\s*\{\d+\})?/.exec(line);if(!m)return false;env=m[1];envArg=m[2]||'';open=m[0];close='\\end{'+env+'}';}
+ let first=line.slice(open.length),chunks=[],lastLine=startLine,at=findClose(first,close,0,false),content='';if(at>=0){if(first.slice(at+close.length).trim())return false;content=first.slice(0,at);}else{chunks.push(first);let found=false;for(let next=startLine+1;next<endLine;next++){const p=state.bMarks[next]+state.tShift[next],e=state.eMarks[next],part=state.src.slice(p,e),index=findClose(part,close,0,false);if(index>=0){if(part.slice(index+close.length).trim())return false;chunks.push(part.slice(0,index));found=true;lastLine=next;break;}chunks.push(part);lastLine=next;}if(!found)return false;content=chunks.join('\n');}
+ if(env&&!/^(?:equation\*?|displaymath)$/.test(env))content='\\begin{'+env+'}'+envArg+'\n'+content+'\n\\end{'+env+'}';content=normalizeTex(content);if(!content)return false;if(silent)return true;const token=state.push('ox_math_block','div',0);token.block=true;token.content=content;token.map=[startLine,lastLine+1];state.line=lastLine+1;return true;
 }
 function createMarkdown(){
  const markdown=new window.markdownit({html:false,linkify:false,breaks:true,typographer:false});
@@ -217,17 +220,23 @@ function createMarkdown(){
  markdown.block.ruler.before('fence','ox_math_block',mathBlock,{alt:['paragraph','reference','blockquote','list']});
  markdown.block.ruler.before('fence','ox_math_fence',mathFence,{alt:['paragraph','reference','blockquote','list']});
  const options={throwOnError:true,trust:false,strict:'ignore',maxExpand:1000,maxSize:20,output:'htmlAndMathml'};
- const renderMath=(tex,display)=>{
-  const source=normalizeTex(tex),key=(display?'d:':'i:')+source;
-  const cached=mathHtmlCache.get(key);
-  if(cached!==undefined){mathHtmlCache.delete(key);mathHtmlCache.set(key,cached);return cached;}
+ const renderMath=(tex,display,env)=>{
+  const source=normalizeTex(tex),context=env||(env={});
+  const macros=context.orbitMathMacros||(context.orbitMathMacros={});
+  const cache=context.orbitMathCache||(context.orbitMathCache=new Map());
+  if(/\\(?:gdef|def|newcommand|renewcommand|providecommand|let)\b/.test(source)){
+   context.orbitMathRevision=(context.orbitMathRevision||0)+1;cache.clear();
+  }
+  const key=(context.orbitMathRevision||0)+'|'+(display?'d:':'i:')+source;
+  const cached=cache.get(key);
+  if(cached!==undefined){cache.delete(key);cache.set(key,cached);return cached;}
   let html='',lastError=null;
   const candidates=[source];
-  const unwrapped=source.replace(/^\s*\\begin\{(?:aligned|gathered)\}\s*([\s\S]*?)\s*\\end\{(?:aligned|gathered)\}\s*$/,'$1').trim();
+  const unwrapped=source.replace(/^\s*\\begin\{(?:aligned|alignedat|gathered)\}(?:\s*\{\d+\})?\s*([\s\S]*?)\s*\\end\{(?:aligned|alignedat|gathered)\}\s*$/,'$1').trim();
   if(unwrapped&&unwrapped!==source)candidates.push(unwrapped);
   for(const candidate of candidates){
    try{
-    const rendered=window.katex.renderToString(candidate,Object.assign({},options,{displayMode:!!display}));
+    const rendered=window.katex.renderToString(candidate,Object.assign({},options,{displayMode:!!display,macros}));
     if(!rendered.includes('katex-error')){html=rendered;break;}
     lastError=new Error('KaTeX returned an invalid-expression marker.');
    }catch(error){lastError=error;}
@@ -236,8 +245,8 @@ function createMarkdown(){
    const detail=lastError&&lastError.message?lastError.message:'LaTeX could not be parsed';
    html='<span class="ox-math-unparsed" dir="ltr" title="'+esc(detail)+'">'+esc(source).replace(/\n/g,'<br>')+'</span>';
   }
-  mathHtmlCache.set(key,html);
-  if(mathHtmlCache.size>180)mathHtmlCache.delete(mathHtmlCache.keys().next().value);
+  cache.set(key,html);
+  if(cache.size>240)cache.delete(cache.keys().next().value);
   return html;
  };
  // Markdown table cells are parsed inline. Wrap each generated table in a
@@ -246,8 +255,8 @@ function createMarkdown(){
   '<div class="ox-table-scroll" role="region" tabindex="0" aria-label="جدول قابل پیمایش / Scrollable table">'+self.renderToken(tokens,index,opts);
  markdown.renderer.rules.table_close=(tokens,index,opts,env,self)=>
   self.renderToken(tokens,index,opts)+'</div>\n';
- markdown.renderer.rules.ox_math_inline=(tokens,index)=>renderMath(tokens[index].content,false);
- markdown.renderer.rules.ox_math_block=(tokens,index)=>'<div class="ox-math-display">'+renderMath(tokens[index].content,true)+'</div>\n';
+ markdown.renderer.rules.ox_math_inline=(tokens,index,opts,env)=>renderMath(tokens[index].content,false,env);
+ markdown.renderer.rules.ox_math_block=(tokens,index,opts,env)=>'<div class="ox-math-display">'+renderMath(tokens[index].content,true,env)+'</div>\n';
  // Keep Markdown link labels as ordinary text; never emit clickable anchors in chat messages.
  markdown.renderer.rules.link_open=()=>''; 
  markdown.renderer.rules.link_close=()=>'';
@@ -264,40 +273,62 @@ async function ensure(){
   loadStyle();md=createMarkdown();nextRetry=0;return true;
  })();
  const ok=await bootPromise;bootPromise=null;
- if(ok){syncChatTouchPolicy();observe();scan(document);watchChatMounts();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
+ if(ok){syncChatTouchPolicy();observe();scan(document);flushPendingRenders();watchChatMounts();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
  return ok;
 }
 function render(el,raw,force=false){
  if(!el)return false;
  const text=String(raw??'');el.dataset.orbitRaw=text;
  if(!ensureReady()){
+  pendingRenders.set(el,{raw:text,force:!!force});
   el.dataset.orbitxRenderState='pending';el.classList.add('ox-markdown-pending');
   if(!el.classList.contains('obot-streaming'))el.textContent=text;
   return false;
  }
+ pendingRenders.delete(el);
  if(!force&&el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===text&&renderedDOMIntact(el,text))return true;
  try{
   const adapter=window.ORBITXLatexDocument;
   const prepared=adapter&&typeof adapter.preprocess==='function'?adapter.preprocess(text):text;
-  const html=md.render(prepared);
+  const renderEnv={orbitMathMacros:{},orbitMathCache:new Map(),orbitMathRevision:0};
+  const html=md.render(prepared,renderEnv);
   el.innerHTML=html;el.dataset.orbitxRendered='1';el.dataset.orbitxRenderedRaw=text;
   el.dataset.orbitxRenderState='ready';el.classList.remove('ox-markdown-pending');el.classList.add('ox-markdown');
   return true;
  }catch(_){
-  el.textContent=text;el.dataset.orbitxRendered='0';el.dataset.orbitxRenderState='fallback';el.classList.remove('ox-markdown');
+  el.textContent=text;el.dataset.orbitxRendered='1';el.dataset.orbitxRenderedRaw=text;el.dataset.orbitxRenderState='fallback';el.classList.remove('ox-markdown');
   return false;
  }
 }
 function ensureReady(){if(md)return true;void ensure();return false;}
 function candidates(root){const base=root&&root.querySelectorAll?root:document,out=[];if(base.matches&&base.matches('#botPanel .obot-msg.bot'))out.push(base);if(base.querySelectorAll)base.querySelectorAll('#botPanel .obot-msg.bot').forEach(el=>out.push(el));return out;}
+function containsMathSource(source){
+ if(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\\\\\([\s\S]*?\\\\\)|\\\\\[[\s\S]*?\\\\\]|\$\$[\s\S]*?\$\$|\\begin\{(?:equation|align|alignat|flalign|eqnarray|gather|multline|aligned|cases|matrix|pmatrix|bmatrix)/.test(source))return true;
+ let cursor=0;
+ while((cursor=source.indexOf('$',cursor))>=0){
+  if(escapedAt(source,cursor)||source[cursor+1]==='$'||source[cursor-1]==='$'){cursor++;continue;}
+  const close=findClose(source,'$',cursor+1,true);
+  if(close<0)break;
+  if(looksLikeInlineMath(source.slice(cursor+1,close)))return true;
+  cursor=close+1;
+ }
+ return /[A-Za-zΑ-Ωα-ω0-9]\s*[\^_]\s*(?:\{[^{}]{1,160}\}|\w+)/.test(source);
+}
 function renderedDOMIntact(el,raw){
  if(!el)return false;if(el.dataset&&el.dataset.orbitxRenderState==='fallback')return true;if(!el.classList||!el.classList.contains('ox-markdown'))return false;if(el.childNodes&&el.childNodes.length===0)return false;
  const has=selector=>{try{return !!(el.querySelector&&el.querySelector(selector));}catch(_){return false;}};
  const source=String(raw||''),outsideCode=source.replace(/\x60{3,}[\s\S]*?\x60{3,}|~{3,}[\s\S]*?~{3,}/g,'').replace(/\x60[^\x60\n]*\x60/g,'');
  const hasCode=/(?:^|\n)\s*(?:\x60{3,}|~{3,})/.test(source);if(hasCode&&!has('pre > code'))return false;
  const hasTable=/(?:^|\n)\s*\|[^\n]+\|\s*\r?\n\s*\|?\s*:?-{3,}/.test(outsideCode)||/\\begin\{(?:tabular\*?|longtable|table\*?)\}/.test(outsideCode);if(hasTable&&!has('.ox-table-scroll table'))return false;
- const hasMath=/\\\(|\\\[|\\\\\(|\\\\\[|\$\$|\$[^$\n]{1,250}\$|\\begin\{(?:equation|align|gather|multline)/.test(outsideCode)||/[A-Za-zΑ-Ωα-ω0-9]\s*\^\s*(?:\{[^{}]{1,80}\}|\w+)/.test(outsideCode);if(hasMath&&!has('.katex,.ox-math-unparsed'))return false;
+ const hasMath=containsMathSource(outsideCode);if(hasMath&&!has('.katex,.ox-math-unparsed'))return false;
  return true;
+}
+function flushPendingRenders(){
+ for(const [el,state] of pendingRenders){
+  if(!el||el.isConnected===false){pendingRenders.delete(el);continue;}
+  if(el.dataset&&el.dataset.orbitRaw!==state.raw){pendingRenders.delete(el);continue;}
+  if(md){pendingRenders.delete(el);render(el,state.raw,true);}
+ }
 }
 function scan(root,force=false){if(!md){void ensure();return 0;}let count=0;candidates(root).forEach(el=>{if(el.classList.contains('obot-dots')||el.classList.contains('obot-streaming'))return;const raw=el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:el.textContent||'';if(!raw.trim())return;if(!force&&el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===raw&&renderedDOMIntact(el,raw))return;if(render(el,raw,force))count++;});return count;}
 function observe(){
@@ -307,7 +338,7 @@ function observe(){
  observer=new MutationObserver(records=>records.forEach(record=>{if(record.type==='attributes'){queue(record.target);return;}if(record.type==='childList'){const target=record.target;if(target&&target.nodeType===1&&(target.matches&&target.matches('.obot-msg.bot')||target.closest&&target.closest('.obot-msg.bot')))queue(target);record.addedNodes&&record.addedNodes.forEach(queue);return;}if(record.type==='characterData'&&record.target.parentElement)queue(record.target.parentElement);}));
  observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});scan(log);
 }
-window.ORBITXMessageRenderer={render,scan,retry:ensure,refresh:queueRefresh,version:'1.9.0-code-touch-lifecycle'};
+window.ORBITXMessageRenderer={render,scan,retry:ensure,refresh:queueRefresh,version:'2.0.0-advanced-math-persistence'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void ensure();},{once:true});
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
