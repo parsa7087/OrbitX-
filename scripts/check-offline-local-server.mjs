@@ -266,6 +266,12 @@ const submitPreflight = runtime.indexOf('offlinePreflight=orbitRemoteReply', sub
 if (submitStart < 0 || submitPreflight < 0 || submitDelay < 0 || submitPreflight > submitDelay) {
   throw new Error('Offline localhost request must start during the send gesture, before the delayed chat animation.');
 }
+const submitEnd = runtime.indexOf("\\ninput.addEventListener('input'", submitStart);
+const submitCode = runtime.slice(submitStart, submitEnd);
+const resetSourcesAt = submitCode.indexOf('orbitRemoteReply.sources=[]');
+if (resetSourcesAt < 0 || resetSourcesAt > submitPreflight || submitCode.slice(submitCode.indexOf('setTimeout(async()=>')).includes('orbitRemoteReply.sources=[]')) {
+  throw new Error('Fast offline preflight replies must keep their source/reasoning metadata.');
+}
 if (!runtime.includes("targetAddressSpace:'loopback'") || !runtime.includes("navigator.permissions.query({name:'loopback-network'})")) {
   throw new Error('Browser Loopback Network permission handling is missing.');
 }
