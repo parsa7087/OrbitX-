@@ -81,7 +81,7 @@ const cases=[
  ['inline math inside ordered list','1. مقدار انرژی $E=mc^2$ است.\n2. انتگرال $\\int_0^1 x^2\\,dx=\\frac13$ است.'],
  ['inline math beside Persian punctuation','پاسخ: $\\frac{a+b}{c}$، سپس توضیح فارسی ادامه دارد.'],
  ['math inside markdown table','| متغیر | مقدار |\n|---|---|\n| x | $x^2$ |\n| y | \\(\\frac{1}{y}\\) |'],
- ['inline double-dollar with surrounding Persian text','نتیجهٔ نهایی: $\\sum_{i=1}^{n}i=\\frac{n(n+1)}{2}$ و تمام.'],
+ ['inline double-dollar with surrounding Persian text','نتیجهٔ نهایی: $$\\sum_{i=1}^{n}i=\\frac{n(n+1)}{2}$$ و تمام.'],
  ['nested superscript and subscript groups','توان: x^{\\frac{a}{b+1}} و اندیس y_{i+1}.'],
  ['alignat multi-line environment','\\begin{alignat}{2}\nx &= y & u &= v \\\\\np &= q & r &= s\n\\end{alignat}'],
  ['nested matrix in display math','\\[\\begin{aligned}A&=\\begin{bmatrix}1&0\\\\0&1\\end{bmatrix}\\\\x&=y\\end{aligned}\\]'],
