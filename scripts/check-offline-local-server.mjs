@@ -224,6 +224,7 @@ function replyPayload(text) {
   const calls = [];
   const sandbox = makeRuntime({
     online: true,
+    permissionState: 'granted',
     fetchImpl: async url => {
       calls.push(String(url));
       if (url === '/api/chat') throw new TypeError('Network unavailable');
