@@ -827,7 +827,7 @@ const aiHue=s=>{let h=0;for(const c of s)h=(h*31+c.codePointAt(0))%360;return h;
 function aiBlock(){
  const sec=el('div','ai-sec ox-in'),head=el('div','ai-head'),grid=el('div','ai-grid');
  head.append(el('b','',t('هوش مصنوعی من','My AI')),el('small','',t('۵ جایگاه · GapGPT در جایگاه دوم','5 slots · GapGPT in slot 2')));
- const disclosure=el('small','ai-disclosure',t('با انتخاب GapGPT، پیام‌ها و پیوست‌ها برای پردازش به GapGPT و در صورت لزوم ارائه‌دهندگان مدل ارسال می‌شوند. ','When GapGPT is selected, messages and attachments are sent to GapGPT and, where applicable, its model providers for processing. '));
+ const disclosure=el('small','ai-disclosure',t('در این جایگاه، سرویس هوش مصنوعی از طریق GapGPT ارائه می‌شود. پیام‌ها و پیوست‌ها برای پردازش به GapGPT و در صورت لزوم ارائه‌دهندگان مدل ارسال می‌شوند. ','This AI service is provided through GapGPT. Messages and attachments are sent to GapGPT and, where applicable, its model providers for processing. '));
  const terms=el('a','ai-terms',t('شرایط استفاده','Terms of use'));terms.href='https://aigap.app/rules';terms.target='_blank';terms.rel='noopener noreferrer';disclosure.append(terms);
  const sync=()=>{grid.querySelectorAll('.ai-slot').forEach((x,k)=>{const on=k===AIS.active;x.classList.toggle('on',on);const m=x.querySelector('.ai-main');if(AIS.slots[k])m.setAttribute('aria-pressed',on);});aiMark();if(sheet._say)sheet._say();};
  AIS.slots.forEach((s,i)=>{
