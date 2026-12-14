@@ -125,7 +125,11 @@ app.get('/api/chat/status', (req, res) => {
 });
 
 // Prepare the database schema during process startup, not on the first chat request.
-void memory.init().catch(error => {
+void memory.init().then(() => {
+  if (memory.enabled) {
+    console.info('[ORBIT X] Neon persistent memory schema ready; pooled endpoint:', memory.usesPooledEndpoint);
+  }
+}).catch(error => {
   console.error('[ORBIT X] memory startup initialization failed:', errorDetails(error));
 });
 

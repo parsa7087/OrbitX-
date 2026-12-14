@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { createMemoryStore, toNeonPooledConnectionString, isNeonPooledConnectionString } from '../memory.js';
+
+const direct = 'postgresql://example:example@ep-test-endpoint.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require';
+const pooled = toNeonPooledConnectionString(direct);
+assert.match(pooled, /@ep-test-endpoint-pooler\.us-east-2\.aws\.neon\.tech\//);
+assert.equal(toNeonPooledConnectionString(pooled), pooled, 'pooled host conversion must be idempotent');
+assert.equal(toNeonPooledConnectionString('postgresql://example:example@db.example.com/app'), 'postgresql://example:example@db.example.com/app');
+assert.equal(toNeonPooledConnectionString('not-a-valid-url'), 'not-a-valid-url');
+assert.equal(isNeonPooledConnectionString(pooled), true);
+assert.equal(isNeonPooledConnectionString(direct), false);
+
+let instance;
+class FakePool {
+  constructor(options) {
+    this.options = options;
+    this.failuresRemaining = 1;
+    this.queryCount = 0;
+    this.listeners = {};
+    instance = this;
+  }
+  on(event, callback) { this.listeners[event] = callback; }
+  async query() {
+    this.queryCount++;
+    if (this.failuresRemaining > 0) {
+      this.failuresRemaining--;
+      const error = new Error('Connection terminated due to connection timeout');
+      error.code = 'ETIMEDOUT';
+      throw error;
+    }
+    return { rows: [], rowCount: 0 };
+  }
+}
+
+const store = createMemoryStore({
+  databaseUrl: direct,
+  secret: 'test-only-secret',
+  poolFactory: FakePool
+});
+assert.equal(store.enabled, true);
+assert.equal(store.usesPooledEndpoint, true);
+assert.equal(store.ready, false);
+assert.equal(instance.options.connectionTimeoutMillis, 10000, 'connection timeout must allow Neon cold-start latency');
+assert.equal(instance.options.max, 5, 'the application pool must stay bounded');
+assert.match(instance.options.connectionString, /-pooler\./);
+assert.equal(typeof instance.listeners.error, 'function', 'idle pool errors must be handled');
+
+await Promise.all([store.init(), store.init()]);
+assert.equal(instance.queryCount, 2, 'concurrent initialization calls must share one retry sequence');
+assert.equal(store.ready, true);
+await store.init();
+assert.equal(instance.queryCount, 2, 'successful schema initialization must be cached');
+
+let failedInstance;
+class RecoveringPool extends FakePool {
+  constructor(options) {
+    super(options);
+    this.failuresRemaining = 3;
+    failedInstance = this;
+  }
+}
+const recoveringStore = createMemoryStore({
+  databaseUrl: direct,
+  secret: 'test-only-secret',
+  poolFactory: RecoveringPool
+});
+await assert.rejects(recoveringStore.init(), /connection timeout/);
+assert.equal(failedInstance.queryCount, 3, 'transient failure should use the bounded retry budget');
+assert.equal(recoveringStore.ready, false);
+await recoveringStore.init();
+assert.equal(failedInstance.queryCount, 4, 'a later call must retry after the previous init promise rejects');
+assert.equal(recoveringStore.ready, true);
+
+console.log('Neon resilience checks passed: pooled URL, bounded pool, transient retry, concurrent init, and recovery after failed init.');
