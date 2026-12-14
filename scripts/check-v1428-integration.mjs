@@ -12,7 +12,7 @@ const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];l
 for(let i=0;i<scripts.length;i++){const attrs=scripts[i][1]||'',body=scripts[i][2]||'';if(/\bsrc\s*=/i.test(attrs)||!body.trim())continue;const type=(attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i)||[])[1]||'text/javascript';if(!/^(?:text|application)\/(?:javascript|ecmascript)$/i.test(type))continue;try{new vm.Script(body,{filename:'ORBIT_X_v1428_inline_'+(i+1)+'.js'});checked++;}catch(error){throw new Error('v1428 inline script '+(i+1)+' failed syntax: '+error.message);}}
 if(checked<200)throw new Error('Unexpectedly few inline scripts validated: '+checked);
 const messageRuntime=await readFile(path.join(root,'public','orbitx-v1428-parts','part-064.txt'),'utf8');
-for(const marker of ['window.ORBITXMessageRenderer','renderer.render(el,raw)','obot-rich-content'])if(!messageRuntime.includes(marker))throw new Error('v1428 rich message renderer bridge missing: '+marker);
+for(const marker of ['window.ORBITXMessageRenderer','renderer.render(el,raw)','document.addEventListener(\'orbitx:message-renderer-ready\'','obot-rich-content'])if(!messageRuntime.includes(marker))throw new Error('v1428 rich message renderer bridge missing: '+marker);
 if(messageRuntime.includes('if(rich){streamRich(el);return;}'))throw new Error('Rich messages must not be split into per-word spans.');
 
 const speechRuntime=await readFile(path.join(root,'public','orbitx-v1428-parts','part-067.txt'),'utf8');
