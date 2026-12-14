@@ -816,9 +816,8 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     const fallbackModel = useGroq
       ? String(process.env.GROQ_FALLBACK_MODEL || 'openai/gpt-oss-20b').trim()
       : '';
-    // Secondary fallback is a separate Groq model/quota pool. It is deliberately
-    // excluded from browser_search because Groq's built-in browser tool currently
-    // supports GPT-OSS models, not Qwen. Qwen remains the vision model as before.
+    // Secondary fallback is a separate Groq model/quota pool for text-only
+    // requests. Qwen remains the vision model as before.
     const secondaryFallbackModel = useGroq
       ? String(process.env.GROQ_SECONDARY_FALLBACK_MODEL || 'qwen/qwen3.8-27b').trim()
       : '';
@@ -915,13 +914,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
           if (wantsDeepThink) options.reasoning_effort = 'high';
           else if (wantsWebSearch) options.reasoning_effort = 'low';
           options.include_reasoning = false;
-          if (wantsWebSearch) {
-            options.temperature = 0.2;
-            options.messages = [
-              ...finalMessages,
-              { role: 'system', content: 'Live Exa search results are already included in the system context. Use them as evidence, do not add hyperlinks or raw URLs, and state clearly when they are insufficient.' }
-            ];
-          }
+          if (wantsWebSearch) options.temperature = 0.2;
           const response = await runCompletion(options);
           answer = String(response.choices?.[0]?.message?.content || '').trim();
           requestId = response.id || requestId;
