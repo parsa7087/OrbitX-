@@ -469,7 +469,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
           if (!upstream.ok) {
             let errorBody = '';
             try { errorBody = String(await upstream.text()).slice(0, 4096); } catch (_) {}
-            const diagnostic = sanitizeCillaProviderError(errorBody, input);
+            const diagnostic = sanitizeCillaProviderError(errorBody);
             const retryAfter = Math.max(1, Math.min(30, Number(upstream.headers.get('retry-after') || 5)));
             if (upstream.status === 400 || upstream.status === 413) {
               console.warn('[ORBIT X] Cilla streaming TTS request rejected:', {
@@ -593,7 +593,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         if (!upstream.ok) {
           let errorBody = '';
           try { errorBody = String(await upstream.text()).slice(0, 4096); } catch (_) {}
-          const diagnostic = sanitizeCillaProviderError(errorBody, input);
+          const diagnostic = sanitizeCillaProviderError(errorBody);
           const retryAfter = Math.max(1, Math.min(30, Number(upstream.headers.get('retry-after') || 5)));
           if (upstream.status === 400 || upstream.status === 413) {
             console.warn('[ORBIT X] Cilla TTS request rejected:', {
