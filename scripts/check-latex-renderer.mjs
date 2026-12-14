@@ -66,6 +66,10 @@ const tick=String.fromCharCode(96);
 
 const cases=[
  ['inline parentheses','Inline: \\(\\frac{a}{b}\\)'],
+ ['bare TeX in a table cell','| Formula | Name |\n|---|---|\n| ( J^\\nu=F^{\\mu\\nu}D_{\\mu} ) | Maxwell |'],
+ ['bare TeX Dirac-style equation in a table cell','| Formula |\n|---|\n| l(i\\gamma^{\\mu}\\nabla_{\\mu}-m)\\psi=0 |'],
+ ['bare TeX fragment beside Persian prose','فرمول: \\gamma^{\\mu}\\nabla_{\\mu}=0 و توضیح فارسی.'],
+ ['bare TeX with spacing command','(i\\gamma^{\\mu}\\nabla_{\\mu}-m\\, )\\psi=0'],
  ['inline dollar','Inline: $x^2+1$'],
  ['display brackets','\\[\n\\int_0^1 x^2\\,dx\n\\]'],
  ['double-escaped inline delimiters','Inline: \\\\(x^2+1\\\\)'],
@@ -91,6 +95,8 @@ for(const [name,input] of cases){
  const html=render(input);
  assert.ok(hasKatex(html),name+' should render with KaTeX; output was: '+html.slice(0,400));
 }
+const proseWithTexWord=render('Use \\gamma to denote a symbol in the next equation.'); 
+assert.ok(!hasKatex(proseWithTexWord),'ordinary prose after a TeX symbol must not be swallowed into an invalid math fragment.');
 const currencyMarkup=render('Prices are $5 and $7.');
 assert.ok(!hasKatex(currencyMarkup),'currency values must not be interpreted as inline mathematics.');
 const shortWordMarkup=render('These are $of$ and $in$ ordinary prose.');
