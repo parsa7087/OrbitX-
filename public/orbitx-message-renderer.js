@@ -74,7 +74,7 @@ function normalizeTex(tex){
 }
 function bareTexMath(state,silent){
  const src=state.src,pos=state.pos,tail=src.slice(pos);
- if(!tail||tail.length>12000||/[\u0600-\u06FF]/.test(tail[0]))return false;
+ if(!tail||/[\u0600-\u06FF]/.test(tail[0]))return false;
  // Recover formula cells/phrases emitted without $...$ or \\(...\\) delimiters.
  // Only consume a conservative TeX-like token stream; ordinary multi-letter prose ends it.
  let cursor=0,commands=0,operators=0,letters=0,started=false;
