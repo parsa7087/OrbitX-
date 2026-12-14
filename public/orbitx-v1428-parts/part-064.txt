@@ -954,7 +954,7 @@ function fmtRich(el){
   el.dataset.orbitRaw=raw;
   el.dataset.orbitxRenderState='pending';
   el.classList.add('ox-markdown-pending');
-  window.addEventListener('orbitx:message-renderer-ready',()=>{
+  document.addEventListener('orbitx:message-renderer-ready',()=>{
    const ready=window.ORBITXMessageRenderer;
    if(ready&&typeof ready.render==='function'&&el.isConnected)ready.render(el,raw,true);
   },{once:true});
