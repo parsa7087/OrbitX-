@@ -177,10 +177,10 @@ assert.deepEqual(executionMode({ online: true, remoteEnabled: false }), { mode: 
 assert.deepEqual(executionMode({ online: false, remoteEnabled: true }), { mode: 'local-offline', localEnabled: true });
 assert.deepEqual(executionMode({ online: false, remoteEnabled: false }), { mode: 'local-offline', localEnabled: true });
 
-const respondStart = runtime.indexOf('function respond(raw){');
-const respondEnd = runtime.indexOf('\n\nlet busy=false,turn=0', respondStart);
-assert.ok(respondStart >= 0 && respondEnd > respondStart, 'respond() must remain available for offline-only calculations');
-const guardedRespond = runtime.slice(routeStart, respondEnd);
+const respondGuardStart = runtime.indexOf('function respond(raw){');
+const respondGuardEnd = runtime.indexOf('\n\nlet busy=false,turn=0', respondGuardStart);
+assert.ok(respondGuardStart >= 0 && respondGuardEnd > respondGuardStart, 'respond() must remain available for offline-only calculations');
+const guardedRespond = runtime.slice(routeStart, respondGuardEnd);
 {
   const sandbox = { navigator: { onLine: true }, window: {} };
   vm.runInNewContext(guardedRespond + '\nglobalThis.__respond=respond;', sandbox);
