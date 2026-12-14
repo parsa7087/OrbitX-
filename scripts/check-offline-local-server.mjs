@@ -142,7 +142,6 @@ function replyPayload(text) {
     userGestureActive: true,
     fetchImpl: async url => {
       calls.push(String(url));
-      if (url === '/api/chat') throw new TypeError('Network unavailable');
       if (url === '/healthz') throw new TypeError('Host unreachable');
       if (url === localUrl) return replyPayload('gesture-authorized local answer');
       throw new Error('unexpected request: ' + url);
@@ -150,7 +149,7 @@ function replyPayload(text) {
   });
   sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
   assert.equal(await sandbox.__reply('سلام', { tools: [], attachments: [] }), 'gesture-authorized local answer');
-  assert.deepEqual(calls, ['/api/chat', '/healthz', localUrl]);
+  assert.deepEqual(calls, ['/healthz', localUrl]);
   assert.equal(sandbox.__reply.usedOfflineLocal, true);
 }
 {
@@ -160,7 +159,6 @@ function replyPayload(text) {
     permissionState: 'granted',
     fetchImpl: async url => {
       calls.push(String(url));
-      if (url === '/api/chat') throw new TypeError('Network unavailable');
       if (url === '/healthz') throw new TypeError('Host unreachable');
       if (url === localUrl) return replyPayload('granted offline recovery');
       throw new Error('unexpected request: ' + url);
@@ -168,7 +166,7 @@ function replyPayload(text) {
   });
   sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
   assert.equal(await sandbox.__reply('سلام', { tools: [], attachments: [] }), 'granted offline recovery');
-  assert.deepEqual(calls, ['/api/chat', '/healthz', localUrl]);
+  assert.deepEqual(calls, ['/healthz', localUrl]);
   assert.equal(sandbox.__reply.usedOfflineLocal, true);
 }
 {
@@ -186,7 +184,7 @@ function replyPayload(text) {
     });
     sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
     await assert.rejects(sandbox.__reply('سلام', { tools: [], attachments: [] }), /Loopback|اجازهٔ اتصال/);
-    assert.deepEqual(calls, ['/api/chat', '/healthz']);
+    assert.deepEqual(calls, ['/healthz']);
   }
 }
 {
@@ -201,7 +199,7 @@ function replyPayload(text) {
   });
   sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
   assert.equal(await sandbox.__reply('سلام', { tools: [], attachments: [] }), 'online answer');
-  assert.deepEqual(calls, ['/api/chat']);
+  assert.deepEqual(calls, ['/healthz', '/api/chat']);
   assert.equal(sandbox.__reply.usedOfflineLocal, false, 'online requests must stay on the online provider');
 }
 {
@@ -244,13 +242,14 @@ function replyPayload(text) {
     online: true,
     fetchImpl: async url => {
       calls.push(String(url));
+      if (url === '/healthz') return replyPayload('healthy');
       if (url === '/api/chat') return { ok: false, status: 429, json: async () => ({ error: 'quota exceeded' }) };
       throw new Error('HTTP errors must not activate local fallback');
     }
   });
   sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
   await assert.rejects(sandbox.__reply('سلام', { tools: [], attachments: [] }), /quota exceeded/);
-  assert.deepEqual(calls, ['/api/chat'], 'HTTP quota/auth/provider failures must not be treated as offline');
+  assert.deepEqual(calls, ['/healthz', '/api/chat'], 'HTTP quota/auth/provider failures must not be treated as offline');
   assert.equal(sandbox.__reply.usedOfflineLocal, false);
 }
 {
@@ -266,7 +265,7 @@ function replyPayload(text) {
   });
   sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
   await assert.rejects(sandbox.__reply('سلام', { tools: [], attachments: [] }), /provider endpoint unreachable/);
-  assert.deepEqual(calls, ['/api/chat', '/healthz']);
+  assert.deepEqual(calls, ['/healthz', '/api/chat', '/healthz']);
   assert.equal(sandbox.__reply.usedOfflineLocal, false);
 }
 
