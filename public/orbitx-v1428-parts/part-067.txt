@@ -440,7 +440,7 @@ function rec(kind,reason,msg){const d={t:Date.now(),k:kind,r:reason??null,m:text
 /* ---- bar ---- */
 function label(bar){const t=T();bar.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-label',t[b.dataset.a]);if(!b.classList.contains('tip'))b.dataset.tip=t[b.dataset.a];});}
 function build(msg){const bar=document.createElement('div');bar.className='obx-bar';bar.setAttribute('role','toolbar');bar._m=msg;
- bar.innerHTML='<i class="obx-pill" aria-hidden="true"></i>'+ORDER.filter(a=>a!=='speak'||'speechSynthesis' in window).map((a,k)=>'<button type="button" data-a="'+a+'" style="--k:'+k+'">'+IC[a]+'</button>').join('');
+ bar.innerHTML='<i class="obx-pill" aria-hidden="true"></i>'+ORDER.map((a,k)=>'<button type="button" data-a="'+a+'" style="--k:'+k+'">'+IC[a]+'</button>').join('');
  bar.querySelectorAll('[data-a=like],[data-a=dislike]').forEach(b=>b.setAttribute('aria-pressed','false'));
  label(bar);bar.classList.add('obx-enter');setTimeout(()=>bar.classList.remove('obx-enter'),1500);
  const p=bar.firstChild;
@@ -459,8 +459,66 @@ const A={
  copy(b,bar,msg){copyText(text(msg)).then(()=>{b.classList.add('done');flash(b,T().copied);setTimeout(()=>b.classList.remove('done'),1600);}).catch(()=>{});},
  like(b,bar,msg){const on=!b.classList.contains('on');setRx(bar,on?'like':'');if(on){burst(b,8);flash(b,T().liked);rec('like',null,msg);}},
  dislike(b,bar,msg){const on=!b.classList.contains('on');setRx(bar,on?'dislike':'');if(on){burst(b,5);rec('dislike',null,msg);openFb(bar,msg);}},
- speak(b,bar,msg){if(cur===b){stopSpeak();return;}stopSpeak();const t=text(msg);if(!t)return;
-  try{const u=new SpeechSynthesisUtterance(t);u.lang=/[\u0600-\u06FF]/.test(t)?'fa-IR':'en-US';u.onend=u.onerror=()=>{if(cur===b)stopSpeak();};cur=b;b.classList.add('speaking');speechSynthesis.speak(u);}catch(_){cur=null;b.classList.remove('speaking');}},
+ speak(b,bar,msg){
+  if(cur===b){stopSpeak();return;}
+  stopSpeak();
+  const t=text(msg);
+  if(!t)return;
+  const generation=ttsGeneration;
+  const controller=new AbortController();
+  ttsController=controller;
+  const timeoutId=setTimeout(()=>controller.abort(),75000);
+  ttsTimeoutId=timeoutId;
+  let context=null,resumePromise=Promise.resolve();
+  try{
+   const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
+   if(AudioContextCtor){context=new AudioContextCtor();ttsContext=context;resumePromise=context.resume().catch(()=>{});}
+  }catch(_){context=null;}
+  cur=b;b.classList.add('speaking');b.setAttribute('aria-busy','true');
+  (async()=>{
+   try{
+    const response=await fetch('/api/tts/persian',{
+     method:'POST',
+     headers:{'Content-Type':'application/json','X-TTS-Session':ttsSessionId},
+     body:JSON.stringify({text:t,stream:false}),
+     signal:controller.signal
+    });
+    if(!response.ok){
+     let payload={};try{payload=await response.json();}catch(_){}
+     throw new Error(String(payload.error||('TTS request failed ('+response.status+')')).slice(0,180));
+    }
+    const mimeType=String(response.headers.get('content-type')||'audio/mpeg').split(';')[0].trim().toLowerCase();
+    if(!mimeType.startsWith('audio/'))throw new Error('Invalid audio response');
+    const audioData=await response.arrayBuffer();
+    if(!audioData.byteLength||audioData.byteLength>8*1024*1024)throw new Error('Invalid audio length');
+    if(generation!==ttsGeneration||cur!==b)return;
+    if(context){
+     await resumePromise;
+     const decoded=await context.decodeAudioData(audioData.slice(0));
+     if(generation!==ttsGeneration||cur!==b)return;
+     const source=context.createBufferSource();source.buffer=decoded;source.connect(context.destination);ttsSource=source;
+     source.onended=()=>{if(generation===ttsGeneration&&cur===b)stopSpeak();};
+     source.start(0);
+    }else{
+     const url=URL.createObjectURL(new Blob([audioData],{type:mimeType}));
+     ttsAudioUrl=url;
+     const player=new Audio(url);ttsAudio=player;
+     player.onended=()=>{if(generation===ttsGeneration&&cur===b)stopSpeak();};
+     player.onerror=()=>{if(generation===ttsGeneration&&cur===b){stopSpeak();flash(b,'پخش صوت ناموفق بود');}};
+     await player.play();
+    }
+   }catch(error){
+    if(error&&error.name==='AbortError')return;
+    if(generation===ttsGeneration&&cur===b){
+     stopSpeak();
+     flash(b,/^[\u0600-\u06FF]/.test(t)?'تبدیل متن به گفتار ناموفق بود؛ دوباره تلاش کن':'Speech playback failed; try again');
+     console.warn('[ORBIT X] Persian TTS playback failed:',String(error&&error.message||error).slice(0,180));
+    }
+   }finally{
+    if(generation===ttsGeneration&&ttsTimeoutId===timeoutId){clearTimeout(timeoutId);ttsTimeoutId=null;}
+   }
+  })();
+ },
  redo(b,bar,msg){if(panel.classList.contains('obot-thinking')||document.querySelector('#botPanel .obot-dots'))return;
   const me=[...log.querySelectorAll('.obot-msg.me:not(.obu-gone)')].pop();if(!me)return;const q=me.textContent;
   b.classList.remove('spin');void b.offsetWidth;b.classList.add('spin');stopSpeak();
@@ -471,8 +529,20 @@ const A={
 function setRx(bar,kind){bar.querySelectorAll('[data-a=like],[data-a=dislike]').forEach(x=>{const on=x.dataset.a===kind;x.classList.remove('on');if(on){void x.offsetWidth;x.classList.add('on');}x.setAttribute('aria-pressed',on?'true':'false');});
  bar._m.dataset.rx=kind;if(kind!=='dislike')closeFb(bar);}
 /* ---- speech ---- */
-let cur=null;
-function stopSpeak(){try{speechSynthesis.cancel();}catch(_){}if(cur){cur.classList.remove('speaking');cur=null;}}
+const ttsSessionId=(()=>{try{if(window.crypto&&window.crypto.randomUUID)return window.crypto.randomUUID();}catch(_){}return 'tts-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);})();
+let cur=null,ttsGeneration=0,ttsController=null,ttsAudio=null,ttsAudioUrl=null,ttsContext=null,ttsSource=null,ttsTimeoutId=null;
+function stopSpeak(){
+ ttsGeneration++;
+ try{if(ttsController)ttsController.abort();}catch(_){}
+ ttsController=null;
+ if(ttsSource){try{ttsSource.onended=null;ttsSource.stop(0);}catch(_){}ttsSource=null;}
+ if(ttsAudio){try{ttsAudio.pause();ttsAudio.removeAttribute('src');ttsAudio.load();}catch(_){}ttsAudio=null;}
+ if(ttsAudioUrl){try{URL.revokeObjectURL(ttsAudioUrl);}catch(_){}ttsAudioUrl=null;}
+ if(ttsContext){const ctx=ttsContext;ttsContext=null;try{void ctx.close().catch(()=>{});}catch(_){}}
+ if(ttsTimeoutId){clearTimeout(ttsTimeoutId);ttsTimeoutId=null;}
+ if(cur){cur.classList.remove('speaking');cur.removeAttribute('aria-busy');cur=null;}
+ try{if('speechSynthesis' in window)speechSynthesis.cancel();}catch(_){}
+}
 /* ---- dislike reasons ---- */
 function closeFb(bar,now){const fb=bar._fb;if(!fb)return;bar._fb=null;clearTimeout(fb._t);if(now){fb.remove();return;}fb.classList.remove('open');setTimeout(()=>fb.remove(),720);}
 function openFb(bar,msg){if(bar._fb)return;const t=T(),fb=document.createElement('div');fb.className='obx-fb';
