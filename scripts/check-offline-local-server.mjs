@@ -11,8 +11,8 @@ const runtimeEnd = runtime.indexOf('\nfunction respond(raw){', runtimeStart);
 assert.ok(runtimeStart >= 0 && runtimeEnd > runtimeStart, 'offline routing runtime block must exist');
 const runtimeCode = runtime.slice(runtimeStart, runtimeEnd);
 
-function makeRuntime({ online = true, fetchImpl, permissionState }) {
-  const navigatorMock = { onLine: online };
+function makeRuntime({ online = true, fetchImpl, permissionState, userGestureActive = false }) {
+  const navigatorMock = { onLine: online, userActivation: { isActive: userGestureActive } };
   if (permissionState !== undefined) {
     navigatorMock.permissions = {
       query: async ({ name }) => {
@@ -125,6 +125,25 @@ function replyPayload(text) {
   return { ok: true, status: 200, json: async () => ({ reply: text }) };
 }
 
+{
+  const calls = [];
+  const sandbox = makeRuntime({
+    online: true,
+    permissionState: 'prompt',
+    userGestureActive: true,
+    fetchImpl: async url => {
+      calls.push(String(url));
+      if (url === '/api/chat') throw new TypeError('Network unavailable');
+      if (url === '/healthz') throw new TypeError('Host unreachable');
+      if (url === localUrl) return replyPayload('gesture-authorized local answer');
+      throw new Error('unexpected request: ' + url);
+    }
+  });
+  sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
+  assert.equal(await sandbox.__reply('سلام', { tools: [], attachments: [] }), 'gesture-authorized local answer');
+  assert.deepEqual(calls, ['/api/chat', '/healthz', localUrl]);
+  assert.equal(sandbox.__reply.usedOfflineLocal, true);
+}
 {
   const calls = [];
   const sandbox = makeRuntime({
