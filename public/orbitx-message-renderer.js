@@ -91,8 +91,30 @@ function plainMath(state,silent){
    tex=(cube?'\\sqrt[3]{':'\\sqrt{')+atom[0]+'}';length=1+atom[0].length;
   }
  }else{
-  const base=/^(?:[A-Za-zΑ-Ωα-ωΔπ]|\\[A-Za-z]+|[0-9]+)/u.exec(tail);
-  if(!base)return false;
+  const base=/^(?:[A-Za-zΑ-Ωα-ωΔπ]|\\\\[A-Za-z]+|[0-9]+)/u.exec(tail);
+  if(!base){
+   // Find script notation embedded in ordinary Persian/English prose before Markdown's text rule consumes it.
+   const limit=Math.min(tail.length,240);
+   for(let scan=1;scan<limit;scan++){
+    if(/[\\r\\n\\x60]/.test(tail[scan]))break;
+    const prev=tail[scan-1]||'';
+    if(/[A-Za-zΑ-Ωα-ω0-9]/u.test(prev))continue;
+    const candidate=tail.slice(scan);
+    const head=/^(?:[A-Za-zΑ-Ωα-ωΔπ]|\\\\[A-Za-z]+|[0-9]+)/u.exec(candidate);
+    if(!head)continue;
+    let p=head[0].length;while(p<candidate.length&&/\\s/.test(candidate[p]))p++;
+    if(candidate[p]!=='^'&&candidate[p]!=='_')continue;
+    let q=p+1;while(q<candidate.length&&/\\s/.test(candidate[q]))q++;
+    if(candidate[q]==='{'){
+     const group=readBalancedTexGroup(src,pos+scan+q);
+     if(!group||!group.inner.trim())continue;
+    }else if(!/^(?:[+-]?\\d+|[A-Za-zΑ-Ωα-ωΔπ]|\\\\[A-Za-z]+)/u.test(candidate.slice(q)))continue;
+    if(!silent){const prefix=state.push('text','',0);prefix.content=src.slice(pos,pos+scan);}
+    state.pos+=scan;
+    return plainMath(state,silent);
+   }
+   return false;
+  }
   let cursor=base[0].length,scriptCount=0,body=base[0];
   while(scriptCount<2){
    let p=cursor;while(p<tail.length&&/\s/.test(tail[p]))p++;
