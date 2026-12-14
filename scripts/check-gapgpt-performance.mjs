@@ -22,7 +22,9 @@ for (const marker of [
   'gapgptFastPath?70',
   'const prepareGapgptRenderer=async()=>',
   'if(gapgptFastPath)await prepareGapgptRenderer();',
-  'window.ORBITXMessageRenderer.render(out,body,true)'
+  'window.ORBITXMessageRenderer.render(out,body,true)',
+  "out.dataset.src=body;out.dataset.fmt='1';out.classList.add('obot-rich-content');",
+  "const alreadyRendered=el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===raw&&['ready','fallback'].includes(el.dataset.orbitxRenderState);"
 ]) assert(client.includes(marker), 'Missing GapGPT complete-render marker: ' + marker);
 
 assert(client.includes("body=await orbitRemoteReply(q,{...extra,requestId:wait._rid})||'';"), 'GapGPT must collect the complete streamed response without a raw-delta UI callback.');
