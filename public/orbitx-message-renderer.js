@@ -125,7 +125,7 @@ function bareTexMath(state,silent){
   }
   if(/[A-Za-zΑ-Ωα-ω]/u.test(ch)){
    const word=/^[A-Za-zΑ-Ωα-ω]+/u.exec(rest)[0];
-   if(word.length>1&&!functionNames.has(word))break;
+   if(word.length>1&&!functionNames.has(word)&&!/^[A-Z]{2,}$/.test(word))break;
    cursor+=word.length;started=true;continue;
   }
   if(/[0-9]/.test(ch)){cursor++;started=true;continue;}
@@ -140,7 +140,7 @@ function bareTexMath(state,silent){
  if(!started||end<3)return false;
  let candidate=tail.slice(0,end)
   .replace(/<br\s*\/?>/gi,' ')
-  .replace(/(?:\\\\|\\)[)\]]\s*$/,'')
+  .replace(/(?:\\\\|\\)[)\]]/g,'')
   .trim();
  if(candidate.startsWith('\\\\(')||candidate.startsWith('\\\\['))candidate=candidate.slice(3);
  else if(candidate.startsWith('\\(')||candidate.startsWith('\\['))candidate=candidate.slice(2);
