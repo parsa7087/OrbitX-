@@ -75,6 +75,7 @@ function normalizeTex(tex){
 function bareTexMath(state,silent){
  const src=state.src,pos=state.pos,tail=src.slice(pos);
  if(!tail||/[\u0600-\u06FF]/.test(tail[0]))return false;
+ if(tail.startsWith('\\\\(')||tail.startsWith('\\\\[')||tail.startsWith('\\(')||tail.startsWith('\\['))return false;
  // Scan a complete TeX expression rather than stopping at words inside
  // command arguments such as \operatorname{index} or \text{...}.
  let cursor=0,commands=0,operators=0,started=false,groups=0;
@@ -84,6 +85,10 @@ function bareTexMath(state,silent){
  if(tail.startsWith('\\\\(')||tail.startsWith('\\\\['))cursor=3;
  else if(tail.startsWith('\\(')||tail.startsWith('\\['))cursor=2;
  while(cursor<max){
+  if(tail.startsWith('\\\\(',cursor)||tail.startsWith('\\\\[',cursor)||tail.startsWith('\\(',cursor)||tail.startsWith('\\[',cursor)){
+   if(cursor===0)return false;
+   break;
+  }
   const rest=tail.slice(cursor),ch=tail[cursor];
   if(/^<br\s*\/?>/i.test(rest)){cursor+=rest.match(/^<br\s*\/?>/i)[0].length;continue;}
   if(/[ \t\r\n]/.test(ch)){
