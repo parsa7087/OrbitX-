@@ -124,7 +124,7 @@ assert.ok((mixedDocumentHtml.match(/<td>/g)||[]).length>=2,'all table data cells
 const inlineCodeEnvironment=render('Literal command: '+tick+'\\begin{equation}x^2\\end{equation}'+tick);
 assert.ok(inlineCodeEnvironment.includes('<code>')&&!hasKatex(inlineCodeEnvironment),'LaTeX-looking inline code must not be interpreted as math.');
 
-const code=render(fence+'javascript\\nconst value = x => x * x;\\n'+fence);
+const code=render(fence+'javascript\nconst value = x => x * x;\n'+fence);
 assert.ok(code.includes('<pre><code class="language-javascript">'),'javascript code fences must stay code');
 const inlineCode=render('Use '+tick+'\\frac{a}{b}'+tick+' as literal code.');
 assert.ok(inlineCode.includes('<code>'),'inline code must remain literal code');
