@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import {
+  alternateCillaModel,
   geminiTtsCooldownDurationMs,
   parseTtsRetryAfterMs,
   sanitizeCillaProviderError
 } from '../tts-fallback.js';
+
+assert.equal(alternateCillaModel('cilla-mini-v2', 'model'), 'cilla-lite-v2');
+assert.equal(alternateCillaModel('cilla-lite-v2', 'model'), 'cilla-mini-v2');
+assert.equal(alternateCillaModel('cilla-mini-v2', 'voice'), null);
+assert.equal(alternateCillaModel('unknown-model', 'model'), null);
 
 const minuteLimit = 'Rate limit exceeded (limit: 3 requests per minute on Free Tier). Please retry in 30s.';
 const dailyLimit = 'Rate limit exceeded (limit: 10 requests per day on Free Tier). Please retry in 1h15m3s.';
@@ -45,8 +51,9 @@ assert.ok(ttsRoute.includes('if (upstreamStatus === 429)'), 'Gemini 429 must act
 assert.ok(ttsRoute.includes('const retryable = [500, 502, 503, 504].includes(upstreamStatus)'), 'Gemini retries must be limited to transient 5xx failures');
 assert.ok(!ttsRoute.includes('upstreamStatus === 429 &&'), 'Gemini 429 must never be retried');
 assert.ok(ttsRoute.includes('sanitizeCillaProviderError'), 'Cilla provider diagnostics are missing');
+assert.ok(ttsRoute.includes('alternateCillaModel'), 'Cilla model-tier fallback is missing');
 assert.ok(ttsRoute.includes("protocol: 'openai-compatible'"), 'Active Cilla protocol diagnostic is missing');
 assert.ok(ttsRoute.includes('voice: apiVoiceName'), 'Cilla must use the canonical API voice name');
 assert.ok(ttsRoute.includes("https://api.oncillaai.com/v1/audio/speech"), 'Cilla OpenAI-compatible endpoint is missing');
 
-console.log('ORBIT X TTS fallback checks passed: minute/day cooldowns, no Gemini 429 retries, Cilla fallback diagnostics, credential and user-text redaction.');
+console.log('ORBIT X TTS fallback checks passed: minute/day cooldowns, no Gemini 429 retries, Cilla model-tier fallback, provider diagnostics, credential and user-text redaction.');
