@@ -1,0 +1,1000 @@
+ if(window.OrbitMathEngine)historyExactMemo.set(item,{s:sig,v});
+ return v;
+}
+ 
+let historyDirty=false,historyIdleId=0,historyIdleRic=false,historySearchRaf=0,historyTypingT=0;
+function historyScheduleIdle(){
+ if(historyIdleId)return;
+ const run=()=>{historyIdleId=0;if(historyDirty)history(true);};
+ if('requestIdleCallback' in window){historyIdleRic=true;historyIdleId=requestIdleCallback(run,{timeout:1200});}
+ else{historyIdleRic=false;historyIdleId=setTimeout(run,250);}
+}
+function historyFlush(){
+ if(historyIdleId){if(historyIdleRic)cancelIdleCallback(historyIdleId);else clearTimeout(historyIdleId);historyIdleId=0;}
+ if(historyDirty)history(true);
+}
+window.__orbitxHistoryFlush=historyFlush;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)historyFlush();});
+function history(force){
+ const list=$('historyList');if(!list)return;
+ const isExact=isExactHistoryItemMemo;
+ const total=S.history.length,exactCount=S.history.filter(isExact).length,approxCount=total-exactCount;
+ $('historyTotal').textContent=String(total).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+ $('historyExact').textContent=String(exactCount).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+ $('historyApprox').textContent=String(approxCount).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+ {const pe=$('historyPanel');if(force!==true&&pe&&!pe.classList.contains('active')){historyDirty=true;historyScheduleIdle();return;}}
+ historyDirty=false;list.replaceChildren();
+ const normalizeHistorySearch=text=>String(text??'').toLocaleLowerCase().normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632)).replace(/[۰-۹]/g,d=>String(d.charCodeAt(0)-1776)).replace(/[×✕]/g,'*').replace(/[÷]/g,'/').replace(/[−–—]/g,'-').replace(/\s+/g,' ').trim();
+ const q=normalizeHistorySearch(historyQuery);
+  
+ const HSE=window.OrbitHistorySearch;let R=null;
+ const histVal=item=>typeof item.v==='string'?item.v:fmt(item.v);
+ const histTime=item=>{try{const m=window.__orbitxHistoryTimes&&window.__orbitxHistoryTimes();return m?(m[pretty(item.e)+'='+formatMainDisplayNumber(S.sci?scientificText(histVal(item)):histVal(item))]||0):0}catch(_){return 0}};
+ let shown;
+ if(HSE){R=HSE.run(S.history,{query:historyQuery,filter:historyFilter,isExact,valueOf:histVal,timeOf:histTime,sort:HSE.sortMode});shown=R.items;}
+ else shown=S.history.filter(item=>{const exact=isExact(item);const matchesType=historyFilter==='all'||(historyFilter==='exact'?exact:!exact);if(!matchesType)return false;if(!q)return true;const expr=String(item.e||'');const value=typeof item.v==='string'?item.v:fmt(item.v);return normalizeHistorySearch(expr+' '+value+' '+pretty(expr)).includes(q);});
+ $('historyShown').textContent=String(shown.length).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+ historySearchUI(R?R.strict+(R.P&&R.P.empty?0:0):shown.length,total,R?R.extra:0);
+ if(R&&HSE.afterRender)HSE.afterRender(R,total);
+ if(!total){const d=document.createElement('div');d.className='history-empty';d.innerHTML='<div class="history-empty-icon">↺</div><strong>هنوز چیزی در اینجا ثبت نشده</strong>اولین محاسبه‌ات را انجام بده؛ نتیجه‌ها اینجا جمع می‌شوند.';list.append(d);return;}
+ if(!shown.length){const d=document.createElement('div');d.className='history-empty';d.innerHTML=HSE&&HSE.noneHtml?HSE.noneHtml():'<div class="history-empty-icon">⌕</div><strong>موردی پیدا نشد</strong>عبارت جست‌وجو یا فیلتر را تغییر بده.';if(historyQuery.trim()){const bt=document.createElement('button');bt.type='button';bt.className='history-empty-clear';bt.textContent='پاک‌کردن جست‌وجو';bt.onclick=()=>historySetQuery('',true);d.append(bt);}list.append(d);return;}
+ const frag=document.createDocumentFragment();shown.forEach((item,index)=>{const exact=isExact(item);const value=typeof item.v==='string'?item.v:fmt(item.v);
+ if(R&&R.near>=0&&index===R.near){const sp=document.createElement('div');sp.className='hx-sep';sp.setAttribute('role','separator');sp.textContent=HSE.nearLabel();frag.append(sp);}
+ const mi=R&&R.info.get(item);const entry=document.createElement('article');entry.className='history-entry'+(exact?'':' is-approx')+(mi&&mi.near?' is-near':'');if(item.t)entry.dataset.t=item.t;if(mi&&HSE.whyText)entry.dataset.why=HSE.whyText(mi.why);
+ const b=document.createElement('button');b.type='button';b.className='history-item';b.setAttribute('aria-label','بارگذاری عبارت '+item.e+' در ماشین‌حساب');
+ const expr=document.createElement('span');expr.className='history-expression';expr.textContent=pretty(item.e);
+ const resultRow=document.createElement('span');resultRow.className='history-result-row';const eq=document.createElement('span');eq.className='history-equals';eq.textContent='=';const result=document.createElement('strong');result.className='history-result';result.textContent=formatMainDisplayNumber(S.sci?scientificText(value):value);resultRow.append(eq,result);
+ if(mi&&R.P){HSE.mark(expr,R.P,'expr',mi.why);HSE.mark(result,R.P,'res',mi.why);}
+ const kind=document.createElement('span');kind.className='history-kind';kind.textContent=(exact?'✓ نتیجهٔ دقیق':'≈ نتیجهٔ تقریبی')+(entry.dataset.why?' · '+entry.dataset.why:'');b.append(expr,resultRow,kind);b.onclick=()=>{S.expr=item.e;S.last=false;render();panel('calc');};
+ const copy=document.createElement('button');copy.type='button';copy.className='history-copy';copy.title='کپی عبارت و جواب';copy.setAttribute('aria-label','کپی عبارت و جواب');copy.innerHTML='<svg class="history-copy-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="8" width="10.5" height="12" rx="2.1"></rect><path d="M15.5 8V6.5A2.2 2.2 0 0 0 13.3 4.3H7A2.2 2.2 0 0 0 4.8 6.5v9.2A2.2 2.2 0 0 0 7 17.9h2"></path></svg>';copy.dataset.copyIdleHtml=copy.innerHTML;copy.onclick=async()=>{const copied=await copyText(item.e+' = '+value,'محاسبه کپی شد');if(copied)showCopySuccess(copy);};entry.append(b,copy);frag.append(entry);
+ });list.append(frag);
+}
+ 
+function historySetQuery(v,keep){const i=$('historySearch');if(!i)return;i.value=v;historyQuery=v;i.dispatchEvent(new Event('input',{bubbles:true}));if(keep){try{i.focus({preventScroll:true})}catch(_){i.focus()}try{const l=i.value.length;i.setSelectionRange(l,l)}catch(_){}}}
+window.__orbitxHistorySet=historySetQuery;
+window.__orbitxHistoryRedraw=()=>{try{history(true)}catch(_){}};
+function historySearchUI(n,total,extra){
+ const has=!!String(historyQuery||'').trim(),en=document.documentElement.lang==='en';
+ const clr=$('historySearchClear'),fnd=$('historyFound'),wrap=document.querySelector('.history-search-wrap');
+ const dg=x=>en?String(x):String(x).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d]);
+ if(clr)clr.hidden=!has;
+ if(fnd){fnd.hidden=!has;if(has){const hx=window.OrbitHistorySearch;fnd.textContent=extra?dg(n)+'+'+dg(extra):dg(n);fnd.title=hx&&hx.foundText?hx.foundText(n,extra,total):(en?(n+' of '+total):(dg(n)+' از '+dg(total)));fnd.classList.toggle('none',!n&&!extra)}}
+ if(wrap)wrap.classList.toggle('has-query',has);
+}
+(()=>{
+ const i=$('historySearch'),c=$('historySearchClear');if(!i)return;
+ if(c)c.addEventListener('click',e=>{e.preventDefault();historySetQuery('',true)});
+ i.addEventListener('keydown',e=>{if(e.key==='Escape'&&i.value){e.preventDefault();historySetQuery('',true)}});
+})();
+ 
+$('historySearch').addEventListener('input',e=>{historyQuery=e.target.value;if(historySearchRaf)return;historySearchRaf=requestAnimationFrame(()=>{historySearchRaf=0;window.__orbitxHistoryTyping=true;history();clearTimeout(historyTypingT);historyTypingT=setTimeout(()=>{window.__orbitxHistoryTyping=false;},160);});});
+document.querySelectorAll('[data-history-filter]').forEach(b=>b.addEventListener('click',()=>{historyFilter=b.dataset.historyFilter;document.querySelectorAll('[data-history-filter]').forEach(x=>{const active=x===b;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});history();}));
+function panel(n){if(n==='history')historyFlush();$('calcPanel').style.display=n==='calc'?'block':'none';['history','tools','math','themes','bot'].forEach(k=>$(k+'Panel').classList.toggle('active',n===k));document.querySelectorAll('[data-panel]').forEach(b=>{const active=b.dataset.panel===n;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});const en=document.documentElement.lang==='en';$('modeLabel').textContent=(en?{calc:'Scientific Calculator',history:'Calculation History',tools:'Quick Tools',math:'Math Solver',themes:'Choose Theme',bot:'ORBIT Bot'}:{calc:'ماشین‌حساب علمی',history:'تاریخچه محاسبات',tools:'ابزارهای سریع',math:'حل‌گر ریاضی',themes:'انتخاب تم',bot:'دستیار ORBIT'})[n];}
+const more=$('morePanel'),toggle=$('moreToggle');
+let moreMotionToken=0;
+function toggleMore(force){
+ const open=force??(!more.classList.contains('open')||more.classList.contains('closing'));
+ const token=++moreMotionToken;
+ const reduced=(()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){return false}})();
+ if(open){
+  more.classList.remove('closed','closing');
+  more.classList.add('open');
+  more.inert=false;
+  more.setAttribute('aria-hidden','false');
+  toggle.setAttribute('aria-expanded','true');
+  toggle.querySelector('span:first-child').textContent='−';
+  return;
+ }
+ if(more.classList.contains('closed'))return;
+ more.classList.remove('open');
+ more.setAttribute('aria-hidden','true');
+ more.inert=true;
+ toggle.setAttribute('aria-expanded','false');
+ toggle.querySelector('span:first-child').textContent='＋';
+ if(reduced){more.classList.remove('closing');more.classList.add('closed');return;}
+ more.classList.remove('closed');
+  
+ more.style.setProperty('--orbit-more-close-height',Math.max(0,more.getBoundingClientRect().height)+'px');
+ more.classList.add('closing');
+ const finish=()=>{if(token!==moreMotionToken||!more.classList.contains('closing'))return;more.classList.remove('closing');more.classList.add('closed');};
+ more.addEventListener('animationend',function onEnd(e){if(e.target!==more||(e.animationName!=='orbitV369MoreExit'&&e.animationName!=='orbitV459MoreExitWindowed'))return;more.removeEventListener('animationend',onEnd);finish();});
+  
+ setTimeout(finish,840);
+}
+toggle.addEventListener('click',()=>toggleMore(more.classList.contains('closed')));
+document.querySelectorAll('[data-value]').forEach(b=>b.addEventListener('click',()=>{
+  let v=b.dataset.value;
+  if(b.textContent.trim()==='±'){
+    if(!S.expr){insert('-');return;}
+    if(S.last)S.expr='';
+    const m=S.expr.match(/(?:^|[+*/^(−-])\s*(-?\d*\.?\d+)$/);
+    if(m){const start=m.index+(m[0].length-m[1].length);S.expr=S.expr.slice(0,start)+(m[1].startsWith('-')?m[1].slice(1):'-'+m[1]);S.last=false;render();}
+    else insert('-');
+    return;
+  }
+  insert(v);
+}));
+document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.action==='clear')clear();else if(b.dataset.action==='del')del();else{tactileFeedback('confirm');calculate();}}));
+ 
+ 
+ 
+ 
+(()=>{
+ const active=new Map(), suppress=new WeakSet(); let rescued=false;
+ const actionable='button,[role="button"],.key,.symbol,.tab,.tool-category,.theme-card,.history-item,.solve-btn';
+ document.addEventListener('pointerdown',e=>{
+   if(e.pointerType!=='touch') return;
+   const target=e.target?.closest?.(actionable); active.set(e.pointerId,{target, x:e.clientX, y:e.clientY, rescued:false});
+   if(active.size<2) return;
+   const eligible=[...active.values()].filter(v=>v.target && v.target.isConnected && !v.target.disabled);
+   const targets=[...new Set(eligible.map(v=>v.target))];
+   if(targets.length<2) return;
+   rescued=true;
+   for(const target of targets){
+     if(eligible.some(item=>item.target===target && item.rescued)) continue;
+     eligible.filter(item=>item.target===target).forEach(item=>item.rescued=true); suppress.add(target);
+     setTimeout(()=>suppress.delete(target),800);
+     try{target.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window,detail:1}));}catch{}
+   }
+ },{capture:true,passive:true});
+ document.addEventListener('click',e=>{
+   if(!e.isTrusted) return;
+   const actionTarget=e.target?.closest?.(actionable) || e.target;
+   if(!suppress.has(actionTarget)) return;
+    
+   suppress.delete(actionTarget); e.stopImmediatePropagation(); e.preventDefault();
+ },{capture:true});
+ document.addEventListener('pointerup',e=>{active.delete(e.pointerId);if(active.size===0)rescued=false;},{capture:true,passive:true});
+ document.addEventListener('pointercancel',e=>{active.delete(e.pointerId);if(active.size===0)rescued=false;},{capture:true,passive:true});
+})();
+document.querySelectorAll('[data-panel]').forEach(b=>b.addEventListener('click',()=>panel(b.dataset.panel)));
+let orbitThemeToastSequence=0;
+document.querySelectorAll('[data-theme]').forEach(b=>b.addEventListener('click',()=>{
+ const name=b.dataset.theme,sequence=++orbitThemeToastSequence;
+ theme(name);
+ const reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ window.setTimeout(()=>{if(sequence!==orbitThemeToastSequence||S.theme!==name)return;toast('تم '+(b.querySelector('small')?.textContent||name)+' فعال شد','theme');},reduced?30:1540);  
+}));
+$('themeShortcut').onclick=()=>panel('themes');$('historyShortcut').onclick=()=>panel('history');
+const memoryHubToggle=$('memoryHubToggle'),memoryHubPanel=$('memoryHubPanel');
+let memoryHubCloseAnimation=null;
+let memoryHubCloseSequence=0;
+function setMemoryHub(open){
+ const reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const panel=memoryHubPanel;
+ const active=memoryHubCloseAnimation;
+ if(open){
+  memoryHubToggle.setAttribute('aria-expanded','true');
+  memoryHubToggle.classList.add('open');
+   
+  if(active && !panel.hidden && panel.classList.contains('orbit-memory-closing-v384')){
+   if(active.playbackRate>=0)active.reverse();
+   return;
+  }
+  memoryHubCloseSequence++;
+  if(memoryHubCloseAnimation){memoryHubCloseAnimation.onfinish=null;memoryHubCloseAnimation.oncancel=null;memoryHubCloseAnimation.cancel();memoryHubCloseAnimation=null;}
+  panel.classList.remove('orbit-memory-closing-v383','orbit-memory-closing-v384');
+  panel.hidden=false;
+  panel.style.maxHeight='';
+  panel.style.overflow='';
+  return;
+ }
+ if(panel.hidden)return;
+ memoryHubToggle.setAttribute('aria-expanded','false');
+ memoryHubToggle.classList.remove('open');
+ if(reduced){
+  memoryHubCloseSequence++;
+  if(memoryHubCloseAnimation){memoryHubCloseAnimation.onfinish=null;memoryHubCloseAnimation.oncancel=null;memoryHubCloseAnimation.cancel();memoryHubCloseAnimation=null;}
+  panel.hidden=true;
+  panel.classList.remove('orbit-memory-closing-v383','orbit-memory-closing-v384');
+  panel.style.maxHeight='';panel.style.overflow='';
+  return;
+ }
+  
+  
+ if(memoryHubCloseAnimation){
+  if(memoryHubCloseAnimation.playbackRate<0)memoryHubCloseAnimation.reverse();
+  return;
+ }
+ const sequence=++memoryHubCloseSequence;
+ const startHeight=panel.getBoundingClientRect().height;
+ const cs=getComputedStyle(panel);
+ const startPaddingTop=parseFloat(cs.paddingTop)||0;
+ const startPaddingBottom=parseFloat(cs.paddingBottom)||0;
+ const startMarginTop=parseFloat(cs.marginTop)||0;
+ const startMarginBottom=parseFloat(cs.marginBottom)||0;
+ const startBorderTop=parseFloat(cs.borderTopWidth)||0;
+ const startBorderBottom=parseFloat(cs.borderBottomWidth)||0;
+ panel.classList.add('orbit-memory-closing-v384');
+ panel.style.overflow='hidden';
+ if(typeof panel.animate==='function'){
+   
+   
+   
+   
+  const duration=Math.max(220,Math.min(340,Math.round(startHeight*0.58)));
+  const animation=panel.animate([
+   {height:startHeight+'px',opacity:1,transform:'translate3d(0,0,0)',paddingTop:startPaddingTop+'px',paddingBottom:startPaddingBottom+'px',offset:0},
+   {height:'0px',opacity:0,transform:'translate3d(0,-1px,0)',paddingTop:'0px',paddingBottom:'0px',offset:1}
+  ],{duration,easing:'cubic-bezier(.32,.72,.28,1)',fill:'forwards'});
+  memoryHubCloseAnimation=animation;
+  animation.onfinish=()=>{
+   if(sequence!==memoryHubCloseSequence||memoryHubCloseAnimation!==animation)return;
+    
+    
+   if(animation.playbackRate>=0){panel.hidden=true;}
+   panel.classList.remove('orbit-memory-closing-v383','orbit-memory-closing-v384');
+   panel.style.maxHeight='';panel.style.overflow='';
+   animation.onfinish=null;animation.oncancel=null;animation.cancel();
+   if(memoryHubCloseAnimation===animation)memoryHubCloseAnimation=null;
+  };
+  animation.oncancel=()=>{if(memoryHubCloseAnimation===animation)memoryHubCloseAnimation=null;};
+ }else{
+  panel.style.maxHeight=startHeight+'px';
+  panel.getBoundingClientRect();
+  requestAnimationFrame(()=>{if(sequence===memoryHubCloseSequence)panel.style.maxHeight='0px';});
+  window.setTimeout(()=>{
+   if(sequence!==memoryHubCloseSequence)return;
+   panel.hidden=true;panel.classList.remove('orbit-memory-closing-v383','orbit-memory-closing-v384');panel.style.maxHeight='';panel.style.overflow='';
+  },Math.max(270,Math.min(450,Math.round(startHeight*0.72))));
+ }
+}
+memoryHubToggle.addEventListener('click',()=>setMemoryHub(memoryHubPanel.hidden||memoryHubPanel.classList.contains('orbit-memory-closing-v383')||memoryHubPanel.classList.contains('orbit-memory-closing-v384')));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!memoryHubPanel.hidden)setMemoryHub(false)});
+document.addEventListener('click',e=>{if(!memoryHubPanel.hidden&&!e.target.closest('.memory-hub'))setMemoryHub(false)});
+function setAngleMode(mode){
+ if(mode!=='DEG'&&mode!=='RAD')return;
+ if(S.angle===mode){toast(mode==='RAD'?'حالت رادیان فعال است':'حالت درجه فعال است','angle');return;}
+ S.angle=mode;
+ $('deg').classList.toggle('active',mode==='DEG');$('rad').classList.toggle('active',mode==='RAD');
+ $('deg').setAttribute('aria-pressed',String(mode==='DEG'));$('rad').setAttribute('aria-pressed',String(mode==='RAD'));
+  
+  
+ const previous=S.history[0];
+ if(S.last&&previous&&typeof previous.e==='string'&&/[a-z]/i.test(previous.e)){
+   S.expr=previous.e;S.last=false;render();calculate();
+ }else if(!S.last)render();
+ toast(mode==='RAD'?'حالت رادیان فعال شد':'حالت درجه فعال شد','angle');
+}
+$('deg').onclick=()=>setAngleMode('DEG');$('rad').onclick=()=>setAngleMode('RAD');
+$('deg').setAttribute('aria-pressed','true');$('rad').setAttribute('aria-pressed','false');
+ 
+(()=>{
+ const openBtn=$('editExpressionToggle'),field=$('expressionEditor'),apply=$('applyExpressionEdit'),cancel=$('cancelExpressionEdit');
+ let before='',snapshot=null;
+  
+  
+  
+ const handledSyntheticKeyClicks=new WeakMap();
+ const supToSource={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'-','˙':'.','ⁿ':'n','ⁱ':'i'};
+ function editorDisplay(source){return formatExpressionThousands(pretty(source,true));}
+ function restoreAbsoluteBars(source){
+  let out='',depth=0,expectsValue=true;
+  for(let i=0;i<source.length;i++){
+   const ch=source[i];
+   if(ch==='|'){
+    
+
+    if(expectsValue||depth===0){out+='abs(';depth++;expectsValue=true;}
+    else{out+=')';depth--;expectsValue=false;}
+    continue;
+   }
+   out+=ch;
+   if(/\s/.test(ch))continue;
+   if(ch==='('||ch==='⁽'||/[+\-−*×/÷^]/.test(ch))expectsValue=true;
+   else if(ch===')'||ch==='⁾'||/[0-9A-Za-z_π.!%⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿⁱ.]/.test(ch))expectsValue=false;
+  }
+  return out;
+ }
+ function normalize(v){
+  let source=String(v??'').replace(/,/g,'');
+   
+  source=source.replace(/sin⁻¹\s*\(/gi,'asin(').replace(/cos⁻¹\s*\(/gi,'acos(').replace(/tan⁻¹\s*\(/gi,'atan(');
+  source=source.replace(/√\s*\(/g,'sqrt(').replace(/∛\s*\(/g,'cbrt(');
+  source=restoreAbsoluteBars(source);
+  source=source.replace(/π/g,'pi').replace(/[×✕]/g,'*').replace(/[÷]/g,'/').replace(/[−–]/g,'-');
+  source=source.replace(/⁽([⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻˙ⁿⁱ]+)⁾/g,(_whole,group)=>'^('+Array.from(group).map(ch=>supToSource[ch]||ch).join('')+')');
+  source=source.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻˙ⁿⁱ]+/g,group=>'^'+Array.from(group).map(ch=>supToSource[ch]||ch).join(''));
+  return source.replace(/\s{2,}/g,' ').trim();
+ }
+ function setOpen(open){
+  field.hidden=!open;apply.hidden=!open;cancel.hidden=!open;openBtn.hidden=open;openBtn.setAttribute('aria-expanded',String(open));openBtn.setAttribute('aria-label',open?'ویرایش عبارت':'ویرایش عبارت');openBtn.title='ویرایش عبارت';$('expressionLine').classList.toggle('is-editing',open);
+  if(open){
+   snapshot={expr:S.expr,last:S.last,repeat:S.repeat,expressionText:$('expression').textContent,answerHTML:$('answer').innerHTML,answerClass:$('answer').className,statusText:$('status').textContent,statusClass:$('status').className};
+   field.value=editorDisplay(S.last?(S.history[0]?.e||S.expr):S.expr);before=field.value;field.focus({preventScroll:true});field.setSelectionRange(field.value.length,field.value.length);
+  }else snapshot=null;
+ }
+ function restoreBeforeEdit(){
+  if(snapshot){
+   if(previewFrame){cancelAnimationFrame(previewFrame);previewFrame=0;}previewVersion++;
+   S.expr=snapshot.expr;S.last=snapshot.last;S.repeat=snapshot.repeat;
+   $('expression').textContent=snapshot.expressionText;$('answer').innerHTML=snapshot.answerHTML;$('answer').className=snapshot.answerClass;$('status').textContent=snapshot.statusText;$('status').className=snapshot.statusClass;
+  }
+  field.value=before;setOpen(false);
+ }
+ function commit(){const value=normalize(field.value);if(!value){restoreBeforeEdit();return;}if(value.length>2048){toast('عبارت بیش از حد طولانی است');field.focus({preventScroll:true});return;}S.expr=value;S.last=false;setOpen(false);render();calculate();}
+ openBtn.addEventListener('click',()=>field.hidden?setOpen(true):restoreBeforeEdit());apply.addEventListener('click',commit);cancel.addEventListener('click',restoreBeforeEdit);
+ field.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();commit();return;}
+  if(e.key==='Enter'){e.preventDefault();commit();return;}
+  if(e.key==='Escape'){e.preventDefault();restoreBeforeEdit();return;}
+   
+   
+  if(e.key===')'&&activeAbsoluteNeedsClose()){
+   e.preventDefault();insertAtCaret('|');return;
+  }
+   
+   
+  if(e.key==='Delete'&&field.selectionStart===field.selectionEnd){
+   const at=field.selectionStart??field.value.length;
+   if(field.value[at]===','&&at+1<field.value.length){
+    e.preventDefault();field.setSelectionRange(at+1,at+2);eraseAtCaret();return;
+   }
+  }
+   
+  if(e.key==='Backspace'&&(e.ctrlKey||e.metaKey)&&field.selectionStart===field.selectionEnd){
+   e.preventDefault();
+   const start=field.selectionStart??field.value.length;
+   if(!start)return;
+   const left=field.value.slice(0,start);
+   const token=left.match(/(?:sin|cos|tan)⁻¹\($|(?:sqrt|cbrt|√|∛)\($|(?:asin|acos|atan|sin|cos|tan|log|ln|abs)\($|(?:pi|π|p|Ans)$|(?:\d+(?:\.\d*)?|\.\d+)$/i);
+   if(token){
+    field.value=field.value.slice(0,start-token[0].length)+field.value.slice(start);
+    syncCaret(start-token[0].length);
+   }else eraseAtCaret();
+  }
+ });
+ field.addEventListener('input',()=>{
+  const raw=field.value,start=field.selectionStart??raw.length,end=field.selectionEnd??start;
+  const formatted=editorDisplay(raw);
+  if(formatted!==raw){
+    
+    
+   const mapPosition=position=>editorDisplay(raw.slice(0,position)).length;
+   const mappedStart=mapPosition(start),mappedEnd=mapPosition(end);
+   field.value=formatted;
+   try{field.setSelectionRange(mappedStart,mappedEnd);}catch{}
+  }
+  const value=normalize(field.value);
+  if(value.length<=2048){S.expr=value;S.last=false;render();}
+ });
+  
+ function syncCaret(start,end=start){field.focus({preventScroll:true});field.setSelectionRange(start,end);field.dispatchEvent(new Event('input',{bubbles:true}));}
+ function insertAtCaret(value){
+  const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+  const left=field.value.slice(0,start),right=field.value.slice(end);
+   
+   
+  if(/(?:^|[^A-Za-z])(?:pi|π)$/i.test(left) && /^(?:sin|cos|tan|asin|acos|atan|sqrt|cbrt|ln|log|abs|floor|ceil|round|exp)\(/i.test(value))value='*'+value;
+  const next=left+value+right;
+  if(next.length>2048){toast('عبارت به سقف طول مجاز رسیده است');return;}
+  field.value=next;syncCaret(start+value.length);
+ }
+ function eraseAtCaret(){
+  let start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+   
+  if(start===end&&start>0){
+   const left=field.value.slice(0,start);
+    
+   const tokenMatch=left.match(/(?:sin|cos|tan)⁻¹\($|(?:sqrt|cbrt|√|∛)\($|(?:asin|acos|atan|sin|cos|tan|log|ln|abs)\($|(?:pi|π|p|Ans)$/i);
+   if(tokenMatch)start-=tokenMatch[0].length;
+   else{
+    const chars=Array.from(left);
+    const last=chars.pop()||'';
+    if(last===','&&chars.length){
+      
+     const previous=chars.pop()||'';
+     start-=last.length+previous.length;
+    }else start-=last.length;
+   }
+  }
+  if(start===end)return;
+  field.value=field.value.slice(0,start)+field.value.slice(end);
+  syncCaret(start);
+ }
+ function clearEditor(){field.value='';syncCaret(0);}
+ function activeAbsoluteNeedsClose(){
+  const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+  if(start!==end)return false;
+  const prefix=normalize(field.value.slice(0,start));
+  const stack=[];
+  for(let i=0;i<prefix.length;i++){
+   if(prefix.slice(i,i+4).toLowerCase()==='abs('){stack.push('abs');i+=3;continue;}
+   if(prefix[i]==='(')stack.push('group');
+   else if(prefix[i]===')'&&stack.length)stack.pop();
+  }
+  const trimmed=prefix.trimEnd();
+  const endsValue=/(?:\d|\.|\bpi\b|\be\b|\)|!|%|\bAns\b|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻˙ⁿⁱ])$/i.test(trimmed);
+  return stack.length>0&&stack[stack.length-1]==='abs'&&endsValue;
+ }
+ window.__orbitXDeleteAtEditor=(withFeedback=true)=>{eraseAtCaret();if(withFeedback)tactileFeedback('delete');};
+ window.__orbitXCanDeleteAtEditor=()=>{if(field.hidden)return false;const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;return start!==end||start>0;};
+ document.addEventListener('click',e=>{
+  if(field.hidden)return;
+  const button=e.target.closest?.('[data-value],[data-action]');if(!button)return;
+   
+   
+   
+  if(e.isTrusted && e.detail>0 && (handledSyntheticKeyClicks.get(button)||0)>Date.now()){
+   e.preventDefault();e.stopImmediatePropagation();return;
+  }
+  if(!e.isTrusted && e.detail>0 && button.matches('#calcPanel .keypad .key[data-value], #calcPanel .keypad .key[data-action]')){
+   handledSyntheticKeyClicks.set(button,Date.now()+850);
+  }
+  const action=button.dataset.action;
+  if(action==='del'&&(window.__orbitXSuppressMainDeleteClick||window.__orbitXMainDeleteWasHeld)){
+   window.__orbitXSuppressMainDeleteClick=false;window.__orbitXMainDeleteWasHeld=false;
+   e.preventDefault();e.stopImmediatePropagation();return;
+  }
+  if(action==='equals'){e.preventDefault();e.stopImmediatePropagation();commit();return;}
+  if(action==='clear'){e.preventDefault();e.stopImmediatePropagation();clearEditor();return;}
+  if(action==='del'){e.preventDefault();e.stopImmediatePropagation();eraseAtCaret();return;}
+  if(button.hasAttribute('data-value')){
+   const raw=button.dataset.value;
+   if(button.textContent.trim()==='±'){
+    e.preventDefault();e.stopImmediatePropagation();
+    const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+    if(start!==end){const selected=field.value.slice(start,end);if(/^[-−]/.test(selected))field.value=field.value.slice(0,start)+selected.slice(1)+field.value.slice(end);else field.value=field.value.slice(0,start)+'-'+selected+field.value.slice(end);syncCaret(start,end+(field.value.length-(field.value.slice(0,start).length+field.value.slice(end).length)));return;}
+    const left=field.value.slice(0,start),powerTail=left.match(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻˙ⁿⁱ]+$/);
+    if(powerTail&&/[0-9A-Za-zπ)]$/.test(left.slice(0,-powerTail[0].length))){
+     const token=powerTail[0],tokenStart=start-token.length,nextToken=token.startsWith('⁻')?token.slice(1):'⁻'+token;
+     field.value=field.value.slice(0,tokenStart)+nextToken+field.value.slice(start);syncCaret(tokenStart+nextToken.length);return;
+    }
+    const match=left.match(/(?:^|[+*/×÷^(−-])\s*(\d*\.?\d+)$/);
+    if(match){const token=match[1],tokenStart=start-token.length;field.value=field.value.slice(0,tokenStart)+(token.startsWith('-')?token.slice(1):'-'+token)+field.value.slice(start);syncCaret(tokenStart+(token.startsWith('-')?token.length-1:token.length+1));}else insertAtCaret('-');
+    return;
+   }
+   e.preventDefault();e.stopImmediatePropagation();
+   let value=raw;
+    
+    
+   if(value==='abs('&&activeAbsoluteNeedsClose())value='|';
+   if(value==='Ans')value='('+(S.ansText||String(S.ans))+')';
+   else if(value==='√(')value='sqrt(';
+   else if(value==='×')value='*';else if(value==='÷')value='/';else if(value==='−')value='-';else if(value==='π')value='pi';
+   insertAtCaret(value);
+  }
+ },true);
+})();
+const historyClearConfirm=$('historyClearConfirm');
+function closeHistoryClearConfirm(){if(historyClearConfirm._orbitEnterFrame){cancelAnimationFrame(historyClearConfirm._orbitEnterFrame);historyClearConfirm._orbitEnterFrame=0;}historyClearConfirm.hidden=true;historyClearConfirm.classList.remove('is-entering');$('clearHistory').focus({preventScroll:true});}
+$('clearHistory').onclick=()=>{if(!S.history.length){toast('تاریخچه خالی است');return;}if(historyClearConfirm._orbitEnterFrame)cancelAnimationFrame(historyClearConfirm._orbitEnterFrame);historyClearConfirm.hidden=false;historyClearConfirm.classList.remove('is-entering');historyClearConfirm._orbitEnterFrame=requestAnimationFrame(()=>{historyClearConfirm._orbitEnterFrame=0;if(!historyClearConfirm.hidden)historyClearConfirm.classList.add('is-entering');});$('confirmClearHistory').focus({preventScroll:true});};
+$('cancelClearHistory').onclick=closeHistoryClearConfirm;
+$('confirmClearHistory').onclick=()=>{S.history=[];safeStore.set('orbitx-history','[]');history();$('historySearch').value='';historyQuery='';historySearchUI(0,0);closeHistoryClearConfirm();toast('تاریخچه پاک شد','success');};
+historyClearConfirm.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeHistoryClearConfirm();}});
+document.querySelectorAll('[data-memory]').forEach(b=>b.addEventListener('click',()=>memoryAction(b.dataset.memory)));
+$('sciToggle').onclick=()=>{S.sci=!S.sci;updateMemoryUI();if(S.last){const shown=S.sci?scientificText(S.ansText):S.ansText;$('answer').textContent=formatMainDisplayNumber(shown);}else render();history();toast(S.sci?'نمایش نماد علمی فعال شد':'نمایش اعشاری فعال شد');};
+async function copyText(text,success='متن کپی شد'){try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);toast(success,'success');return true;}}catch{}try{const ta=document.createElement('textarea');ta.value=String(text);ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';ta.style.pointerEvents='none';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();if(ok){toast(success,'success');return true;}}catch{}toast('کپی خودکار در این مرورگر در دسترس نیست');return false;}
+function showCopySuccess(button){
+ if(!button)return;
+ if(!button.dataset.copyIdleHtml)button.dataset.copyIdleHtml=button.innerHTML;
+ if(button._orbitCopyResetTimer)clearTimeout(button._orbitCopyResetTimer);
+ if(button._orbitCopyExitTimer)clearTimeout(button._orbitCopyExitTimer);
+ if(button._orbitCopyRestoreTimer)clearTimeout(button._orbitCopyRestoreTimer);
+ if(button._orbitCopyEntryRaf)cancelAnimationFrame(button._orbitCopyEntryRaf);
+ button.classList.remove('is-copy-exiting','is-copied','is-copy-restoring');
+ button.innerHTML='<svg class="orbit-copy-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5 9.3 16.5 19 7"/></svg>';
+ button._orbitCopyEntryRaf=requestAnimationFrame(()=>{button._orbitCopyEntryRaf=0;if(button.isConnected)button.classList.add('is-copied');});
+ button._orbitCopyResetTimer=setTimeout(()=>{
+   button._orbitCopyResetTimer=null;
+   if(!button.isConnected)return;
+   const reducedMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+   const exitDuration=reducedMotion?0:220;
+   const restoreDuration=reducedMotion?0:260;
+   button.classList.add('is-copy-exiting');
+   button._orbitCopyExitTimer=setTimeout(()=>{
+     button._orbitCopyExitTimer=null;
+     if(!button.isConnected)return;
+      
+     button.innerHTML=button.dataset.copyIdleHtml;
+     button.classList.remove('is-copy-exiting','is-copied');
+     if(!reducedMotion){
+       button.classList.add('is-copy-restoring');
+       button._orbitCopyRestoreTimer=setTimeout(()=>{
+         button._orbitCopyRestoreTimer=null;
+         if(button.isConnected)button.classList.remove('is-copy-restoring');
+       },restoreDuration);
+     }
+   },exitDuration);
+ },1450);
+}
+$('copy').onclick=async()=>{const button=$('copy');const copied=await copyText($('answer').textContent,'جواب کپی شد');if(copied)showCopySuccess(button);};
+document.querySelectorAll('[data-copy-output]').forEach(b=>b.addEventListener('click',()=>{const target=$(b.dataset.copyOutput);copyText(target.dataset.rawOutput??target.textContent,'مراحل حل کپی شد');}));
+
+function normalizeSolverNumber(raw){return String(raw??'').trim().replace(/[۰-۹]/g,ch=>String(ch.charCodeAt(0)-1776)).replace(/[٠-٩]/g,ch=>String(ch.charCodeAt(0)-1632)).replace(/[−﹣－]/g,'-').replace(/٫/g,'.').replace(/٬/g,'').replace(/،/g,',').replace(/,(?=\d)/g,'.');}
+ 
+function workspaceNumber(id){const el=$(id),raw=normalizeSolverNumber(el.value);if(raw==='')return NaN;const value=Number(raw);if(Number.isFinite(value))el.value=raw;return value;}
+ 
+ 
+function workspaceNumberList(raw){return String(raw??'').trim().split(/[,،;؛\s]+/).filter(Boolean).map(token=>Number(normalizeSolverNumber(token)));}
+function num(id){const el=$(id),raw=normalizeSolverNumber(el.value);if(raw===''){el.setAttribute('aria-invalid','true');el.focus({preventScroll:true});throw Error('فیلد «'+(el.closest('label')?.childNodes[0]?.textContent?.trim()||id)+'» خالی است؛ یک عدد وارد کن.');}const v=Number(raw);if(!Number.isFinite(v)){el.setAttribute('aria-invalid','true');el.focus({preventScroll:true});throw Error('مقدار «'+(el.closest('label')?.childNodes[0]?.textContent?.trim()||id)+'» عدد معتبر نیست؛ نمونهٔ درست: 12.5 یا −3.');}el.value=raw;el.removeAttribute('aria-invalid');return v;}
+function fmtSafe(n){if(!Number.isFinite(n))throw Error('نتیجه خارج از محدودهٔ قابل نمایش است؛ مقادیر کوچک‌تری وارد کن.');const nearest=Math.round(n);if(Math.abs(n-nearest)<=Number.EPSILON*4*Math.max(1,Math.abs(n)))n=nearest;return fmt(n);}
+ 
+function readMatrix(prefix){
+ const ids=prefix==='m'?['m11','m12','m21','m22']:['mb11','mb12','mb21','mb22'];
+ const values=ids.map(id=>num(id));
+ if(values.some(v=>!Number.isFinite(v)))throw Error('همهٔ درایه‌های ماتریس باید عدد معتبر باشند.');
+ return [[values[0],values[1]],[values[2],values[3]]];
+}
+function matrixFmt(matrix){
+ if(!Array.isArray(matrix)||!matrix.length||matrix.some(row=>!Array.isArray(row)))throw Error('ساختار ماتریس معتبر نیست.');
+ return matrix.map(row=>'[ '+row.map(v=>fmtSafe(v)).join('   ')+' ]').join('\n');
+}
+function compensatedSum(values){let sum=0,correction=0;for(const value of values){const t=sum+value;if(Math.abs(sum)>=Math.abs(value))correction+=(sum-t)+value;else correction+=(value-t)+sum;sum=t;}return sum+correction;}
+function scaledSum(values){
+  
+ const direct=compensatedSum(values);if(Number.isFinite(direct))return direct;
+ const scale=Math.max(0,...values.map(Math.abs));if(scale===0)return 0;return compensatedSum(values.map(v=>v/scale))*scale;
+}
+function scaledMean(values){
+  
+  
+  
+ if(!Array.isArray(values)||values.length===0||values.some(v=>!Number.isFinite(v)))return NaN;
+ const direct=compensatedSum(values);
+ if(Number.isFinite(direct))return direct/values.length;
+ let scale=0;for(const value of values){const magnitude=Math.abs(value);if(magnitude>scale)scale=magnitude;}
+ if(scale===0)return 0;
+ const average=compensatedSum(values.map(value=>value/scale))/values.length;
+ const result=average*scale;
+ if(Number.isFinite(result))return result;
+  
+  
+ return Number.isNaN(result)?NaN:Math.sign(result)*scale;
+}
+function fmtQuadraticRoot(n){
+ if(!Number.isFinite(n))return fmt(n);
+ const nearest=Math.round(n);
+  
+ if(Math.abs(n-nearest)<=Number.EPSILON*Math.max(1,Math.abs(n)))n=nearest;
+ return fmt(n);
+}
+function populationStdDev(values,mean){const scale=Math.max(0,...values.map(Math.abs));if(scale===0)return 0;const normalized=values.map(v=>v/scale),m=mean/scale,variance=compensatedSum(normalized.map(v=>(v-m)*(v-m)))/values.length;return scale*Math.sqrt(Math.max(0,variance));}
+ 
+const LENGTH_METRES=Object.freeze({
+ nm:1e-9, 'µm':1e-6, mm:1e-3, cm:1e-2, m:1, km:1e3,
+ in:0.0254, ft:0.3048, yd:0.9144, mi:1609.344, nmi:1852
+});
+const LENGTH_LABELS=Object.freeze({nm:'nm', 'µm':'µm',mm:'mm',cm:'cm',m:'m',km:'km',in:'in',ft:'ft',yd:'yd',mi:'mi',nmi:'nmi'});
+function convertLength(value,from,to){
+ if(!Number.isFinite(value))throw Error('مقدار طول معتبر وارد کن.');
+ if(value<0)throw Error('طول باید نامنفی باشد.');
+ const fromFactor=LENGTH_METRES[from],toFactor=LENGTH_METRES[to];
+ if(!Number.isFinite(fromFactor)||!Number.isFinite(toFactor)||fromFactor<=0||toFactor<=0)throw Error('واحد طول انتخاب‌شده معتبر نیست.');
+  
+  
+ const converted=value*(fromFactor/toFactor);
+ if(!Number.isFinite(converted))throw Error('نتیجهٔ تبدیل طول خارج از محدودهٔ عددی قابل نمایش است.');
+ const metres=value*fromFactor;
+ return {value:converted,unit:LENGTH_LABELS[to],metres:Number.isFinite(metres)?metres:null,fromUnit:LENGTH_LABELS[from],factorFrom:fromFactor,factorTo:toFactor};
+}
+ 
+ 
+ 
+const AREA_SQUARE_METRES=Object.freeze({
+ mm2:1e-6,cm2:1e-4,dm2:1e-2,m2:1,km2:1e6,
+ ha:1e4,a:1e2,in2:0.00064516,ft2:0.09290304,yd2:0.83612736,
+ acre:4046.8564224,mi2:2589988.110336
+});
+const AREA_LABELS=Object.freeze({mm2:'mm²',cm2:'cm²',dm2:'dm²',m2:'m²',km2:'km²',ha:'ha',a:'a',in2:'in²',ft2:'ft²',yd2:'yd²',acre:'acre',mi2:'mi²'});
+function convertArea(value,from,to){
+ if(!Number.isFinite(value))throw Error(document.documentElement.lang==='en'?'Enter a valid area value.':'مقدار مساحت معتبر وارد کن.');
+ if(value<0)throw Error(document.documentElement.lang==='en'?'Area must be non-negative.':'مساحت باید نامنفی باشد.');
+ const fromFactor=AREA_SQUARE_METRES[from],toFactor=AREA_SQUARE_METRES[to];
+ if(!Number.isFinite(fromFactor)||!Number.isFinite(toFactor)||fromFactor<=0||toFactor<=0)throw Error(document.documentElement.lang==='en'?'The selected area unit is invalid.':'واحد مساحت انتخاب‌شده معتبر نیست.');
+ const converted=from===to?value:value*(fromFactor/toFactor);
+ if(!Number.isFinite(converted))throw Error(document.documentElement.lang==='en'?'The area-conversion result is outside the displayable numeric range.':'نتیجهٔ تبدیل مساحت خارج از محدودهٔ عددی قابل نمایش است.');
+ const squareMetres=value*fromFactor;
+ return {value:converted,unit:AREA_LABELS[to],squareMetres:Number.isFinite(squareMetres)?squareMetres:null,fromUnit:AREA_LABELS[from]};
+}
+ 
+ 
+const VOLUME_CUBIC_METRES=Object.freeze({nL:1e-12,'µL':1e-9,mL:1e-6,cL:1e-5,dL:1e-4,L:1e-3,kL:1,mm3:1e-9,cm3:1e-6,dm3:1e-3,m3:1,km3:1e9,in3:1.6387064e-5,ft3:0.028316846592,yd3:0.764554857984,us_tsp:4.92892159375e-6,us_tbsp:1.478676478125e-5,us_floz:2.95735295625e-5,us_cup:2.365882365e-4,us_pt:4.73176473e-4,us_qt:9.46352946e-4,us_gal:3.785411784e-3,imp_floz:2.84130625e-5,imp_pt:5.6826125e-4,imp_qt:1.1365225e-3,imp_gal:4.54609e-3});
+const VOLUME_LABELS=Object.freeze({nL:'nL','µL':'µL',mL:'mL',cL:'cL',dL:'dL',L:'L',kL:'kL',mm3:'mm³',cm3:'cm³',dm3:'dm³',m3:'m³',km3:'km³',in3:'in³',ft3:'ft³',yd3:'yd³',us_tsp:'US tsp',us_tbsp:'US tbsp',us_floz:'US fl oz',us_cup:'US cup',us_pt:'US pt',us_qt:'US qt',us_gal:'US gal',imp_floz:'Imp fl oz',imp_pt:'Imp pt',imp_qt:'Imp qt',imp_gal:'Imp gal'});
+function convertVolume(value,from,to){
+ const english=document.documentElement.lang==='en';
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid volume value.':'مقدار حجم معتبر وارد کن.');
+ if(value<0)throw Error(english?'Volume must be non-negative.':'حجم باید نامنفی باشد.');
+ const fromFactor=VOLUME_CUBIC_METRES[from],toFactor=VOLUME_CUBIC_METRES[to];
+ if(!Object.prototype.hasOwnProperty.call(VOLUME_CUBIC_METRES,from)||!Object.prototype.hasOwnProperty.call(VOLUME_CUBIC_METRES,to)||!Number.isFinite(fromFactor)||!Number.isFinite(toFactor)||fromFactor<=0||toFactor<=0)throw Error(english?'The selected volume unit is invalid.':'واحد حجم انتخاب‌شده معتبر نیست.');
+  
+ const converted=from===to?value:value*(fromFactor/toFactor);
+ if(!Number.isFinite(converted))throw Error(english?'The volume-conversion result is outside the displayable numeric range.':'نتیجهٔ تبدیل حجم خارج از محدودهٔ عددی قابل نمایش است.');
+ const cubicMetres=value*fromFactor;
+ return {value:converted,unit:VOLUME_LABELS[to],cubicMetres:Number.isFinite(cubicMetres)?cubicMetres:null,fromUnit:VOLUME_LABELS[from],factorFrom:fromFactor,factorTo:toFactor};
+}
+ 
+const ENERGY_JOULES=Object.freeze({J:1,kJ:1e3,MJ:1e6,GJ:1e9,Wh:3600,kWh:3.6e6,MWh:3.6e9,cal:4.184,kcal:4184,eV:1.602176634e-19,keV:1.602176634e-16,MeV:1.602176634e-13,GeV:1.602176634e-10,erg:1e-7,BTU:1055.05585262,'ft·lbf':1.3558179483314,therm:105505585.257348});
+const ENERGY_LABELS=Object.freeze({J:'J',kJ:'kJ',MJ:'MJ',GJ:'GJ',Wh:'Wh',kWh:'kWh',MWh:'MWh',cal:'cal',kcal:'kcal',eV:'eV',keV:'keV',MeV:'MeV',GeV:'GeV',erg:'erg',BTU:'BTU','ft·lbf':'ft·lbf',therm:'therm'});
+function energyRatioProduct(value,fromFactor,toFactor,english){
+ if(value===0)return 0;
+  
+  
+ const ratio=fromFactor/toFactor;
+ let result=value*ratio;
+  
+  
+ if(result===0||!Number.isFinite(result)){
+  const logAbs=Math.log(Math.abs(value))+Math.log(fromFactor)-Math.log(toFactor);
+  const logMax=Math.log(Number.MAX_VALUE);
+  const logMin=Math.log(Number.MIN_VALUE);
+  if(logAbs>logMax){
+   throw Error(english?'The energy-conversion result exceeds the maximum supported numeric range.':'نتیجهٔ تبدیل انرژی از بیشترین محدودهٔ عددی پشتیبانی‌شده فراتر است.');
+  }
+  if(logAbs<logMin){
+   throw Error(english?'The converted value is below the minimum supported numeric range.':'مقدار تبدیل‌شده از کمترین محدودهٔ عددی پشتیبانی‌شده کوچک‌تر است.');
+  }
+  result=Math.sign(value)*Math.exp(logAbs);
+   
+   
+  if(result===0)result=Math.sign(value)*Number.MIN_VALUE;
+ }
+ if(!Number.isFinite(result)){
+  throw Error(english?'The energy-conversion result is outside the supported numeric range.':'نتیجهٔ تبدیل انرژی خارج از محدودهٔ عددی پشتیبانی‌شده است.');
+ }
+ if(result===0&&value!==0){
+  throw Error(english?'The converted value is below the minimum supported numeric range.':'مقدار تبدیل‌شده از کمترین محدودهٔ عددی پشتیبانی‌شده کوچک‌تر است.');
+ }
+ return result;
+}
+function convertEnergy(value,from,to){
+ const english=document.documentElement.lang==='en';
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid energy value.':'مقدار انرژی معتبر وارد کن.');
+ if(!Object.prototype.hasOwnProperty.call(ENERGY_JOULES,from)||!Object.prototype.hasOwnProperty.call(ENERGY_JOULES,to))throw Error(english?'The selected energy unit is invalid.':'واحد انرژی انتخاب‌شده معتبر نیست.');
+ const fromFactor=ENERGY_JOULES[from],toFactor=ENERGY_JOULES[to];
+ const converted=from===to?value:energyRatioProduct(value,fromFactor,toFactor,english);
+ const joules=value===0?0:value*fromFactor;
+ return {value:converted,unit:ENERGY_LABELS[to],joules:Number.isFinite(joules)?joules:null,fromUnit:ENERGY_LABELS[from],factorFrom:fromFactor,factorTo:toFactor};
+}
+ 
+const FORCE_NEWTONS=Object.freeze({µN:1e-6,mN:1e-3,N:1,kN:1e3,MN:1e6,GN:1e9,dyn:1e-5,gf:9.80665e-3,kgf:9.80665,tf:9806.65,lbf:4.4482216152605,kip:4448.2216152605,pdl:0.138254954376});
+const FORCE_LABELS=Object.freeze({µN:'µN',mN:'mN',N:'N',kN:'kN',MN:'MN',GN:'GN',dyn:'dyn',gf:'gf',kgf:'kgf',tf:'tf',lbf:'lbf',kip:'kip',pdl:'pdl'});
+function convertForce(value,from,to){
+ const english=document.documentElement.lang==='en';
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid force value.':'مقدار نیرو معتبر وارد کن.');
+ if(!Object.prototype.hasOwnProperty.call(FORCE_NEWTONS,from)||!Object.prototype.hasOwnProperty.call(FORCE_NEWTONS,to))throw Error(english?'The selected force unit is invalid.':'واحد نیروی انتخاب‌شده معتبر نیست.');
+ const fromFactor=FORCE_NEWTONS[from],toFactor=FORCE_NEWTONS[to];
+  
+ const converted=from===to?value:value*(fromFactor/toFactor);
+ if(!Number.isFinite(converted))throw Error(english?'The force-conversion result is outside the supported numeric range.':'نتیجهٔ تبدیل نیرو خارج از محدودهٔ عددی پشتیبانی‌شده است.');
+ const newtons=value*fromFactor;
+ return {value:converted,unit:FORCE_LABELS[to],newtons:Number.isFinite(newtons)?newtons:null,fromUnit:FORCE_LABELS[from],factorFrom:fromFactor,factorTo:toFactor};
+}
+/* ORBIT X v1250 — density conversion: exact rational (BigInt) engine, SI reference = kg/m³ */
+const DENSITY_DEFS=Object.freeze([
+ ['kg/m³','kg','m3','کیلوگرم بر متر مکعب','kilogram per cubic meter'],
+ ['g/m³','g','m3','گرم بر متر مکعب','gram per cubic meter'],
+ ['mg/m³','mg','m3','میلی‌گرم بر متر مکعب','milligram per cubic meter'],
+ ['µg/m³','ug','m3','میکروگرم بر متر مکعب','microgram per cubic meter'],
+ ['kg/dm³','kg','dm3','کیلوگرم بر دسی‌متر مکعب','kilogram per cubic decimeter'],
+ ['kg/L','kg','L','کیلوگرم بر لیتر','kilogram per liter'],
+ ['g/L','g','L','گرم بر لیتر','gram per liter'],
+ ['mg/L','mg','L','میلی‌گرم بر لیتر','milligram per liter'],
+ ['g/mL','g','mL','گرم بر میلی‌لیتر','gram per milliliter'],
+ ['g/cm³','g','cm3','گرم بر سانتی‌متر مکعب','gram per cubic centimeter'],
+ ['mg/mL','mg','mL','میلی‌گرم بر میلی‌لیتر','milligram per milliliter'],
+ ['t/m³','t','m3','تن بر متر مکعب','tonne per cubic meter'],
+ ['lb/ft³','lb','ft3','پوند بر فوت مکعب','pound per cubic foot'],
+ ['lb/in³','lb','in3','پوند بر اینچ مکعب','pound per cubic inch'],
+ ['lb/yd³','lb','yd3','پوند بر یارد مکعب','pound per cubic yard'],
+ ['lb/gal(US)','lb','galUS','پوند بر گالن آمریکایی','pound per US gallon'],
+ ['lb/gal(UK)','lb','galUK','پوند بر گالن بریتانیایی','pound per UK gallon'],
+ ['oz/in³','oz','in3','اونس بر اینچ مکعب','ounce per cubic inch'],
+ ['oz/ft³','oz','ft3','اونس بر فوت مکعب','ounce per cubic foot'],
+ ['oz/gal(US)','oz','galUS','اونس بر گالن آمریکایی','ounce per US gallon'],
+ ['slug/ft³','slug','ft3','اسلاگ بر فوت مکعب','slug per cubic foot'],
+ ['ton/yd³','ston','yd3','تن کوتاه بر یارد مکعب','short ton per cubic yard']
+]);
+const DENSITY_UNIT_LIST=Object.freeze(DENSITY_DEFS.map(d=>Object.freeze([d[0],d[3],d[4]])));
+const DENSITY_LABELS=Object.freeze(Object.fromEntries(DENSITY_DEFS.map(d=>[d[0],d[0]])));
+const DENSITY_EXACT=(()=>{
+ const P10=k=>10n**BigInt(k);
+ const gcd=(a,b)=>{if(a<0n)a=-a;if(b<0n)b=-b;while(b){const t=a%b;a=b;b=t}return a};
+ const red=r=>{const g=gcd(r[0],r[1])||1n;return [r[0]/g,r[1]/g]};
+ const dec=s=>{
+  const m=/^(-?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(String(s).trim());
+  if(!m||(m[2]===''&&!m[3]))return null;
+  const frac=m[3]||'',ex=Number(m[4]||0);
+  let n=BigInt((m[2]||'0')+frac),d=P10(frac.length);
+  if(ex>0)n*=P10(ex);else if(ex<0)d*=P10(-ex);
+  if(m[1])n=-n;
+  return red([n,d]);
+ };
+ const mul=(a,b)=>red([a[0]*b[0],a[1]*b[1]]),div=(a,b)=>red([a[0]*b[1],a[1]*b[0]]);
+ const cube=a=>mul(a,mul(a,a));
+ const toNumber=r=>{
+  let n=r[0],d=r[1];if(n===0n)return 0;
+  const neg=n<0n;if(neg)n=-n;
+  const shift=25-(n.toString().length-d.toString().length);
+  const q=shift>=0?(n*P10(shift))/d:n/(d*P10(-shift));
+  return Number((neg?'-':'')+q.toString()+'e'+(-shift));
+ };
+ const LB=dec('0.45359237'),IN3=cube(dec('0.0254'));
+ const M={ug:dec('1e-9'),mg:dec('1e-6'),g:dec('1e-3'),kg:[1n,1n],t:dec('1e3'),lb:LB,oz:div(LB,[16n,1n]),ston:mul(LB,[2000n,1n]),slug:div(mul(LB,dec('9.80665')),dec('0.3048'))};
+ const V={m3:[1n,1n],dm3:dec('1e-3'),L:dec('1e-3'),mL:dec('1e-6'),cm3:dec('1e-6'),in3:IN3,ft3:cube(dec('0.3048')),yd3:cube(dec('0.9144')),galUS:mul(dec('231'),IN3),galUK:dec('0.00454609')};
+ const factors={};DENSITY_DEFS.forEach(d=>{factors[d[0]]=div(M[d[1]],V[d[2]])});
+ return Object.freeze({factors,dec,mul,div,toNumber});
+})();
+const DENSITY_KGM3=Object.freeze(Object.fromEntries(DENSITY_DEFS.map(d=>[d[0],DENSITY_EXACT.toNumber(DENSITY_EXACT.factors[d[0]])])));
+function convertDensity(value,from,to){
+ const english=document.documentElement.lang==='en';
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid density value.':'مقدار چگالی معتبر وارد کن.');
+ if(value<0)throw Error(english?'Density cannot be negative.':'چگالی نمی‌تواند منفی باشد.');
+ if(!Object.prototype.hasOwnProperty.call(DENSITY_EXACT.factors,from)||!Object.prototype.hasOwnProperty.call(DENSITY_EXACT.factors,to))throw Error(english?'The selected density unit is invalid.':'واحد چگالی انتخاب‌شده معتبر نیست.');
+ const E=DENSITY_EXACT,x=E.dec(String(value));
+ const si=value===0?0:E.toNumber(E.mul(x,E.factors[from]));
+ const converted=from===to?value:(value===0?0:E.toNumber(E.div(E.mul(x,E.factors[from]),E.factors[to])));
+ if(!Number.isFinite(converted))throw Error(english?'The density-conversion result is outside the supported numeric range.':'نتیجهٔ تبدیل چگالی خارج از محدودهٔ عددی پشتیبانی‌شده است.');
+ if(converted===0&&value!==0)throw Error(english?'The converted value is below the minimum supported numeric range.':'مقدار تبدیل‌شده از کمترین محدودهٔ عددی پشتیبانی‌شده کوچک‌تر است.');
+ return {value:converted,unit:DENSITY_LABELS[to],kgm3:Number.isFinite(si)?si:null,fromUnit:DENSITY_LABELS[from],factorFrom:DENSITY_KGM3[from],factorTo:DENSITY_KGM3[to]};
+}
+window.OrbitXDensity=Object.freeze({convert:convertDensity,units:DENSITY_UNIT_LIST,kgm3:DENSITY_KGM3});
+
+/* ORBIT X v1260 — power conversion: exact rational (BigInt) engine, SI reference = watt. Logarithmic dBW/dBm use IEEE double with 15-digit rounding. */
+const POWER_DEFS=Object.freeze([
+ ['µW','میکروات','microwatt'],['mW','میلی‌وات','milliwatt'],['W','وات','watt'],['kW','کیلووات','kilowatt'],['MW','مگاوات','megawatt'],['GW','گیگاوات','gigawatt'],['TW','تراوات','terawatt'],
+ ['J/s','ژول بر ثانیه','joule per second'],['kJ/h','کیلوژول بر ساعت','kilojoule per hour'],['MJ/h','مگاژول بر ساعت','megajoule per hour'],['erg/s','ارگ بر ثانیه','erg per second'],
+ ['cal/s','کالری بر ثانیه','calorie per second'],['kcal/h','کیلوکالری بر ساعت','kilocalorie per hour'],
+ ['BTU/h','بی‌تی‌یو بر ساعت','BTU per hour'],['BTU/min','بی‌تی‌یو بر دقیقه','BTU per minute'],['BTU/s','بی‌تی‌یو بر ثانیه','BTU per second'],['TR','تن تبرید','ton of refrigeration'],
+ ['hp','اسب‌بخار مکانیکی','mechanical horsepower'],['PS','اسب‌بخار متریک','metric horsepower'],['hp(el)','اسب‌بخار الکتریکی','electrical horsepower'],
+ ['ft·lbf/s','فوت‌پوند نیرو بر ثانیه','foot-pound force per second'],['ft·lbf/min','فوت‌پوند نیرو بر دقیقه','foot-pound force per minute'],['kgf·m/s','کیلوگرم‌نیرو‌متر بر ثانیه','kilogram-force meter per second'],
+ ['dBW','دسی‌بل وات','decibel-watt (re 1 W)'],['dBm','دسی‌بل میلی‌وات','decibel-milliwatt (re 1 mW)']
+]);
+const POWER_UNIT_LIST=Object.freeze(POWER_DEFS.map(d=>Object.freeze([d[0],d[1],d[2]])));
+const POWER_LOG=Object.freeze({dBW:0,dBm:30});
+const POWER_EXACT=(()=>{
+ const E=DENSITY_EXACT,d=E.dec,m=E.mul,v=E.div;
+ const FT=d('0.3048'),LB=d('0.45359237'),G0=d('9.80665'),FTLBF=m(m(FT,LB),G0),BTU=d('1055.05585262'),CAL=d('4.184'),H=[3600n,1n],MIN=[60n,1n];
+ const f={'µW':d('1e-6'),'mW':d('1e-3'),'W':[1n,1n],'kW':d('1e3'),'MW':d('1e6'),'GW':d('1e9'),'TW':d('1e12'),'J/s':[1n,1n],'kJ/h':v(d('1e3'),H),'MJ/h':v(d('1e6'),H),'erg/s':d('1e-7'),
+  'cal/s':CAL,'kcal/h':v(m(d('1e3'),CAL),H),'BTU/h':v(BTU,H),'BTU/min':v(BTU,MIN),'BTU/s':BTU,'TR':v(m(BTU,d('12000')),H),
+  'hp':m(d('550'),FTLBF),'PS':m(d('75'),G0),'hp(el)':d('746'),'ft·lbf/s':FTLBF,'ft·lbf/min':v(FTLBF,MIN),'kgf·m/s':G0};
+ return Object.freeze({factors:Object.freeze(f)});
+})();
+const POWER_LABELS=Object.freeze(Object.fromEntries(POWER_DEFS.map(d=>[d[0],d[0]])));
+const POWER_WATT=Object.freeze(Object.fromEntries(Object.keys(POWER_EXACT.factors).map(k=>[k,DENSITY_EXACT.toNumber(POWER_EXACT.factors[k])])));
+function convertPower(value,from,to){
+ const english=document.documentElement.lang==='en',E=DENSITY_EXACT,F=POWER_EXACT.factors,has=Object.prototype.hasOwnProperty;
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid power value.':'مقدار توان معتبر وارد کن.');
+ const okU=u=>has.call(F,u)||has.call(POWER_LOG,u);
+ if(!okU(from)||!okU(to))throw Error(english?'The selected power unit is invalid.':'واحد توان انتخاب‌شده معتبر نیست.');
+ const lf=has.call(POWER_LOG,from),lt=has.call(POWER_LOG,to);
+ const overflow=()=>Error(english?'The power-conversion result is outside the supported numeric range.':'نتیجهٔ تبدیل توان خارج از محدودهٔ عددی پشتیبانی‌شده است.');
+ const under=()=>Error(english?'The converted value is below the minimum supported numeric range.':'مقدار تبدیل‌شده از کمترین محدودهٔ عددی پشتیبانی‌شده کوچک‌تر است.');
+ const r15=x=>Number(x.toPrecision(15));
+ let out,watts;
+ if(!lf&&!lt){
+  const x=E.dec(String(value));
+  watts=value===0?0:E.toNumber(E.mul(x,F[from]));
+  out=from===to?value:(value===0?0:E.toNumber(E.div(E.mul(x,F[from]),F[to])));
+  if(!Number.isFinite(out))throw overflow();
+  if(out===0&&value!==0)throw under();
+ }else{
+  if(lf){watts=Math.pow(10,(value-POWER_LOG[from])/10);if(!Number.isFinite(watts)||watts===0)throw overflow()}
+  else{
+   if(value<=0)throw Error(english?'Logarithmic units (dBW, dBm) need a positive power value.':'برای تبدیل به دسی‌بل (dBW و dBm) توان باید مثبت باشد.');
+   watts=E.toNumber(E.mul(E.dec(String(value)),F[from]));
+  }
+  if(lt){
+   if(!(watts>0))throw Error(english?'Logarithmic units (dBW, dBm) need a positive power value.':'برای تبدیل به دسی‌بل (dBW و dBm) توان باید مثبت باشد.');
+   out=r15(10*Math.log10(watts)+POWER_LOG[to]);
+  }else out=r15(watts/POWER_WATT[to]);
+  if(lf&&lt&&from===to)out=value;
+  if(!Number.isFinite(out))throw overflow();
+ }
+ return {value:out,unit:POWER_LABELS[to],watts:Number.isFinite(watts)?watts:null,fromUnit:POWER_LABELS[from],factorFrom:lf?null:POWER_WATT[from],factorTo:lt?null:POWER_WATT[to],logarithmic:lf||lt};
+}
+window.OrbitXPower=Object.freeze({convert:convertPower,units:POWER_UNIT_LIST,watt:POWER_WATT});
+
+
+
+const PRESSURE_PASCALS=Object.freeze({µPa:1e-6,Pa:1,hPa:100,kPa:1e3,MPa:1e6,GPa:1e9,bar:1e5,mbar:100,kbar:1e8,atm:101325,at:98066.5,psi:6894.757293168,torr:101325/760,mmHg:133.322387415,inHg:3386.388638,mmH2O:9.80665,cmH2O:98.0665,mH2O:9806.65,inH2O:249.08891,'dyn/cm2':0.1,'kgf/cm2':98066.5});
+const PRESSURE_LABELS=Object.freeze({µPa:'µPa',Pa:'Pa',hPa:'hPa',kPa:'kPa',MPa:'MPa',GPa:'GPa',bar:'bar',mbar:'mbar',kbar:'kbar',atm:'atm',at:'at',psi:'psi',torr:'Torr',mmHg:'mmHg',inHg:'inHg',mmH2O:'mmH₂O',cmH2O:'cmH₂O',mH2O:'mH₂O',inH2O:'inH₂O','dyn/cm2':'dyn/cm²','kgf/cm2':'kgf/cm²'});
+
+ 
+function buildPressureCylinder907(en){
+ const vt=[];
+ for(let m=1;m<=10;m++){const y=(32+Math.log10(m)*72).toFixed(2),mj=(m===1||m===2||m===5||m===10);vt.push(`<line x1="${mj?12:14}" y1="${y}" x2="17" y2="${y}" class="pc-tick907${mj?' pc-major907':''}"/>`);}
+ const vl=[[1,'1'],[2,'2'],[5,'5'],[10,'10']].map(([m,t])=>`<text x="10.4" y="${(32+Math.log10(m)*72+1.7).toFixed(2)}" class="pc-vlab907" text-anchor="end">${t}</text>`).join('');
+ const cap=en?'PRESSURE':'فشار مطلق';
+ return `<div class="pg-cylwrap907"><svg class="pg-cyl907" viewBox="0 0 112 162" aria-hidden="true" focusable="false"><defs><linearGradient id="pcMetal907" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f8595"/><stop offset=".3" stop-color="#f3f8fb"/><stop offset=".62" stop-color="#9fb3c1"/><stop offset="1" stop-color="#566d7d"/></linearGradient><linearGradient id="pcRod907" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8097a7"/><stop offset=".45" stop-color="#ffffff"/><stop offset="1" stop-color="#7890a1"/></linearGradient><linearGradient id="pcGas907" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".72"/><stop offset="1" stop-color="currentColor" stop-opacity=".3"/></linearGradient><linearGradient id="pcGlassE" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9f6ff" stop-opacity=".85"/><stop offset=".12" stop-color="#8fb9cc" stop-opacity=".5"/><stop offset=".5" stop-color="#6c93a8" stop-opacity=".28"/><stop offset=".88" stop-color="#8fb9cc" stop-opacity=".5"/><stop offset="1" stop-color="#e9f6ff" stop-opacity=".7"/></linearGradient><linearGradient id="pcSheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="pcRubber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5560"/><stop offset=".45" stop-color="#14191f"/><stop offset="1" stop-color="#05080b"/></linearGradient><linearGradient id="pcInner" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#16303f"/><stop offset=".5" stop-color="#071420"/><stop offset="1" stop-color="#16303f"/></linearGradient><radialGradient id="pcTop" cx=".4" cy=".35" r=".85"><stop offset="0" stop-color="#fbfeff"/><stop offset=".55" stop-color="#a9bccb"/><stop offset="1" stop-color="#5b7384"/></radialGradient><linearGradient id="pcShade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".16" stop-color="#000" stop-opacity=".05"/><stop offset=".34" stop-color="#fff" stop-opacity=".12"/><stop offset=".62" stop-color="#000" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient><radialGradient id="pcBall" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity=".65"/></radialGradient><linearGradient id="pcDens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient><linearGradient id="pcRodShade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".3" stop-color="#fff" stop-opacity=".0"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></linearGradient><linearGradient id="pcMetalX" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34495a"/><stop offset=".07" stop-color="#7f97a7"/><stop offset=".2" stop-color="#dfeaf1"/><stop offset=".31" stop-color="#fff"/><stop offset=".44" stop-color="#bccbd6"/><stop offset=".6" stop-color="#8aa0af"/><stop offset=".78" stop-color="#63798a"/><stop offset=".9" stop-color="#8399a8"/><stop offset=".96" stop-color="#4a6071"/><stop offset="1" stop-color="#2a3a46"/></linearGradient><linearGradient id="pcRodX" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4f6474"/><stop offset=".12" stop-color="#9fb2bf"/><stop offset=".26" stop-color="#fff"/><stop offset=".38" stop-color="#e6eef3"/><stop offset=".5" stop-color="#8ea3b1"/><stop offset=".62" stop-color="#5d7383"/><stop offset=".74" stop-color="#aebfca"/><stop offset=".88" stop-color="#6a8090"/><stop offset="1" stop-color="#3b4f5d"/></linearGradient><radialGradient id="pcShadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".6" stop-color="#000" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><clipPath id="pcRodClip"><path d="M0 -20 H112 V7 H0Z M0 21.6 H112 V170 H0Z"/></clipPath><clipPath id="pcClip907"><path d="M17 16 V128 A25 4.6 0 0 0 67 128 V16Z"/></clipPath><clipPath id="pcClipR907"><rect x="88" y="29" width="24" height="78"/></clipPath><clipPath id="pcClipV907"><rect x="0" y="27" width="22" height="82"/></clipPath></defs><g transform="translate(12 0)"><ellipse cx="42" cy="140.5" rx="47" ry="8.5" fill="url(#pcShadow)"/><path d="M8 128 V137 A34 5.5 0 0 0 76 137 V128Z" fill="url(#pcMetalX)" stroke="#e3edf3" stroke-width=".5"/><path d="M9 133 A33 5 0 0 0 75 133" fill="none" stroke="#0a121b" stroke-opacity=".35" stroke-width="1"/><ellipse cx="42" cy="128" rx="34" ry="5.5" fill="url(#pcTop)" stroke="#e3edf3" stroke-width=".5"/><ellipse cx="42" cy="128" rx="29" ry="5" fill="none" stroke="#0a121b" stroke-opacity=".45" stroke-width="1.4"/><ellipse cx="42" cy="128" rx="31.6" ry="5.2" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".4"/><ellipse cx="70.64" cy="130.46" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="70.64" cy="129.91" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="70.29" cy="129.79" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M69.79 129.91 H71.49" stroke="#26343f" stroke-width=".3"/><ellipse cx="53.86" cy="133.17" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="53.86" cy="132.62" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="53.51" cy="132.50" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M53.01 132.62 H54.71" stroke="#26343f" stroke-width=".3"/><ellipse cx="30.14" cy="133.17" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="30.14" cy="132.62" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="29.79" cy="132.50" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M29.29 132.62 H30.99" stroke="#26343f" stroke-width=".3"/><ellipse cx="13.36" cy="130.46" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="13.36" cy="129.91" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="13.01" cy="129.79" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M12.51 129.91 H14.21" stroke="#26343f" stroke-width=".3"/><ellipse cx="13.36" cy="126.64" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="13.36" cy="126.09" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="13.01" cy="125.97" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M12.51 126.09 H14.21" stroke="#26343f" stroke-width=".3"/><ellipse cx="30.14" cy="123.93" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="30.14" cy="123.38" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="29.79" cy="123.26" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M29.29 123.38 H30.99" stroke="#26343f" stroke-width=".3"/><ellipse cx="53.86" cy="123.93" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="53.86" cy="123.38" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="53.51" cy="123.26" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M53.01 123.38 H54.71" stroke="#26343f" stroke-width=".3"/><ellipse cx="70.64" cy="126.64" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="70.64" cy="126.09" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="70.29" cy="125.97" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M69.79 126.09 H71.49" stroke="#26343f" stroke-width=".3"/><ellipse cx="42" cy="128" rx="26.6" ry="4.9" fill="none" stroke="#0a0e12" stroke-width="2.2" opacity=".85"/><ellipse cx="42" cy="127.6" rx="26.1" ry="4.75" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width=".4"/><path d="M17 16 V128 A25 4.6 0 0 0 67 128 V16Z" fill="url(#pcInner)" fill-opacity=".93"/><g clip-path="url(#pcClip907)"><rect class="pc-gas907" x="17" y="68" width="50" height="60" fill="url(#pcGas907)"/><rect class="pc-glow907" x="17" y="68" width="50" height="7" fill="currentColor" opacity=".2"/><rect class="pc-dens907" x="17" y="68" width="50" height="26" fill="url(#pcDens)" opacity=".3"/><ellipse cx="42" cy="128" rx="24.2" ry="4.3" fill="#fff" opacity=".07"/><ellipse cx="42" cy="128" rx="24.6" ry="4.5" fill="none" stroke="#bfeaff" stroke-opacity=".22" stroke-width=".5"/><g class="pc-parts907" style="color:#bff"></g><g class="pc-arrows907" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><path d="M-3 2 L0 -1.6 L3 2" transform="translate(29 0)"/><path d="M-3 2 L0 -1.6 L3 2" transform="translate(42 0)"/><path d="M-3 2 L0 -1.6 L3 2" transform="translate(55 0)"/></g><rect x="17" y="16" width="50" height="118" fill="url(#pcShade)"/></g><path d="M12 11 V16 A30 5.5 0 0 0 72 16 V11Z" fill="url(#pcMetalX)" stroke="#e3edf3" stroke-width=".4"/><ellipse cx="42" cy="11" rx="30" ry="5.5" fill="url(#pcTop)" stroke="#e3edf3" stroke-width=".4"/><ellipse cx="42" cy="11" rx="28.6" ry="5.05" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width=".45"/><ellipse cx="42" cy="11" rx="22" ry="3.9" fill="none" stroke="#0a121b" stroke-opacity=".3" stroke-width=".8"/><ellipse cx="65.10" cy="13.30" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="65.10" cy="12.75" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="64.75" cy="12.63" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M64.25 12.75 H65.95" stroke="#26343f" stroke-width=".3"/><ellipse cx="51.57" cy="15.78" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="51.57" cy="15.23" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="51.22" cy="15.11" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M50.72 15.23 H52.42" stroke="#26343f" stroke-width=".3"/><ellipse cx="32.43" cy="15.78" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="32.43" cy="15.23" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="32.08" cy="15.11" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M31.58 15.23 H33.28" stroke="#26343f" stroke-width=".3"/><ellipse cx="18.90" cy="13.30" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="18.90" cy="12.75" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="18.55" cy="12.63" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M18.05 12.75 H19.75" stroke="#26343f" stroke-width=".3"/><ellipse cx="18.90" cy="9.80" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="18.90" cy="9.25" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="18.55" cy="9.13" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M18.05 9.25 H19.75" stroke="#26343f" stroke-width=".3"/><ellipse cx="32.43" cy="7.32" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="32.43" cy="6.77" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="32.08" cy="6.65" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M31.58 6.77 H33.28" stroke="#26343f" stroke-width=".3"/><ellipse cx="51.57" cy="7.32" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="51.57" cy="6.77" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="51.22" cy="6.65" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M50.72 6.77 H52.42" stroke="#26343f" stroke-width=".3"/><ellipse cx="65.10" cy="9.80" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="65.10" cy="9.25" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="64.75" cy="9.13" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M64.25 9.25 H65.95" stroke="#26343f" stroke-width=".3"/><ellipse cx="42" cy="11.7" rx="10" ry="2.8" fill="#05090d" opacity=".4"/><path d="M35 7 L38.5 8.82 V13.4 L35 11.6Z" fill="#6f8696"/><path d="M38.5 8.82 H45.5 V13.4 H38.5Z" fill="#c4d3dd"/><path d="M45.5 8.82 L49 7 V11.6 L45.5 13.4Z" fill="#4a6072"/><path d="M38.5 8.82 V13.4 M45.5 8.82 V13.4" stroke="#0a121b" stroke-opacity=".35" stroke-width=".3"/><path d="M38.5 9.6 H45.5" stroke="#fff" stroke-opacity=".5" stroke-width=".4"/><path d="M35 7 L38.5 5.18 H45.5 L49 7 L45.5 8.82 H38.5Z" fill="url(#pcTop)" stroke="#e3edf3" stroke-width=".3"/><ellipse cx="42" cy="7" rx="3.7" ry="1.3" fill="#05090d"/><g clip-path="url(#pcRodClip)"><g class="pc-piston907" transform="translate(0 59)"><path d="M17 0 V9 A25 4.5 0 0 0 67 9 V0Z" fill="url(#pcMetalX)" stroke="#e3edf3" stroke-width=".45"/><path d="M17.1 1.2 A24.9 4.5 0 0 0 66.9 1.2" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".5"/><path d="M16.75 3 A25.25 4.62 0 0 0 67.25 3" fill="none" stroke="url(#pcRubber)" stroke-width="2.3"/><path d="M17 4.95 A25 4.55 0 0 0 67 4.95" fill="none" stroke="#a9bac6" stroke-width=".9" opacity=".85"/><path d="M16.75 6.9 A25.25 4.62 0 0 0 67.25 6.9" fill="none" stroke="url(#pcRubber)" stroke-width="2.3"/><polyline points="20,4.77 22,5.32 24,5.74 26,6.07 28,6.34 30,6.56 32,6.74 34,6.88 36,6.99 38,7.06" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width=".45" stroke-linecap="round"/><polyline points="20,8.67 22,9.22 24,9.64 26,9.97 28,10.24 30,10.46 32,10.64 34,10.78 36,10.89 38,10.96" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width=".45" stroke-linecap="round"/><path d="M17 0 V9.6 A25 4.6 0 0 0 67 9.6 V0Z" fill="url(#pcShade)" opacity=".7"/><ellipse cx="42" cy="0" rx="25" ry="4.5" fill="#8fa4b3" stroke="#e3edf3" stroke-width=".45"/><ellipse cx="42" cy="0" rx="23.3" ry="4.05" fill="url(#pcTop)"/><ellipse cx="42" cy="0" rx="15.5" ry="2.75" fill="none" stroke="#0a121b" stroke-opacity=".28" stroke-width=".5"/><ellipse cx="42" cy="0" rx="15.5" ry="2.75" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".3" transform="translate(0 .5)"/><ellipse cx="42" cy="0" rx="9.5" ry="1.7" fill="none" stroke="#0a121b" stroke-opacity=".22" stroke-width=".45"/><ellipse cx="42" cy="0.5" rx="6.4" ry="2.1" fill="#05090d" opacity=".4"/><ellipse cx="42" cy="0" rx="6" ry="1.9" fill="#7f95a4" stroke="#dbe8f0" stroke-width=".3"/><ellipse cx="42" cy="0" rx="2.9" ry="1" fill="#05090d" opacity=".55"/><rect x="39.6" y="-120" width="4.8" height="120" fill="url(#pcRodX)"/><rect x="39.6" y="-120" width="4.8" height="120" fill="url(#pcRodShade)"/><rect x="40.35" y="-120" width=".7" height="120" fill="#fff" opacity=".75"/><g stroke="#0a121b" stroke-opacity=".26" stroke-width=".42"><line x1="39.6" y1="-9" x2="44.4" y2="-9"/><line x1="39.6" y1="-18" x2="44.4" y2="-18"/><line x1="39.6" y1="-27" x2="44.4" y2="-27"/><line x1="39.6" y1="-36" x2="44.4" y2="-36"/><line x1="39.6" y1="-45" x2="44.4" y2="-45"/><line x1="39.6" y1="-54" x2="44.4" y2="-54"/><line x1="39.6" y1="-63" x2="44.4" y2="-63"/><line x1="39.6" y1="-72" x2="44.4" y2="-72"/><line x1="39.6" y1="-81" x2="44.4" y2="-81"/><line x1="39.6" y1="-90" x2="44.4" y2="-90"/><line x1="39.6" y1="-99" x2="44.4" y2="-99"/><line x1="39.6" y1="-108" x2="44.4" y2="-108"/></g><ellipse cx="42" cy="0" rx="2.4" ry=".8" fill="#9db1bf" stroke="#e8f1f6" stroke-width=".25"/></g></g><path d="M38.3 7.15 A3.7 1.3 0 0 0 45.7 7.15" fill="none" stroke="#e3edf3" stroke-opacity=".55" stroke-width=".5"/><path d="M39.3 7.1 A2.7 .95 0 0 0 44.7 7.1Z" fill="#0b0f14" opacity=".8"/><g clip-path="url(#pcClip907)"><rect class="pc-sheen907" x="-16" y="14" width="14" height="116" fill="url(#pcSheen)" transform="translate(30 0) skewX(-14)"/></g><path d="M15.4 14 V128 A26.6 5.1 0 0 0 68.6 128 V14" fill="none" stroke="url(#pcGlassE)" stroke-width="3.4"/><path d="M13.7 14 V128 A28.3 5.7 0 0 0 70.3 128 V14" fill="none" stroke="#dff1fa" stroke-width=".5" opacity=".6"/><path d="M19 130.5 A23 3.6 0 0 0 65 130.5" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/><rect x="19.2" y="20" width="2.6" height="100" rx="1.3" fill="#fff" opacity=".26"/><rect x="23" y="26" width="1" height="46" rx=".5" fill="#fff" opacity=".16"/><rect x="62" y="22" width="1.4" height="98" rx=".7" fill="#fff" opacity=".1"/><g stroke="#dff1fa" stroke-opacity=".3" stroke-width=".5"><line x1="63" y1="40" x2="66" y2="40"/><line x1="64.5" y1="52" x2="66" y2="52"/><line x1="63" y1="64" x2="66" y2="64"/><line x1="64.5" y1="76" x2="66" y2="76"/><line x1="63" y1="88" x2="66" y2="88"/><line x1="64.5" y1="100" x2="66" y2="100"/><line x1="63" y1="112" x2="66" y2="112"/></g></g><text x="94" y="30" class="pc-hdr907">Pa</text><text x="14.5" y="24.5" class="pc-hdr907" text-anchor="middle">1–10</text><g clip-path="url(#pcClipV907)"><g class="pc-vern907">${vt.join('')}<g class="pc-vmk907"><path class="pc-vm907-a" d="M18.2 0 L22.4 -2.3 L22.4 2.3Z" fill="currentColor"/><path class="pc-vm907-b" d="M18.2 0 L22.4 -2.3 L22.4 2.3Z" fill="currentColor"/></g></g></g>${vl}<g class="pc-ruler907" clip-path="url(#pcClipR907)"></g><path class="pc-marker907" d="M83.2 0 L87.6 -2.4 L87.6 2.4Z" fill="currentColor" transform="translate(0 68)"/><text x="54" y="151" class="pc-cap907" text-anchor="middle">${cap}</text><text x="54" y="160" class="pc-vol907" text-anchor="middle" direction="ltr">100000 Pa</text></svg></div>`;
+}
+function attachPressureCylinder907(scene){
+ 
+
+ try{
+  const svg=scene.querySelector('.pg-cyl907');
+  if(!svg)return;
+  const q=s=>svg.querySelector(s);
+  const gas=q('.pc-gas907'),glow=q('.pc-glow907'),dens=q('.pc-dens907'),partsG=q('.pc-parts907'),arrows=q('.pc-arrows907'),piston=q('.pc-piston907'),marker=q('.pc-marker907'),vol=q('.pc-vol907'),ruler=q('.pc-ruler907'),vmA=q('.pc-vm907-a'),vmB=q('.pc-vm907-b');
+  if(!gas||!glow||!dens||!partsG||!arrows||!piston||!marker||!vol||!ruler||!vmA||!vmB)return;
+  const L=17,R=67,FLOOR=128,Y0=28,TRAVEL=62,PH=9,W=3,BL=.14,BH=.86,NS='http://www.w3.org/2000/svg',SUB=1/120;
+  const mq=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+  const reduced=()=>!!(mq&&mq.matches);
+  const lowEnd=document.documentElement.classList.contains('orbitx-adaptive-low-end');
+  const N=lowEnd?14:26;
+  let seed=907;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+   
+  let Lt=5,Ls=5,Lv=0,win=5-W/2,winV=0,wTgt=win,wS=9.5,f=.5,pvel=0,pulse=0,valid=true,floorMode=false,lastColorKey=-1,lastWin=NaN,lastOp='',last=0,raf=0,running=false,visible=true,fcount=0,ftime=0,lite=false;
+  const mk=(tag,cls,parent)=>{const e=document.createElementNS(NS,tag);e.setAttribute('class',cls);parent.appendChild(e);return e;};
+  const minorLog=[2,3,4,5,6,7,8,9].map(Math.log10);
+  const rul=[];
+  for(let k=0;k<5;k++){
+   const maj=mk('line','pc-tick907 pc-major907',ruler),lab=mk('text','pc-rlab907',ruler),mins=[];
+   maj.setAttribute('x1','89');maj.setAttribute('x2','93.5');lab.setAttribute('x','95.5');
+   for(let i=0;i<8;i++){const t=mk('line','pc-tick907',ruler);t.setAttribute('x1','89');t.setAttribute('x2','91.2');mins.push(t);}
+   rul.push({maj,lab,mins,e:null});
+  }
+  const fmtDecade=e=>{
+   if(e>=-3&&e<=2)return ['0.001','0.01','0.1','1','10','100'][e+3];
+   if(e>=3&&e<=14)return ['1k','10k','100k','1M','10M','100M','1G','10G','100G','1T','10T','100T'][e-3];
+   return '1e'+e;
+  };
+  const fade=y=>Math.max(0,Math.min(1,Math.min(y-31,105-y)/4));
+  const yOf=l=>37+(l-win)/W*TRAVEL;
+  const drawRuler=()=>{
+   const base=Math.floor(win);
+   rul.forEach((r,k)=>{
+    const e=base+k,y=yOf(e),o=fade(y).toFixed(2);
+    r.maj.setAttribute('y1',y.toFixed(2));r.maj.setAttribute('y2',y.toFixed(2));r.maj.setAttribute('opacity',o);
+    if(r.e!==e){r.e=e;r.lab.textContent=fmtDecade(e);}
+    r.lab.setAttribute('y',(y+1.8).toFixed(2));r.lab.setAttribute('opacity',o);
+    for(let i=0;i<8;i++){const ym=yOf(e+minorLog[i]),t=r.mins[i];t.setAttribute('y1',ym.toFixed(2));t.setAttribute('y2',ym.toFixed(2));t.setAttribute('opacity',fade(ym).toFixed(2));}
+   });
+  };
+  const setCaption=(pa,ok)=>{
+   while(vol.firstChild)vol.removeChild(vol.firstChild);
+   if(!ok||!Number.isFinite(pa)){vol.textContent='—';return;}
+   const a=Math.abs(pa),sign=pa<0?'−':'';
+   if(a===0){vol.textContent='0 Pa';return;}
+   if(a>=0.01&&a<1e6){vol.textContent=sign+String(Number(a.toPrecision(4)))+' Pa';return;}
+   const parts=a.toExponential(2).split('e'),ex=Number(parts[1]);
+   vol.appendChild(document.createTextNode(sign+parts[0]+'×10'));
+   const s=document.createElementNS(NS,'tspan');s.setAttribute('dy','-2.4');s.setAttribute('font-size','4.8');s.textContent=(ex<0?'−':'')+Math.abs(ex);vol.appendChild(s);
+   const t=document.createElementNS(NS,'tspan');t.setAttribute('dy','2.4');t.setAttribute('font-size','6.6');t.textContent=' Pa';vol.appendChild(t);
+  };
+  const parts=[];
+  const top0=Y0+f*TRAVEL+PH;
+  
+
+  const specs=[];
+  for(let i=0;i<N;i++){specs.push({r:1.25+rnd()*.65,ang:rnd()*Math.PI*2,sp:22+rnd()*14,d:(rnd()*2-1)*.8,u:rnd(),w2:rnd()});}
+  specs.sort((m,n)=>m.d-n.d);
+  for(const sp0 of specs){
+   const dn=(sp0.d+1)/2,r=sp0.r*(.86+.26*dn),hw=25*Math.sqrt(1-sp0.d*sp0.d),sp=sp0.sp;
+   const tr=document.createElementNS(NS,'line');tr.setAttribute('stroke','currentColor');tr.setAttribute('stroke-width',(r*1.3).toFixed(2));tr.setAttribute('stroke-linecap','round');tr.setAttribute('opacity',(.16+.2*dn).toFixed(2));partsG.appendChild(tr);let ha=null;if(!lowEnd){ha=document.createElementNS(NS,'circle');ha.setAttribute('r',(r*2.6).toFixed(2));ha.setAttribute('fill','currentColor');ha.setAttribute('opacity',(.07+.09*dn).toFixed(3));partsG.appendChild(ha);}
+   const c=document.createElementNS(NS,'circle');c.setAttribute('r',r.toFixed(2));c.setAttribute('fill','url(#pcBall)');c.setAttribute('opacity',(.58+.42*dn).toFixed(2));partsG.appendChild(c);
+   const xl=42-hw+r,xr=42+hw-r;
+   parts.push({el:c,tr,ha,r,d:sp0.d,xl,xr,fl:FLOOR+4.6*sp0.d-r,x:xl+sp0.u*(xr-xl),y:top0+r+sp0.w2*(FLOOR-top0-2*r),vx:Math.cos(sp0.ang)*sp,vy:Math.sin(sp0.ang)*sp,base:sp});
+  }
+  const setLite=()=>{if(lite)return;lite=true;for(const p of parts){if(p.ha){p.ha.setAttribute('display','none');p.ha=null;}if(p.tr){p.tr.setAttribute('display','none');p.tr=null;}}};
+  const sheen=q('.pc-sheen907'),rips=[];for(let i=0;i<5;i++){const e=document.createElementNS(NS,'ellipse');e.setAttribute('fill','none');e.setAttribute('stroke','currentColor');e.setAttribute('stroke-width','.7');e.setAttribute('opacity','0');partsG.appendChild(e);rips.push({el:e,age:9,x:0});}let ripI=0;const spawnRip=x=>{const r=rips[ripI++%rips.length];r.age=0;r.x=x;};
+  const colorFor=t=>{
+   if(t<.5)return 'color-mix(in srgb,var(--a) '+Math.round((1-t/.5)*100)+'%,var(--b))';
+   if(t<.8)return 'color-mix(in srgb,var(--b) '+Math.round((1-(t-.5)/.3)*100)+'%,#ffad68)';
+   return 'color-mix(in srgb,#ffad68 '+Math.round((1-(t-.8)/.2)*100)+'%,#ff6a55)';
+  };
+  const clamp01=x=>x<0?0:x>1?1:x;
+  const render=(time,forceRuler)=>{
+   const yP=Y0+f*TRAVEL,gasTop=yP+PH;
+   piston.setAttribute('transform','translate(0 '+yP.toFixed(2)+')');
+   if(sheen&&!reduced())sheen.setAttribute('transform','translate('+(((time/46)%120)-6).toFixed(1)+' 0) skewX(-14)');
+   for(const r of rips){if(r.age<1){r.el.setAttribute('cx',r.x.toFixed(1));r.el.setAttribute('cy',(gasTop+1).toFixed(1));r.el.setAttribute('rx',(1.5+r.age*10).toFixed(1));r.el.setAttribute('ry',(.5+r.age*3).toFixed(1));r.el.setAttribute('opacity',(.75*(1-r.age)).toFixed(2));}else if(r.age<2){r.age=2;r.el.setAttribute('opacity','0');}}
+   gas.setAttribute('y',gasTop.toFixed(2));gas.setAttribute('height',(FLOOR-gasTop+6).toFixed(2));
+   glow.setAttribute('y',gasTop.toFixed(2));glow.setAttribute('opacity',Math.min(.75,.14+f*.22+pulse*.4).toFixed(3));
+   dens.setAttribute('y',gasTop.toFixed(2));dens.setAttribute('opacity',Math.min(.8,.12+f*.5+pulse*.2).toFixed(3));
+   marker.setAttribute('transform','translate(0 '+gasTop.toFixed(2)+')');
+   const bob=reduced()?0:Math.sin(time/260)*1.1*f;
+   arrows.setAttribute('transform','translate(0 '+(gasTop+7.5-bob).toFixed(2)+')');
+   arrows.setAttribute('opacity',(valid?.18+.72*f:.12).toFixed(3));
+   for(const p of parts){const cx=p.x.toFixed(2),cy=p.y.toFixed(2);p.el.setAttribute('cx',cx);p.el.setAttribute('cy',cy);if(p.ha){p.ha.setAttribute('cx',cx);p.ha.setAttribute('cy',cy);}if(p.tr){p.tr.setAttribute('x1',cx);p.tr.setAttribute('y1',cy);p.tr.setAttribute('x2',(p.x-p.vx*.045).toFixed(2));p.tr.setAttribute('y2',(p.y-p.vy*.045).toFixed(2));}}
+   if(forceRuler||Math.abs(win-lastWin)>1e-6){lastWin=win;drawRuler();}
+   const showV=valid&&!floorMode;
+   if(showV){const fr=Ls-Math.floor(Ls),y1=32+fr*72;vmA.setAttribute('transform','translate(0 '+y1.toFixed(2)+')');vmB.setAttribute('transform','translate(0 '+(y1-72).toFixed(2)+')');}
+   vmA.setAttribute('opacity',showV?'1':'0');vmB.setAttribute('opacity',showV?'1':'0');
+   const op=valid?'1':'.5';if(op!==lastOp){lastOp=op;svg.style.opacity=op;}
+   const key=Math.round(f*200);
+   if(key!==lastColorKey){lastColorKey=key;const c=colorFor(f);svg.style.color=c;partsG.style.color='color-mix(in srgb,'+c+' 45%,#ffffff)';}
+  };
+   
+  const integrate=h=>{
+   const tgt=floorMode?win:Lt;
+   const w=wS,z=1;
+   Lv+=(w*w*(tgt-Ls)-2*z*w*Lv)*h;Ls+=Lv*h;
+   winV+=(w*w*(wTgt-win)-2*z*w*winV)*h;win+=winV*h;
+   if(!floorMode){const lo=Ls-.97*W,hi=Ls-.03*W;if(win<lo){win=lo;if(winV<0)winV=0;}else if(win>hi){win=hi;if(winV>0)winV=0;}}
+   const fN=clamp01((Ls-win)/W),pv=(fN-f)/h*TRAVEL;
+   f=fN;pvel+=(pv-pvel)*Math.min(1,h*28);
+   const gasTop=Y0+f*TRAVEL+PH,speed=.8+.6*f,kRelax=Math.min(1,h*1.6);
+   for(const p of parts){
+    p.x+=p.vx*h*speed;p.y+=p.vy*h*speed;
+    if(p.x<p.xl){p.x=p.xl;p.vx=Math.abs(p.vx);}else if(p.x>p.xr){p.x=p.xr;p.vx=-Math.abs(p.vx);}
+    if(p.y>p.fl){p.y=p.fl;p.vy=-Math.abs(p.vy);}
+    const ty=gasTop+4.5*p.d+p.r;
+    if(p.y<ty){
+     p.y=ty;
+     const rel=p.vy-pvel;
+     if(rel<0){let v=pvel-rel*.985;if(v>64)v=64;p.vy=v;pulse=Math.min(1,pulse+.07);spawnRip(p.x);}
+    }
+    const mag=Math.hypot(p.vx,p.vy)||1,k=1+((p.base-mag)/mag)*kRelax;p.vx*=k;p.vy*=k;
+   }
+  };
+  const step=(dt,time,forceRuler)=>{
+   if(reduced()||dt<=0){
+    Lv=0;winV=0;win=wTgt;Ls=floorMode?win:Lt;pvel=0;
+    f=clamp01((Ls-win)/W);
+    const gasTop=Y0+f*TRAVEL+PH;
+    for(const p of parts){p.x=Math.max(p.xl,Math.min(p.xr,p.x));p.y=Math.max(gasTop+4.5*p.d+p.r,Math.min(p.fl,p.y));}
+   }else{
+    let rem=dt;
+    while(rem>1e-6){const h=Math.min(SUB,rem);rem-=h;integrate(h);}
+    const tgt=floorMode?win:Lt;
+    if(Math.abs(tgt-Ls)<2e-5&&Math.abs(Lv)<2e-4){Ls=tgt;Lv=0;}
+    if(Math.abs(wTgt-win)<2e-5&&Math.abs(winV)<2e-4){win=wTgt;winV=0;}
+    pulse*=Math.exp(-dt*6);for(const r of rips)if(r.age<1)r.age+=dt*2.6;
+   }
+   render(time,forceRuler);
+  };
+  const frame=now=>{
+   raf=0;
+   if(!scene.isConnected){stop();return;}
+   const raw=(now-last)/1000,dt=Math.min(.1,raw>0?raw:.016);last=now;
+   if(!lite&&raw>0&&raw<.5){ftime+=raw;fcount++;if(fcount>=60){if(ftime/fcount>.027)setLite();fcount=0;ftime=0;}}
+   step(dt,now,false);
+   if(running)raf=requestAnimationFrame(frame);
+  };
+  function start(){if(running||reduced()||!visible||document.hidden||!scene.isConnected||typeof requestAnimationFrame!=='function')return;running=true;last=performance.now();fcount=0;ftime=0;raf=requestAnimationFrame(frame);}
+  function stop(){running=false;if(raf){cancelAnimationFrame(raf);raf=0;}}
+  scene.__pgCylState=st=>{
+   valid=!!(st&&st.valid);
+   const pa=st&&typeof st.pa==='number'?st.pa:NaN;
+   floorMode=!valid||!(pa>0&&Number.isFinite(pa));
+   if(!floorMode){
+    Lt=Math.log10(pa);
+    if(Lt>wTgt+BH*W)wTgt=Lt-BH*W;else if(Lt<wTgt+BL*W)wTgt=Lt-BL*W;
+    wS=9.5/(1+.09*Math.max(0,Math.abs(Lt-Ls)-1));
+   }
+   setCaption(pa,valid);
+   if(reduced()){stop();step(0,0,false);}else start();
+  };
+  if('IntersectionObserver' in window){
+   const io=new IntersectionObserver(es=>{visible=es.some(e=>e.isIntersecting);if(visible)start();else stop();});
+   io.observe(scene);
+   scene.__pgCylIO=io;
+  }
+  const onVis=()=>{if(!scene.isConnected){document.removeEventListener('visibilitychange',onVis);stop();if(scene.__pgCylIO)scene.__pgCylIO.disconnect();return;}if(document.hidden)stop();else start();};
+  document.addEventListener('visibilitychange',onVis);
+  step(0,0,true);
+  start();
+ }catch(err){ }
+}
+
+ 
+function pgSetNeedle908(needle,target){
+ const scene=needle.closest('.pressure-gauge-scene'),val=scene&&scene.querySelector('.pg-val908'),glw=scene&&scene.querySelector('.pg-glow908'),head=scene&&scene.querySelector('.pg-head908');
+ let S=needle.__pg908;
+ if(!S)S=needle.__pg908={a:Number.isFinite(needle.__orbitXAngle598)?needle.__orbitXAngle598:0,v:0,t:target,raf:0,last:0};
+ S.t=Number.isFinite(target)?target:-135;
+ const draw=()=>{
+  const a=S.a,fr=Math.max(0,Math.min(1,(a+135)/270));
+  needle.setAttribute('transform','rotate('+a.toFixed(3)+' 100 91)');
+  needle.__orbitXAngle598=a;
+  const dash=(fr*100).toFixed(2)+' 100';
+  if(val){val.setAttribute('stroke-dasharray',dash);val.setAttribute('opacity',fr<.004?'0':'1');}
+  if(glw){glw.setAttribute('stroke-dasharray',dash);glw.setAttribute('opacity',fr<.004?'0':'.5');}
+  if(head){const r=(a+270)*Math.PI/180;head.setAttribute('transform','translate('+(Math.cos(r)*64.8+100-100).toFixed(2)+' '+(Math.sin(r)*64.8+91-26.2).toFixed(2)+') translate(0 0)');head.setAttribute('opacity',fr<.004?'0':'1');}
+ };
+  
+ const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(reduced||typeof requestAnimationFrame!=='function'){if(S.raf){cancelAnimationFrame(S.raf);S.raf=0;}S.a=S.t;S.v=0;draw();return;}
+ if(S.raf)return;
+ S.last=performance.now();
+ const tick=now=>{
+  S.raf=0;
+  if(!needle.isConnected)return;
+  const dt=Math.min(.033,(now-S.last)/1000||.016);S.last=now;
+  const w=10,z=.74,h=dt/2;
+  for(let k=0;k<2;k++){const acc=w*w*(S.t-S.a)-2*z*w*S.v;S.v+=acc*h;S.a+=S.v*h;}
+  if(S.a<-139){S.a=-139;S.v=Math.max(0,S.v)*-.2;}else if(S.a>139){S.a=139;S.v=Math.min(0,S.v)*-.2;}
+  if(Math.abs(S.t-S.a)<.015&&Math.abs(S.v)<.05){S.a=S.t;S.v=0;draw();return;}
+  draw();S.raf=requestAnimationFrame(tick);
+ };

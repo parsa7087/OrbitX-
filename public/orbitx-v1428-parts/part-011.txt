@@ -1,0 +1,1000 @@
+ S.raf=requestAnimationFrame(tick);
+}
+function convertPressure(value,from,to){
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(document.documentElement.lang==='en'?'Enter a valid pressure value.':'مقدار فشار معتبر وارد کن.');
+ const fromFactor=PRESSURE_PASCALS[from],toFactor=PRESSURE_PASCALS[to];
+ if(!Object.prototype.hasOwnProperty.call(PRESSURE_PASCALS,from)||!Object.prototype.hasOwnProperty.call(PRESSURE_PASCALS,to)||!Number.isFinite(fromFactor)||!Number.isFinite(toFactor)||fromFactor<=0||toFactor<=0)throw Error(document.documentElement.lang==='en'?'The selected pressure unit is invalid.':'واحد فشار انتخاب‌شده معتبر نیست.');
+  
+ const ratio=fromFactor/toFactor;
+ const converted=from===to?value:value*ratio;
+ if(!Number.isFinite(converted))throw Error(document.documentElement.lang==='en'?'The pressure-conversion result is outside the displayable numeric range.':'نتیجهٔ تبدیل فشار خارج از محدودهٔ عددی قابل نمایش است.');
+ const pascals=value*fromFactor;
+ return {value:converted,unit:PRESSURE_LABELS[to],pascals:Number.isFinite(pascals)?pascals:null,fromUnit:PRESSURE_LABELS[from],factorFrom:fromFactor,factorTo:toFactor,ratio};
+}
+function convertSpeed(value,mode){
+ if(!Number.isFinite(value))throw Error('سرعت معتبر وارد کن.');
+ if(value<0)throw Error('سرعت باید نامنفی باشد.');
+ const conversions={
+  'kmh-mph':{convert:v=>v/1.609344,unit:'mph'},'mph-kmh':{convert:v=>v*1.609344,unit:'km/h'},
+  'kmh-ms':{convert:v=>v/3.6,unit:'m/s'},'ms-kmh':{convert:v=>v*3.6,unit:'km/h'},
+  'mph-ms':{convert:v=>v*(1609.344/3600),unit:'m/s'},'ms-mph':{convert:v=>v*(3600/1609.344),unit:'mph'}
+ };
+ const conversion=conversions[mode];if(!conversion)throw Error('نوع تبدیل سرعت شناخته‌شده نیست.');
+ const converted=conversion.convert(value);if(!Number.isFinite(converted))throw Error('نتیجهٔ تبدیل سرعت خارج از محدودهٔ عددی قابل نمایش است.');
+ return{value:converted,unit:conversion.unit};
+}
+function convertTemperature(value,mode){
+ if(!Number.isFinite(value))throw Error('دمای معتبر وارد کن.');
+  
+ const definitions={
+  'c-f':{from:'C',to:'F',unit:'°F'},'f-c':{from:'F',to:'C',unit:'°C'},
+  'c-k':{from:'C',to:'K',unit:'K'},'k-c':{from:'K',to:'C',unit:'°C'},
+  'f-k':{from:'F',to:'K',unit:'K'},'k-f':{from:'K',to:'F',unit:'°F'}
+ };
+ const conversion=definitions[mode];if(!conversion)throw Error('نوع تبدیل دما شناخته‌شده نیست.');
+ let kelvin;
+ switch(conversion.from){
+  case 'C': kelvin=value+273.15;break;
+  case 'F': kelvin=(value-32)*(5/9)+273.15;break;
+  case 'K': kelvin=value;break;
+  default: throw Error('واحد مبدأ دما شناخته‌شده نیست.');
+ }
+ if(!Number.isFinite(kelvin))throw Error('نتیجه خارج از محدودهٔ قابل نمایش است.');
+  
+ const tolerance=Number.EPSILON*8*Math.max(273.15,Math.abs(value),Math.abs(kelvin));
+ if(kelvin < -tolerance)throw Error('دمای واردشده پایین‌تر از صفر مطلق است و از نظر فیزیکی معتبر نیست.');
+ if(kelvin<0)kelvin=0;
+ let result;
+ switch(conversion.to){
+  case 'C': result=kelvin-273.15;break;
+  case 'F': result=(kelvin-273.15)*(9/5)+32;break;
+  case 'K': result=kelvin;break;
+  default: throw Error('واحد مقصد دما شناخته‌شده نیست.');
+ }
+  
+ if(kelvin===0){if(conversion.to==='K')result=0;else if(conversion.to==='C')result=-273.15;else if(conversion.to==='F')result=-459.67;}
+ if(!Number.isFinite(result))throw Error('نتیجه خارج از محدودهٔ قابل نمایش است.');
+ return{value:result,unit:conversion.unit,kelvin};
+}
+ 
+const TIME_SECONDS=Object.freeze({ps:1e-12,ns:1e-9,'µs':1e-6,ms:1e-3,s:1,min:60,h:3600,d:86400,wk:604800,fortnight:1209600,yr:31557600,dec:315576000,century:3155760000,millennium:31557600000});
+const TIME_LABELS=Object.freeze({ps:'ps',ns:'ns','µs':'µs',ms:'ms',s:'s',min:'min',h:'h',d:'d',wk:'wk',fortnight:'fortnight',yr:'yr',dec:'dec',century:'century',millennium:'millennium'});
+function convertTime(value,from,to){
+ if(!Number.isFinite(value))throw Error('مقدار زمان معتبر وارد کن.');
+ const fromFactor=TIME_SECONDS[from],toFactor=TIME_SECONDS[to];
+ if(!Number.isFinite(fromFactor)||!Number.isFinite(toFactor)||fromFactor<=0||toFactor<=0)throw Error('واحد زمان انتخاب‌شده معتبر نیست.');
+  
+ const converted=value*(fromFactor/toFactor);
+ if(!Number.isFinite(converted))throw Error('نتیجهٔ تبدیل زمان خارج از محدودهٔ عددی قابل نمایش است.');
+ const seconds=value*fromFactor;
+ return {value:converted,unit:TIME_LABELS[to],seconds:Number.isFinite(seconds)?seconds:null,fromUnit:TIME_LABELS[from],factorFrom:fromFactor,factorTo:toFactor};
+}
+function formatTimeNumber(value){
+ if(!Number.isFinite(value))return '—';if(value===0)return '0';
+ const magnitude=Math.abs(value);
+ if(magnitude>=1e12||magnitude<1e-7){const parts=value.toExponential(11).split('e'),mantissa=String(Number(parts[0])),exponent=Number(parts[1]);return mantissa+'e'+(exponent>=0?'+':'')+exponent;}
+ return String(Number(value.toPrecision(15)));
+}
+window.OrbitToolEngine=Object.freeze({convertSpeed,convertLength,convertArea,convertPressure,convertVolume,convertTemperature,convertTime,TIME_SECONDS:Object.freeze({...TIME_SECONDS}),VOLUME_CUBIC_METRES:Object.freeze({...VOLUME_CUBIC_METRES}),LENGTH_METRES:Object.freeze({...LENGTH_METRES}),AREA_SQUARE_METRES:Object.freeze({...AREA_SQUARE_METRES}),PRESSURE_PASCALS:Object.freeze({...PRESSURE_PASCALS})});
+function twoProduct(a,b){const p=a*b;if(!Number.isFinite(p))return{p,e:0};const splitter=134217729,ca=splitter*a,cb=splitter*b,ahi=ca-(ca-a),alo=a-ahi,bhi=cb-(cb-b),blo=b-bhi;return{p,e:((ahi*bhi-p)+ahi*blo+alo*bhi)+alo*blo};}
+
+
+function quadraticBigRatioToNumber(n,d){
+ if(d===0n)return n===0n?NaN:(n<0n?-Infinity:Infinity);
+ if(n===0n)return 0;
+ let negative=(n<0n)!==(d<0n);if(n<0n)n=-n;if(d<0n)d=-d;
+ const ns=n.toString(),ds=d.toString(),nt=Math.min(17,ns.length),dt=Math.min(17,ds.length);
+ const nm=Number(ns.slice(0,nt))/Math.pow(10,nt-1),dm=Number(ds.slice(0,dt))/Math.pow(10,dt-1);
+ let mantissa=nm/dm,exponent=ns.length-ds.length;
+ if(mantissa>=10){mantissa/=10;exponent++;}
+ else if(mantissa<1){mantissa*=10;exponent--;}
+ const result=Number(mantissa.toPrecision(17)+'e'+exponent);
+ return negative?-result:result;
+}
+
+
+function quadraticBigSqrtRatioToNumber(n,d){
+ if(n<0n||d<=0n)return NaN;if(n===0n)return 0;
+ const ns=n.toString(),ds=d.toString(),nt=Math.min(17,ns.length),dt=Math.min(17,ds.length);
+ const nm=Number(ns.slice(0,nt))/Math.pow(10,nt-1),dm=Number(ds.slice(0,dt))/Math.pow(10,dt-1);
+ let mantissa=nm/dm,exponent=ns.length-ds.length;
+ if(exponent%2!==0){mantissa*=10;exponent--;}
+ return Number(Math.sqrt(mantissa).toPrecision(17)+'e'+(exponent/2));
+}
+function quadraticData(a,b,c){
+ const scale=Math.max(Math.abs(a),Math.abs(b),Math.abs(c));
+ if(a===0||scale===0)return{linear:true,scale,exactForm:null};
+ 
+
+ const exactForm=typeof quadraticDecimalIntegerForm==='function'?quadraticDecimalIntegerForm(a,b,c):null;
+ if(exactForm){
+  const {A,B,C,delta}=exactForm;
+  const exactScale=[quadraticBigAbs(A),quadraticBigAbs(B),quadraticBigAbs(C)].reduce((m,v)=>v>m?v:m,1n);
+  const scaleSquared=exactScale*exactScale;
+  const normalizedDisc=quadraticBigRatioToNumber(delta,scaleSquared);
+  const disc=delta===0n?0:(normalizedDisc===0?(delta<0n?-Number.MIN_VALUE:Number.MIN_VALUE):normalizedDisc);
+  const an=quadraticBigRatioToNumber(A,exactScale),bn=quadraticBigRatioToNumber(B,exactScale),cn=quadraticBigRatioToNumber(C,exactScale);
+  if(delta<0n){
+   const re=quadraticBigRatioToNumber(-B,2n*A);
+   const im=quadraticBigSqrtRatioToNumber(-delta,4n*A*A);
+   return{disc,scale,an,bn,cn,re,im,root:null,x1:null,x2:null,exactDecimal:true,exactForm};
+  }
+  if(delta===0n){
+   const repeated=quadraticBigRatioToNumber(-B,2n*A);
+   return{disc,scale,an,bn,cn,root:0,x1:repeated,x2:repeated,exactDecimal:true,exactForm};
+  }
+  
+
+  const sqrtPlaces=50n,sqrtFactor=10n**sqrtPlaces;
+  const sqrtScaled=quadraticBigSqrt(delta*sqrtFactor*sqrtFactor);
+  const qScaled=-B*sqrtFactor-(B>=0n?sqrtScaled:-sqrtScaled);
+  const x1=quadraticBigRatioToNumber(qScaled,2n*sqrtFactor*A);
+  const x2=quadraticBigRatioToNumber(2n*C*sqrtFactor,qScaled);
+  const root=quadraticBigSqrtRatioToNumber(delta,scaleSquared);
+  return{disc,scale,an,bn,cn,root,x1,x2,exactDecimal:true,exactForm};
+ }
+ const an=a/scale,bn=b/scale,cn=c/scale;
+  
+ const p=twoProduct(bn,bn),r=twoProduct(4*an,cn);
+ const hi=p.p-r.p,virtual=hi-p.p,lo=(p.p-(hi-virtual))-(r.p+virtual)+p.e-r.e;
+ const disc=hi+lo;
+ if(!Number.isFinite(disc))throw Error('محاسبهٔ نوع ریشه‌ها پایدار نماند؛ ضرایب را با نسبت‌های نزدیک‌تر وارد کن.');
+ if(disc<0){
+  const re=-bn/(2*an),im=Math.sqrt(-disc)/(2*Math.abs(an));
+  return{disc,scale,an,bn,cn,re,im,root:null,exactForm:null};
+ }
+ const root=Math.sqrt(disc),q=-.5*(bn+(bn>=0?root:-root));let x1,x2;
+ if(disc===0){x1=x2=-bn/(2*an);}
+ else if(q===0){x1=(-bn+root)/(2*an);x2=(-bn-root)/(2*an);}
+ else{x1=q/an;x2=cn/q;}
+ return{disc,scale,an,bn,cn,root,x1,x2,exactForm:null};
+}
+
+
+function quadraticBigAbs(n){return n<0n?-n:n;}
+function quadraticBigGcd(a,b){a=quadraticBigAbs(a);b=quadraticBigAbs(b);while(b){const r=a%b;a=b;b=r;}return a||1n;}
+function quadraticBigSqrt(n){
+ if(n<0n)throw Error('square-root-of-negative-integer');
+ if(n<2n)return n;
+ let x=1n<<BigInt(Math.ceil(n.toString(2).length/2));
+ let y=(x+n/x)>>1n;
+ while(y<x){x=y;y=(x+n/x)>>1n;}
+ return x;
+}
+function quadraticDecimalIntegerForm(a,b,c){
+ const parts=[a,b,c].map(value=>{
+  if(!Number.isFinite(value))return null;
+  const match=String(value).toLowerCase().match(/^(-?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
+  if(!match)return null;
+  const fraction=match[3]||'',exponent=Number(match[4]||0)-fraction.length;
+  if(!Number.isInteger(exponent)||Math.abs(exponent)>324)return null;
+  let n=BigInt((match[2]+fraction).replace(/^0+(?=\d)/,'')||'0');
+  if(match[1]==='-')n=-n;
+  return{n,exponent:n===0n?0:exponent};
+ });
+ if(parts.some(part=>!part))return null;
+ const active=parts.filter(part=>part.n!==0n);
+ if(!active.length)return null;
+ const minExponent=Math.min(...active.map(part=>part.exponent));
+ const maxExponent=Math.max(...active.map(part=>part.exponent));
+ if(maxExponent-minExponent>640)return null;
+ let values=parts.map(part=>part.n===0n?0n:part.n*(10n**BigInt(part.exponent-minExponent)));
+ let common=quadraticBigGcd(quadraticBigGcd(values[0],values[1]),values[2]);
+ values=values.map(value=>value/common);
+ if(values[0]<0n)values=values.map(value=>-value);
+ if(values.some(value=>quadraticBigAbs(value).toString().length>660))return null;
+ const [A,B,C]=values;
+ if(A===0n)return null;
+ return{A,B,C,delta:B*B-4n*A*C,common};
+}
+function quadraticBigText(value,english){
+ try{return value.toLocaleString(english?'en-US':'fa-IR',{useGrouping:false});}
+ catch{return value.toString();}
+}
+function quadraticBigRatioText(n,d,english){
+ if(d===0n)return '—';
+ if(d<0n){n=-n;d=-d;}
+ const g=quadraticBigGcd(n,d);n/=g;d/=g;
+ return d===1n?quadraticBigText(n,english):quadraticBigText(n,english)+'/'+quadraticBigText(d,english);
+}
+function quadraticBigSumText(first,second,english){
+ return quadraticBigText(first,english)+(second<0n?' − ':' + ')+quadraticBigText(quadraticBigAbs(second),english);
+}
+function quadraticBigFactor(root,english){
+ const sign=root<0n?'+':'−';
+ return '(x '+sign+' '+quadraticBigText(quadraticBigAbs(root),english)+')';
+}
+function quadraticBigRussianFactor(A,root,english){
+ const sign=root<0n?'+':'−';
+ return '('+quadraticBigText(A,english)+'x '+sign+' '+quadraticBigText(quadraticBigAbs(root),english)+')';
+}
+function quadraticBigPolynomial(A,B,C,english){
+ let result=(A===1n?'':quadraticBigText(A,english))+'x²';
+ if(B!==0n)result+=(B<0n?' − ':' + ')+(quadraticBigAbs(B)===1n?'':quadraticBigText(quadraticBigAbs(B),english))+'x';
+ if(C!==0n)result+=(C<0n?' − ':' + ')+quadraticBigText(quadraticBigAbs(C),english);
+ return result;
+}
+function selectQuadraticMethod(a,b,c,qd){
+ const integer=qd&&Object.prototype.hasOwnProperty.call(qd,'exactForm')?qd.exactForm:quadraticDecimalIntegerForm(a,b,c);
+ const deltaSign=Math.sign(qd.disc);
+ if(integer){
+  const exactSign=integer.delta<0n?-1:integer.delta>0n?1:0;
+   
+  if(exactSign===deltaSign){
+   const {A,B,C,delta}=integer;
+   if(C===0n&&B!==0n)return{id:'common-factor',integer,evidence:'zero-constant'};
+   if(delta===0n)return{id:'square-binomial',integer,evidence:'zero-discriminant'};
+   if(B===0n&&C<0n)return{id:'conjugate',integer,evidence:'difference-of-squares'};
+   if(delta>0n){
+    const root=quadraticBigSqrt(delta);
+    if(root*root===delta){
+     const pNumerator=-B+root,qNumerator=-B-root;
+     if(pNumerator%2n===0n&&qNumerator%2n===0n){
+      const p=pNumerator/2n,q=qNumerator/2n;
+      return A===1n
+       ?{id:'common-term',integer,p,q,evidence:'integer-factor-pair'}
+       :{id:'russian',integer,p,q,evidence:'integer-factor-pair'};
+     }
+    }
+   }
+   return{id:'delta',integer,evidence:delta<0n?'negative-discriminant':delta>0n?'non-square-discriminant':'discriminant'};
+  }
+ }
+ 
+
+ if(c===0&&b!==0)return{id:'common-factor',evidence:'zero-constant-numeric'};
+ if(qd.disc===0)return{id:'square-binomial',evidence:'zero-discriminant-numeric'};
+ if(b===0&&Number.isFinite(-c/a)&&(-c/a)>0)return{id:'conjugate',evidence:'difference-of-squares-numeric'};
+ return{id:'delta',evidence:qd.disc<0?'negative-discriminant-numeric':'numeric-fallback'};
+}
+function quadraticBigSquarePart(value){
+ value=quadraticBigAbs(value);
+ if(value<2n)return{outside:1n,inside:value};
+ let outside=1n,inside=value;
+ 
+
+ for(let p=2n;p<=10000n&&p*p<=inside;p++){
+  const square=p*p;
+  while(inside%square===0n){inside/=square;outside*=p;}
+ }
+ const remainingRoot=quadraticBigSqrt(inside);
+ if(remainingRoot*remainingRoot===inside){outside*=remainingRoot;inside=1n;}
+ return{outside,inside};
+}
+function quadraticBigSqrtText(value,english){
+ value=quadraticBigAbs(value);
+ if(value===0n)return'0';
+ const split=quadraticBigSquarePart(value);
+ if(split.inside===1n)return quadraticBigText(split.outside,english);
+ const radical='√'+quadraticBigText(split.inside,english);
+ return split.outside===1n?radical:quadraticBigText(split.outside,english)+radical;
+}
+function quadraticBigSqrtRatioText(n,d,english){
+ if(d===0n)return'—';
+ if(n<0n||d<0n){if(d<0n){n=-n;d=-d;}else return'—';}
+ const g=quadraticBigGcd(n,d);n/=g;d/=g;
+ if(n===0n)return'0';
+  
+ const split=quadraticBigSquarePart(n*d),g2=quadraticBigGcd(split.outside,d),top=split.outside/g2,bottom=d/g2;
+ if(split.inside===1n)return quadraticBigRatioText(top,bottom,english);
+ const radical='√('+quadraticBigText(split.inside,english)+')';
+ if(bottom===1n)return top===1n?radical:quadraticBigText(top,english)+radical;
+ return (top===1n?'':quadraticBigText(top,english))+radical+'/'+quadraticBigText(bottom,english);
+}
+function quadraticExactRootFractions(method){
+ if(!method?.integer)return null;
+ const {A,B}=method.integer;
+ switch(method.id){
+  case'common-factor':return[{n:0n,d:1n},{n:-B,d:A}];
+  case'square-binomial':return[{n:-B,d:2n*A},{n:-B,d:2n*A}];
+  case'common-term':return[{n:method.p,d:1n},{n:method.q,d:1n}];
+  case'russian':return[{n:method.p,d:A},{n:method.q,d:A}];
+  default:return null;
+ }
+}
+function quadraticExactRootTexts(method,english){
+ if(method?.id==='conjugate'&&method.integer){
+  const {A,C}=method.integer,radical=quadraticBigSqrtRatioText(quadraticBigAbs(C),A,english);
+  return ['−'+radical,radical];
+ }
+ const roots=quadraticExactRootFractions(method);
+ if(!roots)return null;
+ roots.sort((left,right)=>{
+  const l=left.n*right.d,r=right.n*left.d;
+  return l<r?-1:l>r?1:0;
+ });
+ return roots.map(root=>quadraticBigRatioText(root.n,root.d,english));
+}
+function quadraticExplanation(a,b,c,qd,providedMethod){
+ const english=document.documentElement.lang==='en';
+ const title=english?'Solution steps':'مراحل حل';
+ if(a===0){
+  if(b===0)return[title,c===0?(english?'All coefficients are zero, so every real number is a solution.':'هر سه ضریب صفرند؛ پس همهٔ اعداد حقیقی جواب‌اند.'):(english?'Only a non-zero constant remains, so there is no solution.':'فقط عدد ثابتِ غیرصفر باقی می‌ماند؛ پس معادله جواب ندارد.')];
+  const x=-c/b;
+  return[title,english?'1) The x² term is absent, so this is a linear equation.':'۱) جملهٔ x² وجود ندارد؛ پس معادله خطی است.',
+   (english?'2) Move the constant: ':'۲) عدد ثابت را به طرف دیگر می‌بریم: ')+fmt(b)+'x = '+fmt(-c)+'.',
+   (english?'3) Divide by the coefficient of x: x = ':'۳) دو طرف را بر ضریب x تقسیم می‌کنیم: x = ')+fmtSafe(x)+'.'];
+ }
+ const method=providedMethod||selectQuadraticMethod(a,b,c,qd),lines=[title];
+ const label={
+  'common-factor':english?'Common-factor method':'روش عامل مشترک',
+  'square-binomial':english?'Perfect-square identity':'اتحاد مربع دو جمله‌ای',
+  'conjugate':english?'Difference of squares':'اتحاد مزدوج',
+  'common-term':english?'Common-term factoring':'اتحاد جملهٔ مشترک',
+  'russian':english?'Russian method':'روش روسی',
+  'delta':english?'Discriminant and quadratic formula':'روش دلتا و فرمول درجه‌دو'
+ }[method.id];
+ lines.push((english?'Best matching method: ':'روش مناسب این معادله: ')+label+'.');
+ const integer=method.integer;
+ if(method.id==='common-factor'){
+  let A,B,root;
+  if(integer){A=integer.A;B=integer.B;root=quadraticBigRatioText(-B,A,english);}
+  else{A=a;B=b;root=fmtSafe(-b/a);}
+  const absA=typeof A==='bigint'?quadraticBigAbs(A):Math.abs(A),absB=typeof B==='bigint'?quadraticBigAbs(B):Math.abs(B);
+  const at=typeof A==='bigint'?quadraticBigText(absA,english):fmt(absA),bt=typeof B==='bigint'?quadraticBigText(absB,english):fmt(absB);
+  let first=(A<0?'−':'')+(absA===1||absA===1n?'':'') ;
+  first=(A<0?'−':'')+((absA===1||absA===1n)?'x':at+'x');
+  const second=(B<0?' − ':' + ')+bt;
+  lines.push(english?'1) Every term contains x, so factor x out:':'۱) در همهٔ جمله‌ها x وجود دارد؛ پس x را بیرون می‌کشیم:');
+  lines.push('x('+first+second+') = 0.');
+  lines.push(english?'2) A product is zero when at least one factor is zero:':'۲) حاصل‌ضرب وقتی صفر است که یکی از عامل‌ها صفر باشد:');
+  lines.push('x = 0  '+(english?'or':'یا')+'  '+(typeof A==='bigint'?'x = '+root:'x = −b/a = '+root)+'.');
+  return lines;
+ }
+ if(method.id==='square-binomial'){
+  if(integer){
+   const {A,B,C}=integer;
+   lines.push((english?'1) Simplify the coefficients without changing the roots: ':'۱) ضرایب را بدون تغییر ریشه‌ها ساده می‌کنیم: ')+quadraticBigPolynomial(A,B,C,english)+' = 0.');
+   lines.push(english?'2) The discriminant is zero, so the expression is a perfect square:':'۲) چون دلتا صفر است، عبارت به شکل مربع کامل درمی‌آید:');
+   const halfB=quadraticBigRatioText(quadraticBigAbs(B),2n*A,english);
+   const repeatedFactor=B>0n?'(x + '+halfB+')':B<0n?'(x − '+halfB+')':'x';
+   lines.push(repeatedFactor+'² = 0.');
+   lines.push((english?'3) The repeated root is x = ':'۳) ریشهٔ تکراری برابر است با x = ')+quadraticBigRatioText(-B,2n*A,english)+'.');
+  }else{
+   const repeated=-b/(2*a);
+   lines.push(english?'1) The discriminant is zero, so both roots are the same.':'۱) چون دلتا صفر است، دو ریشه با هم برابرند.');
+   lines.push((english?'2) Use the repeated-root rule x = −b/(2a): ':'۲) از رابطهٔ ریشهٔ تکراری x = −b/(2a) استفاده می‌کنیم: ')+fmtSafe(repeated)+'.');
+  }
+  return lines;
+ }
+ if(method.id==='conjugate'){
+  let ratioText,rootText;
+  if(integer){
+   const {A,C}=integer,ratioN=quadraticBigAbs(C),ratioD=A;
+   ratioText=quadraticBigRatioText(ratioN,ratioD,english);
+   rootText=quadraticBigSqrtRatioText(ratioN,ratioD,english);
+  }else{
+   const ratio=-c/a;ratioText=fmtSafe(ratio);rootText='√('+ratioText+')';
+  }
+  lines.push((english?'1) There is no x-term. Divide by a: x² = ':'۱) جملهٔ x نداریم؛ دو طرف را بر a تقسیم می‌کنیم: x² = ')+ratioText+'.');
+  lines.push(english?'2) Apply the difference-of-squares identity:':'۲) از اتحاد مزدوج استفاده می‌کنیم:');
+  lines.push('(x − '+rootText+')(x + '+rootText+') = 0.');
+  lines.push((english?'3) Set each factor to zero: x = ±':'۳) هر عامل را صفر می‌کنیم: x = ±')+rootText+'.');
+  return lines;
+ }
+ if(method.id==='common-term'){
+  const {A,B,C}=integer,{p,q}=method,m=-p,n=-q;
+  lines.push((english?'1) Write the equivalent simplified equation: ':'۱) ابتدا معادلهٔ هم‌ارز را می‌نویسیم: ')+quadraticBigPolynomial(A,B,C,english)+' = 0.');
+  lines.push((english?'2) Since the coefficient of x² is 1, find two numbers whose sum is ':'۲) چون ضریب x² برابر ۱ است، دو عدد می‌خواهیم که جمعشان ')+quadraticBigText(B,english)+(english?' and product is ':' و حاصل‌ضربشان ')+quadraticBigText(C,english)+'.');
+  lines.push(quadraticBigSumText(m,n,english)+' = '+quadraticBigText(B,english)+',  '+quadraticBigText(m,english)+' × '+quadraticBigText(n,english)+' = '+quadraticBigText(C,english)+'.');
+  lines.push(english?'3) Split the middle term and factor out the common binomial:':'۳) جملهٔ میانی را می‌شکنیم و عامل مشترک را بیرون می‌کشیم:');
+  lines.push(quadraticBigFactor(p,english)+quadraticBigFactor(q,english)+' = 0.');
+  lines.push((english?'4) Set each factor to zero: ':'۴) هر عامل را صفر می‌کنیم: ')+quadraticBigRatioText(q,1n,english)+'  '+(english?'and':'و')+'  '+quadraticBigRatioText(p,1n,english)+'.');
+  return lines;
+ }
+ if(method.id==='russian'){
+  const {A,B,C}=integer,{p,q}=method;
+  const first=quadraticBigRussianFactor(A,p,english),second=quadraticBigRussianFactor(A,q,english);
+  lines.push((english?'1) Write the equivalent simplified equation: ':'۱) ابتدا معادلهٔ هم‌ارز را می‌نویسیم: ')+quadraticBigPolynomial(A,B,C,english)+' = 0.');
+  lines.push(english?'2) Set y = '+quadraticBigText(A,english)+'x. The equation becomes:':'۲) برای روش روسی، y = '+quadraticBigText(A,english)+'x می‌گذاریم؛ معادله به این شکل درمی‌آید:');
+  lines.push('y² '+(B<0n?'− ':'+ ')+quadraticBigText(quadraticBigAbs(B),english)+'y '+(A*C<0n?'− ':'+ ')+quadraticBigText(quadraticBigAbs(A*C),english)+' = 0.');
+  lines.push((english?'3) Find two numbers whose sum is ':'۳) دو عدد پیدا می‌کنیم که جمعشان ')+quadraticBigText(-B,english)+(english?' and product is ':' و حاصل‌ضربشان ')+quadraticBigText(A*C,english)+'.');
+  lines.push(quadraticBigSumText(p,q,english)+' = '+quadraticBigText(-B,english)+',  '+quadraticBigText(p,english)+' × '+quadraticBigText(q,english)+' = '+quadraticBigText(A*C,english)+'.');
+  lines.push(english?'4) Factor, then return to x using y = Ax:':'۴) تجزیه می‌کنیم و با رابطهٔ y = Ax به x برمی‌گردیم:');
+  lines.push(first+second+' = 0.');
+  lines.push('x = '+quadraticBigRatioText(q,A,english)+'  '+(english?'and':'و')+'  '+quadraticBigRatioText(p,A,english)+'.');
+  return lines;
+ }
+ 
+
+ let A,B,C,D,denominator;
+ if(integer){A=integer.A;B=integer.B;C=integer.C;D=integer.delta;denominator=2n*A;
+  lines.push((english?'1) Use the equivalent simplified equation: ':'۱) از معادلهٔ هم‌ارزِ ساده‌شده استفاده می‌کنیم: ')+quadraticBigPolynomial(A,B,C,english)+' = 0.');
+  lines.push((english?'2) Calculate the discriminant: Δ = ':'۲) دلتا را حساب می‌کنیم: Δ = ')+quadraticBigText(B*B,english)+' − 4 × '+quadraticBigText(A,english)+' × '+quadraticBigText(C,english)+' = '+quadraticBigText(D,english)+'.');
+  if(D<0n){
+   const radical=quadraticBigSqrtText(-D,english);
+   lines.push(english?'3) Δ is negative, so there are no real roots; the roots are complex conjugates.':'۳) دلتا منفی است؛ پس ریشهٔ حقیقی نداریم و دو ریشه مختلطِ مزدوج داریم.');
+   lines.push('x = (−'+quadraticBigText(B,english)+' ± i'+radical+') / '+quadraticBigText(denominator,english)+'.');
+  }else{
+   const radical=quadraticBigSqrtText(D,english);
+   lines.push(english?'3) Δ is positive, so there are two distinct real roots.':'۳) دلتا مثبت است؛ پس دو ریشهٔ حقیقی و متفاوت داریم.');
+   lines.push('x = (−('+quadraticBigText(B,english)+') ± '+radical+') / '+quadraticBigText(denominator,english)+'.');
+  }
+ }else{
+  A=qd.an;B=qd.bn;C=qd.cn;D=qd.disc;denominator=2*A;
+  lines.push(english?'1) To keep the calculation stable, divide all coefficients by the same scale. The roots do not change.':'۱) برای محاسبهٔ پایدار، هر سه ضریب را بر یک عدد یکسان تقسیم می‌کنیم؛ ریشه‌ها تغییر نمی‌کنند.');
+  lines.push((english?'2) Scaled coefficients: ':'۲) ضرایب هم‌مقیاس: ')+fmt(A)+', '+fmt(B)+', '+fmt(C)+'.');
+  lines.push((english?'3) Scaled discriminant: Δ = ':'۳) دلتا برای این ضرایب: Δ = ')+fmt(B*B)+' − 4 × '+fmt(A)+' × '+fmt(C)+' = '+fmt(D)+'.');
+  if(D<0){
+   lines.push(english?'Δ < 0, so there are no real roots; use the complex form of the quadratic formula.':'چون Δ < 0 است، ریشهٔ حقیقی نداریم و از شکل مختلط فرمول درجه‌دو استفاده می‌کنیم.');
+   lines.push('x = (−('+fmt(B)+') ± i√('+fmt(-D)+')) / '+fmt(denominator)+'.');
+  }else{
+   lines.push(english?'Δ > 0, so there are two distinct real roots.':'چون Δ > 0 است، دو ریشهٔ حقیقی و متفاوت داریم.');
+   lines.push('x = (−('+fmt(B)+') ± √('+fmt(D)+')) / '+fmt(denominator)+'.');
+  }
+ }
+ return lines;
+}
+function quadraticPolynomial(a,b,c){
+ let out='';
+ const term=(coef,part,first)=>{if(coef===0)return '';const sign=coef<0?' − ':' + ';const abs=Math.abs(coef);const body=(part==='x²'?(abs===1?'':fmt(abs))+'x²':part==='x'?(abs===1?'':fmt(abs))+'x':fmt(abs));return (first?(coef<0?'−':''):sign)+body;};
+ out+=term(a,'x²',true);out+=term(b,'x',out==='');out+=term(c,'const',out==='');return out||'0';
+}
+function quadraticResidual(a,b,c,x){
+  
+  
+ if(!Number.isFinite(x))return NaN;
+ const terms=[];
+ if(a!==0&&x!==0)terms.push({log:Math.log(Math.abs(a))+2*Math.log(Math.abs(x)),sign:Math.sign(a)});
+ if(b!==0&&x!==0)terms.push({log:Math.log(Math.abs(b))+Math.log(Math.abs(x)),sign:Math.sign(b)*Math.sign(x)});
+ if(c!==0)terms.push({log:Math.log(Math.abs(c)),sign:Math.sign(c)});
+ if(!terms.length)return 0;
+ const maxLog=Math.max(...terms.map(t=>t.log));
+ const scaled=terms.map(t=>t.sign*Math.exp(t.log-maxLog));
+ const denominator=scaled.reduce((sum,v)=>sum+Math.abs(v),0);
+ return denominator===0?0:Math.abs(compensatedSum(scaled))/denominator;
+}
+function stableProduct3(a,b,c){const v=[a,b,c].sort((x,y)=>Math.abs(x)-Math.abs(y));return(v[0]*v[2])*v[1];}
+function determinant2(a,b,c,d){const scale=Math.max(Math.abs(a),Math.abs(b),Math.abs(c),Math.abs(d));if(scale===0)return 0;const dn=(a/scale)*(d/scale)-(b/scale)*(c/scale);return stableProduct3(dn,scale,scale);}
+function dot2(a,b,c,d){const sx=Math.max(Math.abs(a),Math.abs(b)),sy=Math.max(Math.abs(c),Math.abs(d));if(sx===0||sy===0)return 0;const dn=(a/sx)*(c/sy)+(b/sx)*(d/sy);return stableProduct3(dn,sx,sy);}
+function renderResultContent(el,raw,mode='solver'){
+ const value=String(raw),lines=value.split('\n');el.dataset.rawOutput=value;el.replaceChildren();
+ const problemById={eqOut:'equation',fractionOut:'fraction',ineqOut:'inequality',systemOut:'system',matrixOut:'matrix'};
+ if(problemById[el.id])el.dataset.problem=problemById[el.id];
+ const matrix=el.id==='matrixOut'&&/(?:A\^|Aᵀ|A⁻¹|A \+ B|A − B|A × B)\s*=\s*\n/.test(value);
+ el.classList.toggle('matrix-result',matrix);
+ if(matrix){
+  const wrap=document.createElement('div');wrap.className='matrix-visual';wrap.setAttribute('dir','ltr');
+  lines.forEach(line=>{const row=document.createElement('span');row.className='matrix-line';row.textContent=line;if(/^\s*\[.*\]\s*$/.test(line)){row.classList.add('matrix-row');row.setAttribute('dir','ltr');}wrap.append(row);});
+  el.append(wrap);return;
+ }
+ let displayLines=lines, answerLines=null;
+ if(mode==='solver' && el.id!=='matrixOut'){
+  const marker=lines.findIndex(line=>/^نتیجهٔ نهایی(?::\s*.*)?$/.test(line.trim()));
+  if(marker>=0){
+   const before=lines.slice(0,marker).filter((line,i,a)=>line.trim()||a[i-1]?.trim());
+   const markerLine=lines[marker].trim();
+   const inlineAnswer=markerLine.match(/^نتیجهٔ نهایی:\s*(.+)$/);
+   answerLines=(inlineAnswer?[inlineAnswer[1],...lines.slice(marker+1)]:lines.slice(marker+1)).filter((line,i,a)=>line.trim()||a[i-1]?.trim());
+    
+   displayLines=['مراحل و جزئیات',...before];
+  }
+ }
+  
+ if(answerLines && answerLines.some(x=>x.trim()) && el.id!=='fractionOut'){
+  const summary=document.createElement('section');summary.className='answer-summary';summary.setAttribute('aria-label','پاسخ نهایی');
+  const heading=document.createElement('div');heading.className='answer-summary-heading';heading.textContent='پاسخ نهایی';summary.append(heading);
+  answerLines.forEach(line=>{const item=document.createElement('div');item.className='answer-summary-line';item.textContent=line;summary.append(item);});
+  el.append(summary);
+ }
+ const visual=document.createElement('div');visual.className='answer-visual';let hasVisual=false;
+ if(el.id==='eqOut'){
+  const finalMatch=value.match(/نتیجهٔ نهایی\s*\n([\s\S]*)$/);
+  const finalText=finalMatch?finalMatch[1].trim():'';
+  const rootPairs=[...finalText.matchAll(/(?:^|\n)(x₁|x₂|x)\s*=\s*([^\n]+)/g)];
+  if(!rootPairs.length){const linear=finalText.match(/جواب:\s*x\s*=\s*([^\n]+)/);if(linear)rootPairs.push(['','x',linear[1]]);}
+  if(rootPairs.length){
+   visual.classList.add('equation-visual');
+   rootPairs.forEach(match=>{const chip=document.createElement('div');chip.className='equation-root-chip';const label=document.createElement('small');label.textContent=match[1];const number=document.createElement('strong');number.textContent=match[2].trim();chip.append(label,number);visual.append(chip);});
+   hasVisual=true;
+  }
+ }
+ if(el.id==='fractionOut'){
+  const m=value.match(/نتیجهٔ نهایی:\s*(-?\d+)(?:\s*\/\s*(-?\d+))?/);
+  const dec=value.match(/تقریب اعشاری:\s*([^\n]+)/);
+  if(m){
+   const n=m[1],d=m[2]||'1';visual.classList.add('fraction-visual');
+   const frac=document.createElement('span');frac.className='fraction-stack';
+   const num=document.createElement('span');num.className='fraction-numerator';num.textContent=n;
+   const den=document.createElement('span');den.className='fraction-denominator';den.textContent=d;
+   frac.append(num,den);visual.append(frac);
+   const info=document.createElement('span');info.className='fraction-caption';info.textContent='کسرِ دقیقِ ساده‌شده';visual.append(info);
+   if(dec){const approx=document.createElement('span');approx.className='fraction-approx';const approxLabel=document.createElement('span');approxLabel.className='fraction-approx-label';approxLabel.textContent='تقریب اعشاری';const approxValue=document.createElement('span');approxValue.className='fraction-approx-value';const cleanDecimal=dec[1].trim().replace(/[.。؛;،,]+$/,'').trim();const approxMark=document.createElement('span');approxMark.className='fraction-approx-mark';approxMark.textContent='≈';approxValue.append(approxMark,document.createTextNode(cleanDecimal));approx.append(approxLabel,approxValue);visual.append(approx);}hasVisual=true;
+  }
+ }
+ if(el.id==='ineqOut'){
+  const m=value.match(/مجموعهٔ جواب:\s*x\s*(≤|≥|=|<|>)\s*(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)/i);
+  if(m){
+   const op=m[1],n=Number(m[2]);
+   if(Number.isFinite(n)){
+    visual.classList.add('numberline-visual');
+    const label=document.createElement('div');label.className='numberline-label';label.textContent=op==='='?'محور اعداد تعاملی · نقطهٔ توپر، جواب معادله را نشان می‌دهد':'محور اعداد تعاملی · ناحیهٔ رنگی یعنی جواب‌های درست';visual.append(label);
+    const graph=document.createElement('div');graph.className='numberline-graph';graph.dataset.relation=op==='='?'equation':'inequality';graph.setAttribute('role','group');graph.tabIndex=0;graph.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight + - Home');graph.setAttribute('aria-label',op==='='?`جواب معادله روی محور اعداد: x = ${m[2]}`:`مجموعهٔ جواب روی محور اعداد: x ${op} ${m[2]}`);graph.setAttribute('aria-roledescription','محور اعداد تعاملی');
+    const axis=document.createElement('div');axis.className='numberline-axis';
+    const left=document.createElement('span');left.className='numberline-arrow left';left.textContent='←';left.setAttribute('aria-hidden','true');
+    const right=document.createElement('span');right.className='numberline-arrow right';right.textContent='→';right.setAttribute('aria-hidden','true');
+    const isEquation=op==='=';
+    const goesLeft=(op==='<'||op==='≤');
+    const active=document.createElement('span');active.className='numberline-ray '+(goesLeft?'toward-left':'toward-right');
+    const endpoint=document.createElement('span');endpoint.className='numberline-point '+((isEquation||op==='≤'||op==='≥')?'closed':'open');
+    const tick=document.createElement('span');tick.className='numberline-tick';
+    const val=document.createElement('span');val.className='numberline-value';val.textContent=m[2];
+    const ticks=[];
+    for(let i=0;i<5;i++){
+     const t=document.createElement('span');t.className='numberline-scale-tick'+(i===2?' center':'');
+     const tx=document.createElement('span');tx.className='numberline-scale-label';ticks.push({tick:t,label:tx,index:i});graph.append(t,tx);
+    }
+    graph.prepend(axis);graph.append(active,left,right,tick,endpoint,val);
+    const controls=document.createElement('div');controls.className='numberline-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','کنترل‌های محور اعداد');
+    const makeControl=(textContent,aria,action)=>{const b=document.createElement('button');b.type='button';b.className='numberline-control';b.textContent=textContent;b.setAttribute('aria-label',aria);b.title=aria;b.addEventListener('click',action);controls.append(b);return b;};
+     
+     
+    const scaleSteps=[0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20,50,100,200,500,1000];
+    let scaleStep=1;
+    let span=scaleStep*2;
+    let center=n;
+     
+     
+    const formatTick=v=>{
+     if(!Number.isFinite(v))return '—';
+     const rounded=Number(v.toPrecision(12));
+     if(Object.is(rounded,-0)||rounded===0)return '0';
+     return String(rounded);
+    };
+    const scaleText=v=>v<1?v.toFixed(2):String(v);
+    const axisEnglish=()=>document.documentElement.lang==='en';
+    const setScale=chosen=>{if(!scaleSteps.includes(chosen))return;scaleStep=chosen;span=scaleStep*2;center=n;scalePicker.textContent=(axisEnglish()?'Scale · ':'مقیاس · ')+scaleText(scaleStep);renderAxis();status.textContent=(axisEnglish()?'Step size: ':'فاصلهٔ هر درجه: ')+scaleText(scaleStep)+' · '+(axisEnglish()?'Boundary: ':'مرز: ')+m[2];};
+    const scalePicker=makeControl((axisEnglish()?'Scale · ':'مقیاس · ')+ '1',axisEnglish()?'Choose number-line interval spacing from 0.01 to 1000':'انتخاب فاصلهٔ درجه‌های محور از 0.01 تا 1000',()=>{
+      const existing=controls.querySelector('.numberline-scale-menu');
+      if(existing){if(existing.classList.contains('is-closing'))return;scalePicker.setAttribute('aria-expanded','false');if(window.__orbitScaleMenu){window.__orbitScaleMenu.close(controls,existing);return;}if(document.documentElement.classList.contains('orbitx-reduce-motion')){existing.remove();return;}existing.classList.add('is-closing');setTimeout(()=>existing.remove(),270);return;}
+      const menu=document.createElement('div');menu.className='numberline-scale-menu';menu.setAttribute('role','group');menu.setAttribute('aria-label',axisEnglish()?'Choose scale value':'انتخاب مقدار مقیاس');
+      const heading=document.createElement('div');heading.className='numberline-scale-menu-title';heading.textContent=axisEnglish()?'Axis scale step':'گام مقیاس محور';menu.append(heading);
+      const current=document.createElement('div');current.className='numberline-scale-current';current.textContent=(axisEnglish()?'Current interval spacing: ':'فاصلهٔ فعلی بین درجه‌ها: ')+scaleText(scaleStep);menu.append(current);
+      const choices=document.createElement('div');choices.className='numberline-scale-choices';choices.setAttribute('role','group');choices.setAttribute('aria-label',axisEnglish()?'Scale steps':'گام‌های مقیاس');
+      scaleSteps.forEach(step=>{const b=document.createElement('button');b.type='button';b.className='numberline-scale-choice'+(step===scaleStep?' is-selected':'');b.textContent=scaleText(step);b.setAttribute('aria-pressed',step===scaleStep?'true':'false');b.setAttribute('aria-label',(axisEnglish()?'Step size ':'فاصلهٔ هر درجه ')+scaleText(step));b.addEventListener('click',()=>{setScale(step);scalePicker.setAttribute('aria-expanded','false');if(window.__orbitScaleMenu){window.__orbitScaleMenu.close(controls,menu);return;}if(document.documentElement.classList.contains('orbitx-reduce-motion')){menu.remove();return;}menu.classList.add('is-closing');setTimeout(()=>menu.remove(),270);});choices.append(b);});
+      const note=document.createElement('div');note.className='numberline-scale-note';note.textContent=axisEnglish()?'From 0.01 to 1000 · each choice updates the actual interval spacing and numeric label positions.':'از 0.01 تا 1000 · هر انتخاب، فاصلهٔ واقعی درجه‌ها و جایگاه عددی برچسب‌ها را هم‌زمان تغییر می‌دهد.';
+      menu.append(choices,note);if(window.__orbitScaleMenu){window.__orbitScaleMenu.open(controls,menu);}else{controls.append(menu);}scalePicker.setAttribute('aria-expanded','true');
+    });
+    scalePicker.classList.add('numberline-scale-picker');scalePicker.setAttribute('aria-expanded','false');
+    makeControl(axisEnglish()?'− Scale':'− مقیاس',axisEnglish()?'Decrease interval spacing':'کاهش فاصلهٔ درجه‌ها',()=>{const i=scaleSteps.indexOf(scaleStep);setScale(scaleSteps[Math.max(0,i-1)]);});
+    makeControl(axisEnglish()?'+ Scale':'+ مقیاس',axisEnglish()?'Increase interval spacing':'افزایش فاصلهٔ درجه‌ها',()=>{const i=scaleSteps.indexOf(scaleStep);setScale(scaleSteps[Math.min(scaleSteps.length-1,i+1)]);});
+    makeControl('←',axisEnglish()?'Move axis left':'حرکت محور به چپ',()=>{const next=center-span*.25;if(Number.isFinite(next))center=next;renderAxis();});
+    makeControl('→',axisEnglish()?'Move axis right':'حرکت محور به راست',()=>{const next=center+span*.25;if(Number.isFinite(next))center=next;renderAxis();});
+    makeControl(axisEnglish()?'Home':'بازنشانی',axisEnglish()?'Reset axis position':'بازنشانی موقعیت محور',()=>{center=n;renderAxis();});
+    const status=document.createElement('div');status.className='numberline-status';status.setAttribute('aria-live','polite');status.textContent=(axisEnglish()?'Boundary: ':'مرز: ')+m[2];
+     
+     
+    const AXIS_LEFT_PCT=3, AXIS_RIGHT_PCT=97;
+    const AXIS_WIDTH_PCT=AXIS_RIGHT_PCT-AXIS_LEFT_PCT;
+    const TICK_COUNT=5;
+    const valueToPercent=value=>50+((value-center)/(scaleStep*2))*(AXIS_WIDTH_PCT/2);
+    const tickPercent=index=>AXIS_LEFT_PCT+(index/(TICK_COUNT-1))*AXIS_WIDTH_PCT;
+    const valueAtTick=index=>center+(index-2)*scaleStep;
+    const cleanAxisNumber=value=>Number.isFinite(value)?Number(value.toPrecision(12)):value;
+    function renderAxis(){
+      
+      
+     span=scaleStep*2;
+     const pos=valueToPercent(n);
+     const clipped=Math.max(AXIS_LEFT_PCT,Math.min(AXIS_RIGHT_PCT,pos));
+     active.style.left=goesLeft?'3%':clipped+'%';
+     active.style.right=goesLeft?(100-clipped)+'%':'3%';
+     if(isEquation){active.style.display='none';}
+     else if(goesLeft){active.style.display=pos<3?'none':'block';if(pos>97)active.style.right='3%';}
+     else{active.style.display=pos>97?'none':'block';if(pos<3)active.style.left='3%';}
+     endpoint.style.left=clipped+'%';tick.style.left=clipped+'%';val.style.left=clipped+'%';
+     const visible=pos>=3&&pos<=97;
+     if(isEquation){left.style.display='none';right.style.display='none';}
+     endpoint.style.display=visible?'block':'none';tick.style.display=visible?'block':'none';val.style.display=visible?'block':'none';
+     ticks.forEach(({tick:t,label:tx,index})=>{
+       
+      const x=tickPercent(index);
+      const v=cleanAxisNumber(valueAtTick(index));
+      t.style.left=x+'%';tx.style.left=x+'%';tx.textContent=formatTick(v);
+      tx.title=(axisEnglish()?'Exact tick value: ':'مقدار دقیق درجه: ')+formatTick(v);
+      tx.setAttribute('aria-label',(axisEnglish()?'Axis tick: ':'درجهٔ محور: ')+formatTick(v));
+     });
+     status.textContent=visible?(isEquation?(axisEnglish()?'Equation solution: x = ':'جواب معادله: x = ')+formatTick(n)+' · '+(axisEnglish()?'Step size: ':'فاصلهٔ هر درجه: ')+scaleText(scaleStep):(axisEnglish()?'Boundary: ':'مرز: ')+formatTick(n)+' · '+(axisEnglish()?'Step size: ':'فاصلهٔ هر درجه: ')+scaleText(scaleStep)):(axisEnglish()?'Boundary ':'مرز ')+formatTick(n)+(axisEnglish()?' is outside the visible range; use Home or zoom to find it.':' خارج از محدودهٔ دید است؛ برای یافتنش بازنشانی یا بزرگ‌نمایی کنید.');
+     graph.setAttribute('aria-label',`${isEquation?(axisEnglish()?'Equation solution: x =':'جواب معادله: x ='):(axisEnglish()?'Solution set: x ':'مجموعهٔ جواب: x ')+op} ${m[2]}. ${visible?(axisEnglish()?'The boundary is visible.':'مرز در محدودهٔ دید است.'):(axisEnglish()?'The boundary is outside the visible range.':'مرز بیرون از محدودهٔ دید است.')}`);
+    }
+     
+    graph.addEventListener('keydown',event=>{
+     let handled=true;
+     if(event.key==='ArrowLeft'){center-=span*.25;}
+     else if(event.key==='ArrowRight'){center+=span*.25;}
+     else if(event.key==='+'||event.key==='=' ){const i=scaleSteps.indexOf(scaleStep);setScale(scaleSteps[Math.min(scaleSteps.length-1,i+1)]);return event.preventDefault();}
+     else if(event.key==='-'||event.key==='_'){const i=scaleSteps.indexOf(scaleStep);setScale(scaleSteps[Math.max(0,i-1)]);return event.preventDefault();}
+     else if(event.key==='Home'){center=n;span=scaleStep*2;}
+     else handled=false;
+     if(handled){event.preventDefault();if(!Number.isFinite(center))center=n;renderAxis();}
+    });
+    let dragState=null,axisMoveFrame=0,axisPendingX=null;
+    graph.addEventListener('pointerdown',event=>{
+     if(event.button!==undefined&&event.button!==0)return;
+     dragState={x:event.clientX,center,baseSpan:span,baseScaleStep:scaleStep};
+     axisPendingX=event.clientX;
+     graph.classList.add('is-dragging');
+     try{graph.setPointerCapture(event.pointerId);}catch(_){}
+    });
+    graph.addEventListener('pointermove',event=>{
+     if(!dragState)return;
+     axisPendingX=event.clientX;
+     if(axisMoveFrame)return;
+     axisMoveFrame=requestAnimationFrame(()=>{
+      axisMoveFrame=0;
+      if(!dragState||axisPendingX===null)return;
+      const width=Math.max(1,graph.clientWidth);
+      const delta=dragState.x-axisPendingX;
+      const pixelsPerStep=width*(AXIS_WIDTH_PCT/100)/(TICK_COUNT-1);
+      const fractionalSteps=delta/Math.max(1,pixelsPerStep);
+       
+       
+      const snappedSteps=Math.round(fractionalSteps);
+      const baseStepOffset=Math.round((dragState.center-n)/dragState.baseScaleStep);
+      const next=n+(baseStepOffset+snappedSteps)*dragState.baseScaleStep;
+      if(Number.isFinite(next)&&next!==center){
+       center=next;
+       span=dragState.baseSpan;
+       renderAxis();
+      }
+     });
+    });
+    const endGraphDrag=()=>{
+     dragState=null;axisPendingX=null;
+     if(axisMoveFrame){cancelAnimationFrame(axisMoveFrame);axisMoveFrame=0;}
+     graph.classList.remove('is-dragging');
+    };
+    graph.addEventListener('pointerup',endGraphDrag);
+    graph.addEventListener('pointercancel',endGraphDrag);
+    graph.addEventListener('lostpointercapture',endGraphDrag);
+    const help=document.createElement('div');help.className='numberline-help';help.id='numberline-interaction-help';graph.setAttribute('aria-describedby',help.id);help.textContent=axisEnglish()?'Drag the axis or use ← and → to pan. Choose a scale step from 0.01 to 1000 with Scale. All labels are calculated from the center and active step; Home recenters the boundary without changing the scale.':'برای جابه‌جایی، محور را بکش یا از ← و → استفاده کن. از «مقیاس» یکی از گام‌های 0.01 تا 1000 را انتخاب کن. همهٔ برچسب‌ها از مرکز و گام فعال محاسبه می‌شوند؛ Home مرز را بدون تغییر مقیاس به مرکز برمی‌گرداند.';
+    visual.append(graph,help,controls,status);
+    const caption=document.createElement('div');caption.className='numberline-caption';caption.textContent=isEquation?(axisEnglish()?'The equation is true only at this point.':'معادله فقط در همین نقطه برقرار است.'):(op==='<'||op==='≤')?(axisEnglish()?'Solution direction: left of the boundary':'جهت پاسخ: سمت چپِ عدد مرزی'):(axisEnglish()?'Solution direction: right of the boundary':'جهت پاسخ: سمت راستِ عدد مرزی');visual.append(caption);
+     
+    const axisLanguageObserver=new MutationObserver(()=>{
+     const en=axisEnglish();
+     scalePicker.textContent=(en?'Scale · ':'مقیاس · ')+scaleText(scaleStep);
+     scalePicker.setAttribute('aria-label',en?'Choose number-line interval spacing from 0.01 to 1000':'انتخاب فاصلهٔ درجه‌های محور از 0.01 تا 1000');
+     const scaleMenu=controls.querySelector('.numberline-scale-menu');
+     if(scaleMenu){
+      const h=scaleMenu.querySelector('.numberline-scale-menu-title');if(h)h.textContent=en?'Axis scale step':'گام مقیاس محور';
+      const cur=scaleMenu.querySelector('.numberline-scale-current');if(cur)cur.textContent=(en?'Current interval spacing: ':'فاصلهٔ فعلی بین درجه‌ها: ')+scaleText(scaleStep);
+      const noteEl=scaleMenu.querySelector('.numberline-scale-note');if(noteEl)noteEl.textContent=en?'From 0.01 to 1000 · each choice updates the actual interval spacing and numeric label positions.':'از 0.01 تا 1000 · هر انتخاب، فاصلهٔ واقعی درجه‌ها و جایگاه عددی برچسب‌ها را هم‌زمان تغییر می‌دهد.';
+      const choicesEl=scaleMenu.querySelector('.numberline-scale-choices');if(choicesEl)choicesEl.setAttribute('aria-label',en?'Scale steps':'گام‌های مقیاس');
+      scaleMenu.setAttribute('aria-label',en?'Choose scale value':'انتخاب مقدار مقیاس');
+      scaleMenu.querySelectorAll('.numberline-scale-choice').forEach(b=>b.setAttribute('aria-label',(en?'Step size ':'فاصلهٔ هر درجه ')+b.textContent));
+     }
+     const buttons=controls.querySelectorAll('.numberline-control');
+     if(buttons[1]){buttons[1].textContent=en?'− Scale':'− مقیاس';buttons[1].setAttribute('aria-label',en?'Decrease interval spacing':'کاهش فاصلهٔ درجه‌ها');buttons[1].title=buttons[1].getAttribute('aria-label');}
+     if(buttons[2]){buttons[2].textContent=en?'+ Scale':'+ مقیاس';buttons[2].setAttribute('aria-label',en?'Increase interval spacing':'افزایش فاصلهٔ درجه‌ها');buttons[2].title=buttons[2].getAttribute('aria-label');}
+     if(buttons[5]){buttons[5].textContent=en?'Home':'بازنشانی';buttons[5].setAttribute('aria-label',en?'Reset axis position':'بازنشانی موقعیت محور');buttons[5].title=buttons[5].getAttribute('aria-label');}
+     help.textContent=en?'Drag the axis or use ← and → to pan. Choose a scale step from 0.01 to 1000 with Scale. All labels are calculated from the center and active step; Home recenters the boundary without changing the scale.':'برای جابه‌جایی، محور را بکش یا از ← و → استفاده کن. از «مقیاس» یکی از گام‌های 0.01 تا 1000 را انتخاب کن. همهٔ برچسب‌ها از مرکز و گام فعال محاسبه می‌شوند؛ Home مرز را بدون تغییر مقیاس به مرکز برمی‌گرداند.';
+     renderAxis();
+    });
+    axisLanguageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+    renderAxis();hasVisual=true;
+   }
+  }else if(/برای تمام xهای حقیقی برقرار است|بی‌نهایت جواب|تمام اعداد حقیقی جواب‌اند/.test(value)){
+   visual.classList.add('numberline-visual','numberline-all');visual.textContent='تمام اعداد حقیقی روی محور پذیرفته‌اند.';hasVisual=true;
+  }else if(/هیچ جواب حقیقی ندارد|جواب مشترک ندارد|معادله جواب حقیقی ندارد/.test(value)){
+   visual.classList.add('numberline-visual','numberline-none');visual.textContent='مجموعهٔ جواب تهی است.';hasVisual=true;
+  }
+ }
+ if(el.id==='systemOut'){
+  const m=value.match(/جواب یکتا:\s*x\s*=\s*([^،\n]+)\s*،\s*y\s*=\s*([^\n]+)/);
+  if(m){visual.classList.add('system-visual');[['x',m[1].trim()],['y',m[2].trim()]].forEach(([name,val])=>{const chip=document.createElement('div');chip.className='system-value';const k=document.createElement('small');k.textContent=name;const v=document.createElement('strong');const numeric=Number(val);v.textContent=val;chip.append(k,v);visual.append(chip);});hasVisual=true;}
+ }
+ if(hasVisual)el.append(visual);
+ const primaryRE=/^(?:نتیجه(?:ٔ|‌)?(?:\s|:|$)|جواب(?:\s|:|$)|پاسخ(?:\s|:|$)|ریشه(?:‌ها|ٔ|ها)?(?:\s|:|$)|x\s*[₁₂]?\s*=|x[₁₂]\s*=|میانگین:|میانه:|کمینه:|بیشینه:|دامنه:|محیط:|مساحت:|قطر:|دترمینان:|det\(|tr\(|A[⁻ᵀ]?\s*=|سرعت:|تبدیل‌شده:)/i;
+ const sectionRE=/^(?:پاسخ نهایی|مراحل(?:\s|:|$)|مراحل و جزئیات|گام\s*\d+|روش(?:\s|:|$)|تعداد داده‌ها:|مجموع اعداد:|وضعیت:|نکته:|معادلهٔ ورودی:|نتیجهٔ نهایی:?$|نتیجهٔ آمار توصیفی|نتیجهٔ هندسهٔ دایره)/;
+ for(const line of displayLines){
+  if(!line.trim()){const gap=document.createElement('span');gap.className='result-gap';gap.setAttribute('aria-hidden','true');el.append(gap);continue;}
+  const node=document.createElement('span');node.className='result-line';node.textContent=line;
+  if(/^(?:خطا|error)[:：]/i.test(line.trim()))node.classList.add('error-line');
+  else if(sectionRE.test(line.trim()))node.classList.add('section');
+  else if(primaryRE.test(line.trim())||(/^[^:]{1,26}:/.test(line.trim())&&/[-+−]?\d|∞|√|π|%/.test(line)))node.classList.add('primary');
+  else if(/^\s*(?:گام\s*\d+|مراحل:)/.test(line))node.classList.add('step');
+  el.append(node);
+ }
+}
+function solverTroubleshooting(message){
+ const m=String(message||'');
+ if(/خالی است/.test(m))return 'راهنمای بررسی: فیلد مشخص‌شده را پر کن؛ سپس دوباره حل را اجرا کن.';
+ if(/عدد معتبر نیست/.test(m)||/فقط عدد معتبر/.test(m))return 'راهنمای بررسی: فقط عدد وارد کن؛ ارقام فارسی و انگلیسی و ممیز «٫» یا «,» پشتیبانی می‌شوند. واحد و متن را حذف کن.';
+ if(/مخرج.*صفر|تقسیم بر کسر صفر/.test(m))return 'راهنمای بررسی: مخرج هر کسر باید ناصفر باشد؛ برای تقسیم، کسر دوم نیز نباید صفر باشد.';
+ if(/جواب یکتا ندارد|تکین|وارون وجود ندارد/.test(m))return 'راهنمای بررسی: وابستگی سطرها یا دترمینان صفر را بررسی کن؛ در این حالت ممکن است جواب یکتا یا وارون وجود نداشته باشد.';
+ if(/محدوده|سرریز|قابل نمایش/.test(m))return 'راهنمای بررسی: اندازهٔ ضرایب را کاهش بده و محاسبه را دوباره انجام بده؛ نتیجه ممکن است از محدودهٔ عددی قابل نمایش خارج شده باشد.';
+ if(/عدد صحیح/.test(m))return 'راهنمای بررسی: در این بخش صورت و مخرج را به شکل عدد صحیح وارد کن؛ اعداد خیلی بزرگ هم پشتیبانی می‌شوند.';
+ return 'راهنمای بررسی: ورودی‌ها، علامت عملیات و شرط‌های تعریف مسئله را کنترل کن؛ سپس دوباره محاسبه کن.';
+}
+function showOut(id,text){
+ const el=$(id);if(!el)return;let next=String(text);if(/^خطا[:：]/.test(next.trim()))next+='\n'+solverTroubleshooting(next);const changed=el.dataset.rawOutput!==next;
+ renderResultContent(el,next,'solver');
+  
+ if(el.id==='matrixOut'){
+  const raw=String(next),match=raw.match(/(?:نتیجهٔ نهایی|Final result):\s*([\s\S]*)$/),finalText=match?match[1].trim():'';
+  el.replaceChildren();el.classList.remove('matrix-result');
+  if(finalText){
+   const summary=document.createElement('section');summary.className='answer-summary';const en=document.documentElement.lang==='en';summary.setAttribute('aria-label',en?'Final answer':'پاسخ نهایی');const heading=document.createElement('div');heading.className='answer-summary-heading';heading.textContent=en?'Final answer':'پاسخ نهایی';summary.append(heading);const answer=document.createElement('div');answer.className='matrix-answer-summary';answer.setAttribute('dir','ltr');answer.style.unicodeBidi='isolate';answer.textContent=finalText;summary.append(answer);el.append(summary);
+   const details=document.createElement('div');details.className='solver-details';details.setAttribute('dir',en?'ltr':'rtl');details.hidden=true;const detailText=raw.replace(/(?:نتیجهٔ نهایی|Final result):[\s\S]*$/,'').trim();detailText.split('\n').forEach(line=>{const isMatrixRow=/^\s*\[.*\]\s*$/.test(line);const isFormula=/^(?:A⁻¹|Aᵀ|A \+ B|A − B|A × B|det\(A\)|tr\(A\)|[-+]?\d+(?:\.\d+)?A)\s*=/.test(line);const row=document.createElement('span');row.className='matrix-line'+(isMatrixRow?' matrix-row':'');if(isMatrixRow||isFormula)row.setAttribute('dir','ltr');row.textContent=line||' ';details.append(row);});el.append(details);
+  }else{
+   raw.split('\n').filter(Boolean).forEach((line,index)=>{const row=document.createElement('span');row.className='result-line'+(index===0&&/^خطا[:：]/.test(line)?' error-line':'');row.textContent=line;if(index>0&&line.startsWith('راهنمای بررسی:'))row.classList.add('diagnostic-line');el.append(row);});
+  }
+ }else{
+  const rows=[...el.querySelectorAll(':scope > .result-line')];if(rows.length){const details=document.createElement('div');details.className='solver-details';details.hidden=true;rows.forEach(row=>{if(row.classList.contains('error-line')||row.classList.contains('diagnostic-line'))return;else details.append(row);});if(details.childNodes.length)el.append(details);}
+ }
+ const card=el.closest('.solver-card'),toggle=card?.querySelector('.solver-explain-toggle');if(toggle){toggle.setAttribute('aria-expanded','false');toggle.innerHTML='<span class="solver-explain-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span><span>توضیح راه‌حل</span>';}
+  
+  
+ if(el.id==='fractionOut' && /^(?:خطا|error)[:：]/i.test(String(next).trim())){
+  const firstLine=el.querySelector(':scope > .result-line');if(firstLine)firstLine.classList.add('error-line');
+  const english=document.documentElement.lang==='en';
+  const rawMsg=String(next).trim();
+  const isZero=/denominator.*zero|مخرج.*صفر|zero denominator/i.test(rawMsg);
+  const helpText=isZero?(english?'Check: each fraction denominator must be a non-zero integer. Change the denominator from 0, then press Calculate Fraction again.':'راهنمای بررسی: مخرج هر کسر باید عدد صحیحی غیر از صفر باشد. مخرج ۰ را تغییر بده و دوباره «محاسبه کسر» را بزن.'):(english?'Check the entered fraction values, then calculate again.':'راهنمای بررسی: مقادیر واردشدهٔ کسر را بررسی کن و دوباره محاسبه را اجرا کن.');
+  let details=el.querySelector(':scope > .solver-details');
+  if(!details){details=document.createElement('div');details.className='solver-details';el.append(details);}
+  details.replaceChildren();const help=document.createElement('span');help.className='result-line diagnostic-line';help.textContent=helpText;details.append(help);details.hidden=false;
+  if(toggle){toggle.setAttribute('aria-expanded','true');toggle.innerHTML='<span class="solver-explain-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span><span>پنهان کردن توضیح</span>';}
+ }
+
+ if(changed){
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(el._orbitResultAnimation){try{el._orbitResultAnimation.cancel();}catch{}el._orbitResultAnimation=null;}
+  el.classList.remove('updated');
+  if(!reduced&&typeof el.animate==='function'){
+   el.classList.add('updated');el._orbitResultAnimation=el.animate([{opacity:.88,transform:'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],{duration:170,easing:'cubic-bezier(.2,.75,.25,1)'});
+   el._orbitResultAnimation.onfinish=()=>{el.classList.remove('updated');el._orbitResultAnimation=null;};
+  }
+ }
+}
+function gcd(a,b){a=Math.abs(Math.trunc(a));b=Math.abs(Math.trunc(b));while(b){const t=a%b;a=b;b=t;}return a||1;}
+const nearZero=(v,scale=1)=>Math.abs(v)<=1e-12*Math.max(scale,Number.MIN_VALUE);
+ 
+ 
+ 
+function solveSystem2x2(a,b,c,d,e,f){
+ const zeroRow1=a===0&&b===0,zeroRow2=d===0&&e===0;
+ if((zeroRow1&&c!==0)||(zeroRow2&&f!==0))return{kind:'inconsistent',reason:'zero-row'};
+ const s1=Math.max(Math.abs(a),Math.abs(b)),s2=Math.max(Math.abs(d),Math.abs(e));
+ const aa=s1?a/s1:0,bb=s1?b/s1:0,cc=s1?c/s1:0;
+ const dd=s2?d/s2:0,ee=s2?e/s2:0,ff=s2?f/s2:0;
+ if(![aa,bb,cc,dd,ee,ff].every(Number.isFinite))return{kind:'out-of-range'};
+ const det=aa*ee-bb*dd,dx=cc*ee-bb*ff,dy=aa*ff-cc*dd;
+ const detTol=8*Number.EPSILON*(Math.abs(aa*ee)+Math.abs(bb*dd));
+ const dxTol=8*Number.EPSILON*(Math.abs(cc*ee)+Math.abs(bb*ff));
+ const dyTol=8*Number.EPSILON*(Math.abs(aa*ff)+Math.abs(cc*dd));
+ if(Math.abs(det)>detTol){
+  const x=dx/det,y=dy/det;
+  return Number.isFinite(x)&&Number.isFinite(y)?{kind:'unique',x,y,det,dx,dy,aa,bb,cc,dd,ee,ff}:{kind:'out-of-range',det,dx,dy};
+ }
+ if(Math.abs(dx)<=dxTol&&Math.abs(dy)<=dyTol)return{kind:'infinite',det,dx,dy};
+ return{kind:'inconsistent',reason:'dependent-coefficients',det,dx,dy};
+}
+$('solveEq').onclick=()=>{try{
+ const a=num('eqA'),b=num('eqB'),c=num('eqC'),english=document.documentElement.lang==='en';
+ const lines=[(english?'Input equation: ':'معادلهٔ ورودی: ')+fmt(a)+'x² + ('+fmt(b)+')x + ('+fmt(c)+') = 0'];let out;
+ if(a===0){
+  if(b===0){
+   out=c===0?(english?'Every real number is a solution.':'همهٔ اعداد حقیقی جواب‌اند.'):(english?'There is no solution.':'معادله جواب ندارد.');
+   lines.push(c===0?(english?'Step 1: All three coefficients are zero, so every real number is a solution.':'گام ۱: چون هر سه ضریبِ x² و x و عدد ثابت صفرند، هر عدد حقیقی جواب است.'):(english?'Step 1: The x² and x coefficients are zero, but the constant is not; there is no solution.':'گام ۱: چون ضریب‌های x² و x صفرند اما عدد ثابت صفر نیست، معادله جواب ندارد.'));
+  }else{
+   const x=-c/b;if(!Number.isFinite(x))throw Error(english?'The equation root is outside the displayable range.':'ریشهٔ معادله خارج از محدودهٔ عددی قابل نمایش است.');
+   lines.push(english?'Step 1: Since a is zero, the x² term disappears and the equation is linear.':'گام ۱: چون a صفر است، جملهٔ x² حذف می‌شود و معادله خطی است.');
+   lines.push((english?'Step 2: Move the constant to the other side: ':'گام ۲: عدد ثابت را به طرف دیگر می‌بریم: ')+fmt(b)+'x = '+fmt(-c)+'.');
+   lines.push((english?'Step 3: Divide by b: x = −c / b = ':'گام ۳: بر b تقسیم می‌کنیم: x = −c ÷ b = ')+fmt(-c)+' ÷ '+fmt(b)+' = '+fmtSafe(x)+'.');
+   out=(english?'Answer: x = ':'جواب: x = ')+fmtSafe(x);
+  }
+ }else{
+  const qd=quadraticData(a,b,c),d=qd.disc,method=selectQuadraticMethod(a,b,c,qd);lines.push(...quadraticExplanation(a,b,c,qd,method).slice(1));
+  if(d<0){const re=qd.re,im=qd.im;if(![re,im].every(Number.isFinite))throw Error(english?'The complex roots are outside the displayable range.':'ریشهٔ مختلط خارج از محدودهٔ قابل نمایش است.');out=(english?'Complex roots:\n':'ریشه‌های مختلط:\n')+'x₁ = '+fmtSafe(re)+' + '+fmtSafe(im)+'i\nx₂ = '+fmtSafe(re)+' − '+fmtSafe(im)+'i';}
+  else{let x1=qd.x1,x2=qd.x2;if(![x1,x2].every(Number.isFinite))throw Error(english?'The roots are outside the displayable range.':'ریشه خارج از محدودهٔ عددی قابل نمایش است.');const exact=quadraticExactRootTexts(method,english);if(d===0){out=(english?'One repeated root: x = ':'ریشهٔ مضاعف: x = ')+(exact?exact[0]:fmtSafe(x1));}else{if(x1>x2)[x1,x2]=[x2,x1];out=(english?'Two real roots:\n':'دو ریشهٔ حقیقی:\n')+'x₁ = '+(exact?exact[0]:fmtSafe(x1))+'\nx₂ = '+(exact?exact[1]:fmtSafe(x2));}}
+ }
+ showOut('eqOut',lines.join('\n')+'\n\n'+(english?'Final answer\n':'نتیجهٔ نهایی\n')+out);
+ }catch(e){showOut('eqOut','خطا: '+e.message);}};
+document.querySelectorAll('#mathPanel #fN1,#mathPanel #fD1,#mathPanel #fN2,#mathPanel #fD2').forEach(el=>el.addEventListener('input',()=>el.removeAttribute('aria-invalid')));
+function fractionIntegerInput(id,label){
+ const el=$(id),raw=normalizeSolverNumber(el.value).trim();
+ if(!raw){el.setAttribute('aria-invalid','true');el.focus({preventScroll:true});throw Error(label+' را وارد کن.');}
+ if(!/^[+-]?\d+$/.test(raw)){el.setAttribute('aria-invalid','true');el.focus({preventScroll:true});throw Error(label+' باید عدد صحیح باشد؛ اعشار وارد نکن.');}
+ el.removeAttribute('aria-invalid');return BigInt(raw);
+}
+function fractionGcd(a,b){a=a<0n?-a:a;b=b<0n?-b:b;while(b){const r=a%b;a=b;b=r;}return a||1n;}
+function fractionNormalize(n,d){if(d===0n)throw Error(document.documentElement.lang==='en'?'The denominator cannot be zero.':'مخرج کسر نمی‌تواند صفر باشد.');if(d<0n){n=-n;d=-d;}if(n===0n)return{n:0n,d:1n};const g=fractionGcd(n,d);return{n:n/g,d:d/g};}
+function fractionDecimal(n,d,maxDigits=32){
+ if(d===0n)return 'تعریف‌نشده';const neg=(n<0n)!==(d<0n);n=n<0n?-n:n;d=d<0n?-d:d;
+ const whole=n/d;let rem=n%d;if(rem===0n)return (neg?'-':'')+whole.toString();
+ let out=(neg?'-':'')+whole.toString()+'.',seen=new Map(),digits='';
+ for(let i=0;i<maxDigits&&rem!==0n;i++){
+  if(seen.has(rem)){
+    
+    
+   const at=seen.get(rem),prefix=digits.slice(0,at),repeating=digits.slice(at);
+   digits=prefix+Array.from(repeating,digit=>digit+'\u0305').join('');
+   out+=digits;return out;
+  }
+  seen.set(rem,digits.length);rem*=10n;digits+=(rem/d).toString();rem%=d;
+ }
+ out+=digits;if(rem!==0n)out+='…';return out;
+}
+ 
+function syncCoefficientSign(input){const button=document.querySelector('.coefficient-sign-toggle[data-sign-target="'+input.id+'"]');if(button)button.setAttribute('aria-pressed',normalizeSolverNumber(input.value).startsWith('-')?'true':'false');}
+ 
+document.addEventListener('click',event=>{
+ const button=event.target.closest('.coefficient-sign-toggle[data-sign-target]');if(!button)return;
+ const input=$(button.dataset.signTarget);if(!input)return;
+ const raw=normalizeSolverNumber(input.value);let value;
+ if(raw===''){value='-';}else if(raw==='-'){value='';}else if(Number.isFinite(Number(raw))){value=String(-Number(raw));}else{input.setAttribute('aria-invalid','true');input.focus({preventScroll:true});return;}
+ input.value=value;syncCoefficientSign(input);input.removeAttribute('aria-invalid');input.dispatchEvent(new Event('input',{bubbles:true}));input.focus({preventScroll:true});
+});
+document.querySelectorAll('#mathPanel .coefficient-sign-toggle[data-sign-target]').forEach(button=>{
+ const input=$(button.dataset.signTarget);if(input){input.addEventListener('input',()=>syncCoefficientSign(input));input.addEventListener('change',()=>syncCoefficientSign(input));syncCoefficientSign(input);}
+});
+document.addEventListener('input',event=>{if(event.target.matches('#toolWorkspace input[id="qa"],#toolWorkspace input[id="qb"],#toolWorkspace input[id="qc"],#toolWorkspace input[id="forceValue"]'))syncCoefficientSign(event.target);});
+const inequalityOperationSelect=$('ineqOp');
+function syncInequalityOperationButtons(){document.querySelectorAll('#mathPanel .ineq-op-btn').forEach(btn=>{const active=btn.dataset.ineqOp===inequalityOperationSelect.value;btn.classList.toggle('is-active',active);btn.setAttribute('aria-pressed',active?'true':'false');});}
+document.querySelectorAll('#mathPanel .ineq-op-btn').forEach(btn=>btn.addEventListener('click',()=>{inequalityOperationSelect.value=btn.dataset.ineqOp;syncInequalityOperationButtons();const out=$('ineqOut');if(out)out.textContent=document.documentElement.lang==='en'?'Sign selected; press “Solve relation” to refresh the answer.':'علامت انتخاب شد؛ برای دیدن پاسخ تازه، «حل رابطه» را بزن.';}));
+inequalityOperationSelect.addEventListener('change',syncInequalityOperationButtons);syncInequalityOperationButtons();
+const fractionOperationSelect=$('fOp');
+function syncFractionOperationButtons(){document.querySelectorAll('#mathPanel .fraction-op-btn:not(.ineq-op-btn)').forEach(btn=>{const active=btn.dataset.op===fractionOperationSelect.value;btn.classList.toggle('is-active',active);btn.setAttribute('aria-pressed',active?'true':'false');});}
+document.querySelectorAll('#mathPanel .fraction-op-btn:not(.ineq-op-btn)').forEach(btn=>btn.addEventListener('click',()=>{fractionOperationSelect.value=btn.dataset.op;syncFractionOperationButtons();}));
+fractionOperationSelect.addEventListener('change',syncFractionOperationButtons);syncFractionOperationButtons();
+$('solveFraction').onclick=()=>{try{
+ const n1=fractionIntegerInput('fN1','صورت کسر اول'),d1=fractionIntegerInput('fD1','مخرج کسر اول'),n2=fractionIntegerInput('fN2','صورت کسر دوم'),d2=fractionIntegerInput('fD2','مخرج کسر دوم');
+ if(d1===0n||d2===0n)throw Error(document.documentElement.lang==='en'?'The denominator cannot be zero.':'مخرج کسر نمی‌تواند صفر باشد.');
+ const op=$('fOp').value,one=fractionNormalize(n1,d1),two=fractionNormalize(n2,d2);let n,d,lines=[];
+ const show=(f)=>f.d===1n?f.n.toString():f.n.toString()+'/'+f.d.toString();
+ lines.push('می‌خواهیم این دو کسر را '+({'+' :'جمع','-':'از هم کم','*':'در هم ضرب','/':'بر هم تقسیم'})[op]+' کنیم.');
+ lines.push('کسر اول: '+show(one)+' ؛ کسر دوم: '+show(two)+'.');
+ if(op==='+'||op==='-'){
+  const g=fractionGcd(one.d,two.d),left=two.d/g,right=one.d/g,common=one.d*left;
+  n=op==='+'?one.n*left+two.n*right:one.n*left-two.n*right;d=common;
+  lines.push('برای هم‌مخرج کردن، کوچک‌ترین مخرج مشترک را می‌سازیم: '+one.d+' × '+left+' = '+common+'.');
+  lines.push('صورت جدید: '+one.n+' × '+left+(op==='+'?' + ':' − ')+two.n+' × '+right+' = '+n+'.');
+ }else if(op==='*'){
+   
+  const g1=fractionGcd(one.n,two.d),g2=fractionGcd(two.n,one.d);
+  const a=one.n/g1,b=two.n/g2,c=one.d/g2,e=two.d/g1;
+  lines.push('پیش از ضرب، عامل‌های مشترک صورت و مخرج را حذف می‌کنیم تا عددهای میانی کوچک‌تر بمانند.');
+  if(g1!==1n||g2!==1n)lines.push('عامل‌های حذف‌شده: '+g1+' و '+g2+'.');
+  n=a*b;d=c*e;lines.push('حاصل ضرب: ('+a+' × '+b+') / ('+c+' × '+e+') = '+n+'/'+d+'.');
+ }else{
+  if(two.n===0n)throw Error('تقسیم بر کسر صفر ممکن نیست؛ صورت کسر دوم نباید صفر باشد.');
+  const g1=fractionGcd(one.n,two.n),g2=fractionGcd(two.d,one.d);
+  const a=one.n/g1,b=two.d/g2,c=one.d/g2,e=two.n/g1;
+  lines.push('تقسیم بر یک کسر یعنی ضرب در همان کسر با جابه‌جایی صورت و مخرج.');
+  lines.push(show(one)+' × '+two.d+'/'+two.n+'.');
+  n=a*b;d=c*e;lines.push('عامل‌های مشترک حذف می‌شوند و حاصل دقیق برابر است با '+n+'/'+d+'.');
+ }
+ const rawN=n,rawD=d,result=fractionNormalize(n,d);n=result.n;d=result.d;
+ if(rawN!==n||rawD!==d)lines.push('برای ساده‌سازی، صورت و مخرج را بر بزرگ‌ترین مقسوم‌علیه مشترک تقسیم می‌کنیم.');
+ lines.push('به زبان ساده: '+(n===0n?'حاصل برابر صفر است.':d===1n?'حاصل یک عدد صحیح است.':'این کسر دیگر صورت و مخرجِ عامل مشترک بزرگ‌تر از ۱ ندارد.'));
+ lines.push('نتیجهٔ نهایی: '+show(result));
+ lines.push('تقریب اعشاری: '+fractionDecimal(n,d)+'.');
+ showOut('fractionOut',lines.join('\n'));
+ }catch(e){const english=document.documentElement.lang==='en';const msg=String(e?.message||e);const zeroDenominator=/denominator.*zero|مخرج.*صفر/i.test(msg);showOut('fractionOut',english?(zeroDenominator?'Error: The denominator cannot be zero.':'Error: '+msg):'خطا: '+(zeroDenominator?'مخرج کسر نمی‌تواند صفر باشد.':msg));}};
+$('solveIneq').onclick=()=>{try{
+ let a=num('ineqA'),b=num('ineqB'),c=num('ineqC'),op=$('ineqOp').value;
+ const rhs=c-b,symbol=({'<':'<','<=':'≤','=':'=','>':'>','>=':'≥'})[op];
+ const relation=op==='='?'معادله':'نامعادله';
+ const lhs=fmt(a)+'x '+(b<0?'− '+fmtSafe(Math.abs(b)):'+ '+fmt(b));
+ let lines=[relation+'ٔ ورودی: '+lhs+' '+symbol+' '+fmt(c),'گام ۱ — عدد b را از هر دو طرف کم می‌کنیم؛ توازن رابطه حفظ می‌شود. نتیجه: '+fmt(a)+'x '+symbol+' '+fmtSafe(rhs)+'.'];
+ let result;
+ if(op==='='){
+  if(a===0){
+   const trueStatement=b===c;
+   lines.push('گام ۲ — ضریب x صفر است؛ پس معادله به بررسی برابری دو عدد ثابت تبدیل می‌شود.');
+   result=trueStatement?'تمام اعداد حقیقی جواب‌اند.':'معادله جواب حقیقی ندارد.';
+  }else{
+   const x=rhs/a;
+   if(!Number.isFinite(x))throw Error('جواب معادله خارج از محدودهٔ عددی قابل نمایش است.');
+   lines.push('گام ۲ — دو طرف را بر ضریب ناصفر x تقسیم می‌کنیم: x = ('+fmtSafe(rhs)+' / '+fmt(a)+').');
+   result='مجموعهٔ جواب: x = '+fmtSafe(x);
+  }
+ }else if(a===0){
+  const truth=op==='<'?b<c:op==='<='?b<=c:op==='>'?b>c:b>=c;
+  lines.push('گام ۲ — ضریب x صفر است؛ بنابراین فقط درست یا نادرست بودن گزاره بررسی می‌شود.');
+  result=truth?'برای تمام xهای حقیقی برقرار است.':'هیچ جواب حقیقی ندارد.';
+ }else{
+  let sign=op;
+  if(a<0){sign=({'<':'>','<=':'>=','>':'<','>=':'<='})[op];lines.push('گام ۲ — چون بر عدد منفی ('+fmt(a)+') تقسیم می‌کنیم، علامت نامعادله حتماً برعکس می‌شود: '+({'<':'>','<=':'≥','>':'<','>=':'≤'})[op]+'.');}
+  else lines.push('گام ۲ — چون ضریب x مثبت است، با تقسیم بر آن جهت علامت تغییر نمی‌کند.');
+  const x=rhs/a;if(!Number.isFinite(x))throw Error('مرز نامعادله خارج از محدودهٔ عددی قابل نمایش است.');
+  const finalSym=({'<':'<','<=':'≤','>':'>','>=':'≥'})[sign];
+  lines.push('گام ۳ — مقدار مرزی را با تقسیم دو طرف بر ضریب x به‌دست می‌آوریم: x '+finalSym+' ('+fmtSafe(rhs)+' / '+fmt(a)+').');
+  result='مجموعهٔ جواب: x '+finalSym+' '+fmtSafe(x);
+ }
+ lines.push('نتیجهٔ نهایی: '+result);showOut('ineqOut',lines.join('\n'));
+ }catch(e){showOut('ineqOut','خطا: '+e.message);}};
+$('solveSystem').onclick=()=>{try{
+ const a=num('sysA1'),b=num('sysB1'),c=num('sysC1'),d=num('sysA2'),e=num('sysB2'),f=num('sysC2');
+ const solved=solveSystem2x2(a,b,c,d,e,f);
+ let lines=['دستگاه: '+fmt(a)+'x + ('+fmt(b)+')y = '+fmt(c),'          '+fmt(d)+'x + ('+fmt(e)+')y = '+fmt(f)];
+ let result;
+ if(solved.kind==='out-of-range')throw Error('حل دستگاه از محدودهٔ عددی قابل نمایش خارج است؛ ضرایب و مقادیر سمت راست را بررسی کن.');
+ lines.push('گام ۱: هر سطر بر بیشینهٔ قدرمطلق ضرایب x و y همان سطر مقیاس‌بندی می‌شود.');
+ if(solved.kind==='unique'){
+  lines.push('گام ۲: دترمینان نرمال‌شده Δ = '+fmtSafe(solved.det)+'.');
+  lines.push('گام ۳: نسبت دترمینان‌های نرمال‌شده برای محاسبهٔ x و y به کار رفت.');
+  lines.push('گام ۴ (قاعدهٔ کرامر): x = Δₓ/Δ = '+fmtSafe(solved.x)+' و y = Δᵧ/Δ = '+fmtSafe(solved.y)+'.');
+  result='جواب یکتا: x = '+fmtSafe(solved.x)+' ، y = '+fmtSafe(solved.y);
+ }else if(solved.kind==='infinite'){
+  lines.push('گام ۲: دترمینان اصلی صفر یا در حد خطای ممیزشناور است و دترمینان‌های جایگزین نیز سازگاری را نشان می‌دهند.');
+  result='بی‌نهایت جواب (معادله‌ها وابسته یا هم‌ارزند).';
+ }else if(solved.reason==='zero-row'){
+  lines.push('گام ۲: دست‌کم یک سطر ضرایب صفر ولی مقدار سمت راست ناصفر است.');
+  result='دستگاه ناسازگار است و جواب مشترک ندارد؛ یک معادله به 0 = عدد ناصفر تبدیل شده است.';
+ }else{
+  lines.push('گام ۲: دترمینان اصلی صفر یا در حد خطای ممیزشناور است، اما دترمینان جایگزین دست‌کم یکی صفر نیست.');
+  result='دستگاه ناسازگار است و جواب مشترک ندارد.';
+ }
+ lines.push('نتیجهٔ نهایی: '+result);showOut('systemOut',lines.join('\n'));
+ }catch(e){showOut('systemOut','خطا: '+e.message);}};
+ 
+const matrixOpEl=$('matrixOp'),matrixBWrapEl=$('matrixBWrap'),matrixScalarWrapEl=$('matrixScalarWrap');
+const matrixARowsEl=$('matrixARows'),matrixAColsEl=$('matrixACols'),matrixBRowsEl=$('matrixBRows'),matrixBColsEl=$('matrixBCols');
+const matrixAInputsEl=$('matrixAInputs'),matrixBInputsEl=$('matrixBInputs');
+const matrixValues={A:new Map(),B:new Map()};
+ 
+const matrixLastFocused795={A:null,B:null};
+function matrixLang509(){return document.documentElement.lang==='en';}
+function matrixText509(key){
+ const en={operation:'Operation',scalar:'Scalar',dimsA:'Matrix A dimensions',dimsB:'Matrix B dimensions',rows:'Rows',cols:'Columns',a:'Matrix A',b:'Matrix B',hintAdd:'For addition and subtraction, both matrices must have the same dimensions.',hintMul:'For multiplication, columns of A must equal rows of B.',hintGeneral:'Choose each matrix dimension from 1 to 4. Square-only operations require a square matrix.',title:'Matrix calculations up to 4×4',intro:'Choose an operation, set the row and column counts, and enter numbers or fractions such as 3/4.',calculate:'Calculate matrix',copy:'Copy steps',aAria:'Matrix A entries',bAria:'Matrix B entries',cell:(name,r,c)=>`${name}, row ${r}, column ${c}`};
+ const fa={operation:'عملیات',scalar:'اسکالر',dimsA:'ابعاد ماتریس A',dimsB:'ابعاد ماتریس B',rows:'سطرها',cols:'ستون‌ها',a:'ماتریس A',b:'ماتریس B',hintAdd:'برای جمع و تفریق، ابعاد دو ماتریس باید یکسان باشد.',hintMul:'برای ضرب، تعداد ستون‌های A باید با تعداد سطرهای B برابر باشد.',hintGeneral:'ابعاد هر ماتریس را از ۱ تا ۴ انتخاب کن. عملیات دترمینان، وارون و رد به ماتریس مربعی نیاز دارند.',title:'محاسبات ماتریس تا ۴×۴',intro:'عملیات را انتخاب کن، تعداد سطر و ستون را مشخص کن و عدد یا کسرهایی مانند ۳/۴ را وارد کن.',calculate:'محاسبه ماتریس',copy:'کپی مراحل',aAria:'درایه‌های ماتریس A',bAria:'درایه‌های ماتریس B',cell:(name,r,c)=>`${name}، سطر ${r}، ستون ${c}`};
+ return (matrixLang509()?en:fa)[key];
+}
+function matrixRemember509(which){
+ const wrap=which==='A'?matrixAInputsEl:matrixBInputsEl;
+ wrap.querySelectorAll('input[data-matrix-r][data-matrix-c]').forEach(input=>matrixValues[which].set(`${input.dataset.matrixR},${input.dataset.matrixC}`,input.value));
+}
+function matrixMakeDimensionOptions509(select,value){
+ select.replaceChildren();
+ for(let n=1;n<=4;n++){const option=document.createElement('option');option.value=String(n);option.textContent=String(n);select.append(option);}
+ select.value=String(value);
+}
+function matrixReadDimension509(select){const n=Number(select.value);return Number.isInteger(n)&&n>=1&&n<=4?n:2;}
+ 
+const matrixDimensionPickers510=[
+ {select:matrixARowsEl,holder:$('matrixARowsPicker'),key:'rows',matrix:'A'},
+ {select:matrixAColsEl,holder:$('matrixAColsPicker'),key:'cols',matrix:'A'},
+ {select:matrixBRowsEl,holder:$('matrixBRowsPicker'),key:'rows',matrix:'B'},
+ {select:matrixBColsEl,holder:$('matrixBColsPicker'),key:'cols',matrix:'B'}
+];
+function matrixBuildDimensionPicker510(item){
+ item.holder.replaceChildren();item.holder.dataset.matrixSelect=item.select.id;
+ for(let n=1;n<=4;n++){
+  const button=document.createElement('button');button.type='button';button.className='matrix-dimension-choice';button.textContent=String(n);button.dataset.value=String(n);button.setAttribute('aria-pressed','false');
+  button.addEventListener('click',()=>{
+   if(item.select.disabled||item.select.value===button.dataset.value)return;
+   item.select.value=button.dataset.value;
+   item.select.dispatchEvent(new Event('change',{bubbles:true}));
+   item.holder.querySelectorAll('.matrix-dimension-choice').forEach(b=>b.classList.toggle('is-active',b===button));
+  });
+  item.holder.append(button);
+ }
+}
+function matrixSyncDimensionPickers510(){
+ matrixDimensionPickers510.forEach(item=>{
+  item.holder.querySelectorAll('.matrix-dimension-choice').forEach(button=>{
+   const active=button.dataset.value===item.select.value;
+   button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
+   button.disabled=item.select.disabled;
+  });
+  item.holder.setAttribute('aria-label',matrixText509(item.key)+' — '+matrixText509(item.matrix==='A'?'a':'b'));
+  item.holder.classList.toggle('is-locked',item.select.disabled);
+ });
+}
+function matrixSyncNegativeToggle790(input,button){
+ if(!input||!button)return;
+ const negative=/^\s*[-−﹣－]/.test(String(input.value??''));
+ const en=matrixLang509();
+ button.textContent=negative?'+':'−';
+ button.setAttribute('aria-pressed',String(negative));
+ const label=negative?(en?'Make this entry positive':'مثبت کردن این درایه'):(en?'Make this entry negative':'منفی کردن این درایه');
+ button.setAttribute('aria-label',label);button.title=label;
+ button.dataset.negative=String(negative);
+}
+function matrixFractionKeyLabel795(which){
+ const key=document.querySelector(`#mathPanel .matrix-entry-card-${which.toLowerCase()} .matrix-fraction-key-v795`);
+ if(!key)return;
+ const en=matrixLang509();

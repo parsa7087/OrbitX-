@@ -1,0 +1,1000 @@
+<script id="orbitx-v438-speed-keyboard-coordinator">
+(function(){
+ 'use strict';
+ const root=document.documentElement,vv=window.visualViewport||null;
+ let active=false,raf=0;
+ const input=()=>document.getElementById('speedValue');
+ const result=()=>document.getElementById('workspaceResult')?.closest('.workspace-result');
+ function schedule(){if(!active||Date.now()<(window.__orbitXSuppressToolAutoScrollUntil||0))return;if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(keepVisible)}
+ function keepVisible(){
+  raf=0;if(Date.now()<(window.__orbitXSuppressToolAutoScrollUntil||0))return;const field=input(),card=result();if(!active||!field||!card||!field.isConnected)return;
+  const top=vv?(vv.offsetTop||0):0,height=vv?vv.height:window.innerHeight,bottom=top+height,margin=14;
+  const fr=field.getBoundingClientRect(),cr=card.getBoundingClientRect();let dy=0;
+  if(fr.bottom>bottom-margin)dy=fr.bottom-(bottom-margin);else if(fr.top<top+margin)dy=fr.top-(top+margin);
+  const cardBottom=cr.bottom-dy,cardTop=cr.top-dy;
+  if(cardBottom>bottom-margin){
+   const overflow=cardBottom-(bottom-margin);
+    
+   dy+=card.offsetHeight>height-2*margin?(cardTop<top+margin?cardTop-(top+margin):overflow):overflow;
+  }
+  if(Math.abs(dy)>2)window.scrollBy({top:dy,left:0,behavior:'auto'});
+ }
+ document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='speedValue'){active=true;root.classList.add('orbitx-speed-keyboard-open');schedule()}});
+ document.addEventListener('focusout',e=>{if(e.target&&e.target.id==='speedValue')requestAnimationFrame(()=>{if(document.activeElement!==input()){active=false;root.classList.remove('orbitx-speed-keyboard-open')}})});
+ if(vv){vv.addEventListener('resize',schedule);vv.addEventListener('scroll',schedule)}
+ window.addEventListener('resize',schedule);
+ document.addEventListener('input',e=>{if(active&&e.target&&e.target.id==='speedValue')schedule()},true);
+})();
+</script>
+
+
+
+
+<style id="orbitx-v439-area-converter-polish">
+#toolWorkspace[data-kind="area"] .workspace-fields{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr);gap:9px}
+#toolWorkspace[data-kind="area"] .workspace-fields>label{min-width:0}
+#toolWorkspace[data-kind="area"] .workspace-fields input{font-variant-numeric:tabular-nums;direction:ltr;text-align:center}
+#toolWorkspace[data-kind="area"] .workspace-result{position:relative;border-color:color-mix(in srgb,var(--a) 35%,var(--line));background:linear-gradient(145deg,color-mix(in srgb,var(--a) 8%,var(--panel)),color-mix(in srgb,var(--b) 5%,var(--bg2)))}
+#toolWorkspace[data-kind="area"] .workspace-result::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--a) 9%,transparent),transparent 70%);opacity:.8}
+#toolWorkspace[data-kind="area"] .workspace-result>small,#toolWorkspace[data-kind="area"] #workspaceResult{position:relative;z-index:1}
+#toolWorkspace[data-kind="area"] #workspaceResult{font-variant-numeric:tabular-nums;line-height:1.9;overflow-wrap:anywhere}
+#toolWorkspace[data-kind="area"] .area-conversion-visual{position:relative;z-index:1;padding:7px 7px 1px;border:1px solid color-mix(in srgb,var(--a) 18%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--bg2) 72%,transparent)}
+#toolWorkspace[data-kind="area"] .area-conversion-svg{overflow:visible}
+#toolWorkspace[data-kind="area"] .area-visual-grid{stroke:color-mix(in srgb,var(--text) 8%,transparent);stroke-width:.7}
+#toolWorkspace[data-kind="area"] .area-visual-subgrid{stroke:color-mix(in srgb,var(--a) 28%,var(--line));stroke-width:.7;opacity:.85}
+#toolWorkspace[data-kind="area"] .area-visual-measure{fill:none;stroke:var(--b);stroke-width:1.3;stroke-linecap:round}
+#toolWorkspace[data-kind="area"] .area-visual-unit{fill:var(--text);font-size:13px;font-weight:850}
+#toolWorkspace[data-kind="area"] .area-visual-caption{fill:var(--a);font-weight:850}
+@media(max-width:400px){#toolWorkspace[data-kind="area"] .workspace-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#toolWorkspace[data-kind="area"] .workspace-fields>label:first-child{grid-column:1/-1}#toolWorkspace[data-kind="area"] .area-conversion-visual{margin:5px 0 8px;padding-inline:4px}}
+html.orbitx-reduce-motion #toolWorkspace[data-kind="area"] .workspace-result,html.orbitx-reduce-motion #toolWorkspace[data-kind="area"] .area-conversion-visual{animation:none!important;transition:none!important}
+</style>
+
+
+
+<style id="orbitx-v444-area-result-order-keyboard">
+ 
+#toolWorkspace[data-kind="area"] .workspace-result{scroll-margin-top:12px;scroll-margin-bottom:18px;overflow:visible}
+#toolWorkspace[data-kind="area"] #workspaceResult{position:relative;z-index:2}
+#toolWorkspace[data-kind="area"] .area-conversion-visual{clear:both;width:100%;box-sizing:border-box;margin:12px 0 0}
+@media(max-width:700px){html.orbitx-area-keyboard-open #toolWorkspace[data-kind="area"] .workspace-result{scroll-margin-top:8px;scroll-margin-bottom:12px}html.orbitx-area-keyboard-open #toolWorkspace[data-kind="area"] .area-conversion-visual{scroll-margin-top:8px}}
+</style>
+
+
+
+
+
+<style id="orbit-x-v442-area-square-dynamic-visual">
+#toolWorkspace[data-kind="area"] .area-square-shape{transform-box:fill-box;transform-origin:center;animation:orbitAreaSquareEnterV442 .42s var(--om-ease-out) both}
+#toolWorkspace[data-kind="area"] .area-square-subgrid{fill:none;stroke:color-mix(in srgb,var(--a) 48%,var(--b));stroke-width:.8;opacity:.82}
+#toolWorkspace[data-kind="area"] .area-visual-caption{font-size:8.2px;letter-spacing:.2px}
+@keyframes orbitAreaSquareEnterV442{0%{opacity:.35;transform:scale(.88)}65%{opacity:1;transform:scale(1.025)}100%{opacity:1;transform:scale(1)}}
+html.orbitx-reduce-motion #toolWorkspace[data-kind="area"] .area-square-shape{animation:none!important}
+</style>
+
+
+
+<script id="orbit-x-v442-area-square-live-refresh">
+(()=>{
+ const refresh=()=>{
+  if(typeof workspace==='undefined'||typeof workspaceResult==='undefined'||workspace.dataset.kind!=='area')return;
+  const raw=workspaceResult.dataset.rawOutput||workspaceResult.textContent||'';
+  if(!raw.trim())return;
+  try{showWorkspaceResult(raw, /معتبر|نامنفی|محدوده|invalid|must be non-negative/i.test(raw));}catch(_){}
+ };
+ document.addEventListener('input',e=>{if(e.target&&e.target.id==='areaValue')refresh();},true);
+ document.addEventListener('change',e=>{if(e.target&&['areaFrom','areaTo'].includes(e.target.id))refresh();},true);
+})();
+</script>
+
+
+<style id="orbit-x-v443-area-square-metrics">
+ 
+#toolWorkspace[data-kind="area"] .area-square-metrics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:0 2px 5px;position:relative;z-index:2}
+#toolWorkspace[data-kind="area"] .area-square-metric{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;border:1px solid color-mix(in srgb,var(--a) 24%,var(--line));border-radius:11px;background:color-mix(in srgb,var(--panel) 82%,var(--bg2));text-align:center}
+#toolWorkspace[data-kind="area"] .area-square-metric span{font-size:10px;font-weight:750;color:var(--muted);line-height:1.3}
+#toolWorkspace[data-kind="area"] .area-square-metric strong{font-size:clamp(11px,3.2vw,14px);font-weight:850;color:var(--text);line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#toolWorkspace[data-kind="area"] .area-square-area{border-color:color-mix(in srgb,var(--b) 32%,var(--line))}
+#toolWorkspace[data-kind="area"] .area-square-area strong{color:var(--a)}
+@media(max-width:350px){#toolWorkspace[data-kind="area"] .area-square-metrics{gap:5px}#toolWorkspace[data-kind="area"] .area-square-metric{padding:7px 4px}#toolWorkspace[data-kind="area"] .area-square-metric strong{font-size:11px}}
+</style>
+
+
+
+
+<style id="orbit-x-v445-area-scale-keyboard-cleanup">
+ 
+#toolWorkspace[data-kind="area"] .area-square-scale-note{margin:2px 4px 5px;text-align:center;color:var(--muted);font-size:10px;line-height:1.45}
+#toolWorkspace[data-kind="area"] .area-square-metrics strong{overflow-wrap:anywhere;word-break:normal}
+#toolWorkspace[data-kind="area"] .area-conversion-visual{overflow:visible;overflow-wrap:anywhere}
+html.orbitx-area-keyboard-open #toolWorkspace[data-kind="area"] .workspace-result,
+html.orbitx-area-keyboard-open #toolWorkspace[data-kind="area"] .area-conversion-visual{overflow-anchor:none}
+@media(max-width:700px){
+ html.orbitx-area-keyboard-open #toolWorkspace[data-kind="area"] .area-conversion-visual{margin-top:7px;padding:5px 5px 2px}
+ html.orbitx-area-keyboard-open #toolWorkspace[data-kind="area"] .area-square-metric{padding:5px 4px;gap:2px}
+ html.orbitx-area-keyboard-open #toolWorkspace[data-kind="area"] .area-square-metric span{font-size:9px}
+ 
+ html.orbitx-area-keyboard-open #toolWorkspace[data-kind="area"] .area-square-scale-note{font-size:9px;margin:0 2px 3px}
+}
+</style>
+
+
+<script id="orbit-x-v445-area-keyboard-stable-scroll">
+(()=>{
+ 'use strict';
+ const root=document.documentElement,vv=window.visualViewport||null;
+ let active=false,raf=0,settleTimer=0;
+ const field=()=>document.getElementById('areaValue');
+ const visual=()=>document.querySelector('#toolWorkspace[data-kind="area"] .area-conversion-visual');
+ const visibleHeight=()=>vv?vv.height:window.innerHeight;
+ const keyboardOpen=()=>window.innerWidth<=700&&visibleHeight()<window.innerHeight*.82;
+ function revealShapeOnce(){
+  raf=0;if(Date.now()<(window.__orbitXSuppressToolAutoScrollUntil||0))return;const f=field(),v=visual();if(!active||!keyboardOpen()||!f||!v||!v.isConnected)return;
+  const top=vv?(vv.offsetTop||0):0,bottom=top+visibleHeight(),r=v.getBoundingClientRect(),margin=8;
+   
+  if(r.bottom>bottom-margin){window.scrollBy({top:r.bottom-(bottom-margin),left:0,behavior:'auto'});}
+  else if(r.top<top+margin){window.scrollBy({top:r.top-(top+margin),left:0,behavior:'auto'});}
+ }
+ function scheduleOnce(){if(!active||Date.now()<(window.__orbitXSuppressToolAutoScrollUntil||0))return;if(settleTimer)clearTimeout(settleTimer);settleTimer=setTimeout(()=>{settleTimer=0;if(Date.now()<(window.__orbitXSuppressToolAutoScrollUntil||0))return;if(raf)cancelAnimationFrame(raf);raf=requestAnimationFrame(revealShapeOnce)},360)}
+ document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='areaValue'){active=true;root.classList.add('orbitx-area-keyboard-open');scheduleOnce()}},true);
+ document.addEventListener('focusout',e=>{if(e.target&&e.target.id==='areaValue')setTimeout(()=>{if(document.activeElement!==field()){active=false;root.classList.remove('orbitx-area-keyboard-open');if(settleTimer)clearTimeout(settleTimer)}},120)},true);
+  
+ if(vv)vv.addEventListener('resize',()=>{if(active&&keyboardOpen())root.classList.add('orbitx-area-keyboard-open')});
+ window.addEventListener('resize',()=>{if(active&&keyboardOpen())root.classList.add('orbitx-area-keyboard-open')});
+})();
+</script>
+
+
+
+
+<style id="orbitx-v447-area-stable-visual-size">
+ 
+#toolWorkspace[data-kind="area"] .area-conversion-visual{touch-action:pan-y; -webkit-tap-highlight-color:transparent}
+#toolWorkspace[data-kind="area"] .area-conversion-svg{display:block;width:100%;height:auto;min-height:132px;max-height:168px}
+#toolWorkspace[data-kind="area"] .area-square-scale-note[hidden]{display:none!important}
+@media(max-width:700px){html.orbitx-area-keyboard-open #toolWorkspace[data-kind="area"] .area-conversion-svg{height:auto;min-height:132px;max-height:168px}}
+</style>
+
+
+
+
+
+<style id="orbit-x-v458-more-panel-exit-smoother">
+ 
+#morePanel.closing{
+  display:block!important;
+  pointer-events:none!important;
+  animation:orbitV369MoreExit 560ms var(--om-ease-standard) both!important;
+}
+#morePanel.closing *{pointer-events:none!important}
+@keyframes orbitV369MoreExit{
+  0%{opacity:1;max-height:var(--orbit-more-close-height,min(62dvh,560px));transform:translate3d(0,0,0) scale(1)}
+  24%{opacity:.995;transform:translate3d(0,-.2px,0) scale(.9998)}
+  58%{opacity:.9;transform:translate3d(0,-.9px,0) scale(.9985)}
+  82%{opacity:.46;transform:translate3d(0,-2.2px,0) scale(.9965)}
+  100%{opacity:0;max-height:0;transform:translate3d(0,-4px,0) scale(.994)}
+}
+html.orbitx-reduce-motion #morePanel,html.orbitx-reduce-motion #morePanel.open,html.orbitx-reduce-motion #morePanel.closing{animation:none!important;will-change:auto!important;transform:none!important;opacity:1!important}
+</style>
+
+
+
+
+<style id="orbit-x-v459-windowed-more-panel-close">
+ 
+:root:not(.orbitx-reduce-motion):not(:fullscreen) body:not(.orbit-fullscreen-fallback) #morePanel.closing{
+    box-sizing:border-box;
+    height:var(--orbit-more-close-height,auto);
+  }
+:root.orbitx-reduce-motion:not(:fullscreen) body:not(.orbit-fullscreen-fallback) #morePanel.closing{ animation:none!important; height:auto; }
+</style>
+
+
+
+
+
+<style id="orbitx-v460-more-panel-motion-refinement">
+ 
+:root:not(.orbitx-reduce-motion):not(:fullscreen) body:not(.orbit-fullscreen-fallback) #morePanel.closing{
+    max-height:none!important;
+    overflow:hidden!important;
+    overflow-anchor:none;
+    animation:orbitV459MoreExitWindowed 620ms cubic-bezier(.32,.72,.22,1) both!important;
+  }@keyframes orbitV459MoreExitWindowed {
+    0% { height:var(--orbit-more-close-height,auto); opacity:1; transform:translate3d(0,0,0) scale(1); animation-timing-function:var(--om-ease-standard); }
+    22% { opacity:.995; transform:translate3d(0,-.15px,0) scale(.9999); animation-timing-function:var(--om-ease-standard); }
+    58% { opacity:.9; transform:translate3d(0,-.75px,0) scale(.9988); animation-timing-function:cubic-bezier(.28,.06,.2,1); }
+    84% { opacity:.48; transform:translate3d(0,-2px,0) scale(.9968); animation-timing-function:cubic-bezier(.2,.08,.18,1); }
+    100% { height:0; opacity:0; transform:translate3d(0,-3.5px,0) scale(.9945); }
+  }
+</style>
+
+
+
+
+
+
+<style id="orbitx-v462-quantum-core-logo">
+.header .brand .logo {
+  width:clamp(38px,5.1vw,43px)!important;
+  height:clamp(38px,5.1vw,43px)!important;
+  min-width:clamp(38px,5.1vw,43px)!important;
+  min-height:clamp(38px,5.1vw,43px)!important;
+  flex:0 0 clamp(38px,5.1vw,43px)!important;
+  box-sizing:border-box!important;
+  display:grid!important;
+  place-items:center!important;
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:visible!important;
+  border-radius:50%!important;
+  padding:0!important;
+  color:transparent!important;
+  font-size:0!important;
+  line-height:0!important;
+  background:radial-gradient(circle at 31% 24%,#173B55 0%,#0A1B31 48%,#070F20 100%)!important;
+  border:1px solid color-mix(in srgb,var(--a,#5AD9FF) 48%,transparent)!important;
+  box-shadow:0 0 0 1px #9BEFFF12,inset 0 1px 2px #E9FFFF30,0 0 13px color-mix(in srgb,var(--a,#5AD9FF) 23%,transparent),0 0 27px color-mix(in srgb,var(--b,#8985FF) 13%,transparent)!important;
+  transform:translateZ(0);
+  transition:box-shadow .28s ease, border-color .28s ease, transform .28s ease!important;
+  will-change:box-shadow;
+}
+.header .brand .logo::before,
+.header .brand .logo::after {
+  content:none!important;
+  display:none!important;
+  transform:none!important;
+  filter:none!important;
+}
+.header .brand .logo .orbitx-v462-logo-svg {
+  position:absolute!important;
+  inset:-5px!important;
+  width:calc(100% + 10px)!important;
+  height:calc(100% + 10px)!important;
+  display:block!important;
+  overflow:visible!important;
+  pointer-events:none!important;
+  z-index:1!important;
+}
+.header .brand .logo .orbitx-v462-orbit {
+  transform-box:view-box;
+  transform-origin:32px 32px;
+  will-change:transform;
+}
+.header .brand .logo .orbitx-v462-core {
+  transform-box:fill-box;
+  transform-origin:center;
+  will-change:transform,opacity;
+}
+.header .brand .logo:hover {
+  transform:translateY(-1px) scale(1.045)!important;
+  border-color:color-mix(in srgb,var(--a,#5AD9FF) 78%,white)!important;
+  box-shadow:0 0 0 1px #B8F8FF25,inset 0 1px 3px #E9FFFF40,0 0 18px color-mix(in srgb,var(--a,#5AD9FF) 36%,transparent),0 0 34px color-mix(in srgb,var(--b,#8985FF) 20%,transparent)!important;
+}
+.header .brand .logo:active { transform:scale(.965)!important; }
+.header .brand .orbitx-v462-wordmark-wrap { min-width:0; }
+.header .brand .orbitx-v462-wordmark {
+  display:block;
+  color:var(--text,#eef7ff);
+  font-weight:900;
+  letter-spacing:1.9px;
+  line-height:1.12;
+  white-space:nowrap;
+  background:linear-gradient(100deg,#F4FDFF 0%,var(--a,#72DFFF) 53%,var(--b,#9B9AFF) 100%);
+  -webkit-background-clip:text;
+  background-clip:text;
+  -webkit-text-fill-color:transparent;
+  text-shadow:0 0 16px color-mix(in srgb,var(--a,#5AD9FF) 10%,transparent);
+}
+
+
+
+@media(max-width:400px) {
+  .header .brand .logo { width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;flex-basis:34px!important; }
+  .header .brand .logo .orbitx-v462-logo-svg { inset:-4px!important;width:calc(100% + 8px)!important;height:calc(100% + 8px)!important; }
+  .header .brand .orbitx-v462-wordmark { letter-spacing:1.25px; }
+}
+@media(max-width:360px) {
+  .header .brand .logo { width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex-basis:32px!important; }
+  .header .brand .orbitx-v462-wordmark { letter-spacing:1px; }
+}
+html.orbitx-reduce-motion .header .brand .logo,html.orbitx-reduce-motion .header .brand .logo .orbitx-v462-orbit,html.orbitx-reduce-motion .header .brand .logo .orbitx-v462-core{transition:none!important; }html.orbitx-reduce-motion .header .brand .logo{ transform:none!important; }
+html.orbitx-low-performance .header .brand .logo,
+html.orbitx-adaptive-low-end .header .brand .logo,
+html.orbitx-low-performance .header .brand .logo .orbitx-v462-orbit,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v462-orbit,
+html.orbitx-low-performance .header .brand .logo .orbitx-v462-core,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v462-core { animation:none!important;will-change:auto!important; }
+</style>
+
+
+
+
+
+
+<style id="orbitx-v463-quantum-core-refinement">
+.header .brand .logo .orbitx-v463-energy-ring {
+  transform-box:view-box; transform-origin:32px 32px;
+  animation:orbitx-v463-ring-drift 13s linear infinite;
+  will-change:transform,opacity;
+}
+.header .brand .logo .orbitx-v463-counter-orbit {
+  transform-box:view-box; transform-origin:32px 32px;
+  animation:orbitx-v463-counter-spin 15s linear infinite;
+  will-change:transform;
+}
+.header .brand .logo .orbitx-v463-orbit-spark {
+  transform-box:fill-box; transform-origin:center;
+  animation:orbitx-v463-spark 3.8s ease-in-out infinite;
+}
+.header .brand .logo .orbitx-v463-x-glint {
+  stroke-dasharray:1 38; stroke-dashoffset:0;
+  animation:orbitx-v463-glint 5.8s cubic-bezier(.45,0,.35,1) infinite;
+}
+.header .brand .logo .orbitx-v463-core-aura {
+  transform-box:fill-box; transform-origin:center;
+  animation:orbitx-v463-aura 3.4s ease-out infinite;
+}
+.header .brand .logo .orbitx-v463-core-flare {
+  transform-box:fill-box; transform-origin:center;
+  animation:orbitx-v463-flare 4.8s ease-in-out infinite;
+}
+.header .brand .orbitx-v463-wordmark {
+  background-size:220% 100%;
+  animation:orbitx-v463-wordmark-flow 8.5s ease-in-out infinite;
+}
+@keyframes orbitx-v463-ring-drift { 0%{transform:rotate(0deg);opacity:.28} 50%{opacity:.52} 100%{transform:rotate(360deg);opacity:.28} }
+@keyframes orbitx-v463-counter-spin { from{transform:rotate(0deg)} to{transform:rotate(-360deg)} }
+@keyframes orbitx-v463-spark { 0%,100%{opacity:.45;transform:scale(.75)} 50%{opacity:1;transform:scale(1.3)} }
+@keyframes orbitx-v463-glint { 0%,12%{stroke-dashoffset:0;opacity:.15} 38%{stroke-dashoffset:-19;opacity:.95} 56%,100%{stroke-dashoffset:-38;opacity:.12} }
+@keyframes orbitx-v463-aura { 0%,100%{transform:scale(.84);opacity:.2} 50%{transform:scale(1.18);opacity:.7} }
+@keyframes orbitx-v463-flare { 0%,100%{transform:scale(.86);opacity:.12} 48%{transform:scale(1.12);opacity:.42} 70%{transform:scale(1.04);opacity:.2} }
+@keyframes orbitx-v463-wordmark-flow { 0%,100%{background-position:0% 50%;filter:drop-shadow(0 0 0 transparent)} 50%{background-position:100% 50%;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--a,#5AD9FF) 18%,transparent))} }
+html.orbitx-reduce-motion .header .brand .logo .orbitx-v463-energy-ring,html.orbitx-reduce-motion .header .brand .logo .orbitx-v463-counter-orbit,html.orbitx-reduce-motion .header .brand .logo .orbitx-v463-orbit-spark,html.orbitx-reduce-motion .header .brand .logo .orbitx-v463-x-glint,html.orbitx-reduce-motion .header .brand .logo .orbitx-v463-core-aura,html.orbitx-reduce-motion .header .brand .logo .orbitx-v463-core-flare,html.orbitx-reduce-motion .header .brand .orbitx-v463-wordmark{animation:none!important;will-change:auto!important}html.orbitx-reduce-motion .header .brand .orbitx-v463-wordmark{background-position:50% 50%;filter:none!important}
+html.orbitx-low-performance .header .brand .logo .orbitx-v463-energy-ring,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v463-energy-ring,
+html.orbitx-low-performance .header .brand .logo .orbitx-v463-counter-orbit,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v463-counter-orbit,
+html.orbitx-low-performance .header .brand .logo .orbitx-v463-orbit-spark,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v463-orbit-spark,
+html.orbitx-low-performance .header .brand .logo .orbitx-v463-x-glint,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v463-x-glint,
+html.orbitx-low-performance .header .brand .logo .orbitx-v463-core-aura,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v463-core-aura,
+html.orbitx-low-performance .header .brand .logo .orbitx-v463-core-flare,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v463-core-flare,
+html.orbitx-low-performance .header .brand .orbitx-v463-wordmark,
+html.orbitx-adaptive-low-end .header .brand .orbitx-v463-wordmark {animation:none!important;will-change:auto!important}
+</style>
+
+
+
+
+
+<style id="orbitx-v464-quantum-x-emblem">
+.header .brand .logo .orbitx-v464-x-emblem {
+  transform-box:view-box; transform-origin:32px 32px;
+  filter:drop-shadow(0 0 1.15px color-mix(in srgb,var(--a,#5AD9FF) 36%,transparent));
+}
+.header .brand .logo .orbitx-v464-x-emblem path { vector-effect:non-scaling-stroke; }
+.header .brand .logo .orbitx-v463-x-glint { mix-blend-mode:screen; }
+html.orbitx-reduce-motion .header .brand .logo .orbitx-v464-x-emblem{filter:none!important}
+html.orbitx-low-performance .header .brand .logo .orbitx-v464-x-emblem,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v464-x-emblem {filter:none!important}
+</style>
+
+
+
+
+
+
+<style id="orbitx-v465-signature-orbit">
+.header .brand .logo .orbitx-v465-signature-orbit {
+  transform-box:view-box;
+  transform-origin:32px 32px;
+  animation:orbitx-v465-orbit-rotation 7.8s linear infinite;
+  will-change:transform;
+}
+.header .brand .logo .orbitx-v465-orbiting-particle {
+  transform-box:view-box;
+  transform-origin:32px 32px;
+  animation:orbitx-v465-particle-counter 7.8s linear infinite;
+  will-change:transform;
+}
+.header .brand .logo .orbitx-v465-signature-orbit > ellipse {
+  filter:drop-shadow(0 0 1.5px color-mix(in srgb,var(--a,#5AD9FF) 58%,transparent));
+}
+.header .brand .logo .orbitx-v464-x-emblem {
+  filter:drop-shadow(0 0 1.35px color-mix(in srgb,var(--a,#5AD9FF) 42%,transparent))
+         drop-shadow(0 0 3px color-mix(in srgb,var(--b,#8985FF) 20%,transparent));
+}
+.header .brand .logo .orbitx-v464-x-emblem path { stroke-linejoin:round; }
+@keyframes orbitx-v465-orbit-rotation {
+  from { transform:rotate(0deg); }
+  to { transform:rotate(360deg); }
+}
+@keyframes orbitx-v465-particle-counter {
+  from { transform:rotate(0deg); }
+  to { transform:rotate(-360deg); }
+}
+@media(max-width:400px) {
+  .header .brand .logo .orbitx-v465-signature-orbit > ellipse { stroke-width:.9; }
+}
+html.orbitx-reduce-motion .header .brand .logo .orbitx-v465-signature-orbit,html.orbitx-reduce-motion .header .brand .logo .orbitx-v465-orbiting-particle{ }
+html.orbitx-low-performance .header .brand .logo .orbitx-v465-signature-orbit,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v465-signature-orbit,
+html.orbitx-low-performance .header .brand .logo .orbitx-v465-orbiting-particle,
+html.orbitx-adaptive-low-end .header .brand .logo .orbitx-v465-orbiting-particle { animation:none!important;will-change:auto!important; }
+</style>
+
+
+
+
+
+
+<style id="orbitx-v466-orbit-motion-repair">
+ 
+.header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-signature-orbit {
+}
+ 
+.header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-orbiting-particle {
+  will-change:auto!important;
+}
+.header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-orbiting-particle circle:first-child {
+  transform-box:fill-box;
+  transform-origin:center;
+}
+.header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-signature-orbit > ellipse {
+  filter:drop-shadow(0 0 1.8px color-mix(in srgb,var(--a,#5AD9FF) 72%,transparent))!important;
+}
+
+
+ 
+html.orbitx-low-performance .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-signature-orbit,
+html.orbitx-adaptive-low-end .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-signature-orbit {
+  will-change:transform!important;
+}
+ 
+html.orbitx-reduce-motion .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-signature-orbit{
+  }html.orbitx-reduce-motion .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-orbiting-particle circle:first-child{
+  }
+</style>
+
+
+
+
+
+
+<style id="orbitx-v467-dual-counter-rotating-orbits">
+ 
+.header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v462-orbit {
+  transform-box:view-box!important;
+  transform-origin:32px 32px!important;
+  animation:orbitx-v467-primary-orbit 9.5s linear infinite!important;
+  will-change:transform!important;
+}
+.header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v463-counter-orbit {
+  transform-box:view-box!important;
+  transform-origin:32px 32px!important;
+  animation:orbitx-v467-secondary-orbit 12.5s linear infinite!important;
+  will-change:transform!important;
+}
+ 
+.header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-signature-orbit {
+  transform-box:view-box!important;
+  transform-origin:32px 32px!important;
+}
+.header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-orbiting-particle {
+  transform:none!important;
+  animation:none!important;
+}
+@keyframes orbitx-v467-primary-orbit {
+  from { transform:rotate(0deg); }
+  to { transform:rotate(360deg); }
+}
+@keyframes orbitx-v467-secondary-orbit {
+  from { transform:rotate(0deg); }
+  to { transform:rotate(-360deg); }
+}
+@keyframes orbitx-v467-signature-orbit {
+  from { transform:rotate(0deg); }
+  to { transform:rotate(360deg); }
+}
+ 
+html.orbitx-reduce-motion .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v462-orbit{
+    animation:orbitx-v467-primary-orbit 22s linear infinite!important;
+  }html.orbitx-reduce-motion .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v463-counter-orbit{
+    animation:orbitx-v467-secondary-orbit 28s linear infinite!important;
+  }html.orbitx-reduce-motion .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-signature-orbit{
+  }
+html.orbitx-low-performance .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v462-orbit,
+html.orbitx-adaptive-low-end .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v462-orbit {
+  animation:orbitx-v467-primary-orbit 18s linear infinite!important;
+}
+html.orbitx-low-performance .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v463-counter-orbit,
+html.orbitx-adaptive-low-end .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v463-counter-orbit {
+  animation:orbitx-v467-secondary-orbit 24s linear infinite!important;
+}
+html.orbitx-low-performance .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-signature-orbit,
+html.orbitx-adaptive-low-end .header .brand .logo svg.orbitx-v462-logo-svg .orbitx-v465-signature-orbit {
+  animation:orbitx-v467-signature-orbit 15s linear infinite!important;
+}
+</style>
+
+
+
+
+
+<style id="orbitx-v468-synchronized-counter-rotation">
+ 
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v462-orbit,
+.header .brand .logo.orbitx-v469-spin-active svg.orbitx-v462-logo-svg > .orbitx-v462-orbit {
+  transform-box:view-box!important;
+  transform-origin:center center!important;
+  animation-composition:replace!important;
+}
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit {
+  animation-composition:replace!important;
+}
+
+
+html.orbitx-reduce-motion .header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v462-orbit{
+    animation-duration:22s!important;
+  }html.orbitx-reduce-motion .header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit{
+    animation-duration:22s!important;
+  }
+html.orbitx-low-performance .header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v462-orbit,
+html.orbitx-adaptive-low-end .header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v462-orbit,
+html.orbitx-low-performance .header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit,
+html.orbitx-adaptive-low-end .header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit {
+  animation-duration:18s!important;
+}
+</style>
+
+
+
+
+<style id="orbitx-v469-tap-once-timing">
+ 
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v462-orbit,
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit,
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v465-signature-orbit {
+  transform-box:view-box!important;
+  transform-origin:32px 32px!important;
+  will-change:auto;
+}
+.header .brand .logo.orbitx-v469-spin-active svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit {
+  animation:orbitx-v469-one-turn-reverse 2.8s var(--om-ease-out) 1 both!important;
+  will-change:transform;
+}
+.header .brand .logo.orbitx-v469-spin-active svg.orbitx-v462-logo-svg > .orbitx-v465-signature-orbit {
+  animation:orbitx-v469-one-turn-signature 2.8s var(--om-ease-out) 1 both!important;
+  will-change:transform;
+}
+.header .brand .logo[role="button"] {
+  cursor:pointer!important;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+.header .brand .logo[role="button"]:focus-visible {
+  outline:2px solid var(--a,#5AD9FF);
+  outline-offset:4px;
+  border-radius:50%;
+}
+
+@keyframes orbitx-v469-one-turn-reverse {
+  from { transform:rotate(0turn); }
+  to { transform:rotate(-1turn); }
+}
+@keyframes orbitx-v469-one-turn-signature {
+  from { transform:rotate(0turn); }
+  to { transform:rotate(1turn); }
+}
+html.orbitx-reduce-motion .header .brand .logo.orbitx-v469-spin-active svg.orbitx-v462-logo-svg > .orbitx-v462-orbit,html.orbitx-reduce-motion .header .brand .logo.orbitx-v469-spin-active svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit,html.orbitx-reduce-motion .header .brand .logo.orbitx-v469-spin-active svg.orbitx-v462-logo-svg > .orbitx-v465-signature-orbit{
+    animation-duration:1.6s!important;
+  }
+</style>
+
+
+<script id="orbitx-v469-tap-once-controller">
+(function(){
+  'use strict';
+  function initOrbitXLogoTap(){
+    var logo=document.querySelector('.header .brand .logo');
+    if(!logo || logo.dataset.orbitxV469Ready==='1') return;
+    logo.dataset.orbitxV469Ready='1';
+    logo.setAttribute('role','button');
+    logo.setAttribute('tabindex','0');
+    logo.setAttribute('aria-label','چرخش یک‌باره لوگوی ORBIT X');
+    logo.setAttribute('aria-keyshortcuts','Enter Space');
+    var busy=false;
+    var timer=null;
+    function spinOnce(){
+      if(busy) return;
+      busy=true;
+      if(timer!==null){ clearTimeout(timer); timer=null; }
+      logo.classList.remove('orbitx-v469-spin-active');
+       
+      void logo.offsetWidth;
+      logo.classList.add('orbitx-v469-spin-active');
+      timer=setTimeout(function(){
+        logo.classList.remove('orbitx-v469-spin-active');
+        busy=false;
+        timer=null;
+      },3500);
+    }
+    logo.addEventListener('click',function(event){
+      if(event) event.preventDefault();
+      spinOnce();
+    });
+    logo.addEventListener('keydown',function(event){
+      if((event.key==='Enter'||event.key===' ') && !event.repeat){
+        event.preventDefault();
+        spinOnce();
+      }
+    });
+    logo.addEventListener('animationend',function(event){
+      if(event.target===logo.querySelector('.orbitx-v462-logo-svg > .orbitx-v462-orbit') && busy){
+        if(timer!==null){clearTimeout(timer);timer=null;}
+        logo.classList.remove('orbitx-v469-spin-active');
+        busy=false;
+      }
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',initOrbitXLogoTap,{once:true});
+  else initOrbitXLogoTap();
+})();
+</script>
+
+
+
+
+
+<style id="orbitx-v470-single-orbit">
+ 
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit,
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v465-signature-orbit {
+  will-change:auto!important;
+}
+ 
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v462-orbit {
+}
+.header .brand .logo.orbitx-v469-spin-active svg.orbitx-v462-logo-svg > .orbitx-v462-orbit {
+  animation:orbitx-v470-single-turn 3.2s var(--om-ease-out) 1 both!important;
+  will-change:transform!important;
+}
+@keyframes orbitx-v470-single-turn {
+  from { transform:rotate(0turn); }
+  to { transform:rotate(1turn); }
+}
+html.orbitx-reduce-motion .header .brand .logo.orbitx-v469-spin-active svg.orbitx-v462-logo-svg > .orbitx-v462-orbit{
+    animation-duration:1.8s!important;
+  }
+</style>
+
+
+
+
+
+
+<style id="orbitx-v472-restart-on-every-tap">
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v462-orbit {
+  touch-action:manipulation}
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit,
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v465-signature-orbit {
+}
+
+</style>
+
+
+<script id="orbitx-v472-restart-on-every-tap-controller">
+(function(){
+  'use strict';
+  function init(){
+     
+    if(document.getElementById('orbitx-v474-angle-preserving-controller')) return;
+    var logo=document.querySelector('.header .brand .logo');
+    var svg=logo && logo.querySelector('svg.orbitx-v462-logo-svg');
+    var orbit=svg && svg.querySelector(':scope > .orbitx-v462-orbit');
+    if(!logo || !orbit || logo.dataset.orbitxV471Ready==='1') return;
+    logo.dataset.orbitxV471Ready='1';
+    logo.setAttribute('role','button');
+    logo.setAttribute('tabindex','0');
+    logo.setAttribute('aria-label','چرخش یک دور کامل مدار لوگوی ORBIT X');
+    logo.setAttribute('aria-keyshortcuts','Enter Space');
+    var active=false;
+    var currentAnimation=null;
+    function spinOnce(){
+       
+      if(currentAnimation){
+        try{ currentAnimation.onfinish=null; currentAnimation.oncancel=null; currentAnimation.cancel(); }catch(e){}
+        currentAnimation=null;
+      }
+      active=true;
+      orbit.style.animation='none';
+      orbit.style.transform='rotate(0turn)';
+      orbit.style.transformOrigin='32px 32px';
+      orbit.style.transformBox='view-box';
+       
+      void orbit.getBoundingClientRect();
+      var reduced=false;
+      try{ reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+      var duration=reduced?1200:2800;
+      if(typeof orbit.animate==='function'){
+        currentAnimation=orbit.animate(
+          [{transform:'rotate(0turn)'},{transform:'rotate(1turn)'}],
+          {duration:duration,easing:'cubic-bezier(.22,.72,.22,1)',iterations:1,fill:'none'}
+        );
+        currentAnimation.onfinish=function(){
+          orbit.style.transform='rotate(0turn)';
+          currentAnimation=null;
+          active=false;
+        };
+      } else {
+        orbit.style.animation='orbitx-v471-fallback-turn '+duration+'ms cubic-bezier(.22,.72,.22,1) 1';
+        window.setTimeout(function(){orbit.style.animation='none';orbit.style.transform='rotate(0turn)';active=false;},duration+80);
+      }
+    }
+    logo.addEventListener('click',function(e){
+       
+      if(e){e.preventDefault();}
+      spinOnce();
+    });
+    logo.addEventListener('keydown',function(e){
+      if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();spinOnce();}
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
+
+
+<style id="orbitx-v471-fallback-keyframes">
+@keyframes orbitx-v471-fallback-turn {
+  from { transform:rotate(0turn); }
+  to { transform:rotate(1turn); }
+}
+</style>
+
+
+
+
+
+<style id="orbitx-v473-continuous-angle">
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit,
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v465-signature-orbit {
+}
+
+</style>
+
+
+<script id="orbitx-v473-continuous-angle-controller">
+(function(){
+  'use strict';
+  function init(){
+    var logo=document.querySelector('.header .brand .logo');
+    var svg=logo && logo.querySelector('svg.orbitx-v462-logo-svg');
+    var orbit=svg && svg.querySelector(':scope > .orbitx-v462-orbit');
+    if(!logo || !orbit || logo.dataset.orbitxV473Ready==='1') return;
+    logo.dataset.orbitxV473Ready='1';
+    logo.setAttribute('role','button');
+    logo.setAttribute('tabindex','0');
+    logo.setAttribute('aria-label','با لمس، چرخش یک دور کامل مدار لوگوی ORBIT X');
+    logo.setAttribute('aria-keyshortcuts','Enter Space');
+    var currentAnimation=null;
+    var endAngle=0;
+    var fallbackTimer=null;
+
+    function visibleAngle(){
+      try{
+        var tr=window.getComputedStyle(orbit).transform;
+        if(!tr || tr==='none') return endAngle;
+        var m=tr.match(/^matrix\(([^)]+)\)$/);
+        if(m){
+          var v=m[1].split(',').map(Number);
+          if(v.length>=4 && isFinite(v[0]) && isFinite(v[1])) return Math.atan2(v[1],v[0])*180/Math.PI;
+        }
+        var m3=tr.match(/^matrix3d\(([^)]+)\)$/);
+        if(m3){
+          var w=m3[1].split(',').map(Number);
+          if(w.length>=2 && isFinite(w[0]) && isFinite(w[1])) return Math.atan2(w[1],w[0])*180/Math.PI;
+        }
+      }catch(e){}
+      return endAngle;
+    }
+    function spinOnce(){
+       
+      var start=visibleAngle();
+      if(currentAnimation){
+        try{ currentAnimation.onfinish=null; currentAnimation.oncancel=null; currentAnimation.cancel(); }catch(e){}
+        currentAnimation=null;
+      }
+      if(fallbackTimer!==null){ window.clearTimeout(fallbackTimer); fallbackTimer=null; }
+      orbit.style.animation='none';
+      orbit.style.transform='rotate('+start+'deg)';
+      orbit.style.transformOrigin='32px 32px';
+      orbit.style.transformBox='view-box';
+      void orbit.getBoundingClientRect();
+      var reduced=false;
+      try{ reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
+      var duration=reduced?1400:3000;
+      endAngle=start+360;
+      if(typeof orbit.animate==='function'){
+        currentAnimation=orbit.animate(
+          [{transform:'rotate('+start+'deg)'},{transform:'rotate('+endAngle+'deg)'}],
+          {duration:duration,easing:'cubic-bezier(.22,.72,.22,1)',iterations:1,fill:'forwards'}
+        );
+        currentAnimation.onfinish=function(){
+          orbit.style.transform='rotate('+endAngle+'deg)';
+          var finished=currentAnimation;
+          currentAnimation=null;
+          if(finished){ try{finished.onfinish=null;finished.cancel();}catch(e){} }
+        };
+      } else {
+        orbit.style.animation='none';
+        orbit.style.transition='none';
+        orbit.style.transform='rotate('+start+'deg)';
+        void orbit.getBoundingClientRect();
+        orbit.style.transition='transform '+duration+'ms cubic-bezier(.22,.72,.22,1)';
+        void orbit.getBoundingClientRect();
+        orbit.style.transform='rotate('+endAngle+'deg)';
+        fallbackTimer=window.setTimeout(function(){
+          orbit.style.transition='none';
+          orbit.style.transform='rotate('+endAngle+'deg)';
+          fallbackTimer=null;
+        },duration+100);
+      }
+    }
+     
+    orbit.style.animation='none';
+    orbit.style.transform='rotate(0deg)';
+    logo.addEventListener('click',function(e){ if(e)e.preventDefault(); spinOnce(); });
+    logo.addEventListener('keydown',function(e){ if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();spinOnce();} });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
+
+
+<style id="orbitx-v473-fallback-keyframes">
+
+</style>
+
+
+
+
+
+
+<style id="orbitx-v474-idle-angle-preserving">
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v462-orbit {
+  will-change:auto!important;
+}
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v463-counter-orbit,
+.header .brand .logo svg.orbitx-v462-logo-svg > .orbitx-v465-signature-orbit {
+  display:none!important; animation:none!important;
+}
+.header .brand .logo { cursor:pointer}
+</style>
+
+
+<script id="orbitx-v474-angle-preserving-controller">
+(function(){
+  'use strict';
+  function init(){
+    var logo=document.querySelector('.header .brand .logo');
+    var svg=logo && logo.querySelector('svg.orbitx-v462-logo-svg');
+    var orbit=svg && svg.querySelector(':scope > .orbitx-v462-orbit');
+    if(!logo || !orbit || logo.dataset.orbitxV474Ready==='1') return;
+    logo.dataset.orbitxV474Ready='1';
+    logo.setAttribute('role','button');
+    logo.setAttribute('tabindex','0');
+    logo.setAttribute('aria-label','با لمس، چرخش یک دور کامل مدار لوگوی ORBIT X');
+    logo.setAttribute('aria-keyshortcuts','Enter Space');
+    var currentAnimation=null;
+    var restingAngle=0;
+    var fallbackTimer=null;
+    var busy=false;
+    function getRenderedAngle(){
+      if(!currentAnimation) return restingAngle;
+      try {
+        var tr=getComputedStyle(orbit).transform;
+        if(tr && tr!=='none'){
+          var m=tr.match(/^matrix\(([^)]+)\)$/);
+          if(m){var a=m[1].split(',').map(Number);if(a.length>=2&&isFinite(a[0])&&isFinite(a[1])){
+            var deg=Math.atan2(a[1],a[0])*180/Math.PI;
+            if(deg<0) deg+=360;
+            return deg;
+          }}
+          var m3=tr.match(/^matrix3d\(([^)]+)\)$/);
+          if(m3){var b=m3[1].split(',').map(Number);if(b.length>=2&&isFinite(b[0])&&isFinite(b[1])){
+            var d=Math.atan2(b[1],b[0])*180/Math.PI;if(d<0)d+=360;return d;
+          }}
+        }
+      } catch(e){}
+      return restingAngle;
+    }
+    function spinOnce(){
+       
+      var start=busy?getRenderedAngle():restingAngle;
+      if(currentAnimation){try{currentAnimation.onfinish=null;currentAnimation.cancel();}catch(e){} currentAnimation=null;}
+      if(fallbackTimer!==null){clearTimeout(fallbackTimer);fallbackTimer=null;}
+      orbit.style.animation='none';
+      orbit.style.transition='none';
+      orbit.style.transform='rotate('+start+'deg)';
+      orbit.style.transformOrigin='32px 32px';
+      orbit.style.transformBox='view-box';
+      void orbit.getBoundingClientRect();
+      var reduced=false;try{reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
+      var duration=reduced?1400:3000;
+      var end=start+360;
+      busy=true;
+      if(typeof orbit.animate==='function'){
+        currentAnimation=orbit.animate(
+          [{transform:'rotate('+start+'deg)'},{transform:'rotate('+end+'deg)'}],
+          {duration:duration,easing:'cubic-bezier(.22,.72,.22,1)',iterations:1,fill:'forwards'}
+        );
+        var thisAnimation=currentAnimation;
+        thisAnimation.onfinish=function(){
+          if(currentAnimation!==thisAnimation) return;
+          orbit.style.transition='none';
+          orbit.style.transform='rotate('+end+'deg)';
+          restingAngle=((end%360)+360)%360;
+          try{thisAnimation.onfinish=null;thisAnimation.cancel();}catch(e){}
+          currentAnimation=null;busy=false;
+        };
+      } else {
+        orbit.style.transform='rotate('+start+'deg)';
+        void orbit.getBoundingClientRect();
+        orbit.style.transition='transform '+duration+'ms cubic-bezier(.22,.72,.22,1)';
+        void orbit.getBoundingClientRect();
+        orbit.style.transform='rotate('+end+'deg)';
+        fallbackTimer=setTimeout(function(){
+          orbit.style.transition='none';orbit.style.transform='rotate('+end+'deg)';
+          restingAngle=((end%360)+360)%360;fallbackTimer=null;busy=false;
+        },duration+80);
+      }
+    }
+     
+    orbit.style.animation='none';orbit.style.transition='none';orbit.style.transform='rotate(0deg)';
+    restingAngle=0;busy=false;
+    logo.addEventListener('click',function(e){if(e)e.preventDefault();spinOnce();});
+    logo.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();spinOnce();}});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
+</script>
+
+
+
+
+<style id="orbit-v479-compact-approx-history">
+ 
+#historyPanel .history-entry.is-approx {
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:0 5px;
+  border-radius:13px;
+  background:linear-gradient(112deg,color-mix(in srgb,#eab45e 5%,var(--panel,#0e1724)),var(--card,#0e1724));
+}
+#historyPanel .history-entry.is-approx .history-item {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"expr kind" "result result";
+  align-items:center;
+  gap:4px 8px;
+  padding:8px 9px 9px 13px;
+  min-height:0;
+}
+#historyPanel .history-entry.is-approx .history-expression {
+  grid-area:expr;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:10px;
+  line-height:1.35;
+}
+#historyPanel .history-entry.is-approx .history-kind {
+  grid-area:kind;
+  justify-self:end;

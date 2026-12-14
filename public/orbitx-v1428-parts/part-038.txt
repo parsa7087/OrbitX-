@@ -1,0 +1,1000 @@
+ body.addEventListener('transitionend',event=>{
+  if(event.target!==body||event.propertyName!=='height'||(window.OrbitXGlide&&body.__oxg&&body.__oxg.locked))return;
+  if(closing)endClose(sequence);
+  else endOpen(sequence);
+ });
+  
+ if(!details.open){
+  body.style.setProperty('transition','none','important');
+  body.style.height='0px';body.style.opacity='0';body.style.transform='none';setExpanded(false);
+ }
+})();
+</script>
+
+
+
+<style id="orbit-x-v729-memory-open-more-toggle-position">
+ 
+.app.o-calc.o-calc.o-calc.o-mem:not(#o-s) #calcPanel{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  justify-content:flex-start!important;
+  gap:0!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:visible!important;
+}
+.app.o-calc.o-calc.o-calc.o-mem:not(#o-s) #calcPanel #moreToggle{
+  order:-1!important;
+  align-self:center!important;
+  flex:0 0 auto!important;
+  margin:3px auto 9px!important;
+  position:relative!important;
+  z-index:1;
+}
+.app.o-calc.o-calc.o-calc.o-mem:not(#o-s) #calcPanel .keypad{
+  order:0!important;
+  flex:0 0 auto!important;
+  min-height:0!important;
+}
+.app.o-calc.o-calc.o-calc.o-mem:not(#o-s) #calcPanel #morePanel{
+  order:1!important;
+  flex:0 0 auto!important;
+}
+html.orbitx-reduce-motion .app.o-calc.o-calc.o-calc.o-mem:not(#o-s) #calcPanel #moreToggle{
+    transform:none!important;
+  }
+</style>
+
+
+
+
+
+<style id="orbit-x-v730-limit-math-symbol-editor">
+ 
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap.orbitx-limit-glyph-editor-v730:focus-within input:focus{
+  color:transparent!important;
+  -webkit-text-fill-color:transparent!important;
+  caret-color:transparent!important;
+  text-shadow:none!important;
+}
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap.orbitx-limit-glyph-editor-v730:focus-within .limit-expression-math-mirror-v714{
+  display:flex!important;
+  visibility:visible!important;
+  z-index:4!important;
+}
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap.orbitx-limit-glyph-editor-v730.orbitx-limit-native-selection-v730 input:focus{
+  color:var(--text)!important;
+  -webkit-text-fill-color:var(--text)!important;
+  caret-color:var(--a)!important;
+}
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap.orbitx-limit-glyph-editor-v730.orbitx-limit-native-selection-v730 .limit-expression-math-mirror-v714{
+  display:none!important;
+  visibility:hidden!important;
+}
+#mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .orbitx-limit-input-caret-v730{
+  position:absolute;
+  top:50%;
+  left:0;
+  display:block;
+  width:1.5px;
+  height:1.22em;
+  min-width:1.5px;
+  border-radius:2px;
+  background:var(--a);
+  box-shadow:0 0 7px color-mix(in srgb,var(--a) 48%,transparent);
+  transform:translateY(-50%);
+  pointer-events:none;
+  animation:orbitxLimitInputCaretBlinkV730 1.05s steps(2,start) infinite;
+}
+@keyframes orbitxLimitInputCaretBlinkV730{0%,48%{opacity:1}49%,100%{opacity:0}}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .orbitx-limit-input-caret-v730{animation:none!important;opacity:1!important}
+</style>
+
+<script id="orbit-x-v730-limit-math-symbol-editor">
+(()=>{
+ 'use strict';
+ const root=document.getElementById('limitCalculatorCard');
+ const field=document.getElementById('limitExpression');
+ const wrapper=field?.parentElement;
+ const mirror=wrapper?.querySelector('.limit-expression-math-mirror-v714');
+ if(!root||!field||!wrapper||!mirror||wrapper.dataset.orbitxGlyphEditorV730==='ready')return;
+ wrapper.dataset.orbitxGlyphEditorV730='ready';
+ wrapper.classList.add('orbitx-limit-glyph-editor-v730');
+ const caret=document.createElement('span');
+ caret.className='orbitx-limit-input-caret-v730';
+ caret.setAttribute('aria-hidden','true');
+ let frame=0,canvas=null,ctx=null;
+ const superscript={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','+':'⁺','-':'⁻'};
+ function visualPrefix(source){
+  source=String(source??'');let out='',i=0;const stack=[];
+  while(i<source.length){
+   const rest=source.slice(i),before=i?source[i-1]:'';
+   const boundary=!/[A-Za-z_]/.test(before);
+   let m;
+   if(boundary&&(m=rest.match(/^sqrt\s*\(/i))){out+='√';stack.push('sqrt');i+=m[0].length;continue;}
+   if(boundary&&(m=rest.match(/^abs\s*\(/i))){out+='|';stack.push('abs');i+=m[0].length;continue;}
+   if(boundary&&(m=rest.match(/^pi(?![A-Za-z_])/i))){out+='π';i+=m[0].length;continue;}
+   if(source[i]==='('){out+='(';stack.push('group');i++;continue;}
+   if(source[i]===')'){
+    const kind=stack.pop();
+    if(kind==='abs')out+='|';else if(kind==='sqrt'){}else out+=')';
+    i++;continue;
+   }
+   if(source[i]==='^'){
+    const exponent=rest.match(/^\^\(?([+\-]?\d+)\)?/);
+    if(exponent){out+=[...exponent[1]].map(ch=>superscript[ch]||ch).join('');i+=exponent[0].length;continue;}
+    out+='^';i++;continue;
+   }
+   const ch=source[i++];
+   out+=ch==='*'?'×':ch==='/'?'÷':ch==='-'?'−':ch;
+  }
+  return out;
+ }
+ function getContext(){
+  if(!canvas){canvas=document.createElement('canvas');ctx=canvas.getContext('2d');}
+  if(!ctx)return null;
+  const style=getComputedStyle(mirror);
+  ctx.font=style.font||`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  return {ctx,letterSpacing:parseFloat(style.letterSpacing)||0};
+ }
+ function measurePrefix(source){
+  const metrics=getContext();if(!metrics)return 0;
+  const text=visualPrefix(source);
+  return metrics.ctx.measureText(text).width+Math.max(0,text.length-1)*metrics.letterSpacing;
+ }
+ function renderedEnd(){
+  const box=mirror.getBoundingClientRect();let right=box.left;
+  for(const node of mirror.childNodes){
+   if(node===caret)continue;
+   let rect=null;
+   if(node.nodeType===Node.ELEMENT_NODE)rect=node.getBoundingClientRect();
+   else if(node.nodeType===Node.TEXT_NODE&&node.textContent){
+    const range=document.createRange();range.selectNodeContents(node);rect=range.getBoundingClientRect();
+   }
+   if(rect&&rect.width)right=Math.max(right,rect.right);
+  }
+  return Math.max(0,right-box.left+(mirror.scrollLeft||0));
+ }
+ function sync(){
+  
+
+  if(frame)return;
+  frame=requestAnimationFrame(()=>{
+   frame=0;
+   const focused=document.activeElement===field;
+   const start=Number.isInteger(field.selectionStart)?field.selectionStart:field.value.length;
+   const end=Number.isInteger(field.selectionEnd)?field.selectionEnd:start;
+   const hasSelection=focused&&start!==end;
+   wrapper.classList.toggle('orbitx-limit-native-selection-v730',hasSelection);
+   mirror.scrollLeft=field.scrollLeft||0;
+   if(!focused||hasSelection){caret.remove();return;}
+   if(!caret.isConnected)mirror.appendChild(caret);
+   const position=Math.max(0,Math.min(field.value.length,start));
+   const x=field.value&&position>=field.value.length?renderedEnd():measurePrefix(field.value.slice(0,position));
+   const visibleWidth=mirror.clientWidth||wrapper.clientWidth;
+   if(x>mirror.scrollLeft+visibleWidth-8)mirror.scrollLeft=Math.max(0,x-visibleWidth+8);
+   else if(x<mirror.scrollLeft+4)mirror.scrollLeft=Math.max(0,x-4);
+   caret.style.left=`${Math.max(0,x)}px`;
+  });
+ }
+ function nearestSourcePosition(clientX){
+  const box=mirror.getBoundingClientRect();
+  const target=Math.max(0,clientX-box.left+(mirror.scrollLeft||0));
+  let best=0,distance=Infinity;
+  for(let i=0;i<=field.value.length;i++){
+   const width=i===field.value.length?renderedEnd():measurePrefix(field.value.slice(0,i));
+   const delta=Math.abs(width-target);
+   if(delta<distance){distance=delta;best=i;}
+  }
+  return best;
+ }
+ ['input','keyup','keydown','focus','blur','select','scroll'].forEach(type=>field.addEventListener(type,sync,{passive:true}));
+ document.addEventListener('selectionchange',()=>{if(document.activeElement===field)sync();},{passive:true});
+ field.addEventListener('click',event=>{
+  if(document.activeElement!==field)return;
+  requestAnimationFrame(()=>{
+   if(document.activeElement!==field||field.selectionStart!==field.selectionEnd)return;
+   const position=nearestSourcePosition(event.clientX);
+   try{field.setSelectionRange(position,position);}catch{}
+   sync();
+  });
+ });
+ field.addEventListener('input',sync);
+ field.addEventListener('focus',sync);
+ field.addEventListener('blur',()=>{wrapper.classList.remove('orbitx-limit-native-selection-v730');sync();});
+ sync();
+})();
+</script>
+
+
+
+
+<style id="orbit-x-v731-limit-keypad-layout">
+ 
+#mathPanel #limitCalculatorCard .limit-keypad-grid{
+  position:relative;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  grid-auto-flow:row;
+}
+ 
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(6n+1){grid-column:1}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(6n+2){grid-column:2}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(6n+3){grid-column:3}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(6n+4){grid-column:4}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(6n+5){grid-column:5}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(6n+6){grid-column:6}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(-n+6){grid-row:1}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(n+7):nth-child(-n+12){grid-row:2}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(n+13):nth-child(-n+18){grid-row:3}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(n+19):nth-child(-n+24){grid-row:4}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:nth-child(n+25):nth-child(-n+30){grid-row:5}
+ 
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button[hidden]{display:none!important}
+ 
+#mathPanel #limitCalculatorCard .limit-keypad-grid::before{
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:4px;
+  bottom:4px;
+  left:50%;
+  width:1px;
+  background:color-mix(in srgb,var(--b) 25%,var(--line));
+  opacity:.8;
+  pointer-events:none;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button{z-index:1}
+@media(max-width:350px){
+  #mathPanel #limitCalculatorCard .limit-keypad-grid::before{opacity:.55}
+}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-keypad-grid::before{transition:none!important}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button.limit-key-infinity{grid-column:1/-1}
+</style>
+
+
+
+
+<style id="orbit-x-v733-limit-accordion-motion">
+#mathPanel #limitCalculatorCard .limit-details-integrated-v726 .limit-accordion-chevron-v725{
+  transition:transform .24s var(--om-ease-out),background-color .2s ease!important;
+  transition-delay:0s!important;
+  will-change:transform;
+}
+#mathPanel #limitCalculatorCard .limit-details-integrated-v726 .limit-details-body-v725{
+  transition:height .42s var(--om-ease-out),opacity .24s ease!important;
+  transition-delay:0s!important;
+}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-details-integrated-v726 .limit-accordion-chevron-v725,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-details-integrated-v726 .limit-details-body-v725{
+    transition:none!important;will-change:auto!important;
+  }
+</style>
+
+
+
+<style id="orbit-x-v734-limit-point-division">
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button.limit-key-divide-v734{
+  grid-column:4!important;
+  grid-row:5!important;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button.limit-key-divide-v734[hidden]{
+  display:none!important;
+}
+</style>
+
+
+
+
+
+<style id="orbit-x-v737-limit-input-duplicate-placeholder-and-point-radical-cleanup">
+ 
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap.orbitx-limit-glyph-editor-v730:focus-within input::placeholder,
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap.orbitx-limit-glyph-editor-v730:focus-within input::-webkit-input-placeholder{
+  color:transparent!important;
+  -webkit-text-fill-color:transparent!important;
+  opacity:0!important;
+}
+ 
+</style>
+
+
+
+
+
+<style id="orbit-x-v739-guided-fraction-controls">
+#mathPanel #limitCalculatorCard .limit-fraction-slots-v739{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  margin:6px 1px 2px;
+  border:1px solid color-mix(in srgb,var(--a) 20%,var(--line))}
+#mathPanel #limitCalculatorCard .limit-fraction-slots-v739[hidden]{display:none!important}
+#mathPanel #limitCalculatorCard .limit-fraction-part-v739{
+  min-width:0;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:1px;
+  border:1px solid color-mix(in srgb,var(--line) 75%,transparent);
+  background:color-mix(in srgb,var(--bg2) 76%,var(--panel));
+  color:var(--text);
+  box-shadow:inset 0 1px 0 #ffffff0a;
+  transition:background-color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+#mathPanel #limitCalculatorCard .limit-fraction-part-v739:active{transform:scale(.985)}
+#mathPanel #limitCalculatorCard .limit-fraction-part-v739.is-active{
+  border-color:color-mix(in srgb,var(--a) 72%,var(--line));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 17%,transparent),0 2px 8px color-mix(in srgb,var(--a) 9%,transparent);
+  color:var(--a)}
+#mathPanel #limitCalculatorCard .limit-fraction-part-v739.is-complete:not(.is-active){
+  border-color:color-mix(in srgb,var(--a) 34%,var(--line));
+}
+#mathPanel #limitCalculatorCard .limit-fraction-part-name-v739{line-height:1.2;font-weight:850}
+#mathPanel #limitCalculatorCard .limit-fraction-part-help-v739{font-size:8px;line-height:1.2;color:var(--muted);font-weight:600}
+#mathPanel #limitCalculatorCard .limit-fraction-part-v739.is-active .limit-fraction-part-help-v739{color:color-mix(in srgb,var(--a) 82%,var(--text))}
+#mathPanel #limitCalculatorCard .limit-fraction-state-v739{
+  grid-column:1/-1;
+  min-height:12px;
+  padding:1px 3px 0;
+  color:var(--muted);
+  font-size:8px;
+  line-height:1.45;
+  text-align:center;
+}
+#mathPanel #limitCalculatorCard .limit-fraction-part-v739:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+@media(max-width:350px){
+ #mathPanel #limitCalculatorCard .limit-fraction-slots-v739{gap:4px;padding:4px}
+ #mathPanel #limitCalculatorCard .limit-fraction-part-v739{min-height:40px;padding:3px 4px}
+ #mathPanel #limitCalculatorCard .limit-fraction-part-name-v739{font-size:9px}
+ #mathPanel #limitCalculatorCard .limit-fraction-state-v739{font-size:7.5px}
+}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-fraction-part-v739{transition:none!important;transform:none!important}
+</style>
+
+
+
+<style id="orbit-x-v740-fraction-denominator-key">
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button.limit-fraction-denominator-key-v740[hidden]{display:none!important}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button.limit-fraction-denominator-key-v740:not([hidden]){
+  grid-column:1 / -1!important;
+  grid-row:6!important;
+  position:relative;
+  z-index:1;
+  display:flex!important;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:36px!important;
+  padding:5px 10px!important;
+  border:1px solid color-mix(in srgb,var(--a) 38%,var(--line));
+  color:var(--text);
+  box-shadow:inset 0 1px 0 #ffffff12,0 2px 5px #0000000a;
+  font-size:10px;
+  font-weight:800;
+  line-height:1.2;
+  transition:background-color .14s ease,border-color .14s ease,box-shadow .14s ease,transform .14s ease}
+#mathPanel #limitCalculatorCard .limit-fraction-denominator-arrow-v740{
+  display:grid;
+  place-items:center;
+  color:var(--a);
+  font-weight:900;
+  line-height:1}
+#mathPanel #limitCalculatorCard .limit-fraction-denominator-key-v740.is-current{
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 17%,transparent),0 2px 8px color-mix(in srgb,var(--a) 10%,transparent)}
+#mathPanel #limitCalculatorCard .limit-fraction-denominator-key-v740:active{transform:scale(.99)}
+#mathPanel #limitCalculatorCard .limit-fraction-denominator-key-v740:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+@media(max-width:380px){
+ #mathPanel #limitCalculatorCard .limit-keypad-grid>button.limit-fraction-denominator-key-v740:not([hidden]){min-height:35px!important;font-size:9.5px}
+}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-fraction-denominator-key-v740{transition:none!important;transform:none!important}
+</style>
+
+
+
+<style id="orbit-x-v742-limit-fraction-caret">
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap.orbitx-limit-fraction-editing-v742 .orbitx-limit-input-caret-v730{}
+#mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .orbitx-limit-input-caret-v742{
+  position:absolute;z-index:9;left:0;top:50%;display:block;width:1.5px;min-width:1.5px;
+  border-radius:2px;background:var(--a);box-shadow:0 0 7px color-mix(in srgb,var(--a) 48%,transparent);
+  transform:translateY(-50%);pointer-events:none;animation:orbitxLimitInputCaretBlinkV730 1.05s steps(2,start) infinite;
+}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .orbitx-limit-input-caret-v742{animation:none!important;opacity:1!important;}
+</style>
+
+
+<style id="orbit-x-v759-limit-fraction-part-selection">
+#mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .limit-math-part-active-v759{
+  position:relative;
+  z-index:2;
+  border-radius:5px;
+  background:color-mix(in srgb,var(--a) 8%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 22%,transparent);
+}
+#mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .limit-math-part-selected-v759{
+  position:relative;
+  z-index:3;
+  border-radius:5px;
+  background:color-mix(in srgb,var(--a) 15%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 42%,transparent);
+}
+ 
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap.orbitx-limit-fraction-editing-v742 .orbitx-limit-input-caret-v730{opacity:0!important}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-math-part-selected-v759{transition:none!important}
+</style>
+
+<script id="orbit-x-v759-limit-fraction-caret-dom">
+(()=>{
+ 'use strict';
+ const root=document.getElementById('limitCalculatorCard');
+ const field=document.getElementById('limitExpression');
+ const wrapper=field?.parentElement;
+ const mirror=wrapper?.querySelector('.limit-expression-math-mirror-v714');
+ if(!root||!field||!wrapper||!mirror||root.dataset.limitFractionCaretV759==='ready')return;
+ root.dataset.limitFractionCaretV759='ready';
+ let frame=0,fallbackTimer=0,caret=null;
+ const normalize=value=>String(value??'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٫]/g,'.').replace(/[٬،]/g,'').replace(/[×✕]/g,'*').replace(/[÷]/g,'/').replace(/[−–﹣－]/g,'-').replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+)/g,sup=>'^'+[...sup].map(ch=>({'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'-','⁺':'+'}[ch]||ch)).join('')).replace(/π/g,'pi').trim();
+ const normalizedSource=()=>normalize(field.value).replace(/\s+/g,'');
+ const normalizedPosition=rawPosition=>normalize(field.value.slice(0,Math.max(0,rawPosition))).replace(/\s+/g,'').length;
+ function matchingClose(source,open){let depth=0;for(let i=open;i<source.length;i++){if(source[i]==='(')depth++;else if(source[i]===')'&&--depth===0)return i;}return -1;}
+ function findFractionPairs(source){
+  const found=[];
+  const functionNames=/^(?:sin|cos|tan|sqrt|ln|log|exp|abs|asin|acos|atan|sinh|cosh|tanh|sec|csc|cot|floor|ceil|round)$/i;
+  for(let open=0;open<source.length;open++){
+   if(source[open]!=='(')continue;
+   const prefix=source.slice(0,open).match(/([A-Za-z_][A-Za-z_0-9]*)\s*$/);
+   if(prefix&&functionNames.test(prefix[1]))continue;
+   const numeratorClose=matchingClose(source,open);if(numeratorClose<open+1)continue;
+   let slash=numeratorClose+1;while(/\s/.test(source[slash]||''))slash++;if(source[slash]!=='/')continue;
+   let denominatorOpen=slash+1;while(/\s/.test(source[denominatorOpen]||''))denominatorOpen++;if(source[denominatorOpen]!=='(')continue;
+   const denominatorClose=matchingClose(source,denominatorOpen);if(denominatorClose<denominatorOpen+1)continue;
+   found.push({open,slash,numeratorStart:open+1,numeratorEnd:numeratorClose,denominatorStart:denominatorOpen+1,denominatorEnd:denominatorClose,close:denominatorClose});
+  }
+  
+
+  return found;
+ }
+ function deepestMappedElement(row,position){
+  const candidates=[...row.querySelectorAll('[data-source-start][data-source-end]')].filter(el=>{
+   const a=Number(el.dataset.sourceStart),b=Number(el.dataset.sourceEnd);
+   return Number.isFinite(a)&&Number.isFinite(b)&&position>=a&&position<=b&&el.childElementCount===0&&el.textContent.length>0;
+  });
+  candidates.sort((a,b)=>(Number(a.dataset.sourceEnd)-Number(a.dataset.sourceStart))-(Number(b.dataset.sourceEnd)-Number(b.dataset.sourceStart)));
+  return candidates[0]||null;
+ }
+ function textEdgeX(element,position){
+  const start=Number(element.dataset.sourceStart),end=Number(element.dataset.sourceEnd);
+  const text=element.firstChild;
+  if(!text||text.nodeType!==Node.TEXT_NODE)return null;
+  const length=text.textContent.length;if(!length)return null;
+  const span=Math.max(1,end-start),offset=Math.max(0,Math.min(length,Math.round((position-start)/span*length)));
+  const range=document.createRange();
+  try{
+   if(offset<=0){range.setStart(text,0);range.setEnd(text,1);return range.getBoundingClientRect().left;}
+   if(offset>=length){range.setStart(text,length-1);range.setEnd(text,length);return range.getBoundingClientRect().right;}
+   range.setStart(text,offset);range.setEnd(text,offset+1);return range.getBoundingClientRect().left;
+  }catch{return null;}
+ }
+ function fallbackRowEdge(row,atEnd){
+  const walker=document.createTreeWalker(row,NodeFilter.SHOW_TEXT),nodes=[];let node;
+  while((node=walker.nextNode()))if(node.textContent.trim())nodes.push(node);
+  const chosen=atEnd?nodes[nodes.length-1]:nodes[0];if(!chosen)return row.getBoundingClientRect()[atEnd?'right':'left'];
+  const range=document.createRange();range.selectNodeContents(chosen);return range.getBoundingClientRect()[atEnd?'right':'left'];
+ }
+ function clearPartSelection(){mirror.querySelectorAll('.limit-math-part-selected-v759,.limit-math-part-active-v759').forEach(el=>el.classList.remove('limit-math-part-selected-v759','limit-math-part-active-v759'));}
+ function removeCaret(){wrapper.classList.remove('orbitx-limit-fraction-editing-v742');caret?.remove();caret=null;}
+ function flushSync(){
+  if(fallbackTimer){clearTimeout(fallbackTimer);fallbackTimer=0;}
+  frame=0;clearPartSelection();
+  if(document.activeElement!==field){removeCaret();return;}
+  const rawStart=Number.isInteger(field.selectionStart)?field.selectionStart:field.value.length;
+  const rawEnd=Number.isInteger(field.selectionEnd)?field.selectionEnd:rawStart;
+  const source=normalizedSource(),start=normalizedPosition(rawStart),end=normalizedPosition(rawEnd);
+  const pairs=findFractionPairs(source),fractionNodes=[...mirror.querySelectorAll('.limit-math-fraction')];
+  if(!pairs.length||!fractionNodes.length){removeCaret();return;}
+  const containing=[];
+  pairs.forEach((pair,index)=>{
+   if(start>=pair.numeratorStart&&end<=pair.numeratorEnd)containing.push({pair,index,part:'numerator'});
+   else if(start>=pair.denominatorStart&&end<=pair.denominatorEnd)containing.push({pair,index,part:'denominator'});
+  });
+  if(!containing.length){removeCaret();return;}
+  containing.sort((a,b)=>(a.pair.close-a.pair.open)-(b.pair.close-b.pair.open));
+  const selected=containing[0],fraction=fractionNodes[selected.index];
+  const row=fraction?.querySelector(selected.part==='numerator'?'.limit-math-numerator':'.limit-math-denominator');
+  if(!row){removeCaret();return;}
+  if(rawStart!==rawEnd){
+   removeCaret();
+   wrapper.classList.add('orbitx-limit-fraction-editing-v742');
+   row.classList.add('limit-math-part-active-v759','limit-math-part-selected-v759');
+   return;
+  }
+  row.classList.add('limit-math-part-active-v759');
+  const position=start,leaf=deepestMappedElement(row,position);
+  let clientX=leaf?textEdgeX(leaf,position):null;
+  if(!Number.isFinite(clientX))clientX=fallbackRowEdge(row,position>=(selected.part==='numerator'?selected.pair.numeratorEnd:selected.pair.denominatorEnd));
+  let mirrorRect=mirror.getBoundingClientRect();
+  if(!row.getBoundingClientRect().width||!mirrorRect.width){removeCaret();return;}
+  let x=clientX-mirrorRect.left+(mirror.scrollLeft||0);
+  const visibleWidth=mirror.clientWidth||wrapper.clientWidth;
+  if(x>mirror.scrollLeft+visibleWidth-7)mirror.scrollLeft=Math.max(0,x-visibleWidth+7);
+  else if(x<mirror.scrollLeft+4)mirror.scrollLeft=Math.max(0,x-4);
+  mirrorRect=mirror.getBoundingClientRect();x=clientX-mirrorRect.left+(mirror.scrollLeft||0);
+  const rowRect=row.getBoundingClientRect(),y=rowRect.top-mirrorRect.top+rowRect.height/2;
+  const caretHeight=Math.max(11,Math.min(17,rowRect.height*.82));
+  
+
+  if(!caret||!caret.isConnected){
+   caret?.remove();
+   caret=document.createElement('span');
+   caret.className='orbitx-limit-input-caret-v742';
+   caret.setAttribute('aria-hidden','true');
+   mirror.appendChild(caret);
+  }else if(caret.parentElement!==mirror){
+   mirror.appendChild(caret);
+  }
+  wrapper.classList.add('orbitx-limit-fraction-editing-v742');
+  caret.style.left=`${Math.max(0,x)}px`;caret.style.top=`${y}px`;caret.style.height=`${caretHeight}px`;
+ }
+ function sync(){
+  
+
+  if(frame||fallbackTimer)return;
+  frame=requestAnimationFrame(flushSync);
+  fallbackTimer=setTimeout(()=>{
+   if(frame){cancelAnimationFrame(frame);frame=0;}
+   fallbackTimer=0;
+   flushSync();
+  },72);
+ }
+ ['input','keyup','keydown','focus','blur','select','scroll'].forEach(type=>field.addEventListener(type,sync,{passive:true}));
+ document.addEventListener('selectionchange',()=>{if(document.activeElement===field)sync();},{passive:true});
+ 
+
+ let fractionPointerDown=null;
+ field.addEventListener('pointerdown',event=>{
+  if(event.button!==0||event.isPrimary===false){fractionPointerDown=null;return;}
+  fractionPointerDown={x:event.clientX,y:event.clientY,time:event.timeStamp};
+ },{capture:true,passive:true});
+ field.addEventListener('pointercancel',()=>{fractionPointerDown=null;},{capture:true,passive:true});
+ function visualFractionCaretAt(x,y){
+  const candidates=[...mirror.querySelectorAll('.limit-math-fraction')].map(element=>({element,rect:element.getBoundingClientRect()})).filter(item=>{
+   const r=item.rect;
+   return r.width>0&&r.height>0&&x>=r.left-9&&x<=r.right+9&&y>=r.top-5&&y<=r.bottom+5;
+  });
+  if(!candidates.length)return null;
+  candidates.sort((a,b)=>(a.rect.width*a.rect.height)-(b.rect.width*b.rect.height));
+  const fraction=candidates[0].element;
+  const rows=['.limit-math-numerator','.limit-math-denominator'].map(selector=>fraction.querySelector(selector)).filter(Boolean);
+  let selectedRow=null,rowDistance=Infinity;
+  for(const row of rows){
+   const r=row.getBoundingClientRect();if(!r.width||!r.height)continue;
+   const dy=y<r.top?r.top-y:y>r.bottom?y-r.bottom:0;
+   if(dy<rowDistance){rowDistance=dy;selectedRow=row;}
+  }
+  if(!selectedRow)return null;
+  let best=null;
+  const leaves=[...selectedRow.querySelectorAll('[data-source-start][data-source-end]')].filter(element=>{
+   return element.childElementCount===0&&element.firstChild?.nodeType===Node.TEXT_NODE&&element.firstChild.length>0;
+  });
+  for(const element of leaves){
+   const text=element.firstChild;
+   const sourceStart=Number(element.dataset.sourceStart),sourceEnd=Number(element.dataset.sourceEnd);
+   if(!Number.isFinite(sourceStart)||!Number.isFinite(sourceEnd)||sourceEnd<sourceStart)continue;
+   const sourceSpan=sourceEnd-sourceStart;
+   for(let i=0;i<text.length;i++){
+    const range=document.createRange();
+    try{range.setStart(text,i);range.setEnd(text,i+1);}catch{continue;}
+    const r=range.getBoundingClientRect();if(!r.width&&!r.height)continue;
+    const dx=x<r.left?r.left-x:x>r.right?x-r.right:0;
+    const dy=y<r.top?r.top-y:y>r.bottom?y-r.bottom:0;
+    const charStart=sourceStart+Math.round(i*sourceSpan/text.length);
+    const charEnd=sourceStart+Math.round((i+1)*sourceSpan/text.length);
+    const position=x<(r.left+r.right)/2?charStart:charEnd;
+    const score=dy*1000+dx;
+    if(!best||score<best.score)best={score,position};
+   }
+  }
+  return best?best.position:null;
+ }
+ field.addEventListener('click',event=>{
+  const pointer=fractionPointerDown;fractionPointerDown=null;
+  if(!pointer||event.detail===0||event.timeStamp-pointer.time>750){requestAnimationFrame(()=>requestAnimationFrame(sync));return;}
+  const position=visualFractionCaretAt(pointer.x,pointer.y);
+  if(!Number.isInteger(position)){requestAnimationFrame(()=>requestAnimationFrame(sync));return;}
+  
+
+  setTimeout(()=>{
+   if(!field.isConnected)return;
+   if(document.activeElement!==field)field.focus({preventScroll:true});
+   try{field.setSelectionRange(position,position);}catch{}
+   sync();
+  },0);
+ },{capture:true});
+ const observer=new MutationObserver(sync);observer.observe(mirror,{childList:true,subtree:true,characterData:true});
+ if(typeof ResizeObserver==='function'){const resizeObserver=new ResizeObserver(sync);resizeObserver.observe(mirror);resizeObserver.observe(wrapper);}
+ window.addEventListener('resize',sync,{passive:true});sync();
+})();
+</script>
+
+
+
+<style id="orbitx-v752-theme-arrow-and-tool-entry">
+ 
+#themesPanel .cts-studio-toggle i::before{
+  transform:rotate(45deg)!important;
+}
+
+ 
+#toolWorkspace.orbitx-v752-refined-opening .workspace-fields,
+#toolWorkspace.orbitx-v752-refined-opening .workspace-result,
+#toolWorkspace.orbitx-v752-refined-opening .workspace-note{
+  animation:none!important;
+  opacity:1!important;
+  transform:none!important;
+}
+
+ 
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="force"] .force-field-visual,
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="force"] .force-field-visual *,
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="energy"] .energy-orbit-visual,
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="energy"] .energy-orbit-visual *,
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="circle"] .circle-geometry-visual,
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="circle"] .circle-geometry-visual *,
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="convert"] .speed-road-scene,
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="convert"] .speed-road-scene *{
+  animation-play-state:paused!important;
+}
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="force"] .force-field-visual::after{
+  animation-play-state:paused!important;
+}
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="pressure"] .pressure-gauge-scene,
+#toolWorkspace.orbitx-v752-refined-opening[data-kind="pressure"] .pressure-gauge-scene *{
+  animation-play-state:paused!important;
+  transition:none!important;
+}
+
+ 
+#toolWorkspace[data-kind="circle"] .circle-outline-v328{
+  animation-duration:.88s!important;
+  animation-delay:.04s!important;
+}
+#toolWorkspace[data-kind="circle"] .circle-radius-draw-v328{
+  animation-duration:.54s!important;
+  animation-delay:.38s!important;
+}
+#toolWorkspace[data-kind="circle"] .circle-radius-label,
+#toolWorkspace[data-kind="circle"] .circle-edge-point,
+#toolWorkspace[data-kind="circle"] .circle-edge-halo,
+#toolWorkspace[data-kind="circle"] .circle-edge-core{
+  animation-duration:.24s!important;
+  animation-delay:.72s!important;
+}
+
+html.orbitx-reduce-motion #toolWorkspace.orbitx-v752-refined-opening .workspace-fields,html.orbitx-reduce-motion #toolWorkspace.orbitx-v752-refined-opening .workspace-result,html.orbitx-reduce-motion #toolWorkspace.orbitx-v752-refined-opening .workspace-note{
+    animation:none!important;transition:none!important;transform:none!important;opacity:1!important;
+  }
+</style>
+
+
+
+
+
+<style id="orbitx-v753-history-copy-icon-polish">
+ 
+#historyPanel .history-entry{
+  grid-template-columns:minmax(0,1fr) 40px!important;
+  gap:4px!important;
+}
+#historyPanel .history-copy{
+  position:relative!important;
+  isolation:isolate;
+  overflow:hidden;
+  display:grid!important;
+  place-items:center!important;
+  width:34px!important;
+  height:34px!important;
+  min-width:34px!important;
+  min-height:34px!important;
+  flex:0 0 34px!important;
+  align-self:center!important;
+  justify-self:center!important;
+  margin:0!important;
+  padding:0!important;
+  border:1px solid color-mix(in srgb,var(--a) 31%,var(--line))!important;
+  border-radius:11px!important;
+  background:linear-gradient(145deg,
+    color-mix(in srgb,var(--a) 10%,var(--panel,#101a29)),
+    color-mix(in srgb,var(--a) 3%,var(--card,#101a29)))!important;
+  color:color-mix(in srgb,var(--a) 78%,var(--text))!important;
+  font-size:0!important;
+  line-height:0!important;
+  box-shadow:inset 0 1px 0 #ffffff0c,0 2px 6px #0000000a!important;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+  transition:transform .2s var(--om-ease-out),
+    border-color .2s ease,background .2s ease,color .2s ease,
+    box-shadow .22s ease!important;
+}
+#historyPanel .history-copy::before{
+  content:"";
+  position:absolute;
+  inset:1px;
+  z-index:0;
+  border-radius:9px;
+  background:linear-gradient(135deg,#ffffff13,transparent 58%);
+  opacity:.55;
+  pointer-events:none;
+  transition:opacity .2s ease;
+}
+#historyPanel .history-copy .history-copy-glyph{
+  position:relative;
+  z-index:1;
+  display:block;
+  width:17px;
+  height:17px;
+  overflow:visible;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.75;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  transform:translateY(0);
+  transition:transform .2s var(--om-ease-out);
+}
+#historyPanel .history-copy:hover{
+  color:var(--a)!important;
+  border-color:color-mix(in srgb,var(--a) 64%,var(--line))!important;
+  background:linear-gradient(145deg,
+    color-mix(in srgb,var(--a) 17%,var(--panel,#101a29)),
+    color-mix(in srgb,var(--a) 7%,var(--card,#101a29)))!important;
+  box-shadow:0 4px 12px color-mix(in srgb,var(--a) 14%,transparent),
+    inset 0 1px 0 #ffffff12!important;
+  transform:translateY(-1.2px) scale(1.025)!important;
+}
+#historyPanel .history-copy:hover::before{opacity:.9}
+#historyPanel .history-copy:hover .history-copy-glyph{transform:translateY(-.35px) scale(1.045)}
+#historyPanel .history-copy:active{
+  transform:translateY(0) scale(.94)!important;
+  box-shadow:inset 0 2px 4px #00000020!important;
+}
+#historyPanel .history-copy:active .history-copy-glyph{transform:scale(.96)}
+#historyPanel .history-copy:focus-visible{
+  outline:2px solid color-mix(in srgb,var(--a) 88%,white)!important;
+  outline-offset:3px!important;
+}
+ 
+#historyPanel .history-copy.is-copied .orbit-copy-check{
+  position:relative;
+  z-index:1;
+  width:17px!important;
+  height:17px!important;
+  fill:none!important;
+  stroke:currentColor!important;
+  stroke-width:2.2!important;
+  stroke-linecap:round!important;
+  stroke-linejoin:round!important;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #historyPanel .history-copy:not(.is-copied){
+  background:linear-gradient(145deg,#ffffff,color-mix(in srgb,var(--a) 7%,#f4f7fb))!important;
+  border-color:color-mix(in srgb,var(--a) 28%,#dce3ed)!important;
+  box-shadow:inset 0 1px 0 #ffffff,0 2px 7px #23344a0c!important;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #historyPanel .history-copy:hover:not(.is-copied){
+  background:linear-gradient(145deg,#ffffff,color-mix(in srgb,var(--a) 13%,#f4f7fb))!important;
+}
+@media(max-width:380px){
+  #historyPanel .history-entry{grid-template-columns:minmax(0,1fr) 36px!important;gap:2px!important}
+  #historyPanel .history-copy{
+    width:31px!important;height:31px!important;min-width:31px!important;min-height:31px!important;flex-basis:31px!important;
+    border-radius:10px!important;
+  }
+  #historyPanel .history-copy .history-copy-glyph{width:16px;height:16px}
+  #historyPanel .history-copy.is-copied .orbit-copy-check{width:16px!important;height:16px!important}
+}
+@media(hover:none){
+  #historyPanel .history-copy:hover{transform:none!important;box-shadow:inset 0 1px 0 #ffffff0c,0 2px 6px #0000000a!important}
+  #historyPanel .history-copy:hover .history-copy-glyph{transform:none}
+  #historyPanel .history-copy:active{transform:scale(.94)!important}
+}
+html.orbitx-reduce-motion #historyPanel .history-copy,html.orbitx-reduce-motion #historyPanel .history-copy::before,html.orbitx-reduce-motion #historyPanel .history-copy .history-copy-glyph{transition:none!important;animation:none!important}
+</style>
+
+
+
+
+<style id="orbitx-v754-custom-theme-card-spacing">
+ 
+#themesPanel .cts-custom-theme-item > .theme-card .swatches{
+  margin-top:12px !important;
+}
+ 
+#themesPanel .cts-custom-theme-item > .theme-card > strong{
+  display:block;
+  margin-top:0 !important;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+#themesPanel .cts-custom-theme-item > .theme-card > small{
+  display:block;
+  margin-top:0 !important;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+</style>
+
+
+
+<style id="orbitx-v755-memory-caret-and-theme-toast">
+ 
+#memoryHubToggle .memory-hub-caret{
+  display:grid!important;
+  place-items:center!important;
+  flex:0 0 10px!important;
+  width:10px!important;
+  height:24px!important;
+  font-size:0!important;
+  line-height:0!important;
+  color:var(--muted)!important;
+  transform-origin:center!important;
+  transition:transform 280ms var(--om-ease-out),color 180ms ease!important;
+}
+#memoryHubToggle .memory-hub-caret svg{
+  display:block!important;
+  width:10px!important;
+  height:10px!important;
+  overflow:visible;
+}
+#memoryHubToggle .memory-hub-caret svg path{
+  fill:none;
+  stroke:currentColor;
+  stroke-width:2.2;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#memoryHubToggle.open .memory-hub-caret,
+#memoryHubToggle[aria-expanded="true"] .memory-hub-caret{
+  transform:rotate(180deg)!important;
+  color:var(--a)!important;
+}
+@media(hover:hover) and (pointer:fine){
+  #memoryHubToggle:hover .memory-hub-caret{color:var(--a)!important}
+}
+html.orbitx-reduce-motion #memoryHubToggle .memory-hub-caret,html.orbitx-reduce-motion #memoryHubToggle .memory-hub-caret svg{transition:none!important;animation:none!important}
+</style>
+
+
+
+<style id="orbitx-v756-main-backspace-hold-style">
+#calcPanel .keypad .key[data-action="del"].orbitx-delete-holding{
+  filter:brightness(1.14) saturate(1.08)!important;
+  border-color:color-mix(in srgb,var(--a) 56%,var(--line))!important;
+  box-shadow:inset 0 2px 7px color-mix(in srgb,var(--a) 18%,transparent),0 1px 0 color-mix(in srgb,var(--bg) 65%,transparent)!important;
+  -webkit-touch-callout:none!important;
+}
+#calcPanel .keypad .key[data-action="del"]{-webkit-touch-callout:none;}
+</style>
+
+<script id="orbitx-v756-main-backspace-hold">
+(()=>{
+ 'use strict';
+ const key=document.querySelector('#calcPanel .keypad .key[data-action="del"]');
+ if(!key||key.dataset.orbitxHoldDeleteBound==='1')return;
+ key.dataset.orbitxHoldDeleteBound='1';
+ const HOLD_DELAY=380;
+ const REPEAT_DELAY=86;
+ const MOVE_CANCEL_DISTANCE=24;
+ let activePointerId=null;
+ let startX=0,startY=0;
+ let holdTimer=0,repeatTimer=0,clickExpiryTimer=0;
+ let longPressTriggered=false;
+ const editorField=()=>document.getElementById('expressionEditor');
+ const isEditorActive=()=>{const field=editorField();return !!field&&!field.hidden;};
+ const canDelete=()=>isEditorActive()
+  ?(typeof window.__orbitXCanDeleteAtEditor==='function'&&window.__orbitXCanDeleteAtEditor())
+  :(typeof window.__orbitXCanDelete==='function'&&window.__orbitXCanDelete());
+ const deleteOnce=withFeedback=>{
+  if(isEditorActive())window.__orbitXDeleteAtEditor?.(withFeedback);
+  else window.__orbitXDelete?.(withFeedback);
+ };
+ const clearHoldTimer=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=0;}};
+ const clearRepeatTimer=()=>{if(repeatTimer){clearInterval(repeatTimer);repeatTimer=0;}};
+ const clearClickExpiry=()=>{if(clickExpiryTimer){clearTimeout(clickExpiryTimer);clickExpiryTimer=0;}};
+ const removeHoldFeedback=()=>key.classList.remove('orbitx-delete-holding');
+ function armNativeClickSuppression(){
+  window.__orbitXSuppressMainDeleteClick=true;
+  window.__orbitXMainDeleteWasHeld=true;
+  clearClickExpiry();
+  clickExpiryTimer=setTimeout(()=>{window.__orbitXSuppressMainDeleteClick=false;window.__orbitXMainDeleteWasHeld=false;clickExpiryTimer=0;},900);
+ }
+ function cancelNativeClickSuppression(){
+  clearClickExpiry();
+  window.__orbitXSuppressMainDeleteClick=false;window.__orbitXMainDeleteWasHeld=false;
+ }
+ function cancelAll(){
+  const wasLongPress=longPressTriggered;
+  clearHoldTimer();clearRepeatTimer();
+  activePointerId=null;longPressTriggered=false;
+  removeHoldFeedback();
+  if(wasLongPress)armNativeClickSuppression();else cancelNativeClickSuppression();
+ }
+ function finishPointer(cancelled=false){
+  if(activePointerId===null)return;
+  clearHoldTimer();clearRepeatTimer();
+  const wasLongPress=longPressTriggered;
+  activePointerId=null;
+  longPressTriggered=false;
+  removeHoldFeedback();
+  if(wasLongPress)armNativeClickSuppression();
+  else if(cancelled)cancelNativeClickSuppression();
+ }
+ function beginRepeat(){
+  if(activePointerId===null||!canDelete())return;
+  longPressTriggered=true;
+  window.__orbitXSuppressMainDeleteClick=true;window.__orbitXMainDeleteWasHeld=true;
+  key.classList.add('orbitx-delete-holding');
+   
+  deleteOnce(true);
+  repeatTimer=setInterval(()=>{
+    
+    
+   if(activePointerId===null){clearRepeatTimer();removeHoldFeedback();return;}
+   if(!canDelete()){
+    clearRepeatTimer();removeHoldFeedback();
+    return;
+   }
+    
+   deleteOnce(false);
+  },REPEAT_DELAY);
+ }
+ function onPointerDown(event){
+  if(activePointerId!==null)return;
+  if(event.isPrimary===false)return;
+  if(event.button!==undefined&&event.button!==0)return;
+  if(event.pointerId===undefined)return;
+  activePointerId=event.pointerId;
+  startX=event.clientX;startY=event.clientY;
+  longPressTriggered=false;
+  clearClickExpiry();window.__orbitXSuppressMainDeleteClick=false;window.__orbitXMainDeleteWasHeld=false;
+  try{key.setPointerCapture(event.pointerId);}catch(_){ }
+  holdTimer=setTimeout(()=>{holdTimer=0;beginRepeat();},HOLD_DELAY);
+ }
+ function onPointerMove(event){
+  if(activePointerId===null||event.pointerId!==activePointerId)return;
+  const dx=event.clientX-startX,dy=event.clientY-startY;
+  if((dx*dx+dy*dy)>MOVE_CANCEL_DISTANCE*MOVE_CANCEL_DISTANCE)finishPointer(true);
+ }
+ function onPointerUp(event){if(event.pointerId===activePointerId)finishPointer(false);}
+ function onPointerCancel(event){if(event.pointerId===activePointerId)finishPointer(true);}
+ key.addEventListener('pointerdown',onPointerDown,{passive:true});
+ document.addEventListener('pointermove',onPointerMove,{capture:true,passive:true});
+ document.addEventListener('pointerup',onPointerUp,{capture:true,passive:true});
+ document.addEventListener('pointercancel',onPointerCancel,{capture:true,passive:true});
+ key.addEventListener('lostpointercapture',event=>{if(event.pointerId===activePointerId)finishPointer(true);});
+ document.addEventListener('pointerdown',event=>{
+  if(activePointerId!==null&&event.pointerId!==activePointerId&&event.pointerType==='touch')finishPointer(true);
+ },{capture:true,passive:true});
+  
+  
+ document.addEventListener('click',event=>{
+  if(!(window.__orbitXSuppressMainDeleteClick||window.__orbitXMainDeleteWasHeld)||!event.target?.closest?.('#calcPanel .keypad .key[data-action="del"]'))return;
+  window.__orbitXSuppressMainDeleteClick=false;window.__orbitXMainDeleteWasHeld=false;
+  clearClickExpiry();
+  event.preventDefault();event.stopImmediatePropagation();
+ },true);
+ key.addEventListener('contextmenu',event=>{if(activePointerId!==null)event.preventDefault();});
+ window.addEventListener('blur',cancelAll);
+ window.addEventListener('pagehide',cancelAll);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAll();});
+})();
+</script>
+
+
+
+<script id="orbitx-v757-tools-ime-result-navigation">
+(()=>{
+ 'use strict';
+ const panel=document.getElementById('toolsPanel');
+ const workspace=document.getElementById('toolWorkspace');
+ const fieldsHost=document.getElementById('workspaceFields');
+ if(!panel||!workspace||!fieldsHost)return;
+ const vv=window.visualViewport||null;
+ let observer=null,navToken=0,settleTimer=0,frameOne=0,frameTwo=0;

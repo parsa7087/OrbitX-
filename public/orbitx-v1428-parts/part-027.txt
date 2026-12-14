@@ -1,0 +1,1000 @@
+  align-self:center;
+  padding:2px 6px;
+  font-size:8px;
+  line-height:1.35;
+  border:1px solid #eab45e26;
+  background:color-mix(in srgb,#eab45e 8%,transparent);
+}
+#historyPanel .history-entry.is-approx .history-result-row {
+  grid-area:result;
+  display:flex;
+  min-width:0;
+  gap:5px;
+  align-items:baseline;
+  overflow:hidden;
+  padding-top:1px;
+}
+#historyPanel .history-entry.is-approx .history-equals {
+  flex:0 0 auto;
+  font-size:10px;
+  opacity:.7;
+}
+#historyPanel .history-entry.is-approx .history-result {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:clamp(13px,3.5vw,16px);
+  font-weight:800;
+  line-height:1.25;
+  letter-spacing:.005em;
+  font-variant-numeric:tabular-nums;
+}
+#historyPanel .history-entry.is-approx .history-copy {
+  align-self:center;
+  margin-right:7px;
+  width:29px;
+  height:29px;
+  border-radius:9px;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #historyPanel .history-entry.is-approx {
+  background:linear-gradient(112deg,#fff9ed,#fff);
+}
+@media(max-width:380px) {
+  #historyPanel .history-entry.is-approx .history-item {gap:3px 5px;padding:7px 5px 8px 10px}
+  #historyPanel .history-entry.is-approx .history-expression {font-size:9px}
+  #historyPanel .history-entry.is-approx .history-result {font-size:13px}
+  #historyPanel .history-entry.is-approx .history-copy {width:26px;height:26px;margin-right:5px}
+}
+html.orbitx-reduce-motion #historyPanel .history-entry.is-approx,html.orbitx-reduce-motion #historyPanel .history-entry.is-approx *{transition:none!important;animation:none!important}
+</style>
+
+
+
+
+<style id="orbitx-v497-pressure-area-low-composite-cost">
+ 
+@media (max-width: 700px) {
+  #toolWorkspace[data-kind="pressure"],
+  #toolWorkspace[data-kind="area"] { animation: none !important; transition: opacity .12s ease-out !important; transform: none !important; }
+  #toolWorkspace[data-kind="area"] .area-square-shape { animation: none !important; transform: none !important; }
+}
+html.orbitx-reduce-motion #toolWorkspace[data-kind="pressure"],html.orbitx-reduce-motion #toolWorkspace[data-kind="area"],html.orbitx-reduce-motion #toolWorkspace[data-kind="area"] .area-square-shape{ animation: none !important; transition: none !important; transform: none !important; }
+</style>
+
+
+
+
+<style id="orbit-x-v529-expression-editor-keypad-only">
+  #expressionEditor{
+    -webkit-user-modify:read-write-plaintext-only;
+    ime-mode:disabled;
+  }
+  #expressionEditor::placeholder{opacity:.72}
+</style>
+
+
+<script id="orbit-x-v529-expression-editor-keyboard-guard">
+(()=>{
+  'use strict';
+  const field=document.getElementById('expressionEditor');
+  if(!field)return;
+   
+   
+  field.setAttribute('inputmode','none');
+  field.setAttribute('enterkeyhint','done');
+  field.addEventListener('focus',()=>{
+    field.setAttribute('inputmode','none');
+    field.setAttribute('enterkeyhint','done');
+  },true);
+   
+  const line=document.getElementById('expressionLine');
+  if(line){
+    const observer=new MutationObserver(()=>{
+      if(!field.hidden){
+        field.setAttribute('inputmode','none');
+        field.setAttribute('enterkeyhint','done');
+      }
+    });
+    observer.observe(line,{attributes:true,attributeFilter:['class']});
+  }
+})();
+</script>
+
+
+
+
+
+
+
+<style id="orbitx-v602-speed-volume-visual-upgrade">
+ 
+#toolWorkspace .speed-road-scene{
+  border:1px solid color-mix(in srgb,var(--a) 34%,var(--line))!important;
+  border-radius:19px!important;
+  box-shadow:inset 0 1px 0 #ffffff13,0 12px 28px #00000020!important;
+  overflow:hidden!important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 90%,#0a1420) 0%,#102033 32%,#243544 33%,#101a26 100%)!important;
+}
+#toolWorkspace .speed-road-telemetry{
+  position:relative;z-index:5;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
+  box-sizing:border-box;padding:9px 12px 8px;
+  border-bottom:1px solid color-mix(in srgb,var(--a) 20%,var(--line));
+  background:linear-gradient(112deg,color-mix(in srgb,var(--panel) 98%,#091321),color-mix(in srgb,var(--a) 7%,var(--panel)) 65%,color-mix(in srgb,var(--b) 6%,var(--panel)));
+}
+#toolWorkspace .speed-road-telemetry-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+#toolWorkspace .speed-road-telemetry-brand{display:flex;align-items:center;gap:9px;min-width:0}
+#toolWorkspace .speed-road-telemetry-emblem{display:grid;place-items:center;flex:0 0 30px;width:30px;height:26px;border:1px solid color-mix(in srgb,var(--a) 45%,var(--line));border-radius:8px;background:linear-gradient(145deg,color-mix(in srgb,var(--a) 22%,var(--panel)),color-mix(in srgb,var(--b) 15%,var(--bg2)));color:var(--a);font-size:10px;font-weight:950;letter-spacing:-.08em;box-shadow:inset 0 1px #ffffff12}
+#toolWorkspace .speed-road-telemetry-names{display:flex;flex-direction:column;gap:1px;min-width:0;color:var(--text);line-height:1.15}
+#toolWorkspace .speed-road-telemetry-names b{font-size:10px;font-weight:900;letter-spacing:.11em}
+#toolWorkspace .speed-road-telemetry-names small{font-size:9px;color:var(--muted);font-weight:650;letter-spacing:.02em}
+#toolWorkspace .speed-road-telemetry-live{display:flex;align-items:center;gap:5px;flex:0 0 auto;padding:4px 7px;border:1px solid color-mix(in srgb,var(--a) 22%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--a) 6%,var(--bg2));color:var(--a);font-size:9px;font-weight:850;letter-spacing:.08em}
+#toolWorkspace .speed-road-telemetry-live i{width:5px;height:5px;display:block;border-radius:50%;background:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 12%,transparent)}
+#toolWorkspace .speed-road-telemetry-track{position:relative;direction:ltr;overflow:hidden;width:100%;height:4px;border-radius:999px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--muted) 20%,transparent) 0 1px,transparent 1px 8px);box-shadow:inset 0 1px 1px #0002}
+#toolWorkspace .speed-road-telemetry-track i{display:block;width:var(--drive-meter-fill,0%);height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--a) 80%,#ffffff),var(--a) 58%,var(--b));box-shadow:0 0 10px color-mix(in srgb,var(--a) 30%,transparent);transition:width .28s var(--om-ease-out)}
+#toolWorkspace .speed-road-sky{height:40px!important;background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--a) 25%,transparent),transparent 60%),linear-gradient(180deg,color-mix(in srgb,var(--panel) 72%,#07111e),color-mix(in srgb,var(--a) 8%,#142a3a))!important}
+#toolWorkspace .speed-road-horizon{background:linear-gradient(180deg,color-mix(in srgb,var(--a) 36%,#334a57),#1b303d)!important;opacity:.82!important}
+#toolWorkspace .speed-road-asphalt{height:88px!important;background:linear-gradient(180deg,#344350 0%,#283541 35%,#202c38 73%,#17222d 100%)!important;box-shadow:inset 0 5px 9px #03080d45,inset 0 -6px 10px #03080d42!important}
+#toolWorkspace .speed-road-asphalt:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 4%,color-mix(in srgb,var(--a) 5%,transparent) 50%,transparent 96%),linear-gradient(180deg,#ffffff06,transparent 40%)}
+#toolWorkspace .road-lane-markers{top:44px!important;height:6px!important;filter:drop-shadow(0 0 4px #f4fbff16)!important}
+#toolWorkspace .road-lane-markers i{height:4px!important;width:7%!important;border-radius:2px!important;background:linear-gradient(180deg,#ffffff,#cfdae2)!important;opacity:.78!important;box-shadow:0 0 4px #ffffff16!important}
+#toolWorkspace .road-edge{opacity:.58!important;background:color-mix(in srgb,var(--a) 47%,#b6c6d1)!important;box-shadow:0 0 5px color-mix(in srgb,var(--a) 14%,transparent)!important}
+#toolWorkspace .speed-road-car{width:clamp(128px,56%,218px)!important;max-width:calc(100% - 18px)!important;filter:drop-shadow(0 5px 3px #0009) drop-shadow(0 0 5px color-mix(in srgb,var(--a) 14%,transparent))!important}
+#toolWorkspace .speed-road-motion-glow{height:16px!important;filter:blur(6px)!important;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--a) 40%,transparent),transparent)!important;opacity:.85}
+#toolWorkspace .speed-road-caption{min-height:31px;box-sizing:border-box;gap:8px!important;padding:8px 11px!important;border-top:1px solid color-mix(in srgb,var(--a) 14%,var(--line))!important;background:color-mix(in srgb,var(--panel) 96%,#07111c)!important;color:var(--muted)!important}
+#toolWorkspace .speed-road-caption-text{font-size:10px;line-height:1.45}
+#toolWorkspace .speed-road-readout{font-size:11px!important;font-weight:900!important;color:var(--a)!important;font-variant-numeric:tabular-nums;direction:ltr}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolWorkspace .speed-road-scene{background:linear-gradient(180deg,#f7fafc 0%,#d9e7ed 24%,#c3d7e0 25%,#253744 26%,#172531 100%)!important;box-shadow:inset 0 1px 0 #ffffffcc,0 10px 23px #24334b12!important}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolWorkspace .speed-road-telemetry{background:linear-gradient(112deg,#f9fcfd,#e8f2f5 70%,color-mix(in srgb,var(--a) 8%,#f9fcfd))}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolWorkspace .speed-road-telemetry-names b{color:#203446}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolWorkspace .speed-road-telemetry-names small{color:#617587}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolWorkspace .speed-road-sky{background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--a) 25%,transparent),transparent 60%),linear-gradient(180deg,#d9eaf0,#adcbd7)!important}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolWorkspace .speed-road-caption{background:#f7fafced!important;color:#52677a!important}
+@media(max-width:420px){
+ #toolWorkspace .speed-road-telemetry{padding:8px 9px 7px;gap:7px}
+ #toolWorkspace .speed-road-telemetry-emblem{flex-basis:27px;width:27px;height:24px}
+ #toolWorkspace .speed-road-telemetry-names b{font-size:9px}
+ #toolWorkspace .speed-road-telemetry-names small{font-size:8px}
+ #toolWorkspace .speed-road-sky{height:36px!important}
+ #toolWorkspace .speed-road-asphalt{height:80px!important}
+ #toolWorkspace .road-lane-markers{top:39px!important}
+ #toolWorkspace .speed-road-car{width:clamp(126px,56%,190px)!important;max-width:calc(100% - 16px)!important}
+ #toolWorkspace .speed-road-caption{gap:6px!important;padding:7px 8px!important}
+ #toolWorkspace .speed-road-caption-text{font-size:9px}
+ #toolWorkspace .speed-road-readout{font-size:10px!important}
+}
+ 
+#toolWorkspace[data-kind="volume"] .volume-conversion-visual{padding:11px 10px 10px!important;border-radius:18px!important;box-shadow:inset 0 1px #ffffff0a,0 9px 22px #0000000d}
+#toolWorkspace[data-kind="volume"] .volume-cube-stage{height:190px!important;perspective:720px!important;perspective-origin:50% 48%!important}
+#toolWorkspace[data-kind="volume"] .volume-cube{filter:none!important}
+#toolWorkspace[data-kind="volume"] .volume-cube-face{border-width:1.4px!important}
+#toolWorkspace[data-kind="volume"] .volume-cube-front{outline:0}
+#toolWorkspace[data-kind="volume"] .volume-cube-scale{position:relative;z-index:2;display:grid;gap:6px;width:100%;box-sizing:border-box;margin:2px 0 10px;padding:9px 10px;border:1px solid color-mix(in srgb,var(--a) 14%,var(--line));border-radius:12px;background:linear-gradient(105deg,color-mix(in srgb,var(--a) 5%,var(--bg2)),color-mix(in srgb,var(--b) 4%,var(--bg2)))}
+#toolWorkspace[data-kind="volume"] .volume-cube-scale-labels{display:flex;justify-content:space-between;gap:8px;direction:ltr;color:var(--muted);font-size:9px;font-weight:750;letter-spacing:.03em}
+#toolWorkspace[data-kind="volume"] .volume-cube-scale-track{position:relative;direction:ltr;width:100%;height:6px;box-sizing:border-box;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--a) 19%,var(--bg2)),color-mix(in srgb,var(--a) 42%,var(--b)),color-mix(in srgb,var(--b) 66%,var(--bg2)));box-shadow:inset 0 1px 2px #0002}
+#toolWorkspace[data-kind="volume"] .volume-cube-scale-track:before{content:"";position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(90deg,transparent 0 9.4%,color-mix(in srgb,var(--line) 70%,transparent) 9.4% 10%);pointer-events:none}
+#toolWorkspace[data-kind="volume"] .volume-cube-scale-track i{position:absolute;top:50%;left:var(--volume-scale-position,50%);display:block;width:12px;height:12px;box-sizing:border-box;transform:translate(-50%,-50%);border:2px solid var(--bg2);border-radius:50%;background:var(--a);box-shadow:0 0 0 2px color-mix(in srgb,var(--a) 22%,transparent),0 1px 4px #0003}
+#toolWorkspace[data-kind="volume"] .volume-cube-scale-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;color:var(--muted);font-size:9px;line-height:1.45}
+#toolWorkspace[data-kind="volume"] .volume-cube-scale-meta span{flex:0 0 auto;font-weight:800}
+#toolWorkspace[data-kind="volume"] .volume-cube-scale-meta strong{min-width:0;direction:ltr;text-align:end;overflow-wrap:anywhere;color:var(--a);font-size:10px;font-weight:850;font-variant-numeric:tabular-nums}
+#toolWorkspace[data-kind="volume"] .volume-cube-caption{font-size:10px!important;letter-spacing:.1em!important;margin-top:2px!important}
+#toolWorkspace[data-kind="volume"] .volume-cube-note{max-width:54ch;margin:6px auto 1px!important;font-size:10px!important;line-height:1.7!important}
+@media(max-width:380px){
+ #toolWorkspace[data-kind="volume"] .volume-conversion-visual{padding:8px 6px 9px!important}
+ #toolWorkspace[data-kind="volume"] .volume-cube-stage{height:176px!important}
+ #toolWorkspace[data-kind="volume"] .volume-cube-scale{padding:8px 8px;margin-bottom:8px}
+ #toolWorkspace[data-kind="volume"] .volume-cube-scale-meta{align-items:flex-start;flex-direction:column;gap:2px}
+}
+html.orbitx-reduce-motion #toolWorkspace .speed-road-telemetry-track i{transition:none!important}html.orbitx-reduce-motion #toolWorkspace .speed-road-car{filter:drop-shadow(0 2px 2px #0007)!important}html.orbitx-reduce-motion #toolWorkspace[data-kind="volume"] .volume-cube-scale-track i{transition:none!important}
+</style>
+
+
+
+
+
+
+<style id="orbitx-v629-realistic-x-refinement">
+ 
+#orbitx-entry-splash .orbitx-entry-x.orbitx-v629-x-metal{
+  filter: drop-shadow(0 2px 1px rgba(0,0,0,.72)) drop-shadow(0 0 5px rgba(73,239,231,.24));
+  animation: orbitx-entry-x-breathe 3.2s ease-in-out infinite;
+}
+#orbitx-entry-splash .orbitx-entry-x.orbitx-v629-x-metal > path{
+  vector-effect: non-scaling-stroke;
+}
+#orbitx-entry-splash .orbitx-entry-x-crystal{
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: orbitx-v628-crystal-pulse 3.2s ease-in-out infinite;
+}
+#orbitx-entry-splash .orbitx-entry-x-core{
+  animation: orbitx-v628-core-pulse 3.2s ease-in-out infinite;
+}
+html.orbitx-reduce-motion #orbitx-entry-splash .orbitx-entry-x.orbitx-v629-x-metal,html.orbitx-reduce-motion #orbitx-entry-splash .orbitx-entry-x-crystal,html.orbitx-reduce-motion #orbitx-entry-splash .orbitx-entry-x-core{animation:none!important}
+</style>
+
+
+
+<style id="orbit-x-v703-limit-formula-editor">
+#mathPanel .limit-formula-shell-v703{padding:12px 11px 10px;border-color:color-mix(in srgb,var(--a) 27%,var(--line));background:linear-gradient(155deg,color-mix(in srgb,var(--a) 6%,var(--bg)),color-mix(in srgb,var(--panel) 94%,var(--bg)));box-shadow:0 9px 25px color-mix(in srgb,var(--a) 6%,transparent),inset 0 1px 0 #ffffff0a}
+#mathPanel .limit-equation-composer{display:grid;grid-template-columns:39px minmax(0,1fr) 38px;align-items:center;gap:8px;min-width:0;margin:0;padding:8px;border:1px solid color-mix(in srgb,var(--a) 32%,var(--line));border-radius:14px;background:color-mix(in srgb,var(--bg2) 78%,var(--panel));box-shadow:inset 0 1px 0 #ffffff0b,0 4px 12px #0000000a;overflow:hidden}
+#mathPanel .limit-equation-limit{display:grid;grid-template-rows:auto auto;justify-items:center;align-content:center;min-width:0;min-height:67px;color:var(--text);line-height:1}
+#mathPanel .limit-equation-limit .limit-live-operator{font:italic 25px/.92 Georgia,'Times New Roman',serif;letter-spacing:-1.3px}
+#mathPanel .limit-equation-limit .limit-live-sub{display:flex;align-items:flex-start;gap:2px;margin-top:4px;color:var(--muted);font:600 9px/1.1 Georgia,'Times New Roman',serif;white-space:nowrap}
+#mathPanel .limit-equation-limit .limit-live-target{color:var(--a);font:800 10px/1 Georgia,'Times New Roman',serif}
+#mathPanel .limit-equation-limit .limit-live-target sup{position:relative;top:-.38em;margin-left:1px;color:#e6a44f;font:bold 10px/0 Georgia,'Times New Roman',serif}
+#mathPanel .limit-equation-limit .limit-live-target sup[data-direction="right"]{color:#55c6a5}
+#mathPanel .limit-equation-entry{display:grid;grid-template-rows:auto minmax(35px,auto);gap:5px;min-width:0;align-self:stretch;justify-content:stretch;padding:5px 7px;border:1px solid color-mix(in srgb,var(--a) 17%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--panel) 90%,var(--bg));overflow:hidden}
+#mathPanel .limit-equation-input-wrap{min-width:0;border-bottom:1px solid color-mix(in srgb,var(--a) 15%,var(--line));padding:0 1px 4px}
+#mathPanel .limit-equation-input-wrap input{display:block;width:100%;min-width:0;min-height:24px;margin:0!important;padding:2px 1px!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:0!important;background:transparent!important;color:var(--text)!important;text-align:left!important;direction:ltr;font:650 12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace!important;letter-spacing:.05px}
+#mathPanel .limit-equation-input-wrap input::placeholder{color:var(--muted);opacity:.72;font-weight:500}
+#mathPanel .limit-equation-entry:focus-within{border-color:color-mix(in srgb,var(--a) 53%,var(--line));box-shadow:0 0 0 2px color-mix(in srgb,var(--a) 12%,transparent)}
+#mathPanel .limit-equation-rendered{display:flex;align-items:center;justify-content:center;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;color:var(--text)}
+#mathPanel .limit-equation-rendered .limit-live-expression{display:inline-flex;min-width:max-content;max-width:none;overflow:visible;color:var(--text);font-family:Georgia,'Times New Roman',serif;font-size:clamp(17px,4.8vw,23px);white-space:nowrap}
+#mathPanel .limit-equation-rendered .limit-live-expression[data-invalid="true"]{font:600 11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:color-mix(in srgb,#e5ad54 80%,var(--text));white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+#mathPanel .limit-equation-fx{display:flex;align-items:center;justify-content:center;min-width:0;color:var(--muted);font:italic 15px/1 Georgia,'Times New Roman',serif;white-space:nowrap}
+#mathPanel .limit-equation-fx span{color:var(--text);font-style:italic}
+#mathPanel .limit-formula-shell-v703 .limit-live-caption{margin:7px 2px 0;font-size:8.5px;line-height:1.5;text-align:center;color:var(--muted)}
+#mathPanel .limit-formula-shell-v703>small{display:block;margin-top:7px;font-size:9px;line-height:1.6;color:var(--muted)}
+#mathPanel .limit-settings-grid-v703{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:9px;margin:10px 0}
+#mathPanel .limit-angle-field-v703{position:relative;display:flex;flex-direction:column;justify-content:center;min-width:0;padding:9px 10px}
+#mathPanel .limit-angle-heading-v703{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:0 0 8px;color:var(--muted);font-size:10px;font-weight:850}
+#mathPanel .limit-angle-heading-v703 small{font-size:8px;font-weight:600;text-align:end;white-space:nowrap}
+#mathPanel .limit-angle-segment-v703{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border:1px solid var(--line);border-radius:11px;background:color-mix(in srgb,var(--bg) 70%,var(--panel))}
+#mathPanel .limit-angle-segment-v703 button{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:39px;padding:6px 5px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font:inherit;cursor:pointer;touch-action:manipulation;transition:background .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease}
+#mathPanel .limit-angle-segment-v703 button strong{font:850 10px/1 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.25px}
+#mathPanel .limit-angle-segment-v703 button span{font-size:9px;font-weight:750}
+#mathPanel .limit-angle-segment-v703 button.is-active{color:var(--a);border-color:color-mix(in srgb,var(--a) 40%,var(--line));background:linear-gradient(145deg,color-mix(in srgb,var(--a) 18%,var(--panel)),color-mix(in srgb,var(--a) 8%,var(--bg)));box-shadow:0 2px 8px color-mix(in srgb,var(--a) 12%,transparent),inset 0 1px 0 #ffffff10}
+#mathPanel .limit-angle-segment-v703 button:active{transform:scale(.97)}
+#mathPanel .limit-angle-segment-v703 button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+#mathPanel .limit-angle-native-v703{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap;border:0!important;opacity:0!important;pointer-events:none!important}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .limit-formula-shell-v703{background:linear-gradient(155deg,#f3f9fc,#ffffff 65%,#f4f8fb);border-color:#d5e3ec}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .limit-equation-composer{background:#f3f7fa;border-color:#cddce6}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .limit-equation-entry{background:#ffffff;border-color:#dce6ed}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .limit-equation-input-wrap{border-color:#e4ebf0}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .limit-angle-segment-v703{background:#f0f5f8;border-color:#dbe5ec}
+@media(max-width:380px){#mathPanel .limit-formula-shell-v703{padding:10px 8px 9px}#mathPanel .limit-equation-composer{grid-template-columns:34px minmax(0,1fr) 32px;gap:5px;padding:6px}#mathPanel .limit-equation-limit .limit-live-operator{font-size:22px}#mathPanel .limit-equation-entry{padding:4px 5px}#mathPanel .limit-equation-fx{font-size:13px}#mathPanel .limit-angle-heading-v703{align-items:flex-start;flex-direction:column;gap:2px}#mathPanel .limit-angle-heading-v703 small{text-align:start}#mathPanel .limit-angle-segment-v703 button{gap:3px;padding-inline:3px}#mathPanel .limit-angle-segment-v703 button strong{font-size:9px}#mathPanel .limit-angle-segment-v703 button span{font-size:8px}}
+html.orbitx-reduce-motion #mathPanel .limit-angle-segment-v703 button{transition:none!important;transform:none!important}
+</style>
+
+<script id="orbit-x-v703-angle-segment">
+(()=>{
+ 'use strict';
+ const root=document.getElementById('limitCalculatorCard');
+ const angle=document.getElementById('limitAngle');
+ if(!root||!angle||root.dataset.limitAngleUiV703==='ready')return;
+ const buttons=[...root.querySelectorAll('[data-limit-angle-choice]')];
+ const sync=()=>buttons.forEach(button=>{const active=button.dataset.limitAngleChoice===angle.value;button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));});
+ buttons.forEach(button=>button.addEventListener('click',()=>{angle.value=button.dataset.limitAngleChoice;angle.dispatchEvent(new Event('change',{bubbles:true}));sync();}));
+ angle.addEventListener('change',sync);
+ root.querySelectorAll('[data-limit-example]').forEach(button=>button.addEventListener('click',()=>queueMicrotask(sync)));
+ const observer=new MutationObserver(sync);observer.observe(angle,{attributes:true,attributeFilter:['value']});
+ sync();root.dataset.limitAngleUiV703='ready';
+})();
+</script>
+
+
+
+<style id="orbit-x-v705-limit-keypad-touch">
+ 
+#mathPanel #limitCalculatorCard .limit-keypad{
+  border-color:color-mix(in srgb,var(--a) 27%,var(--line));
+  background:
+    radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--a) 12%,transparent),transparent 52%),
+    linear-gradient(155deg,color-mix(in srgb,var(--panel) 96%,var(--bg)),color-mix(in srgb,var(--bg2) 86%,var(--panel)));
+  box-shadow:inset 0 1px 0 #ffffff10,0 10px 26px #00000014;
+  -webkit-tap-highlight-color:transparent}
+#mathPanel #limitCalculatorCard .limit-keypad-top{
+  align-items:center}
+#mathPanel #limitCalculatorCard .limit-keypad-title strong{font-size:12.5px;letter-spacing:.01em}
+#mathPanel #limitCalculatorCard .limit-keypad-title small{font-size:9.5px;line-height:1.5}
+#mathPanel #limitCalculatorCard .limit-keypad-target{
+  gap:4px;
+  padding:4px;
+  border-radius:13px;
+  background:color-mix(in srgb,var(--bg) 76%,var(--panel));
+  box-shadow:inset 0 1px 3px #00000013;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-target button{
+  min-width:62px;
+  min-height:38px;
+  padding:7px 10px;
+  border-radius:9px;
+  font-size:10px;
+  font-weight:850;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  transition:background-color .13s ease,color .13s ease,border-color .13s ease,box-shadow .13s ease,transform .09s var(--om-ease-out);
+}
+#mathPanel #limitCalculatorCard .limit-keypad-target button.is-active{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 19%,var(--panel)),color-mix(in srgb,var(--a) 9%,var(--bg)));
+  border-color:color-mix(in srgb,var(--a) 46%,var(--line));
+  box-shadow:0 2px 0 color-mix(in srgb,var(--bg) 76%,#000),inset 0 1px 0 #ffffff18,0 4px 10px color-mix(in srgb,var(--a) 10%,transparent);
+}
+#mathPanel #limitCalculatorCard .limit-keypad-target button:active,
+#mathPanel #limitCalculatorCard .limit-keypad-target button.is-pressed{transform:translateY(1px) scale(.975)}
+#mathPanel #limitCalculatorCard .limit-keypad-grid{
+  touch-action:manipulation}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button{
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  place-items:center;
+  min-width:0;
+  overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--a) 17%,var(--line));
+  background:linear-gradient(155deg,color-mix(in srgb,var(--key) 91%,white 5%),color-mix(in srgb,var(--panel) 92%,var(--bg)) 78%);
+  color:var(--text);
+  font:800 13px/1.12 ui-monospace,SFMono-Regular,Consolas,monospace;
+  cursor:pointer;
+  touch-action:manipulation;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+  transform:translateZ(0);
+  box-shadow:0 3px 0 color-mix(in srgb,var(--bg) 78%,#000),inset 0 1px 0 #ffffff15,0 5px 10px #00000010;
+  transition:transform .085s var(--om-ease-out),box-shadow .11s ease,border-color .12s ease,background-color .12s ease,filter .12s ease;
+  will-change:transform}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button::after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-5%;
+  border-radius:inherit;
+  opacity:0;
+  pointer-events:none;
+  background:radial-gradient(circle at var(--limit-tap-x,50%) var(--limit-tap-y,50%),color-mix(in srgb,var(--a) 29%,transparent),transparent 58%);
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-wave::after{animation:limitKeyWaveV705 .34s ease-out both}
+@keyframes limitKeyWaveV705{
+  0%{opacity:.72;transform:scale(.72)}
+  100%{opacity:0;transform:scale(1.18)}
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button:hover{border-color:color-mix(in srgb,var(--a) 39%,var(--line))}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button:active,
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.is-pressed{
+  transform:translateY(2px) scale(.965);
+  filter:brightness(1.07);
+  box-shadow:inset 0 2px 4px #00000022,0 1px 0 color-mix(in srgb,var(--bg) 75%,#000);
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button:focus-visible,
+#mathPanel #limitCalculatorCard .limit-keypad-target button:focus-visible{
+  outline:2px solid var(--a);
+  outline-offset:3px;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-digit{
+  background:linear-gradient(155deg,color-mix(in srgb,var(--key) 94%,white 6%),color-mix(in srgb,var(--panel) 94%,var(--bg)) 82%);
+  border-color:color-mix(in srgb,var(--line) 82%,var(--a));
+  font-size:15px;
+  font-weight:850;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-function{
+  color:color-mix(in srgb,var(--b) 82%,var(--text));
+  background:linear-gradient(155deg,color-mix(in srgb,var(--b) 13%,var(--key)),color-mix(in srgb,var(--panel) 91%,var(--bg)) 84%);
+  border-color:color-mix(in srgb,var(--b) 25%,var(--line));
+  font-size:12px;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-operator{
+  color:var(--a);
+  background:linear-gradient(155deg,color-mix(in srgb,var(--a) 13%,var(--key)),color-mix(in srgb,var(--panel) 91%,var(--bg)) 84%);
+  border-color:color-mix(in srgb,var(--a) 29%,var(--line));
+  font-size:16px;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-constant{color:color-mix(in srgb,var(--b) 70%,var(--text));font-size:14px}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-fraction-v704{
+  background:linear-gradient(150deg,color-mix(in srgb,var(--a) 20%,var(--key)),color-mix(in srgb,var(--a) 7%,var(--panel)) 82%);
+  border-color:color-mix(in srgb,var(--a) 47%,var(--line));
+  color:var(--a);
+  box-shadow:0 3px 0 color-mix(in srgb,var(--bg) 72%,#000),inset 0 1px 0 #ffffff1d,0 5px 12px color-mix(in srgb,var(--a) 10%,transparent);
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-delete{
+  background:linear-gradient(150deg,color-mix(in srgb,#e8a64e 19%,var(--key)),color-mix(in srgb,#e8a64e 6%,var(--panel)) 82%);
+  border-color:color-mix(in srgb,#e8a64e 43%,var(--line));
+  color:#e9ad61;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-clear{
+  background:linear-gradient(150deg,color-mix(in srgb,#e66f83 17%,var(--key)),color-mix(in srgb,#e66f83 5%,var(--panel)) 82%);
+  border-color:color-mix(in srgb,#e66f83 38%,var(--line));
+  color:#ef8798;
+  font-size:11px;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.is-pressed{will-change:transform}
+#mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-delete.is-hold-delete{border-color:#e8a64e;filter:brightness(1.15)}
+#mathPanel #limitCalculatorCard .limit-keypad-hint,
+#mathPanel #limitCalculatorCard .limit-fraction-hint-v704{font-size:9.5px;line-height:1.65}
+#mathPanel #limitCalculatorCard .limit-keypad-hint{margin-top:10px}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-keypad{
+  background:radial-gradient(ellipse at 8% 0%,#e6f7f5,transparent 52%),linear-gradient(155deg,#f7fbff,#eef4f8);
+  border-color:#cfdee8;
+  box-shadow:inset 0 1px 0 #fff,0 9px 22px #2542580d;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-keypad-grid button{
+  background:linear-gradient(155deg,#fff,#edf3f8 84%);
+  border-color:#d7e1eb;
+  color:#2d4056;
+  box-shadow:0 3px 0 #d5e0e9,inset 0 1px 0 #fff,0 5px 10px #27445d0a;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-function{background:linear-gradient(155deg,#f0f2ff,#e8eef8 84%);border-color:#d6dff0;color:#485fa6}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-operator{background:linear-gradient(155deg,#e9fbf8,#e0f2ef 84%);border-color:#c3e2dc;color:#087f78}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-fraction-v704{background:linear-gradient(150deg,#e8fbf7,#d5eee9 84%);border-color:#abd9d2;color:#087f78;box-shadow:0 3px 0 #badbd5,inset 0 1px 0 #fff,0 5px 11px #328e8a0b}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-delete{background:linear-gradient(150deg,#fff5e8,#f8ead7);border-color:#efd4b3;color:#a96d22}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-clear{background:linear-gradient(150deg,#fff0f2,#f8e4e9);border-color:#eccbd3;color:#b94f66}
+@media(hover:hover) and (pointer:fine){
+ #mathPanel #limitCalculatorCard .limit-keypad-grid button:hover{transform:translateY(-1px);box-shadow:0 4px 0 color-mix(in srgb,var(--bg) 78%,#000),inset 0 1px 0 #ffffff18,0 7px 13px #00000012}
+}
+@media(max-width:420px){
+ #mathPanel #limitCalculatorCard .limit-keypad{padding:10px}
+ #mathPanel #limitCalculatorCard .limit-keypad-grid{gap:6px;grid-auto-rows:minmax(46px,auto)}
+ #mathPanel #limitCalculatorCard .limit-keypad-grid button{min-height:46px;border-radius:12px}
+ #mathPanel #limitCalculatorCard .limit-keypad-target button{min-width:57px;min-height:38px}
+}
+@media(max-width:350px){
+ #mathPanel #limitCalculatorCard .limit-keypad{padding:8px}
+ #mathPanel #limitCalculatorCard .limit-keypad-grid{gap:5px;grid-auto-rows:minmax(45px,auto)}
+ #mathPanel #limitCalculatorCard .limit-keypad-grid button{min-height:45px;padding-inline:1px;font-size:11px}
+ #mathPanel #limitCalculatorCard .limit-keypad-grid button.limit-key-digit{font-size:14px}
+ #mathPanel #limitCalculatorCard .limit-keypad-target button{min-width:53px;padding-inline:7px}
+}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-keypad-grid button,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-keypad-target button{transition:none!important;animation:none!important;transform:none!important;will-change:auto}html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-keypad-grid button::after{display:none!important}
+</style>
+
+<script id="orbit-x-v705-limit-keypad-interaction">
+(()=>{
+ 'use strict';
+ const root=document.getElementById('limitCalculatorCard');
+ if(!root||root.dataset.limitKeypadV705==='ready')return;
+ const grid=root.querySelector('#limitKeypadGrid');
+ const expression=root.querySelector('#limitExpression');
+ const point=root.querySelector('#limitPoint');
+ if(!grid||!expression||!point)return;
+ const buttons=Array.from(grid.querySelectorAll('button'));
+ buttons.forEach(button=>{
+  const insert=button.dataset.limitInsert||'';
+  if(/^\d$/.test(insert))button.classList.add('limit-key-digit');
+  else if(['sin(','cos(','tan(','sqrt(','ln(','log(','abs('].includes(insert))button.classList.add('limit-key-function');
+  else if(['+','-','*','/','^'].includes(insert))button.classList.add('limit-key-operator');
+  else if(['x','pi','e'].includes(insert))button.classList.add('limit-key-constant');
+  if(button.dataset.limitAction==='backspace')button.setAttribute('aria-label',document.documentElement.lang==='en'?'Delete previous character':'حذف نویسهٔ قبلی');
+  if(button.dataset.limitAction==='clear')button.setAttribute('aria-label',document.documentElement.lang==='en'?'Clear current input':'پاک‌کردن ورودی فعلی');
+  if(insert==='sqrt(')button.setAttribute('aria-label',document.documentElement.lang==='en'?'Square root':'ریشهٔ دوم');
+  if(insert==='^')button.setAttribute('aria-label',document.documentElement.lang==='en'?'Power':'توان');
+  if(insert==='pi')button.setAttribute('aria-label','Pi');
+ });
+ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches===true;
+ const clearPress=button=>{button.classList.remove('is-pressed');};
+ grid.addEventListener('pointerdown',event=>{
+  const button=event.target.closest('button');
+  if(!button||!grid.contains(button))return;
+  button.classList.add('is-pressed');
+  const rect=button.getBoundingClientRect();
+  const x=Math.max(0,Math.min(100,((event.clientX-rect.left)/Math.max(1,rect.width))*100));
+  const y=Math.max(0,Math.min(100,((event.clientY-rect.top)/Math.max(1,rect.height))*100));
+  button.style.setProperty('--limit-tap-x',x+'%');
+  button.style.setProperty('--limit-tap-y',y+'%');
+  if(!reduced){
+   button.classList.remove('limit-key-wave');
+   void button.offsetWidth;
+   button.classList.add('limit-key-wave');
+  }
+ });
+ const release=event=>{const button=event.target.closest?.('button');if(button&&grid.contains(button))clearPress(button);};
+ grid.addEventListener('pointerup',release);
+ grid.addEventListener('pointercancel',release);
+ grid.addEventListener('lostpointercapture',release);
+ grid.addEventListener('animationend',event=>{if(event.animationName==='limitKeyWaveV705')event.target.classList.remove('limit-key-wave');});
+ grid.addEventListener('keydown',event=>{
+  if((event.key==='Enter'||event.key===' ')&&event.target.matches('button'))event.target.classList.add('is-pressed');
+ });
+ grid.addEventListener('keyup',event=>{if(event.target.matches('button'))clearPress(event.target);});
+ grid.addEventListener('focusout',event=>{if(event.target.matches('button'))clearPress(event.target);});
+
+  
+ const backspace=grid.querySelector('[data-limit-action="backspace"]');
+ let holdTimer=0,repeatTimer=0,longDelete=false,suppressClick=false;
+ const activeInput=()=>root.querySelector('[data-limit-pad-target="point"].is-active')?point:expression;
+ const eraseOne=()=>{
+  const input=activeInput();
+  const start=Number.isInteger(input.selectionStart)?input.selectionStart:input.value.length;
+  const end=Number.isInteger(input.selectionEnd)?input.selectionEnd:start;
+  if(start!==end){
+   if(typeof input.setRangeText==='function')input.setRangeText('',start,end,'end');
+   else input.value=input.value.slice(0,start)+input.value.slice(end);
+  }else if(start>0){
+   if(typeof input.setRangeText==='function')input.setRangeText('',start-1,start,'end');
+   else input.value=input.value.slice(0,start-1)+input.value.slice(start);
+  }
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+ };
+ const stopHold=()=>{
+  if(holdTimer)window.clearTimeout(holdTimer);
+  if(repeatTimer)window.clearInterval(repeatTimer);
+  holdTimer=repeatTimer=0;
+  if(backspace)backspace.classList.remove('is-hold-delete');
+ };
+ if(backspace){
+  backspace.addEventListener('pointerdown',event=>{
+   if(event.button!==undefined&&event.button!==0)return;
+   stopHold();longDelete=false;suppressClick=false;
+   try{backspace.setPointerCapture(event.pointerId)}catch{}
+   holdTimer=window.setTimeout(()=>{
+    longDelete=true;suppressClick=true;backspace.classList.add('is-hold-delete');
+    eraseOne();
+    repeatTimer=window.setInterval(eraseOne,78);
+   },360);
+  });
+  const finishHold=()=>{
+   const wasLong=longDelete;
+   stopHold();
+   if(wasLong){suppressClick=true;window.setTimeout(()=>{suppressClick=false;longDelete=false;},420);}
+  };
+  backspace.addEventListener('pointerup',finishHold);
+  backspace.addEventListener('pointercancel',finishHold);
+  backspace.addEventListener('lostpointercapture',finishHold);
+  backspace.addEventListener('click',event=>{
+   if(suppressClick){event.preventDefault();event.stopImmediatePropagation();suppressClick=false;}
+  },true);
+ }
+ const updateLocalizedLabels=()=>{
+  const english=document.documentElement.lang==='en';
+  buttons.forEach(button=>{
+   if(button.dataset.limitAction==='backspace')button.setAttribute('aria-label',english?'Delete previous character':'حذف نویسهٔ قبلی');
+   if(button.dataset.limitAction==='clear')button.setAttribute('aria-label',english?'Clear current input':'پاک‌کردن ورودی فعلی');
+   if(button.dataset.limitInsert==='/'){const label=english?'Divide':'تقسیم';button.setAttribute('aria-label',label);button.title=label;}
+   if(button.dataset.limitInsert==='sqrt(')button.setAttribute('aria-label',english?'Square root':'ریشهٔ دوم');
+   if(button.dataset.limitInsert==='^')button.setAttribute('aria-label',english?'Power':'توان');
+  });
+ };
+ const langObserver=new MutationObserver(updateLocalizedLabels);
+ langObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ root.dataset.limitKeypadV705='ready';
+})();
+</script>
+
+
+
+
+<style id="orbit-x-v712-limit-point-compact">
+#mathPanel #limitCalculatorCard label.limit-setting-field[for="limitPoint"]{
+  box-sizing:border-box;
+  padding:8px 9px;
+  min-width:0;
+}
+#mathPanel #limitCalculatorCard label.limit-setting-field[for="limitPoint"] > span{
+  margin:0 0 4px!important;
+  font-size:10px;
+  line-height:1.3;
+}
+#mathPanel #limitCalculatorCard label.limit-setting-field[for="limitPoint"] > input{
+  box-sizing:border-box;
+  display:block;
+  width:100%;
+  height:36px!important;
+  min-height:36px!important;
+  padding:5px 8px!important;
+  line-height:1.2;
+  font-size:13px!important;
+}
+ 
+#mathPanel #limitCalculatorCard .limit-keypad{
+  margin-top:7px!important;
+}
+@media(max-width:380px){
+  #mathPanel #limitCalculatorCard label.limit-setting-field[for="limitPoint"]{
+    padding:7px 8px;
+  }
+  #mathPanel #limitCalculatorCard label.limit-setting-field[for="limitPoint"] > input{
+    height:35px!important;
+    min-height:35px!important;
+    padding:4px 7px!important;
+  }
+  #mathPanel #limitCalculatorCard .limit-keypad{
+    margin-top:6px!important;
+  }
+}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-keypad{scroll-behavior:auto!important}
+</style>
+
+
+
+
+<style id="orbit-x-v716-limit-fraction-fit">
+ 
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap:has(.limit-expression-math-mirror-v714 .limit-math-fraction){
+  box-sizing:border-box;
+  min-height:48px!important;
+  padding-block:4px 6px!important;
+  overflow:hidden;
+}
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap:has(.limit-expression-math-mirror-v714 .limit-math-fraction) .limit-expression-math-mirror-v714{
+  box-sizing:border-box;
+  inset:3px 2px 5px;
+  align-items:center;
+  line-height:1.5;
+  overflow:hidden;
+}
+ 
+#mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .limit-math-fraction,
+#mathPanel #limitCalculatorCard .limit-equation-rendered .limit-math-fraction{
+  box-sizing:border-box;
+  grid-template-rows:minmax(1.18em,auto) 1.5px minmax(1.18em,auto);
+  align-items:center;
+  margin:.10em .21em;
+  padding:.10em .13em;
+  line-height:1.22;
+  vertical-align:middle;
+}
+#mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .limit-math-numerator,
+#mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .limit-math-denominator,
+#mathPanel #limitCalculatorCard .limit-equation-rendered .limit-math-numerator,
+#mathPanel #limitCalculatorCard .limit-equation-rendered .limit-math-denominator{
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-width:0;
+  min-height:1.18em;
+  padding-inline:.24em;
+  overflow:visible;
+  line-height:1.18;
+  white-space:nowrap;
+}
+#mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .limit-math-numerator,
+#mathPanel #limitCalculatorCard .limit-equation-rendered .limit-math-numerator{
+  padding-block:.18em .08em;
+}
+#mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .limit-math-denominator,
+#mathPanel #limitCalculatorCard .limit-equation-rendered .limit-math-denominator{
+  padding-block:.08em .16em;
+}
+#mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .limit-math-fraction-rule,
+#mathPanel #limitCalculatorCard .limit-equation-rendered .limit-math-fraction-rule{
+  display:block;
+  width:100%;
+  min-width:100%;
+  height:1.5px;
+  align-self:center;
+}
+ 
+#mathPanel #limitCalculatorCard .limit-equation-rendered:has(.limit-math-fraction){
+  box-sizing:border-box;
+  min-height:58px;
+  padding-block:10px 12px;
+  overflow-x:auto;
+  overflow-y:visible;
+}
+#mathPanel #limitCalculatorCard .limit-equation-rendered:has(.limit-math-fraction) .limit-live-expression{
+  min-height:2.1em;
+  align-items:center;
+  line-height:1.9;
+  overflow:visible;
+}
+@media(max-width:380px){
+  #mathPanel #limitCalculatorCard .limit-equation-input-wrap:has(.limit-expression-math-mirror-v714 .limit-math-fraction){min-height:46px!important;}
+  #mathPanel #limitCalculatorCard .limit-equation-rendered:has(.limit-math-fraction){min-height:55px;padding-block:9px 11px;}
+}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-equation-rendered:has(.limit-math-fraction),html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-expression-math-mirror-v714 .limit-math-fraction{scroll-behavior:auto!important;animation:none!important;transition:none!important;}
+</style>
+
+
+
+
+
+
+<style id="orbit-x-v741-limit-panel-motion-polish">
+ 
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button,
+#mathPanel #limitCalculatorCard .limit-keypad-target button,
+#mathPanel #limitCalculatorCard .limit-approach-switch button,
+#mathPanel #limitCalculatorCard .limit-fraction-part-v739,
+#mathPanel #limitCalculatorCard .limit-fraction-denominator-key-v740,
+#mathPanel #limitCalculatorCard .limit-angle-key-v704{
+  -webkit-tap-highlight-color:transparent;
+  transition-property:transform,background-color,border-color,color!important;
+  transition-duration:115ms,135ms,135ms,135ms!important;
+  transition-timing-function:var(--om-ease-out)!important;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid>button:active,
+#mathPanel #limitCalculatorCard .limit-keypad-target button:active,
+#mathPanel #limitCalculatorCard .limit-approach-switch button:active,
+#mathPanel #limitCalculatorCard .limit-fraction-part-v739:active,
+#mathPanel #limitCalculatorCard .limit-fraction-denominator-key-v740:active,
+#mathPanel #limitCalculatorCard .limit-angle-key-v704:active{
+  transform:translateY(1px) scale(.982)!important;
+  filter:none!important;
+}
+ 
+#mathPanel #limitCalculatorCard .limit-equation-input-wrap,
+#mathPanel #limitCalculatorCard .limit-setting-field,
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735{
+  transition:border-color 140ms ease,background-color 140ms ease!important;
+}
+ 
+#mathPanel #limitCalculatorCard .limit-answer-card.answer-arrive:not([data-state="idle"]) .limit-answer-value{
+  animation:orbitxLimitAnswerArriveV741 180ms var(--om-ease-out) both!important;
+  filter:none!important;
+}
+@keyframes orbitxLimitAnswerArriveV741{
+  from{opacity:.72;transform:translate3d(0,3px,0) scale(.99)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+ 
+#mathPanel #limitCalculatorCard .limit-details-integrated-v726>summary{
+  transition:background-color 150ms ease,border-color 150ms ease!important;
+}
+#mathPanel #limitCalculatorCard .limit-details-integrated-v726 .limit-accordion-chevron-v725{
+}
+ 
+#mathPanel #limitCalculatorCard,
+#mathPanel #limitCalculatorCard .limit-keypad,
+#mathPanel #limitCalculatorCard .limit-answer-card,
+#mathPanel #limitCalculatorCard .limit-live-preview{
+  backface-visibility:visible;
+  transform:none;
+}
+#mathPanel #limitCalculatorCard .limit-keypad-grid,
+#mathPanel #limitCalculatorCard .limit-fraction-slots-v739{
+  overflow-anchor:none;
+}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-keypad-grid>button,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-keypad-target button,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-approach-switch button,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-fraction-part-v739,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-fraction-denominator-key-v740,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-angle-key-v704,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-details-integrated-v726>summary,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-details-integrated-v726 .limit-accordion-chevron-v725{
+    transition:none!important;animation:none!important;transform:none!important;
+  }html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-answer-card.answer-arrive:not([data-state="idle"]) .limit-answer-value{
+    animation:none!important;filter:none!important;transform:none!important;
+  }
+</style>
+
+
+
+
+<style id="orbit-x-v749-tools-chevron-optical-centering">
+ 
+#toolsPanel .unit-picker-v452 .length-unit-chevron::before,
+#toolsPanel .orbit-tool-select-picker .length-unit-chevron::before{
+  transform:translateY(3px)!important;
+}
+#toolsPanel .unit-picker-v452 .length-unit-trigger[aria-expanded="true"] .length-unit-chevron::before,
+#toolsPanel .orbit-tool-select-picker .length-unit-trigger[aria-expanded="true"] .length-unit-chevron::before{
+  transform:translateY(3px)!important;
+}
+html.orbitx-reduce-motion #toolsPanel .unit-picker-v452 .length-unit-chevron::before,html.orbitx-reduce-motion #toolsPanel .orbit-tool-select-picker .length-unit-chevron::before{transition:none!important}
+</style>
+
+
+
+
+
+<style id="orbit-x-v875-theme-cinema">
+
+
+
+ 
+.orbit-wave{position:fixed;left:0;top:0;border-radius:50%;pointer-events:none;z-index:2147483000;opacity:0;will-change:transform,opacity;
+ border:2px solid color-mix(in srgb,var(--w-a,#65eadb) 70%,#fff 30%);
+ box-shadow:0 0 18px 2px color-mix(in srgb,var(--w-a,#65eadb) 55%,transparent),0 0 70px 10px color-mix(in srgb,var(--w-b,#8da8ff) 28%,transparent),inset 0 0 46px 6px color-mix(in srgb,var(--w-a,#65eadb) 30%,transparent),inset 0 0 120px 20px color-mix(in srgb,var(--w-b,#8da8ff) 12%,transparent)}
+html.orbitx-reduce-motion .orbit-wave{display:none}
+</style>
+<script id="orbit-x-v875-theme-cinema">
+(()=>{'use strict';
+const root=document.documentElement;
+let px=null,py=null,pt=0,busy=0;
+const rec=e=>{px=e.clientX;py=e.clientY;pt=performance.now();};
+addEventListener('pointerdown',rec,{capture:true,passive:true});
+addEventListener('click',e=>{if(e.clientX||e.clientY)rec(e);},{capture:true,passive:true});
+const origin=()=>{
+ if(px!=null&&performance.now()-pt<1800)return[px,py];
+ const el=document.activeElement;
+ if(el&&el!==document.body){const r=el.getBoundingClientRect();if(r.width)return[r.left+r.width/2,r.top+r.height/2];}
+ return[innerWidth/2,innerHeight/2];
+};
+const EASE='cubic-bezier(.5,0,.12,1)',DUR=980;
+window.orbitXThemeTransition=(apply,t)=>{
+ if(!document.startViewTransition||busy){ if(window.orbitXThemeWipe)window.orbitXThemeWipe(t.bg,t.a,t.b); apply(); return; }
+ busy=1;
+ const [x,y]=origin();
+ const R=Math.ceil(Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y)))+24;
+ root.classList.add('orbitx-theme-cinema');
+ let vt;
+ try{vt=document.startViewTransition(()=>{apply();});}catch(_){busy=0;root.classList.remove('orbitx-theme-cinema');apply();return;}
+ const done=()=>{busy=0;root.classList.remove('orbitx-theme-cinema');};
+ vt.finished.then(done,done);
+ vt.ready.then(()=>{
+  const clip=[`circle(0px at ${x}px ${y}px)`,`circle(${R}px at ${x}px ${y}px)`];
+  root.animate({clipPath:clip},{duration:DUR,easing:EASE,fill:'both',pseudoElement:'::view-transition-new(root)'});
+   
+  root.animate({transform:['scale(1)','scale(.965)'],filter:['brightness(1)','brightness(.72)'],transformOrigin:[`${x}px ${y}px`,`${x}px ${y}px`]},
+   {duration:DUR,easing:EASE,fill:'both',pseudoElement:'::view-transition-old(root)'});
+   
+  const ring=document.createElement('div');ring.className='orbit-wave';ring.setAttribute('aria-hidden','true');
+  ring.style.cssText=`width:${R*2}px;height:${R*2}px;margin:${-R}px 0 0 ${-R}px;left:${x}px;top:${y}px;--w-a:${t.a};--w-b:${t.b}`;
+  document.body.appendChild(ring);
+  const a=ring.animate([
+   {transform:'scale(0)',opacity:0,offset:0},
+   {transform:'scale(.06)',opacity:1,offset:.08},
+   {transform:'scale(.7)',opacity:.95,offset:.72},
+   {transform:'scale(1)',opacity:0,offset:1}],
+   {duration:DUR,easing:EASE,fill:'both'});
+  a.onfinish=a.oncancel=()=>ring.remove();
+ },()=>{done();});
+};
+})();
+</script>
+
+
+<style id="orbit-x-v877-liquid-tabs">
+.app > .controls > .tabs::before{display:none!important}
+.app > .controls > .tabs > .orbit-pill{position:absolute;z-index:0;left:0;top:0;width:0;height:0;margin:0;border-radius:11px;pointer-events:none;overflow:hidden;
+ border:1px solid color-mix(in srgb,var(--a) 28%,var(--line));
+ background:linear-gradient(135deg,color-mix(in srgb,var(--a) 16%,var(--panel)),color-mix(in srgb,var(--a) 7%,var(--bg2)) 60%,color-mix(in srgb,var(--b,var(--a)) 8%,var(--panel)));
+ box-shadow:inset 0 1px 0 #ffffff10,0 2px 8px color-mix(in srgb,var(--a) 10%,transparent);will-change:left,top,width,height;backface-visibility:hidden}
+.app > .controls > .tabs > .orbit-pill::before{content:"";position:absolute;left:24%;right:24%;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--a),transparent);opacity:.7}
+.orbit-tab-ripple{position:absolute;left:0;top:0;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;pointer-events:none;z-index:-1;opacity:0;
+ background:radial-gradient(circle,color-mix(in srgb,var(--a) 30%,transparent),transparent 68%)}
+</style>
+<script id="orbit-x-v877-liquid-tabs">
+(()=>{'use strict';
+ 
+const nav=document.querySelector('.app > .controls > .tabs');
+if(!nav||!nav.animate)return;
+const tabs=()=>Array.from(nav.querySelectorAll('.tab[data-panel]'));
+const reduced=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){return false}};
+const active=()=>nav.querySelector('.tab[data-panel].active')||nav.querySelector('.tab[data-panel][aria-selected="true"]');
+const nudge=t=>{try{t.animate([{scale:'1'},{scale:'.95',offset:.3},{scale:'1.04',offset:.7},{scale:'1'}],{duration:380,easing:'cubic-bezier(.3,.7,.3,1)'});}catch(_){}};
+const ripple=(t,x,y)=>{
+ const r=t.getBoundingClientRect(),d=document.createElement('span');d.className='orbit-tab-ripple';
+ d.style.left=(x-r.left)+'px';d.style.top=(y-r.top)+'px';t.appendChild(d);
+ const k=Math.max(r.width,r.height)/5*1.8;
+ d.animate([{opacity:.7,transform:'scale(0)'},{opacity:0,transform:`scale(${k})`}],{duration:520,easing:'cubic-bezier(.2,.7,.3,1)'}).onfinish=()=>d.remove();
+};
+nav.addEventListener('pointerdown',e=>{const t=e.target.closest('.tab[data-panel]');if(!t||t.classList.contains('active')||reduced())return;ripple(t,e.clientX,e.clientY);},{passive:true});
+let prev=active();
+const mo=new MutationObserver(()=>{const t=active();if(!t||t===prev)return;prev=t;if(!reduced()&&window.__ORBITX_SILK_OFF)nudge(t);});
+tabs().forEach(t=>mo.observe(t,{attributes:true,attributeFilter:['class','aria-selected']}));
+})();
+</script>
+
+
+<style id="orbitx-v906-length-motion">
+#toolWorkspace[data-kind="length"] .length-wire-object{filter:drop-shadow(0 1px 3px color-mix(in srgb,var(--a) 25%,transparent));}
+#toolWorkspace[data-kind="length"] .lv-unit-div{fill:none;stroke:color-mix(in srgb,var(--b) 62%,transparent);stroke-width:.8;stroke-linecap:round;}
+#toolWorkspace[data-kind="length"] .lv-glint{pointer-events:none;opacity:0;}
+#toolWorkspace[data-kind="length"] .lv-morph{transform-box:view-box;}
+#toolWorkspace[data-kind="length"] .length-endpoint,#toolWorkspace[data-kind="length"] .length-zero-point{transform-box:fill-box;transform-origin:center;}
+html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal .length-wire-object{transform-box:fill-box;transform-origin:0 50%;animation:lvGrow906 .62s var(--om-ease-expo) backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal .length-rod-highlight{animation:lvFade906 .5s .35s ease-out backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal :is(.length-beam-core,.length-beam-halo){animation:lvDraw906 .7s .12s cubic-bezier(.65,0,.25,1) backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal :is(.length-dimension-line,.length-exponent-track){animation:lvDraw906 .6s .3s cubic-bezier(.65,0,.25,1) backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal .length-extension-line,html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal .length-dimension-arrow{animation:lvFade906 .4s .55s ease-out backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal :is(.length-endpoint,.length-zero-point){animation:lvPop906 .55s calc(.42s + var(--k,0)*.12s) var(--om-ease-overshoot) backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal :is(.length-dim-tick,.lv-unit-div,.length-exponent-tick){transform-box:fill-box;transform-origin:50% 0;animation:lvTick906 .38s calc(.3s + var(--i,0)*16ms) ease-out backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal :is(.length-exponent-tick-label,.length-dimension-label){animation:lvFade906 .45s calc(.6s + var(--i,0)*16ms) ease-out backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal .lv-marker{animation:lvDrop906 .6s .8s var(--om-ease-overshoot) backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual:not(.lv-reveal) .lv-ruler{animation:lvFade906 .22s ease-out backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal .length-visual-readout>div{animation:lvRise906 .5s var(--om-ease-expo) backwards;}html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal .length-visual-readout>div+div{animation-delay:.1s;}
+@keyframes lvGrow906{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1)}}
+@keyframes lvFade906{from{opacity:0}to{opacity:1}}
+@keyframes lvDraw906{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}
+@keyframes lvPop906{0%{transform:scale(0);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes lvTick906{from{transform:scaleY(0);opacity:0}to{transform:scaleY(1);opacity:1}}
+@keyframes lvDrop906{0%{transform:translateY(-16px);opacity:0}60%{opacity:1}100%{transform:translateY(0);opacity:1}}
+@keyframes lvRise906{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+</style>
+<script id="orbitx-v906-length-motion-js">
+(function(){
+ 'use strict';
+ var prev=null,NS='http://www.w3.org/2000/svg',EASE='cubic-bezier(.22,1,.36,1)',cid=0;
+ function reduce(){try{return matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){return false;}}
+ function anim(el,kf,o){try{if(el&&el.animate)return el.animate(kf,o);}catch(e){}return null;}
+ function tween(strong,from,to,fmt,dur){
+  var node=strong&&strong.firstChild;if(!node||node.nodeType!==3||!Number.isFinite(to)||!Number.isFinite(from))return;
+  var final=node.nodeValue,t0=performance.now();
+  (function step(t){
+   if(!strong.isConnected)return;
+   var p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,4);
+   if(p>=1){node.nodeValue=final;return;}
+   node.nodeValue=fmt(from+(to-from)*e)+' ';requestAnimationFrame(step);
+  })(t0);
+ }
+ window.orbitLengthMotion906=function(v,o){
+  var svg=v.querySelector('svg.length-dimension-svg');if(!svg)return;
+  var now=performance.now(),cur={left:o.left,span:o.span,right:o.left+o.span,n:o.n,conv:o.conv,from:o.from,to:o.to,t:now},p=prev;prev=cur;
+  var fresh=!p||p.from!==cur.from||p.to!==cur.to||p.left!==cur.left||p.n===0||cur.n===0||now-p.t>2500;
+  var strongs=v.querySelectorAll('.length-visual-readout strong'),fmt=o.fmt;
+  if(reduce())return;
+  svg.querySelectorAll('.length-beam-core,.length-beam-halo,.length-dimension-line,.length-exponent-track').forEach(function(el){el.setAttribute('pathLength','1');});
+  svg.querySelectorAll('.length-exponent-tick,.length-dim-tick,.lv-unit-div,.length-exponent-tick-label').forEach(function(el,i){el.style.setProperty('--i',String(Math.min(i,40)));});
+  svg.querySelectorAll('.length-endpoint,.length-zero-point').forEach(function(el,i){el.style.setProperty('--k',String(i));});
+   
+  if(cur.n>0&&cur.span>0&&!v.querySelector('.lx3d-wrap')){
+   var id='lvClip906_'+(++cid),d=document.createElementNS(NS,'defs');
+   d.innerHTML='<clipPath id="'+id+'"><rect x="'+cur.left+'" y="42" width="'+cur.span+'" height="12" rx="1"/></clipPath><linearGradient id="'+id+'g" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>';
+   svg.appendChild(d);
+   var g=document.createElementNS(NS,'g');g.setAttribute('clip-path','url(#'+id+')');
+   var r=document.createElementNS(NS,'rect');r.setAttribute('class','lv-glint');r.setAttribute('x',cur.left);r.setAttribute('y',42);r.setAttribute('width',22);r.setAttribute('height',12);r.setAttribute('fill','url(#'+id+'g)');
+   g.appendChild(r);svg.appendChild(g);
+   var sk=' skewX(-20deg)',go=cur.span+26;
+   anim(r,[{transform:'translateX(-26px)'+sk,opacity:0},{opacity:.9,offset:.18},{opacity:.9,offset:.82},{transform:'translateX('+go+'px)'+sk,opacity:0}],{duration:fresh?1000:760,delay:fresh?720:220,easing:'ease-in-out'});
+  }
+  if(fresh){
+   v.classList.add('lv-reveal');
+   if(strongs[0])tween(strongs[0],0,o.n,fmt,820);
+   if(strongs[1])tween(strongs[1],0,cur.conv,fmt,980);
+   return;
+  }
+   
+  var m=svg.querySelector('.lv-morph');
+  if(m&&cur.span>0&&p.span>0)anim(m,[{transform:'scaleX('+(p.span/cur.span)+')'},{transform:'scaleX(1)'}],{duration:460,easing:EASE});
+  var dx=p.right-cur.right;
+  svg.querySelectorAll('.lv-end-r').forEach(function(el){anim(el,[{transform:'translateX('+dx+'px)'},{transform:'translateX(0)'}],{duration:460,easing:EASE});});
+  svg.querySelectorAll('.lv-marker').forEach(function(el){anim(el,[{transform:'translateX('+dx+'px)'},{transform:'translateX(0)'}],{duration:460,easing:EASE});});
+  svg.querySelectorAll('.lv-end-l').forEach(function(el){anim(el,[{filter:'drop-shadow(0 0 0 transparent)'},{filter:'drop-shadow(0 0 5px var(--b))'},{filter:'drop-shadow(0 0 0 transparent)'}],{duration:520});});
+  if(strongs[0])tween(strongs[0],p.n,o.n,fmt,420);
+  if(strongs[1]){tween(strongs[1],p.conv,cur.conv,fmt,460);anim(strongs[1],[{textShadow:'0 0 0 transparent'},{textShadow:'0 0 12px color-mix(in srgb,var(--a) 70%,transparent)'},{textShadow:'0 0 0 transparent'}],{duration:560});}
+ };
+})();
+</script>
+
+
+<style id="orbitx-v1174-length3d">
+#toolWorkspace[data-kind="length"] .lx3d-wrap{position:relative;width:100%;aspect-ratio:340/214;margin:6px 0 3px;border-radius:14px;overflow:hidden;border:1px solid color-mix(in srgb,var(--a) 24%,var(--line));background:radial-gradient(ellipse at 50% 34%,color-mix(in srgb,var(--a) 11%,transparent),transparent 68%),linear-gradient(180deg,color-mix(in srgb,var(--bg) 62%,transparent),color-mix(in srgb,var(--bg2) 85%,transparent));contain:layout paint style;box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 10%,transparent)}
+#toolWorkspace[data-kind="length"] .lx3d{display:block;width:100%;height:100%;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#toolWorkspace[data-kind="length"] .lx3d:active{cursor:grabbing}
+html:not(.orbitx-reduce-motion) #toolWorkspace[data-kind="length"] .length-conversion-visual.lv-reveal .lx3d-wrap{animation:lx3dIn .8s var(--om-ease-expo) backwards}
+@keyframes lx3dIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+</style>
+<script id="orbitx-v1174-length3d-js">
+(function(){
+'use strict';
+var ws=document.getElementById('toolWorkspace');if(!ws)return;
+var root=document.documentElement,TAU=Math.PI*2;
+var W=340,H=214,F=W*1.06,CX=W/2,CY=H*.585;
+var BH=.42,BD=.74,MAXB=22,NT=44,NSP=72,NPK=11;
+var clamp=function(v,a,b){return v<a?a:v>b?b:v};
+var lerp=function(a,b,t){return a+(b-a)*t};
+var sst=function(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+var reduce=function(){try{return root.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
+var nice=function(v){if(!(v>0)||!isFinite(v))return 1;var p=Math.pow(10,Math.floor(Math.log10(v))),s=v/p;return(s<=1?1:s<=2?2:s<=5?5:10)*p};
+function sp(x){return{x:x,v:0,t:x}}
+function stepSp(s,h,k,z){var c=2*z*Math.sqrt(k),a=k*(s.t-s.x)-c*s.v;s.v+=a*h;s.x+=s.v*h}
+var rgba=function(c,a){return'rgba('+(c[0]+.5|0)+','+(c[1]+.5|0)+','+(c[2]+.5|0)+','+(a<0?0:a>1?1:a).toFixed(3)+')'};
+var mix=function(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]};
+var LD=(function(){var x=-.46,y=.82,z=.52,l=Math.sqrt(x*x+y*y+z*z);return[x/l,y/l,z/l]})();
+
+var S={init:false,cv:null,cx:null,wrap:null,raf:0,last:0,t:0,vis:true,k:1,dprCap:1.6,ema:16,slow:0,lastMount:0,pair:'',en:false,nfc:null,
+ cur:new Float64Array(MAXB+1),vel:new Float64Array(MAXB+1),tgt:new Float64Array(MAXB+1),dl:new Float64Array(MAXB+1),nb:2,part:false,Kb:0,g:1,
+ ghost:sp(0),ghostA:sp(0),endX:0,Lt:0,zero:true,
+ tk:[],tkn:0,
+ yaw:sp(-.62),pit:sp(.42),dist:sp(6),tx:sp(0),intro:sp(1),sway:sp(1),yv:0,pv:0,drag:false,used:false,idleT:0,rst:false,hint:1,side:1,
+ n:0,vconv:0,from:'',to:'',fmt:null,zl:sp(0),
+ nA:0,nB:0,cA:0,cB:0,tw0:0,twD:700,nTxt:'',cTxt:'',
+ pulse:2,sparks:[],pk:[],rip:[],A:[77,224,208],B:[110,150,255],TX:[220,230,245],BG:[10,16,28],light:false,colT:-1e9,font:'system-ui,sans-serif',sprA:null,sprB:null,sprKey:''};
+var i0;
+for(i0=0;i0<NT;i0++)S.tk.push({r:sp(0),a:sp(0),label:'',major:false,end:false,zero:false});
+for(i0=0;i0<NSP;i0++)S.sparks.push({l:0,x:0,y:0,z:0,vx:0,vy:0,vz:0,s:1,c:0});
+for(i0=0;i0<NPK;i0++)S.pk.push({ph:i0/NPK,sp:.16+(i0%4)*.035,c:i0%2});
+
+ 
+var pc=null;
+function parseCol(str,fb){
+ if(!str)return fb;str=String(str).trim();if(!str)return fb;
+ try{
+  if(!pc)pc=document.createElement('canvas').getContext('2d');
+  pc.fillStyle='#010203';pc.fillStyle=str;var v=pc.fillStyle;
+  if(v==='#010203'&&str.replace(/\s/g,'').toLowerCase()!=='#010203')return fb;
+  if(v.charAt(0)==='#'){var h=v.slice(1);if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];return[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]}
+  var m=v.match(/[\d.]+/g);if(m&&m.length>=3)return[+m[0],+m[1],+m[2]];
+ }catch(e){}
+ return fb;
+}
+function makeSprite(c){
+ var s=document.createElement('canvas');s.width=s.height=48;var g=s.getContext('2d');if(!g)return s;
+ var gr=g.createRadialGradient(24,24,0,24,24,24);
+ gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.22,rgba(mix(c,[255,255,255],.45),.85));gr.addColorStop(.55,rgba(c,.28));gr.addColorStop(1,rgba(c,0));
+ g.fillStyle=gr;g.fillRect(0,0,48,48);return s;
+}
+function refreshColors(now,force){
+ if(!force&&now-S.colT<700)return;S.colT=now;
+ try{
+  var cs=getComputedStyle(S.cv);
+  S.A=parseCol(cs.getPropertyValue('--a'),S.A);S.B=parseCol(cs.getPropertyValue('--b'),S.B);
+  S.TX=parseCol(cs.getPropertyValue('--text'),S.TX);S.BG=parseCol(cs.getPropertyValue('--bg'),S.BG);
+  S.font=cs.fontFamily||S.font;
+  S.light=(.299*S.BG[0]+.587*S.BG[1]+.114*S.BG[2])>150;
+  var key=S.A.join(',')+'|'+S.B.join(',');
+  if(key!==S.sprKey){S.sprKey=key;S.sprA=makeSprite(S.A);S.sprB=makeSprite(S.B)}
+ }catch(e){}
+}
+
+ 
+var cam={px:0,py:0,pz:0,fx:0,fy:0,fz:-1,rx:1,rz:0,ux:0,uy:1,uz:0};
+var T0={x:0,y:0,z:0,k:1,ok:false},T1={x:0,y:0,z:0,k:1,ok:false},T2={x:0,y:0,z:0,k:1,ok:false},T3={x:0,y:0,z:0,k:1,ok:false};
+function P(x,y,z,o){

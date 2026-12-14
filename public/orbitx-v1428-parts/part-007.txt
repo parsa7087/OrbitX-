@@ -1,0 +1,1000 @@
+<section class="solver-card">
+<h3>معادله و نامعادلهٔ خطی</h3>
+<p>رابطهٔ ax + b (علامت) c را حل می‌کند؛ برای نامعادله با ضریب منفی، جهت علامت برمی‌گردد و برای معادله، نقطهٔ جواب روی محور نمایش داده می‌شود.</p>
+<div class="field-row inequality-coefficient-row"><label>a<span class="coefficient-entry"><input id="ineqA" inputmode="decimal" value="2" aria-label="ضریب a"/><button type="button" class="coefficient-sign-toggle" data-sign-target="ineqA" aria-label="منفی یا مثبت کردن ضریب a" aria-pressed="false" title="تغییر علامت">±</button></span></label><label>b<span class="coefficient-entry"><input id="ineqB" inputmode="decimal" value="4" aria-label="ضریب b"/><button type="button" class="coefficient-sign-toggle" data-sign-target="ineqB" aria-label="منفی یا مثبت کردن ضریب b" aria-pressed="false" title="تغییر علامت">±</button></span></label><label>c<span class="coefficient-entry"><input id="ineqC" inputmode="decimal" value="10" aria-label="عدد c"/><button type="button" class="coefficient-sign-toggle" data-sign-target="ineqC" aria-label="منفی یا مثبت کردن عدد c" aria-pressed="false" title="تغییر علامت">±</button></span></label></div>
+<div class="ineq-operation"><span class="fraction-operation-label">علامت رابطه را انتخاب کن</span><div class="fraction-operation-buttons inequality-operation-buttons" role="group" aria-label="انتخاب علامت رابطه"><button type="button" class="fraction-op-btn ineq-op-btn" data-ineq-op="<" aria-pressed="true" aria-label="کوچک‌تر از"><span>&lt;</span><small>کوچک‌تر</small></button><button type="button" class="fraction-op-btn ineq-op-btn" data-ineq-op="<=" aria-pressed="false" aria-label="کوچک‌تر یا مساوی"><span>≤</span><small>کوچک‌تر یا مساوی</small></button><button type="button" class="fraction-op-btn ineq-op-btn" data-ineq-op="=" aria-pressed="false" aria-label="مساوی"><span>=</span><small>مساوی</small></button><button type="button" class="fraction-op-btn ineq-op-btn" data-ineq-op=">" aria-pressed="false" aria-label="بزرگ‌تر از"><span>&gt;</span><small>بزرگ‌تر</small></button><button type="button" class="fraction-op-btn ineq-op-btn" data-ineq-op=">=" aria-pressed="false" aria-label="بزرگ‌تر یا مساوی"><span>≥</span><small>بزرگ‌تر یا مساوی</small></button></div><select id="ineqOp" class="fraction-op-native" aria-label="علامت رابطه"><option value="<" selected>&lt;</option><option value="<=">≤</option><option value="=">=</option><option value=">">&gt;</option><option value=">=">≥</option></select></div>
+<button class="solve-btn" id="solveIneq">حل رابطه</button><output aria-live="polite" class="solver-output" id="ineqOut">پاسخ اینجا نمایش داده می‌شود.</output><button class="copy-steps" data-copy-output="ineqOut" type="button">کپی مراحل</button>
+</section>
+<section class="solver-card">
+<h3>دستگاه دو معادلهٔ خطی</h3>
+<p>دستگاه a₁x + b₁y = c₁ و a₂x + b₂y = c₂ را با روش دترمینان حل می‌کند.</p>
+<div class="field-row signed-coefficient-row"><label>a₁<span class="coefficient-entry"><input id="sysA1" inputmode="decimal" value="2"/><button type="button" class="coefficient-sign-toggle" data-sign-target="sysA1" aria-label="تغییر علامت a₁" aria-pressed="false" title="تغییر علامت">±</button></span></label><label>b₁<span class="coefficient-entry"><input id="sysB1" inputmode="decimal" value="1"/><button type="button" class="coefficient-sign-toggle" data-sign-target="sysB1" aria-label="تغییر علامت b₁" aria-pressed="false" title="تغییر علامت">±</button></span></label><label>c₁<span class="coefficient-entry"><input id="sysC1" inputmode="decimal" value="5"/><button type="button" class="coefficient-sign-toggle" data-sign-target="sysC1" aria-label="تغییر علامت c₁" aria-pressed="false" title="تغییر علامت">±</button></span></label></div>
+<div class="field-row signed-coefficient-row"><label>a₂<span class="coefficient-entry"><input id="sysA2" inputmode="decimal" value="1"/><button type="button" class="coefficient-sign-toggle" data-sign-target="sysA2" aria-label="تغییر علامت a₂" aria-pressed="false" title="تغییر علامت">±</button></span></label><label>b₂<span class="coefficient-entry"><input id="sysB2" inputmode="decimal" value="-1"/><button type="button" class="coefficient-sign-toggle" data-sign-target="sysB2" aria-label="تغییر علامت b₂" aria-pressed="true" title="تغییر علامت">±</button></span></label><label>c₂<span class="coefficient-entry"><input id="sysC2" inputmode="decimal" value="1"/><button type="button" class="coefficient-sign-toggle" data-sign-target="sysC2" aria-label="تغییر علامت c₂" aria-pressed="false" title="تغییر علامت">±</button></span></label></div>
+<button class="solve-btn" id="solveSystem">حل دستگاه</button><output aria-live="polite" class="solver-output" id="systemOut">پاسخ اینجا نمایش داده می‌شود.</output><button class="copy-steps" data-copy-output="systemOut" type="button">کپی مراحل</button>
+</section>
+<section class="solver-card">
+<h3 data-matrix-title>محاسبات ماتریس تا ۴×۴</h3>
+<p data-matrix-intro>عملیات ماتریسی را انتخاب کن؛ ابعاد سطر و ستون را مشخص کن و درایه‌ها را وارد کن.</p>
+<div class="matrix-controls"><label><span data-matrix-label="operation">عملیات</span><select id="matrixOp"><option value="inverse">وارون A⁻¹</option><option value="det">دترمینان det(A)</option><option value="transpose">ترانهاده Aᵀ</option><option value="trace">رد ماتریس tr(A)</option><option value="add">جمع A + B</option><option value="subtract">تفاضل A − B</option><option value="multiply">ضرب A × B</option><option value="scale">ضرب در اسکالر</option></select></label><label hidden="" id="matrixScalarWrap"><span data-matrix-label="scalar">اسکالر</span><input id="matrixScalar" inputmode="decimal" value="2"/></label></div>
+<div class="matrix-dimension-panel" id="matrixDimensionPanel">
+ <div class="matrix-dimension-heading"><span data-matrix-label="dimsA">ابعاد ماتریس A</span><span class="matrix-size-pill" id="matrixASize" dir="ltr" data-dimension-order="rows-by-columns">2 × 2</span></div>
+ <div class="matrix-dimension-grid">
+  <label class="matrix-dimension-control" data-matrix-dimension="rows"><span data-matrix-label="rows">سطرها</span><div class="matrix-dimension-picker" id="matrixARowsPicker" role="group" aria-label="تعداد سطرهای ماتریس A"></div><select id="matrixARows" aria-label="تعداد سطرهای ماتریس A" hidden></select></label>
+  <label class="matrix-dimension-control" data-matrix-dimension="cols"><span data-matrix-label="cols">ستون‌ها</span><div class="matrix-dimension-picker" id="matrixAColsPicker" role="group" aria-label="تعداد ستون‌های ماتریس A"></div><select id="matrixACols" aria-label="تعداد ستون‌های ماتریس A" hidden></select></label>
+ </div>
+ <div class="matrix-dimension-heading matrix-b-dim-heading" id="matrixBDimensionHeading" hidden><span data-matrix-label="dimsB">ابعاد ماتریس B</span><span class="matrix-size-pill" id="matrixBSize" dir="ltr" data-dimension-order="rows-by-columns">2 × 2</span></div>
+ <div class="matrix-dimension-grid matrix-b-dim-grid" id="matrixBDimensionGrid" hidden>
+  <label class="matrix-dimension-control" data-matrix-dimension="rows"><span data-matrix-label="rows">سطرها</span><div class="matrix-dimension-picker" id="matrixBRowsPicker" role="group" aria-label="تعداد سطرهای ماتریس B"></div><select id="matrixBRows" aria-label="تعداد سطرهای ماتریس B" hidden></select></label>
+  <label class="matrix-dimension-control" data-matrix-dimension="cols"><span data-matrix-label="cols">ستون‌ها</span><div class="matrix-dimension-picker" id="matrixBColsPicker" role="group" aria-label="تعداد ستون‌های ماتریس B"></div><select id="matrixBCols" aria-label="تعداد ستون‌های ماتریس B" hidden></select></label>
+ </div>
+ <p class="matrix-dimension-hint" id="matrixDimensionHint" aria-live="polite">برای جمع و تفریق، ابعاد دو ماتریس باید یکسان باشد؛ در ضرب، ستون‌های A باید با سطرهای B برابر باشند.</p>
+</div>
+<div class="matrix-entry-card matrix-entry-card-a"><div class="matrix-entry-title"><span class="matrix-entry-name"><span class="matrix-entry-letter" aria-hidden="true">A</span><span class="matrix-entry-label" data-matrix-entry-label="A">ماتریس</span></span><span class="matrix-size-pill" id="matrixAEntrySize" dir="ltr" data-dimension-order="rows-by-columns">2 × 2</span></div><div aria-label="درایه‌های ماتریس A" class="matrix-inputs" id="matrixAInputs" role="group" dir="ltr"></div></div>
+<div hidden="" id="matrixBWrap"><div class="matrix-entry-card matrix-entry-card-b"><div class="matrix-entry-title"><span class="matrix-entry-name"><span class="matrix-entry-letter" aria-hidden="true">B</span><span class="matrix-entry-label" data-matrix-entry-label="B">ماتریس</span></span><span class="matrix-size-pill" id="matrixBEntrySize" dir="ltr" data-dimension-order="rows-by-columns">2 × 2</span></div><div aria-label="درایه‌های ماتریس B" class="matrix-inputs" id="matrixBInputs" role="group" dir="ltr"></div></div></div>
+<button class="solve-btn" id="solveMatrix">محاسبه ماتریس</button><output aria-live="polite" class="solver-output" id="matrixOut">پاسخ اینجا نمایش داده می‌شود.</output><button class="copy-steps" data-copy-output="matrixOut" type="button">کپی مراحل</button>
+</section>
+<section class="solver-card solver-card-persistent-v655 trig-graph-card" id="trigGraphCard" aria-labelledby="trigGraphTitle" data-persistent-solver-card="true">
+ <div class="trig-graph-heading">
+  <div class="trig-graph-heading-copy">
+   <span class="trig-graph-kicker">ORBIT X · TRIGONOMETRIC LAB</span>
+   <h3 id="trigGraphTitle">نمودار توابع مثلثاتی</h3>
+   <p>رسم هم‌زمان شش تابع اصلی، با کنترل دامنه، دوره، فاز، انتقال عمودی و واحد زاویه.</p>
+  </div>
+  <span class="trig-graph-live-dot" aria-hidden="true"></span>
+ </div>
+ <div class="trig-graph-section-label">توابع قابل رسم</div>
+ <div class="trig-function-pickers" id="trigFunctionPickers" role="group" aria-label="توابع قابل رسم">
+  <button type="button" class="trig-function-chip is-active" data-trig-function="sin" aria-pressed="true"><i style="--curve:#65eadb"></i><span>سینوس</span><code>sin</code></button>
+  <button type="button" class="trig-function-chip" data-trig-function="cos" aria-pressed="false"><i style="--curve:#8e9eff"></i><span>کسینوس</span><code>cos</code></button>
+  <button type="button" class="trig-function-chip" data-trig-function="tan" aria-pressed="false"><i style="--curve:#ffbd69"></i><span>تانژانت</span><code>tan</code></button>
+  <button type="button" class="trig-function-chip" data-trig-function="cot" aria-pressed="false"><i style="--curve:#ff7c9b"></i><span>کتانژانت</span><code>cot</code></button>
+  <button type="button" class="trig-function-chip" data-trig-function="sec" aria-pressed="false"><i style="--curve:#be9cff"></i><span>سکانت</span><code>sec</code></button>
+  <button type="button" class="trig-function-chip" data-trig-function="csc" aria-pressed="false"><i style="--curve:#9be66f"></i><span>کسکانت</span><code>csc</code></button>
+ </div>
+ <div class="trig-graph-control-head"><strong>واحد زاویه</strong><span>sin/cos/tan/cot/sec/csc</span></div>
+ <div class="trig-angle-row">
+  <div class="trig-angle-switch" role="group" aria-label="واحد زاویه">
+   <button type="button" class="trig-angle-btn is-active" data-angle-mode="rad" aria-pressed="true">رادیان</button>
+   <button type="button" class="trig-angle-btn" data-angle-mode="deg" aria-pressed="false">درجه</button>
+  </div>
+  <div class="trig-equation-pill" id="trigEquationPill" dir="ltr">y = A · sin(Bx + C) + D</div>
+ </div>
+ <div class="trig-graph-section-label">پارامترهای تابع</div>
+ <div class="trig-params-grid">
+  <div class="trig-param-field"><label for="trigAmp">دامنه A</label><div class="trig-signed-input"><input id="trigAmp" type="text" inputmode="decimal" enterkeyhint="done" value="1" autocomplete="off" spellcheck="false" aria-label="دامنه A" dir="ltr"><button type="button" class="trig-sign-btn" data-negate-trig="trigAmp" aria-label="تغییر علامت دامنه A" title="تغییر علامت">±</button><button type="button" class="trig-fraction-key" data-trig-fraction-for="trigAmp" aria-label="درج خط کسر برای دامنه A" title="درج کسر"><span class="trig-frac-glyph" aria-hidden="true"><span>a</span><i></i><span>b</span></span></button></div></div>
+  <div class="trig-param-field"><label for="trigFreq">بسامد B</label><div class="trig-signed-input"><input id="trigFreq" type="text" inputmode="decimal" enterkeyhint="done" value="1" autocomplete="off" spellcheck="false" aria-label="بسامد B" dir="ltr"><button type="button" class="trig-sign-btn" data-negate-trig="trigFreq" aria-label="تغییر علامت بسامد B" title="تغییر علامت">±</button><button type="button" class="trig-fraction-key" data-trig-fraction-for="trigFreq" aria-label="درج خط کسر برای بسامد B" title="درج کسر"><span class="trig-frac-glyph" aria-hidden="true"><span>a</span><i></i><span>b</span></span></button></div></div>
+  <div class="trig-param-field"><label for="trigPhase">فاز C</label><div class="trig-signed-input trig-phase-signed-input"><input id="trigPhase" type="text" inputmode="decimal" enterkeyhint="done" value="0" autocomplete="off" spellcheck="false" aria-label="فاز C" dir="ltr"><button type="button" class="trig-sign-btn" data-negate-trig="trigPhase" aria-label="تغییر علامت فاز C" title="تغییر علامت">±</button><button type="button" class="trig-pi-key" data-trig-pi-for="trigPhase" aria-label="درج π در فاز C" title="درج π">π</button><button type="button" class="trig-fraction-key" data-trig-fraction-for="trigPhase" aria-label="درج خط کسر برای فاز C" title="درج کسر"><span class="trig-frac-glyph" aria-hidden="true"><span>a</span><i></i><span>b</span></span></button></div></div>
+  <div class="trig-param-field"><label for="trigShift">انتقال D</label><div class="trig-signed-input"><input id="trigShift" type="text" inputmode="decimal" enterkeyhint="done" value="0" autocomplete="off" spellcheck="false" aria-label="انتقال D" dir="ltr"><button type="button" class="trig-sign-btn" data-negate-trig="trigShift" aria-label="تغییر علامت انتقال D" title="تغییر علامت">±</button><button type="button" class="trig-fraction-key" data-trig-fraction-for="trigShift" aria-label="درج خط کسر برای انتقال D" title="درج کسر"><span class="trig-frac-glyph" aria-hidden="true"><span>a</span><i></i><span>b</span></span></button></div></div>
+ </div>
+ <p class="trig-fraction-hint" data-fa="برای ساخت کسر، دکمهٔ a⁄b کنار هر پارامتر را بزن؛ خط کسر در محل مکان‌نما درج می‌شود. نمونه: A=1/2 ، B=3/4 ، C=π/2 و D=−1/3." data-en="Tap the a⁄b key beside any parameter to insert a fraction bar at the caret. Examples: A=1/2, B=3/4, C=π/2 and D=−1/3.">برای ساخت کسر، دکمهٔ a⁄b کنار هر پارامتر را بزن؛ خط کسر در محل مکان‌نما درج می‌شود. نمونه: A=1/2 ، B=3/4 ، C=π/2 و D=−1/3.</p>
+ <div class="trig-graph-section-label">پنجرهٔ نمودار</div>
+ <div class="trig-viewport-grid">
+  <label><span>حداقل x</span><input id="trigXMin" type="text" inputmode="decimal" value="-2π" autocomplete="off" spellcheck="false" dir="ltr" aria-label="حداقل x"></label>
+  <label><span>حداکثر x</span><input id="trigXMax" type="text" inputmode="decimal" value="2π" autocomplete="off" spellcheck="false" dir="ltr" aria-label="حداکثر x"></label>
+  <label><span>حداقل y</span><input id="trigYMin" type="text" inputmode="decimal" value="-2" autocomplete="off" spellcheck="false" dir="ltr" aria-label="حداقل y"></label>
+  <label><span>حداکثر y</span><input id="trigYMax" type="text" inputmode="decimal" value="2" autocomplete="off" spellcheck="false" dir="ltr" aria-label="حداکثر y"></label>
+ </div>
+ <div class="trig-graph-toolbar">
+  <button type="button" class="trig-tool-btn" id="trigZoomIn" aria-label="بزرگ‌نمایی +" title="بزرگ‌نمایی +">＋</button>
+  <button type="button" class="trig-tool-btn" id="trigZoomOut" aria-label="کوچک‌نمایی −" title="کوچک‌نمایی −">−</button>
+  <button type="button" class="trig-tool-btn trig-reset-btn" id="trigResetView" title="نمای پیش‌فرض"><span aria-hidden="true">↺</span><span>نمای پیش‌فرض</span></button>
+  <button type="button" class="trig-tool-btn trig-audio-toggle" id="trigAudioToggle" aria-pressed="false" title="شنیدن نمودار هنگام حرکت" aria-label="روشن‌کردن صدای نمودار">♫ <span data-audio-label>صدای نمودار</span></button>
+  <label class="trig-asymptote-toggle"><input id="trigShowAsymptotes" type="checkbox" checked><span class="trig-checkbox-mark"></span><span>مجانب‌ها</span></label>
+ </div>
+ <div class="trig-canvas-shell">
+  <canvas id="trigGraphCanvas" width="1000" height="480" tabindex="0" role="img" aria-label="نمودار تعاملی توابع مثلثاتی؛ برای جابه‌جایی بکشید و برای دیدن مختصات لمس کنید."></canvas>
+  <div class="trig-canvas-corner" aria-hidden="true"><span></span><span></span></div>
+ </div>
+ <div class="trig-readout" id="trigGraphReadout" aria-live="polite" aria-atomic="true"><span class="trig-readout-dot"></span><span>در نمودار حرکت کن یا نقطه‌ای را لمس کن تا مختصات نمایش داده شود.</span></div>
+ <div class="trig-graph-status" id="trigGraphStatus" role="status" aria-live="polite">آمادهٔ رسم</div>
+ <p class="trig-graph-footnote">راهنما: برای انتخاب نقطه یک‌بار لمس کن؛ برای جابه‌جایی، کمی بیشتر از ۸ پیکسل بکش. با دکمه‌ها بزرگ‌نمایی کن.</p>
+</section>
+<section class="solver-card orbit-limit-card" id="limitCalculatorCard" aria-labelledby="limitCardTitle">
+ <div class="limit-card-heading">
+  <div class="limit-card-mark" aria-hidden="true">lim</div>
+  <div class="limit-card-heading-copy">
+   <span class="limit-card-kicker">ORBIT X · LIMIT LAB</span>
+   <h3 id="limitCardTitle">محاسبه‌گر حد</h3>
+   <p data-fa="حد تابع را در یک نقطه بررسی کن؛ نزدیک‌شدن از چپ و راست جداگانه تحلیل می‌شود." data-en="Explore a function limit and compare its left- and right-hand behaviour.">حد تابع را در یک نقطه بررسی کن؛ نزدیک‌شدن از چپ و راست جداگانه تحلیل می‌شود.</p>
+  </div>
+ </div>
+ <div class="limit-formula-shell limit-formula-shell-v703">
+  <label for="limitExpression" data-fa="عبارت تابع را وارد کن" data-en="Enter the function expression">عبارت تابع را وارد کن</label>
+  <div class="limit-equation-composer limit-live-preview" id="limitLivePreview" dir="ltr" aria-live="polite" aria-atomic="true" aria-label="ویرایشگر زندهٔ عبارت حد">
+   <div class="limit-equation-limit" aria-label="Limit operator">
+    <span class="limit-live-operator">lim</span>
+    <span class="limit-live-sub"><span>x →</span><span class="limit-live-target" id="limitLivePoint"><span class="limit-live-point-value" id="limitLivePointValue">1</span><sup id="limitLiveSign" hidden>−</sup></span></span>
+   </div>
+   <div class="limit-equation-entry">
+    <div class="limit-equation-input-wrap">
+     <input id="limitExpression" type="text" inputmode="none" value="(x^2-1)/(x-1)" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="limitExpressionHelp" aria-label="تابع f(x)" placeholder="مثلاً (x^2-1)/(x-1)" data-placeholder-fa="مثلاً (x^2-1)/(x-1)" data-placeholder-en="e.g. (x^2-1)/(x-1)">
+    </div>
+    <div class="limit-equation-rendered" aria-hidden="true"><span class="limit-live-expression" id="limitLiveExpression">(x² − 1)/(x − 1)</span></div>
+   </div>
+   <div class="limit-equation-fx" aria-hidden="true"><span>f</span>(x)</div>
+  </div>
+  <div class="limit-live-caption" id="limitLiveCaption" data-fa="علامت − یعنی نزدیک‌شدن از چپ؛ علامت + یعنی نزدیک‌شدن از راست." data-en="− means approach from the left; + means approach from the right.">علامت − یعنی نزدیک‌شدن از چپ؛ علامت + یعنی نزدیک‌شدن از راست.</div>
+  <small id="limitExpressionHelp" data-fa="با کیبورد ریاضی یا صفحه‌کلید، عبارت را وارد کن؛ کسر، توان، رادیکال و قدرمطلق به‌شکل ریاضی دیده می‌شوند." data-en="Type with the math keypad or keyboard; fractions, powers, radicals and absolute values appear in mathematical notation.">با کیبورد ریاضی یا صفحه‌کلید، عبارت را وارد کن؛ کسر، توان و رادیکال در پیش‌نمایش به‌شکل ریاضی دیده می‌شوند.</small>
+ </div>
+ <div class="limit-settings-grid limit-settings-grid-v703">
+  <label class="limit-setting-field" for="limitPoint"><span data-fa="نقطهٔ نزدیک‌شدن" data-en="Approach point">نقطهٔ نزدیک‌شدن</span><input id="limitPoint" type="text" inputmode="none" value="" dir="ltr" autocomplete="off" spellcheck="false" aria-label="نقطه‌ای که x به آن نزدیک می‌شود"></label>
+  <div class="limit-top-controls-v722">
+  <div class="limit-setting-field limit-angle-field-v703">
+   <div class="limit-angle-heading-v703"><span data-fa="واحد زاویه" data-en="Angle unit">واحد زاویه</span><small data-fa="برای توابع مثلثاتی" data-en="For trigonometric functions">برای توابع مثلثاتی</small></div>
+   <div class="limit-angle-segment-v703" role="group" aria-label="واحد زاویه">
+    <button type="button" data-limit-angle-choice="RAD" class="key fn limit-angle-key-v704 is-active" aria-pressed="true"><span class="limit-angle-copy-v704"><strong>RAD</strong><small data-fa="رادیان" data-en="Radians">رادیان</small></span></button>
+    <button type="button" data-limit-angle-choice="DEG" class="key fn limit-angle-key-v704" aria-pressed="false"><span class="limit-angle-copy-v704"><strong>DEG</strong><small data-fa="درجه" data-en="Degrees">درجه</small></span></button>
+   </div>
+   <select id="limitAngle" class="limit-angle-native-v703" aria-label="واحد زاویه در توابع مثلثاتی" tabindex="-1" aria-hidden="true"><option value="RAD" selected data-fa="رادیان (RAD)" data-en="Radians (RAD)">رادیان (RAD)</option><option value="DEG" data-fa="درجه (DEG)" data-en="Degrees (DEG)">درجه (DEG)</option></select>
+  </div>
+<div class="limit-approach-block">
+  <div class="limit-control-heading"><span data-fa="جهت نزدیک‌شدن x" data-en="Direction of approach">جهت نزدیک‌شدن x</span><small data-fa="یک‌طرفه یا دوطرفه" data-en="One-sided or two-sided">یک‌طرفه یا دوطرفه</small></div>
+  <div class="limit-approach-switch" id="limitApproachSwitch" role="group" aria-label="انتخاب جهت نزدیک‌شدن">
+   <button type="button" data-limit-approach="both" aria-pressed="true" class="is-active">دوطرفه</button>
+   <button type="button" data-limit-approach="left" aria-pressed="false">از چپ</button>
+   <button type="button" data-limit-approach="right" aria-pressed="false">از راست</button>
+  </div>
+ </div>
+  </div>
+ </div>
+ <section class="limit-keypad" aria-label="کیبورد اختصاصی محاسبه‌گر حد">
+  <div class="limit-keypad-top">
+   <div class="limit-keypad-title"><strong data-fa="کیبورد ریاضی" data-en="Math keypad">کیبورد ریاضی</strong><small data-fa="کلیدها در محل نشانگر وارد می‌شوند" data-en="Keys are inserted at the cursor">کلیدها در محل نشانگر وارد می‌شوند</small></div>
+   <div class="limit-keypad-target" role="group" aria-label="محل ورود کلیدها">
+    <button type="button" data-limit-pad-target="expression" class="is-active" aria-pressed="true" data-fa="تابع f(x)" data-en="Function f(x)">تابع f(x)</button>
+    <button type="button" data-limit-pad-target="point" aria-pressed="false" data-fa="نقطه" data-en="Point">نقطه</button>
+   </div>
+  </div>
+  <div class="limit-keypad-grid" id="limitKeypadGrid" role="group" aria-label="کلیدهای ریاضی">
+   
+   <button type="button" data-limit-insert="7">7</button><button type="button" data-limit-insert="8">8</button><button type="button" data-limit-insert="9">9</button><button type="button" data-limit-insert="sin(" data-limit-expr-only>sin</button><button type="button" data-limit-insert="cos(" data-limit-expr-only>cos</button><button type="button" data-limit-insert="tan(" data-limit-expr-only>tan</button>
+   <button type="button" data-limit-insert="4">4</button><button type="button" data-limit-insert="5">5</button><button type="button" data-limit-insert="6">6</button><button type="button" data-limit-insert="sqrt(" data-limit-expr-only data-limit-point-compatible="true">√</button><button type="button" data-limit-insert="ln(" data-limit-expr-only>ln</button><button type="button" data-limit-insert="log(" data-limit-expr-only>log</button>
+   <button type="button" data-limit-insert="1">1</button><button type="button" data-limit-insert="2">2</button><button type="button" data-limit-insert="3">3</button><button type="button" data-limit-insert="(">(</button><button type="button" data-limit-insert=")">)</button><button type="button" data-limit-action="backspace" class="limit-key-delete" aria-label="حذف یک نویسه">⌫</button>
+   <button type="button" data-limit-insert="0" class="limit-key-zero">0</button><button type="button" data-limit-insert=".">.</button><button type="button" data-limit-insert="x" data-limit-expr-only>x</button><button type="button" data-limit-insert="pi">π</button><button type="button" data-limit-insert="e">e</button><button type="button" data-limit-insert="^">xʸ</button>
+   <button type="button" data-limit-insert="+">+</button><button type="button" data-limit-insert="-">−</button><button type="button" data-limit-insert="*">×</button><button type="button" data-limit-fraction data-limit-expr-only class="limit-key-fraction-v704" aria-label="درج کسر؛ بار اول صورت و بار دوم مخرج را انتخاب کن" title="Fraction: enter numerator, then tap again for denominator"><span class="limit-frac-key-v704" aria-hidden="true"><span>a</span><i></i><span>b</span></span></button><button type="button" data-limit-insert="abs(" data-limit-expr-only>|x|</button><button type="button" data-limit-action="clear" class="limit-key-clear" data-fa="پاک" data-en="Clear">پاک</button><button type="button" data-limit-insert="/" data-limit-point-only hidden class="limit-key-divide-v734 limit-key-operator" aria-label="تقسیم" title="تقسیم">÷</button>
+  <button type="button" id="limitInfinityKey" class="limit-key-infinity" dir="ltr" aria-label="x → ∞" title="∞ / −∞">x → ±∞</button>
+  </div>
+  <p class="limit-fraction-hint-v704" data-fa="برای کسر، کلید a⁄b را بزن؛ صورت را وارد کن و دوباره همان کلید را بزن تا مخرج به‌طور خودکار انتخاب شود." data-en="For a fraction, tap a⁄b, enter the numerator, then tap it again to select the denominator automatically.">برای کسر، کلید a⁄b را بزن؛ صورت را وارد کن و دوباره همان کلید را بزن تا مخرج به‌طور خودکار انتخاب شود.</p>
+  <p class="limit-keypad-hint" id="limitKeypadHint" data-fa="برای وارد کردن عبارت، تابع f(x) را انتخاب کن؛ برای تعیین عددی که x به آن نزدیک می‌شود، گزینهٔ نقطه را بزن." data-en="Choose Function f(x) to enter an expression, or Point to enter the value x approaches.">برای وارد کردن عبارت، تابع f(x) را انتخاب کن؛ برای تعیین عددی که x به آن نزدیک می‌شود، گزینهٔ نقطه را بزن.</p>
+ </section>
+ <section class="limit-answer-card" id="limitAnswerCard" data-state="idle" aria-label="پاسخ محاسبه‌گر حد" aria-live="polite" aria-atomic="true">
+  <div class="limit-answer-top"><span class="limit-answer-label" data-fa="جواب حد" data-en="Limit answer">جواب حد</span><span class="limit-answer-state" id="limitAnswerState" data-fa="آماده" data-en="Ready">آماده</span></div>
+  <div class="limit-answer-value" id="limitAnswerValue" dir="ltr">—</div>
+  <div class="limit-answer-caption" id="limitAnswerCaption" data-fa="تابع و نقطه را وارد کن، سپس محاسبه را بزن." data-en="Enter a function and target point, then calculate.">تابع و نقطه را وارد کن، سپس محاسبه را بزن.</div>
+  <div class="limit-answer-meta" id="limitAnswerMeta" dir="ltr">x → 1</div>
+  <div class="limit-answer-sides" id="limitAnswerSides" hidden><span id="limitAnswerLeft"></span><span id="limitAnswerRight"></span></div>
+ </section>
+ <div class="limit-example-block">
+  <div class="limit-control-heading"><span data-fa="مثال‌های آماده" data-en="Quick examples">مثال‌های آماده</span><small data-fa="برای شروع سریع" data-en="Start with one tap">برای شروع سریع</small></div>
+  <div class="limit-example-chips">
+   <button type="button" data-limit-example="cancel" data-fa="رفع ابهام ۰/۰" data-en="Resolve 0/0">رفع ابهام ۰/۰</button>
+   <button type="button" data-limit-example="sine" data-fa="حد سینوس" data-en="Sine limit">حد سینوس</button>
+   <button type="button" data-limit-example="pole" data-fa="حد بی‌نهایت" data-en="Infinite limit">حد بی‌نهایت</button>
+   <button type="button" data-limit-example="root" data-fa="ریشه و دامنه" data-en="Root and domain">ریشه و دامنه</button>
+  </div>
+ </div>
+ <button class="solve-btn limit-solve-btn" id="solveLimit" type="button"><span aria-hidden="true">∿</span><span data-fa="محاسبهٔ حد" data-en="Calculate limit">محاسبهٔ حد</span></button>
+ <details class="limit-details limit-details-v725" id="limitDetails">
+  <summary aria-label="باز و بسته کردن توضیح راه‌حل حد" aria-controls="limitDetailsContentV725" aria-expanded="false">
+   <span class="limit-accordion-leading-v725" aria-hidden="true"><span class="limit-accordion-icon-v725">∿</span></span>
+   <span class="limit-accordion-copy-v725"><strong data-fa="توضیح ساده و مرحله‌به‌مرحلهٔ راه‌حل" data-en="Simple, step-by-step limit explanation">توضیح ساده و مرحله‌به‌مرحلهٔ راه‌حل</strong><small data-fa="ببینیم چرا به این جواب می‌رسیم" data-en="See how the result is reached">ببینیم چرا به این جواب می‌رسیم</small></span>
+   <span class="limit-accordion-chevron-v725" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span>
+  </summary>
+  <div class="limit-details-body-v725" id="limitDetailsContentV725">
+   <div class="limit-details-inner-v725">
+    <output class="solver-output limit-result limit-explanation-v725" id="limitOut" aria-live="polite" aria-atomic="true"><span data-fa="پس از محاسبه، توضیح قابل فهم راه‌حل اینجا نمایش داده می‌شود." data-en="A clear explanation will appear here after calculation.">پس از محاسبه، توضیح قابل فهم راه‌حل اینجا نمایش داده می‌شود.</span></output>
+    <div class="limit-samples" id="limitSamples" hidden>
+     <div class="limit-control-heading"><span data-fa="جدول نزدیک‌شدن" data-en="Approach samples">جدول نزدیک‌شدن</span><small data-fa="از فاصله‌های ساده شروع می‌شود و هر ردیف ۱۰ برابر نزدیک‌تر است" data-en="Starts with simple steps; each row is 10× closer">از فاصله‌های ساده شروع می‌شود و هر ردیف ۱۰ برابر نزدیک‌تر است</small></div>
+     <div class="limit-samples-scroll"><table class="limit-samples-table"><thead><tr><th data-fa="فاصله h" data-en="Distance h">فاصله h</th><th>x</th><th>f(x)</th><th data-fa="جهت" data-en="Side">جهت</th></tr></thead><tbody id="limitSamplesBody"></tbody></table></div>
+    </div>
+    <button class="copy-steps" data-copy-output="limitOut" type="button" data-fa="کپی توضیح و نتیجه" data-en="Copy explanation and result">کپی توضیح و نتیجه</button>
+   </div>
+  </div>
+ </details>
+ 
+ <div class="limit-status" id="limitStatus" role="status" aria-live="polite" data-fa="آمادهٔ بررسی" data-en="Ready to analyse">آمادهٔ بررسی</div>
+ <p class="limit-engine-note" data-fa="این ابزار از ارزیابی عددی چندمقیاسی استفاده می‌کند؛ نتیجهٔ عددی، جایگزین اثبات نمادین در مسائل حساس نیست. در نزدیکی ناپایداری عددی ممکن است پاسخ «نامطمئن» گزارش شود." data-en="This tool uses multiscale numerical evaluation. A numerical estimate is not a symbolic proof, and numerically unstable cases may be reported as uncertain.">این ابزار از ارزیابی عددی چندمقیاسی استفاده می‌کند؛ نتیجهٔ عددی، جایگزین اثبات نمادین در مسائل حساس نیست. در نزدیکی ناپایداری عددی ممکن است پاسخ «نامطمئن» گزارش شود.</p>
+</section>
+<section class="solver-card orbit-calculus-card" id="solveCalculusCard" aria-label="موتور مشتق و انتگرال">
+ <div class="calculus-card-heading">
+  <div class="calculus-emblem" aria-hidden="true"><span>∂</span><i></i><span>∫</span></div>
+  <div class="calculus-heading-copy"><h3 data-fa="مشتق و انتگرال" data-en="Derivatives & Integrals">مشتق و انتگرال</h3><p data-fa="موتور نمادین و عددی حساب دیفرانسیل و انتگرال" data-en="Symbolic and numerical calculus engine">موتور نمادین و عددی حساب دیفرانسیل و انتگرال</p></div>
+  <span class="calculus-engine-tag" data-fa="CALCULUS X" data-en="CALCULUS X">CALCULUS X</span>
+ </div>
+ <div class="calculus-mode-tabs" role="tablist" aria-label="انتخاب نوع محاسبه">
+  <button type="button" class="calculus-mode-tab is-active" id="calculusDerivativeTab" role="tab" aria-selected="true" aria-controls="calculusDerivativeOptions" data-calculus-mode="derivative"><span aria-hidden="true">d/dx</span><span data-fa="مشتق‌گیری" data-en="Derivative">مشتق‌گیری</span></button>
+  <button type="button" class="calculus-mode-tab" id="calculusIntegralTab" role="tab" aria-selected="false" aria-controls="calculusIntegralOptions" data-calculus-mode="integral"><span aria-hidden="true">∫ f(x)dx</span><span data-fa="انتگرال‌گیری" data-en="Integral">انتگرال‌گیری</span></button>
+ </div>
+ <div class="calculus-expression-block">
+  <label class="calculus-field-label" for="calculusExpression"><span data-fa="تابع ورودی" data-en="Function expression">تابع ورودی</span><small data-fa="متغیر مستقل: x" data-en="Independent variable: x">متغیر مستقل: x</small></label>
+  <input id="calculusExpression" class="calculus-expression-input" type="text" dir="ltr" inputmode="none" virtualkeyboardpolicy="manual" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" value="x^3+2x^2-5x+1" placeholder="مثلاً: x³ + 2x² − 5x + 1" aria-label="عبارت تابع f(x)" />
+ </div>
+ <section class="calculus-keyboard" aria-label="کیبورد اختصاصی مشتق و انتگرال">
+  <div class="calculus-keyboard-heading">
+   <div class="calculus-keyboard-title"><strong data-fa="کیبورد علمی ORBIT X" data-en="ORBIT X scientific keypad">کیبورد علمی ORBIT X</strong><small data-fa="بدون نیاز به کیبورد گوشی؛ درج در محل نشانگر" data-en="No phone keyboard needed; insert at the cursor">بدون نیاز به کیبورد گوشی؛ درج در محل نشانگر</small></div>
+   <div class="calculus-keyboard-actions">
+    <button type="button" class="calculus-key-backspace" data-calculus-action="backspace" aria-label="حذف نویسه">⌫</button>
+    <button type="button" class="calculus-key-clear" data-calculus-action="clear" aria-label="پاک کردن ورودی" data-fa="پاک" data-en="Clear">پاک</button>
+   </div>
+  </div>
+  <div class="calculus-keypad-target" role="group" aria-label="انتخاب محل ورود">
+   <button type="button" data-calculus-target="expression" class="is-active" aria-pressed="true" data-fa="تابع f(x)" data-en="Function f(x)">تابع f(x)</button>
+   <button type="button" data-calculus-target="point" aria-pressed="false" data-fa="نقطه x" data-en="Point x">نقطه x</button>
+   <button type="button" data-calculus-target="lower" aria-pressed="false" hidden data-fa="کران پایین a" data-en="Lower bound a">کران پایین a</button>
+   <button type="button" data-calculus-target="upper" aria-pressed="false" hidden data-fa="کران بالا b" data-en="Upper bound b">کران بالا b</button>
+  </div>
+  <div class="calculus-keypad" role="group" aria-label="کلیدهای اصلی علمی">
+   <button type="button" class="calc-key-number" data-calculus-insert="7">7</button><button type="button" class="calc-key-number" data-calculus-insert="8">8</button><button type="button" class="calc-key-number" data-calculus-insert="9">9</button><button type="button" class="calc-key-function" data-calculus-insert="sin(" aria-label="درج سینوس">sin</button><button type="button" class="calc-key-function" data-calculus-insert="cos(" aria-label="درج کسینوس">cos</button><button type="button" class="calc-key-function" data-calculus-insert="tan(" aria-label="درج تانژانت">tan</button>
+   <button type="button" class="calc-key-number" data-calculus-insert="4">4</button><button type="button" class="calc-key-number" data-calculus-insert="5">5</button><button type="button" class="calc-key-number" data-calculus-insert="6">6</button><button type="button" class="calc-key-function" data-calculus-insert="sqrt(" aria-label="درج ریشه دوم">√</button><button type="button" class="calc-key-function" data-calculus-insert="ln(" aria-label="درج لگاریتم طبیعی">ln</button><button type="button" class="calc-key-function" data-calculus-insert="log(" aria-label="درج لگاریتم پایه ده">log</button>
+   <button type="button" class="calc-key-number" data-calculus-insert="1">1</button><button type="button" class="calc-key-number" data-calculus-insert="2">2</button><button type="button" class="calc-key-number" data-calculus-insert="3">3</button><button type="button" class="calc-key-variable" data-calculus-insert="x">x</button><button type="button" class="calc-key-constant" data-calculus-insert="pi">π</button><button type="button" class="calc-key-constant" data-calculus-insert="e">e</button>
+   <button type="button" class="calc-key-number calc-key-zero" data-calculus-insert="0">0</button><button type="button" class="calc-key-number" data-calculus-insert=".">.</button><button type="button" data-calculus-insert="(">(</button><button type="button" data-calculus-insert=")">)</button><button type="button" class="calc-key-power" data-calculus-insert="^">xʸ</button>
+   <button type="button" class="calc-key-operator" data-calculus-insert="+">+</button><button type="button" class="calc-key-operator" data-calculus-insert="-">−</button><button type="button" class="calc-key-operator" data-calculus-insert="*">×</button><button type="button" class="calc-key-operator" data-calculus-insert="/">÷</button><button type="button" class="calc-key-function" data-calculus-insert="abs(" aria-label="درج قدر مطلق">|x|</button><button type="button" class="calc-key-function" data-calculus-insert="exp(" aria-label="درج تابع نمایی">eˣ</button>
+  </div>
+  <div class="calculus-keypad-more-row"><span data-fa="توابع پیشرفته" data-en="Advanced functions">توابع پیشرفته</span><button type="button" data-calculus-more-toggle aria-expanded="false" aria-controls="calculusAdvancedKeys"><span data-fa="نمایش بیشتر" data-en="Show more">نمایش بیشتر</span><b aria-hidden="true">⌄</b></button></div>
+  <div class="calculus-keypad calculus-keypad-advanced" id="calculusAdvancedKeys" role="group" aria-label="توابع پیشرفته" hidden>
+   <button type="button" class="calc-key-function" data-calculus-insert="asin(">sin⁻¹</button><button type="button" class="calc-key-function" data-calculus-insert="acos(">cos⁻¹</button><button type="button" class="calc-key-function" data-calculus-insert="atan(">tan⁻¹</button><button type="button" class="calc-key-function" data-calculus-insert="cbrt(" aria-label="ریشه سوم">∛</button><button type="button" class="calc-key-function" data-calculus-insert="floor(">⌊x⌋</button><button type="button" class="calc-key-function" data-calculus-insert="ceil(">⌈x⌉</button>
+   <button type="button" class="calc-key-function" data-calculus-insert="round(">round</button><button type="button" class="calc-key-power" data-calculus-insert="^2">x²</button><button type="button" class="calc-key-power" data-calculus-insert="^3">x³</button><button type="button" class="calc-key-power" data-calculus-insert="^(-1)">x⁻¹</button>
+  </div>
+ </section>
+ <div class="calculus-point-row" id="calculusPointRow" hidden>
+  <label class="calculus-control-field calculus-point-field"><span data-fa="مقدار x برای محاسبه (اختیاری)" data-en="Evaluate at x (optional)">مقدار x برای محاسبه (اختیاری)</span><input id="calculusDerivativePoint" type="text" dir="ltr" inputmode="none" virtualkeyboardpolicy="manual" enterkeyhint="done" data-solver-optional="true" placeholder="مثلاً: 2 یا π" aria-label="نقطه محاسبه مشتق، اختیاری" /></label>
+ </div>
+ <div class="calculus-options calculus-derivative-options" id="calculusDerivativeOptions" role="tabpanel" aria-labelledby="calculusDerivativeTab">
+  <div class="calculus-control-field calculus-order-field">
+   <div class="calculus-choice-heading"><span data-fa="مرتبهٔ مشتق" data-en="Derivative order">مرتبهٔ مشتق</span><small data-fa="از مرتبهٔ اول تا چهارم" data-en="Choose order 1–4">از مرتبهٔ اول تا چهارم</small></div>
+   <input id="calculusDerivativeOrder" type="hidden" value="1" />
+   <div class="calculus-order-choices" data-calculus-ui-version="823" role="radiogroup" aria-label="انتخاب مرتبه مشتق">
+    <button type="button" class="calculus-choice calculus-order-choice is-active" data-calculus-order="1" role="radio" aria-checked="true"><span class="calculus-choice-math">f′</span><span class="calculus-choice-label" data-fa="اول" data-en="1st">اول</span><span class="calculus-choice-index">01</span></button>
+    <button type="button" class="calculus-choice calculus-order-choice" data-calculus-order="2" role="radio" aria-checked="false"><span class="calculus-choice-math">f″</span><span class="calculus-choice-label" data-fa="دوم" data-en="2nd">دوم</span><span class="calculus-choice-index">02</span></button>
+    <button type="button" class="calculus-choice calculus-order-choice" data-calculus-order="3" role="radio" aria-checked="false"><span class="calculus-choice-math">f‴</span><span class="calculus-choice-label" data-fa="سوم" data-en="3rd">سوم</span><span class="calculus-choice-index">03</span></button>
+    <button type="button" class="calculus-choice calculus-order-choice" data-calculus-order="4" role="radio" aria-checked="false"><span class="calculus-choice-math">f⁽⁴⁾</span><span class="calculus-choice-label" data-fa="چهارم" data-en="4th">چهارم</span><span class="calculus-choice-index">04</span></button>
+   </div>
+  </div>
+ </div>
+ <div class="calculus-options calculus-integral-options" id="calculusIntegralOptions" role="tabpanel" aria-labelledby="calculusIntegralTab" hidden>
+  <div class="calculus-control-field calculus-integral-kind">
+   <div class="calculus-choice-heading"><span data-fa="نوع انتگرال" data-en="Integral type">نوع انتگرال</span><small data-fa="انتخاب روش محاسبه" data-en="Choose an integration mode">انتخاب روش محاسبه</small></div>
+   <input id="calculusIntegralMode" type="hidden" value="indefinite" />
+   <div class="calculus-integral-choices" role="radiogroup" aria-label="انتخاب نوع انتگرال">
+    <button type="button" class="calculus-choice calculus-integral-choice is-active" data-calculus-integral="indefinite" role="radio" aria-checked="true"><span class="calculus-integral-glyph">∫</span><span class="calculus-integral-copy"><strong data-fa="انتگرال نامعین" data-en="Indefinite integral">انتگرال نامعین</strong><small data-fa="پادمشتق + ثابت C" data-en="Antiderivative + constant C">پادمشتق + ثابت C</small></span><span class="calculus-choice-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="calculus-choice calculus-integral-choice" data-calculus-integral="definite" role="radio" aria-checked="false"><span class="calculus-integral-glyph calculus-integral-bounds-glyph"><b>a</b><i>∫</i><b>b</b></span><span class="calculus-integral-copy"><strong data-fa="انتگرال معین" data-en="Definite integral">انتگرال معین</strong><small data-fa="محاسبه بین دو کران" data-en="Evaluate between two bounds">محاسبه بین دو کران</small></span><span class="calculus-choice-check" aria-hidden="true">✓</span></button>
+   </div>
+  </div>
+  <div class="calculus-bounds" id="calculusIntegralBounds" hidden>
+   <label class="calculus-control-field"><span data-fa="کران پایین a" data-en="Lower bound a">کران پایین a</span><input id="calculusLowerBound" type="text" dir="ltr" value="0" inputmode="none" virtualkeyboardpolicy="manual" enterkeyhint="done" aria-label="کران پایین انتگرال" /></label>
+   <label class="calculus-control-field"><span data-fa="کران بالا b" data-en="Upper bound b">کران بالا b</span><input id="calculusUpperBound" type="text" dir="ltr" value="pi" inputmode="none" virtualkeyboardpolicy="manual" enterkeyhint="done" aria-label="کران بالای انتگرال" /></label>
+  </div>
+ </div>
+ <div class="calculus-examples">
+  <div class="calculus-examples-heading"><span data-fa="نمونه‌های سریع" data-en="Quick examples">نمونه‌های سریع</span><small data-fa="برای بارگذاری در یک لمس" data-en="Load with one tap">برای بارگذاری در یک لمس</small></div>
+  <div class="calculus-example-chips">
+   <button type="button" data-calculus-example="x^3+2x^2-5x+1">چندجمله‌ای</button><button type="button" data-calculus-example="sin(3x)">sin(3x)</button><button type="button" data-calculus-example="e^(2x)">e^(2x)</button><button type="button" data-calculus-example="2x*cos(x^2)">جای‌گذاری</button><button type="button" data-calculus-example="1/(x^2+1)">۱/(x²+۱)</button>
+  </div>
+ </div>
+ <div class="calculus-engine-note" id="calculusEngineNote" role="note"><span aria-hidden="true">ⓘ</span><span data-fa="توابع مثلثاتی بر حسب رادیان‌اند. انتگرال معین با روش عددی تطبیقی و برآورد خطا محاسبه می‌شود؛ جواب نمادین فقط در قواعد پشتیبانی‌شده ارائه می‌شود." data-en="Trigonometric functions use radians. Definite integrals use adaptive numerical quadrature with an error estimate; symbolic antiderivatives are shown only for supported rules.">توابع مثلثاتی بر حسب رادیان‌اند. انتگرال معین با روش عددی تطبیقی و برآورد خطا محاسبه می‌شود؛ جواب نمادین فقط در قواعد پشتیبانی‌شده ارائه می‌شود.</span></div>
+ <output class="solver-output orbit-calculus-output" id="calculusOut" aria-live="polite" aria-atomic="true">پس از واردکردن تابع، نتیجهٔ محاسبه اینجا نمایش داده می‌شود.</output>
+ <button class="solve-btn calculus-solve-btn" id="solveCalculus" type="button"><span id="calculusSolveGlyph" aria-hidden="true">∂</span><span id="calculusSolveLabel" data-fa="محاسبهٔ مشتق" data-en="Calculate derivative">محاسبهٔ مشتق</span></button>
+ <div class="calculus-status" id="calculusStatus" role="status" aria-live="polite" data-fa="موتور آمادهٔ محاسبه است" data-en="Engine ready">موتور آمادهٔ محاسبه است</div>
+</section>
+
+<style id="orbitx-v822-calculus-solver-style">
+#mathPanel .solver-card.orbit-calculus-card{position:relative;isolation:isolate;border:1px solid color-mix(in srgb,var(--a,#57d7df) 20%,var(--bg2,#fff));background:linear-gradient(142deg,color-mix(in srgb,var(--a,#57d7df) 5%,var(--bg2,#fff)),var(--bg2,#fff) 60%,color-mix(in srgb,var(--b,#8e9fff) 5%,var(--bg2,#fff)))}
+#mathPanel .orbit-calculus-card:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,var(--a,#57d7df),var(--b,#8e9fff));opacity:.8;pointer-events:none}
+#mathPanel .calculus-card-heading{display:flex;align-items:center;gap:11px;min-width:0;margin:0 0 14px}
+#mathPanel .calculus-emblem{position:relative;display:flex;align-items:center;justify-content:center;gap:2px;flex:0 0 52px;width:52px;height:48px;border:1px solid color-mix(in srgb,var(--a,#57d7df) 28%,transparent);border-radius:15px;background:color-mix(in srgb,var(--a,#57d7df) 9%,var(--bg2,#fff));color:var(--a,#168a9b);font-size:18px;font-weight:850;direction:ltr}
+#mathPanel .calculus-emblem i{height:22px;width:1px;background:color-mix(in srgb,var(--a,#57d7df) 35%,var(--muted,#888));transform:rotate(17deg)}
+#mathPanel .calculus-heading-copy{min-width:0;flex:1}
+#mathPanel .calculus-heading-copy h3{margin:0 0 3px!important;font-size:16px!important;line-height:1.45}
+#mathPanel .calculus-heading-copy p{margin:0!important;color:var(--muted)!important;font-size:11px!important;line-height:1.65}
+#mathPanel .calculus-engine-tag{flex:0 0 auto;border:1px solid color-mix(in srgb,var(--b,#8e9fff) 24%,transparent);border-radius:999px;padding:5px 8px;color:var(--muted);font-size:8px;font-weight:850;letter-spacing:.7px;direction:ltr}
+#mathPanel .calculus-mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 0 15px;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--bg,#f4f6fa) 75%,var(--bg2,#fff));border:1px solid color-mix(in srgb,var(--muted,#888) 13%,transparent)}
+#mathPanel .calculus-mode-tab{display:flex;align-items:center;justify-content:center;gap:9px;min-height:43px;padding:7px 10px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:750;cursor:pointer}
+#mathPanel .calculus-mode-tab>span:first-child{font-family:ui-monospace,monospace;font-size:12px;direction:ltr;color:var(--a,#168a9b)}
+#mathPanel .calculus-mode-tab.is-active{background:var(--bg2,#fff);color:var(--text,#1c2735);border-color:color-mix(in srgb,var(--a,#57d7df) 24%,transparent)}
+#mathPanel .calculus-mode-tab:active{transform:scale(.985)}
+#mathPanel .calculus-expression-block{display:grid}
+#mathPanel .calculus-field-label{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text,#1c2735);font-size:12px;font-weight:800}
+#mathPanel .calculus-field-label small{color:var(--muted);font-size:10px;font-weight:600}
+#mathPanel .calculus-expression-input{width:100%;min-width:0;padding:10px 13px;border:1px solid color-mix(in srgb,var(--a,#57d7df) 27%,var(--muted,#888));color:var(--text,#1c2735);text-align:left;direction:ltr;outline:none;transition:border-color 140ms ease,box-shadow 140ms ease}
+#mathPanel .calculus-expression-input:focus,#mathPanel .calculus-control-field input:focus,#mathPanel .calculus-control-field select:focus{border-color:var(--a,#168a9b);box-shadow:0 0 0 3px color-mix(in srgb,var(--a,#57d7df) 13%,transparent);outline:none}
+#mathPanel .calculus-expression-input[aria-invalid="true"]{border-color:var(--bad)!important}
+#mathPanel .calculus-expression-hint{color:var(--muted);font-size:10px;line-height:1.65;direction:rtl}
+#mathPanel .calculus-keypad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 13px;padding:9px;border:1px solid color-mix(in srgb,var(--muted,#888) 12%,transparent);border-radius:13px;background:color-mix(in srgb,var(--bg,#f4f6fa) 55%,var(--bg2,#fff))}
+#mathPanel .calculus-keypad button{display:flex;align-items:center;justify-content:center;min-width:0;min-height:37px;padding:4px 3px;border:1px solid color-mix(in srgb,var(--muted,#888) 13%,transparent);border-radius:9px;background:var(--bg2,#fff);color:var(--text,#1c2735);font:inherit;font-size:12px;font-weight:800;direction:ltr;cursor:pointer;touch-action:manipulation;transition:transform 100ms ease,border-color 120ms ease,background-color 120ms ease}
+#mathPanel .calculus-keypad button:hover{border-color:color-mix(in srgb,var(--a,#57d7df) 40%,transparent)}
+#mathPanel .calculus-keypad button:active{transform:scale(.96);background:color-mix(in srgb,var(--a,#57d7df) 13%,var(--bg2,#fff))}
+#mathPanel .calculus-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:0 0 12px}
+#mathPanel .calculus-control-field{display:grid;align-content:start;gap:6px;min-width:0;color:var(--text,#1c2735);font-size:11px;font-weight:750}
+#mathPanel .calculus-control-field input,#mathPanel .calculus-control-field select{box-sizing:border-box;width:100%;min-width:0;min-height:43px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--muted,#888) 20%,transparent);border-radius:10px;background:var(--bg2,#fff);color:var(--text,#1c2735);font:inherit;font-size:13px;direction:ltr}
+#mathPanel .calculus-bounds{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#mathPanel .calculus-examples{margin:2px 0 12px}
+#mathPanel .calculus-examples-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px;color:var(--text);font-size:11px;font-weight:800}
+#mathPanel .calculus-examples-heading small{color:var(--muted);font-size:10px;font-weight:550}
+#mathPanel .calculus-example-chips{display:flex;flex-wrap:wrap;gap:6px}
+#mathPanel .calculus-example-chips button{min-height:31px;padding:5px 9px;border:1px solid color-mix(in srgb,var(--a,#57d7df) 18%,transparent);border-radius:999px;background:color-mix(in srgb,var(--a,#57d7df) 5%,var(--bg2,#fff));color:var(--text);font:inherit;font-size:10px;font-weight:700;direction:auto;cursor:pointer}
+#mathPanel .calculus-example-chips button:active{transform:scale(.97)}
+#mathPanel .calculus-engine-note{display:flex;align-items:flex-start;gap:7px;margin:0 0 11px;padding:9px 10px;border-radius:10px;background:color-mix(in srgb,var(--b,#8e9fff) 7%,var(--bg2,#fff));color:var(--muted);font-size:10px;line-height:1.85}
+#mathPanel .calculus-engine-note>span:first-child{flex:0 0 auto;color:var(--a,#168a9b);font-size:13px}
+#mathPanel .orbit-calculus-output{min-height:51px;margin:0 0 10px;overflow-wrap:anywhere}
+#mathPanel .orbit-calculus-output .answer-summary-line{font-family:ui-monospace,Consolas,monospace;font-size:14px;line-height:1.85;overflow-wrap:anywhere;unicode-bidi:isolate}
+#mathPanel .orbit-calculus-output .solver-details{margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--muted,#888) 16%,transparent)}
+#mathPanel .orbit-calculus-output .solver-details .result-line{display:block;margin:4px 0;font-size:11px;line-height:1.85;overflow-wrap:anywhere}
+#mathPanel .calculus-solve-btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:4px}
+#mathPanel .calculus-solve-btn>span:first-child{font-family:ui-monospace,monospace;font-size:16px;direction:ltr}
+#mathPanel .calculus-status{margin-top:8px;color:var(--muted);font-size:10px;line-height:1.65;text-align:center}
+@media(max-width:560px){
+ #mathPanel .calculus-card-heading{gap:8px}
+ #mathPanel .calculus-emblem{flex-basis:45px;width:45px;height:43px;border-radius:13px}
+ #mathPanel .calculus-heading-copy h3{font-size:15px!important}
+ #mathPanel .calculus-engine-tag{font-size:7px;padding:4px 6px}
+ #mathPanel .calculus-mode-tab{min-height:42px;gap:6px;padding:6px}
+ #mathPanel .calculus-keypad{gap:5px;padding:7px}
+ #mathPanel .calculus-keypad button{min-height:39px;border-radius:8px}
+ #mathPanel .calculus-options{gap:7px}
+ #mathPanel .calculus-control-field{font-size:10px}
+ #mathPanel .calculus-bounds{gap:7px}
+}
+html.orbitx-reduce-motion #mathPanel .calculus-mode-tab,html.orbitx-reduce-motion #mathPanel .calculus-keypad button{transition:none!important}html.orbitx-reduce-motion #mathPanel .calculus-mode-tab:active,html.orbitx-reduce-motion #mathPanel .calculus-keypad button:active{transform:none!important}
+
+ 
+#mathPanel .orbit-calculus-card .calculus-derivative-options{grid-template-columns:minmax(0,1fr);}
+#mathPanel .orbit-calculus-card .calculus-order-field,
+#mathPanel .orbit-calculus-card .calculus-integral-kind{grid-column:1/-1;}
+#mathPanel .orbit-calculus-card .calculus-choice-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text,#1c2735);font-size:11px;font-weight:850}
+#mathPanel .orbit-calculus-card .calculus-choice-heading small{color:var(--muted);font-weight:600}
+#mathPanel .orbit-calculus-card .calculus-order-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#mathPanel .orbit-calculus-card .calculus-choice{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:73px;padding:8px 4px;border:1px solid color-mix(in srgb,var(--muted,#888) 18%,transparent);border-radius:12px;background:linear-gradient(155deg,var(--bg2,#fff),color-mix(in srgb,var(--bg,#f4f6fa) 60%,var(--bg2,#fff)));color:var(--text,#1c2735);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 130ms ease,border-color 150ms ease,background-color 150ms ease,box-shadow 150ms ease;}
+#mathPanel .orbit-calculus-card .calculus-order-choice{flex-direction:column;overflow:hidden}
+#mathPanel .orbit-calculus-card .calculus-order-choice:before{content:"";position:absolute;inset:0 0 auto;height:2px;background:linear-gradient(90deg,var(--a,#57d7df),var(--b,#8e9fff));opacity:0;transition:opacity 150ms ease;}
+#mathPanel .orbit-calculus-card .calculus-choice-math{font-family:ui-monospace,Consolas,monospace;font-weight:850;direction:ltr;color:var(--a,#168a9b)}
+#mathPanel .orbit-calculus-card .calculus-choice-label{font-weight:800}
+#mathPanel .orbit-calculus-card .calculus-choice-index{position:absolute;color:var(--muted);font-weight:800;letter-spacing:.4px;direction:ltr}
+#mathPanel .orbit-calculus-card .calculus-choice.is-active{border-color:color-mix(in srgb,var(--a,#57d7df) 62%,var(--b,#8e9fff));background:linear-gradient(150deg,color-mix(in srgb,var(--a,#57d7df) 13%,var(--bg2,#fff)),color-mix(in srgb,var(--b,#8e9fff) 9%,var(--bg2,#fff)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a,#57d7df) 10%,transparent),0 3px 11px color-mix(in srgb,var(--a,#57d7df) 10%,transparent);}
+#mathPanel .orbit-calculus-card .calculus-choice.is-active:before{opacity:1;}
+#mathPanel .orbit-calculus-card .calculus-integral-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#mathPanel .orbit-calculus-card .calculus-integral-choice{justify-content:flex-start;text-align:start}
+#mathPanel .orbit-calculus-card .calculus-integral-glyph{display:flex;align-items:center;justify-content:center;flex:0 0 37px;background:color-mix(in srgb,var(--a,#57d7df) 10%,var(--bg2,#fff));color:var(--a,#168a9b);font-family:ui-monospace,Consolas,monospace;font-weight:850}
+#mathPanel .orbit-calculus-card .calculus-integral-bounds-glyph{gap:2px}
+#mathPanel .orbit-calculus-card .calculus-integral-bounds-glyph i{font-style:normal}
+#mathPanel .orbit-calculus-card .calculus-integral-copy{display:grid;min-width:0;flex:1}
+#mathPanel .orbit-calculus-card .calculus-integral-copy strong{font-weight:850}
+#mathPanel .orbit-calculus-card .calculus-integral-copy small{color:var(--muted);font-weight:600}
+#mathPanel .orbit-calculus-card .calculus-choice-check{display:none;align-items:center;justify-content:center;flex:0 0 16px;border-radius:50%;background:linear-gradient(135deg,var(--a,#57d7df),var(--b,#8e9fff));color:#fff;font-weight:900}
+#mathPanel .orbit-calculus-card .calculus-integral-choice.is-active .calculus-choice-check{display:flex;}
+#mathPanel .orbit-calculus-card .calculus-order-choice:focus-visible,
+#mathPanel .orbit-calculus-card .calculus-integral-choice:focus-visible{outline:2px solid var(--a,#168a9b);outline-offset:2px;}
+#mathPanel .orbit-calculus-card .calculus-choice:active{transform:scale(.975);}
+#mathPanel .orbit-calculus-card .calculus-solve-btn{min-height:48px;border-radius:13px;}
+#mathPanel .orbit-calculus-card .calculus-solve-btn>span:first-child{font-size:19px;}
+#mathPanel .orbit-calculus-card .calculus-keypad button{-webkit-touch-callout:none}
+@media(max-width:380px){
+ #mathPanel .orbit-calculus-card .calculus-choice{min-height:69px;border-radius:10px;}
+ #mathPanel .orbit-calculus-card .calculus-integral-choices{gap:6px;}
+ #mathPanel .orbit-calculus-card .calculus-integral-glyph{border-radius:9px}
+}
+html.orbitx-reduce-motion #mathPanel .orbit-calculus-card .calculus-choice,html.orbitx-reduce-motion #mathPanel .orbit-calculus-card .calculus-choice:before{transition:none!important;}html.orbitx-reduce-motion #mathPanel .orbit-calculus-card .calculus-choice:active{transform:none!important;}
+
+
+ 
+ 
+#mathPanel .calculus-expression-block{position:relative;gap:5px;margin-bottom:10px;padding:3px 7px 2px;border:1px solid color-mix(in srgb,var(--a,#57d7df) 17%,var(--muted,#888) 8%);border-radius:13px;background:linear-gradient(138deg,color-mix(in srgb,var(--a,#57d7df) 4%,var(--bg2,#fff)),color-mix(in srgb,var(--b,#8e9fff) 3%,var(--bg2,#fff)));box-shadow:0 3px 11px #00000007}
+#mathPanel .calculus-expression-input{min-height:46px;border-radius:10px;border-color:color-mix(in srgb,var(--a,#57d7df) 24%,var(--muted,#888));background:color-mix(in srgb,var(--bg,#f4f6fa) 66%,var(--bg2,#fff));box-shadow:inset 0 1px 2px #00000008}
+#mathPanel .calculus-expression-input:focus{background:var(--bg2,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--a,#57d7df) 12%,transparent),inset 0 1px 2px #00000006}
+#mathPanel .calculus-keypad button[data-calculus-insert="sin("],
+#mathPanel .calculus-keypad button[data-calculus-insert="cos("],
+#mathPanel .calculus-keypad button[data-calculus-insert="tan("],
+#mathPanel .calculus-keypad button[data-calculus-insert="sqrt("],
+#mathPanel .calculus-keypad button[data-calculus-insert="ln("],
+#mathPanel .calculus-keypad button[data-calculus-insert="exp("]{background:color-mix(in srgb,var(--a,#57d7df) 7%,var(--bg2,#fff));border-color:color-mix(in srgb,var(--a,#57d7df) 14%,transparent)}
+#mathPanel .calculus-keypad button[data-calculus-insert="^"],
+#mathPanel .calculus-keypad button[data-calculus-insert="pi"],
+#mathPanel .calculus-keypad button[data-calculus-insert="abs("]{background:color-mix(in srgb,var(--b,#8e9fff) 8%,var(--bg2,#fff));border-color:color-mix(in srgb,var(--b,#8e9fff) 17%,transparent)}
+#mathPanel .calculus-keypad button[data-calculus-action]{font-weight:900;color:var(--a,#168a9b)}
+#mathPanel .calculus-result-math{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%;max-width:100%;padding:5px 2px;overflow-x:auto;overflow-y:hidden;direction:ltr;scrollbar-width:thin;overscroll-behavior-x:contain}
+#mathPanel .calculus-result-math math{display:block;flex:0 0 auto;max-width:none;color:var(--text,#1c2735);font-size:20px;line-height:1.35;text-align:center}
+#mathPanel .calculus-result-math .calculus-result-secondary math{font-size:16px;color:var(--muted,#777)}
+#mathPanel .orbit-calculus-output .answer-summary-line{display:block;padding:2px 0;overflow-x:hidden}
+#mathPanel .orbit-calculus-output .answer-summary-line .calculus-result-math{max-height:118px}
+@media(max-width:560px){
+ #mathPanel .calculus-result-math math{font-size:18px}
+ #mathPanel .calculus-result-math .calculus-result-secondary math{font-size:15px}
+}
+
+ 
+#mathPanel .calculus-expression-input{font-family:"Cambria Math","STIX Two Math","Noto Sans Math","DejaVu Sans",ui-monospace,Consolas,monospace;font-size:16px;font-weight:650;letter-spacing:.12px;font-variant-ligatures:none;}
+#mathPanel .calculus-expression-input::placeholder{font-family:"Cambria Math","STIX Two Math","Noto Sans Math",ui-monospace,Consolas,monospace;font-size:13px;font-weight:550;opacity:.62;}
+#mathPanel .calculus-expression-input{font-feature-settings:"ssty" 1;}
+
+ 
+#mathPanel .orbit-calculus-card .calculus-options[hidden],
+#mathPanel .orbit-calculus-card .calculus-bounds[hidden]{display:none!important;}
+#mathPanel .orbit-calculus-card .calculus-options{
+  min-height:0;
+  overflow:hidden;
+  transition:
+    height 360ms var(--om-ease-out),
+    margin-bottom 360ms var(--om-ease-out),
+    opacity 250ms ease-out,
+    transform 310ms var(--om-ease-out);
+}
+#mathPanel .orbit-calculus-card .calculus-options.is-transitioning{
+  will-change:height,margin-bottom,opacity,transform;
+}
+html.orbitx-reduce-motion #mathPanel .orbit-calculus-card .calculus-options{transition:none!important;}html.orbitx-reduce-motion #mathPanel .orbit-calculus-card .calculus-options.is-transitioning{will-change:auto!important;}
+</style>
+
+<script id="orbitx-v822-calculus-symbolic-engine">
+ 
+(function attachOrbitXCalculusCore(root){
+ 'use strict';
+ const FUNCTIONS=new Set(['sin','cos','tan','asin','acos','atan','sqrt','cbrt','ln','log','exp','abs','floor','ceil','round','sinh','cosh','tanh','sec','csc','cot']);
+  const KNOWN_NAMES=[...FUNCTIONS,'x','pi','e'].sort((a,b)=>b.length-a.length);
+  function splitIdentifier(word){if(word==='x'||word==='pi'||word==='e'||FUNCTIONS.has(word))return[word];const memo=new Map();function go(pos){if(pos===word.length)return[];if(memo.has(pos))return memo.get(pos);let res=null;for(const name of KNOWN_NAMES){if(word.startsWith(name,pos)){const rest=go(pos+name.length);if(rest){res=[name,...rest];break;}}}memo.set(pos,res);return res;}return go(0);}
+ const DIGITS={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
+ const SUP={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'-','⁺':'+'};
+ function normalize(source){
+  return String(source??'').replace(/log\s*₁₀|log10/gi,'log').replace(/[۰-۹٠-٩]/g,ch=>DIGITS[ch]).replace(/[٫]/g,'.').replace(/[٬،]/g,'').replace(/[×✕·]/g,'*').replace(/[÷]/g,'/').replace(/[−–﹣－]/g,'-').replace(/π/g,'pi').replace(/√\s*\(/g,'sqrt(').replace(/∛\s*\(/g,'cbrt(').replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+)/g,s=>'^('+[...s].map(ch=>SUP[ch]||ch).join('')+')').trim();
+ }
+ function tokenize(source){
+  const text=normalize(source);if(!text)throw Error('عبارت تابع را وارد کن.');if(text.length>1200)throw Error('عبارت بیش از حد طولانی است.');
+  const out=[];let i=0;
+  while(i<text.length){if(/\s/.test(text[i])){i++;continue;}const rest=text.slice(i);let m;
+   if((m=rest.match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?/i))){const value=Number(m[0]);if(!Number.isFinite(value))throw Error('عدد واردشده خارج از محدوده است.');out.push({t:'num',v:value,raw:m[0]});i+=m[0].length;continue;}
+   if((m=rest.match(/^[A-Za-z_][A-Za-z_0-9]*/))){const parts=splitIdentifier(m[0].toLowerCase());if(!parts)throw Error('نماد ناشناخته: '+m[0]);parts.forEach(v=>out.push({t:'id',v}));i+=m[0].length;continue;}
+   if('+-*/^()'.includes(text[i])){out.push({t:text[i],v:text[i]});i++;continue;}
+   throw Error('علامت نامعتبر: '+text[i]);
+  }
+  if(out.length>600)throw Error('تعداد نمادهای عبارت بیش از حد مجاز است.');return out;
+ }
+ function parse(source){
+  const ts=tokenize(source);let i=0;const peek=()=>ts[i],take=()=>ts[i++];
+  const startsPrimary=t=>!!t&&(t.t==='num'||t.t==='id'&&(t.v==='x'||t.v==='pi'||t.v==='e'||FUNCTIONS.has(t.v))||t.t==='(');
+  function add(){let n=mul();while(peek()?.t==='+'||peek()?.t==='-'){const op=take().t;n={t:op,a:n,b:mul()};}return n;}
+  function mul(){let n=unary();while(true){if(peek()?.t==='*'||peek()?.t==='/'){const op=take().t;n={t:op==='*'?'mul':'div',a:n,b:unary()};continue;}if(startsPrimary(peek())){n={t:'mul',a:n,b:unary()};continue;}break;}return n;}
+  function unary(){if(peek()?.t==='+'){take();return unary();}if(peek()?.t==='-'){take();return{t:'neg',a:unary()};}return power();}
+  function power(){let n=primary();if(peek()?.t==='^'){take();n={t:'pow',a:n,b:unary()};}return n;}
+  function primary(){const q=take();if(!q)throw Error('عبارت ناقص است.');if(q.t==='num')return{t:'num',v:q.v,raw:q.raw};if(q.t==='('){const n=add();if(peek()?.t!==')')throw Error('پرانتز بسته نشده است.');take();return n;}if(q.t==='id'){
+    if(q.v==='x')return{t:'x'};if(q.v==='pi'||q.v==='e')return{t:'const',v:q.v};
+    if(!FUNCTIONS.has(q.v))throw Error('تابع پشتیبانی‌نشده است: '+q.v);
+    if(peek()?.t!=='(')throw Error('بعد از تابع '+q.v+' پرانتز باز بگذار.');take();const arg=add();if(peek()?.t!==')')throw Error('پرانتز تابع '+q.v+' بسته نشده است.');take();return{t:'fn',v:q.v,a:arg};
+   }throw Error('ساختار عبارت معتبر نیست.');}
+  const tree=add();if(i!==ts.length)throw Error('بخشی از عبارت قابل‌خواندن نیست.');if(size(tree)>2200)throw Error('عبارت از حد پیچیدگی مجاز بیشتر است.');validateConstantSubexpressions(tree);return tree;
+ }
+ function size(n){if(!n)return 0;return 1+(n.a?size(n.a):0)+(n.b?size(n.b):0);}
+ function clone(n){return n?JSON.parse(JSON.stringify(n)):n;}
+ function equal(a,b){return text(a)===text(b);}
+ function isNum(n,v){return n?.t==='num'&&(v===undefined||Math.abs(n.v-v)<1e-12);}
+ function isZero(n){return isNum(n,0);}
+ function num(v){if(!Number.isFinite(v))throw Error('نتیجهٔ نمادین نامعتبر شد.');if(Math.abs(v)<1e-14)v=0;return{t:'num',v};}
+ function constant(v){return{t:'const',v};}
+ function neg(n){if(isNum(n))return num(-n.v);if(n.t==='neg')return n.a;return{t:'neg',a:n};}
+ function rawMul(a,b){const items=[];const flatten=n=>{if(!n)return;if(n.t==='mul'){flatten(n.a);flatten(n.b);}else items.push(n);};flatten(a);flatten(b);const used=new Set(),out=[];for(let i=0;i<items.length;i++){if(used.has(i))continue;let count=1;for(let j=i+1;j<items.length;j++){if(!used.has(j)&&equal(items[i],items[j])){used.add(j);count++;}}out.push(count>1?{t:'pow',a:items[i],b:num(count)}:items[i]);}return out.reduce((x,y)=>x?{t:'mul',a:x,b:y}:y,null);}
+ function coeff(n){if(isNum(n))return{c:n.v,b:null};if(n?.t==='neg'){const q=coeff(n.a);return{c:-q.c,b:q.b};}if(n?.t==='mul'){const A=coeff(n.a),B=coeff(n.b);return{c:A.c*B.c,b:rawMul(A.b,B.b)};}return{c:1,b:n};}
+ function fromCoeff(c,b){if(!b)return num(c);if(Math.abs(c)<1e-14)return num(0);if(Math.abs(c-1)<1e-14)return b;if(Math.abs(c+1)<1e-14)return neg(b);return{t:'mul',a:num(c),b};}
+ function add(a,b){if(isZero(a))return b;if(isZero(b))return a;if(b?.t==='neg')return sub(a,b.a);if(a?.t==='neg')return sub(b,a.a);if(isNum(a)&&isNum(b))return num(a.v+b.v);if(equal(a,b))return fromCoeff(2,a);const A=coeff(a),B=coeff(b);if(A.b&&B.b&&equal(A.b,B.b))return fromCoeff(A.c+B.c,A.b);if(B.c<0&&B.b)return sub(a,fromCoeff(-B.c,B.b));if(A.c<0&&A.b)return sub(b,fromCoeff(-A.c,A.b));return{t:'+',a,b};}
+ function sub(a,b){if(isZero(b))return a;if(isZero(a))return neg(b);if(b?.t==='neg')return add(a,b.a);if(equal(a,b))return num(0);if(isNum(a)&&isNum(b))return num(a.v-b.v);const A=coeff(a),B=coeff(b);if(A.b&&B.b&&equal(A.b,B.b))return fromCoeff(A.c-B.c,A.b);return{t:'-',a,b};}
+ function mul(a,b){if(isZero(a)||isZero(b))return num(0);if(isNum(a)&&b?.t==='div'&&isNum(b.b))return div(mul(a,b.a),b.b);if(isNum(b)&&a?.t==='div'&&isNum(a.b))return div(mul(b,a.a),a.b);const A=coeff(a),B=coeff(b);const body=rawMul(A.b,B.b);return fromCoeff(A.c*B.c,body); }
+ function div(a,b){if(isZero(a))return num(0);if(isNum(b,1))return a;if(equal(a,b))return num(1);if(isNum(a)&&isNum(b))return num(a.v/b.v);if(isNum(b)){const A=coeff(a);if(A.b&&Math.abs(Math.abs(A.c)-1)<1e-14)return{t:'div',a,b};return fromCoeff(A.c/b.v,A.b);}return{t:'div',a,b};}
+ function pow(a,b){if(isNum(b,0))return num(1);if(isNum(b,1))return a;if(isNum(a,1))return num(1);if(isNum(a)&&isNum(b)){const v=Math.pow(a.v,b.v);if(Number.isFinite(v)&&niceFold(v))return num(v);}if(a?.t==='pow'&&isNum(b)&&isNum(a.b)&&Number.isInteger(a.b.v)&&Number.isInteger(b.v))return pow(a.a,num(a.b.v*b.v));return{t:'pow',a,b};}
+ function niceFold(v){if(!Number.isFinite(v))return false;if(Math.abs(v-Math.round(v))<1e-12*Math.max(1,Math.abs(v)))return true;const r=ratParts(v);return !!r&&r.q<=12;}
+ function fn(name,a){if(name==='ln'&&a?.t==='const'&&a.v==='e')return num(1);if(name==='exp'&&isNum(a,1))return constant('e');if(isNum(a)){let v=NaN;try{v=evalFn(name,a.v);}catch(_){}if(Number.isFinite(v)&&(name==='abs'||name==='floor'||name==='ceil'||name==='round'||niceFold(v)))return num(v);}return{t:'fn',v:name,a};}
+ function clean(n,depth=0){if(depth>250)throw Error('ساده‌سازی به حد مجاز رسید.');if(n.t==='num'||n.t==='x'||n.t==='const')return n;if(n.t==='neg')return neg(clean(n.a,depth+1));const a=clean(n.a,depth+1),b=n.b?clean(n.b,depth+1):null;switch(n.t){case '+':return add(a,b);case '-':return sub(a,b);case 'mul':return mul(a,b);case 'div':return div(a,b);case 'pow':return pow(a,b);case 'fn':return fn(n.v,a);default:throw Error('ساختار داخلی ناشناخته است.');}}
+ function evalFn(name,x){switch(name){case'sin':return Math.sin(x);case'cos':return Math.cos(x);case'tan':return Math.tan(x);case'asin':return Math.asin(x);case'acos':return Math.acos(x);case'atan':return Math.atan(x);case'sqrt':return Math.sqrt(x);case'cbrt':return Math.cbrt(x);case'ln':return Math.log(x);case'log':return Math.log10(x);case'exp':return Math.exp(x);case'abs':return Math.abs(x);case'sinh':return Math.sinh(x);case'cosh':return Math.cosh(x);case'tanh':return Math.tanh(x);case'sec':return 1/Math.cos(x);case'csc':return 1/Math.sin(x);case'cot':return 1/Math.tan(x);case'floor':return Math.floor(x);case'ceil':return Math.ceil(x);case'round':return Math.round(x);default:throw Error('تابع عددی پشتیبانی نمی‌شود.');}}
+ function evaluate(n,x=0){let v;switch(n.t){case'num':v=n.v;break;case'x':v=x;break;case'const':v=n.v==='pi'?Math.PI:Math.E;break;case'neg':v=-evaluate(n.a,x);break;case'+':v=evaluate(n.a,x)+evaluate(n.b,x);break;case'-':v=evaluate(n.a,x)-evaluate(n.b,x);break;case'mul':v=evaluate(n.a,x)*evaluate(n.b,x);break;case'div':{const d=evaluate(n.b,x);if(d===0)throw Error('تقسیم بر صفر در بازهٔ موردنظر رخ می‌دهد.');v=evaluate(n.a,x)/d;break;}case'pow':{const a=evaluate(n.a,x),b=evaluate(n.b,x);v=Math.pow(a,b);break;}case'fn':v=evalFn(n.v,evaluate(n.a,x));break;default:throw Error('ساختار عبارت قابل محاسبه نیست.');}if(!Number.isFinite(v))throw Error('تابع در این مقدار در اعداد حقیقی تعریف نشده یا از محدودهٔ عددی خارج شده است.');return v;}
+ function depends(n){if(n.t==='x')return true;if(n.t==='num'||n.t==='const')return false;return depends(n.a)||(n.b?depends(n.b):false);}
+ function provablyZero(n){
+  if(!n)return false;
+  if(isNum(n,0))return true;
+  if(n.t==='neg')return provablyZero(n.a);
+  if(n.t==='mul')return provablyZero(n.a)||provablyZero(n.b);
+  if(n.t==='+')return provablyZero(n.a)&&provablyZero(n.b);
+  if(n.t==='-')return equal(n.a,n.b)||(provablyZero(n.a)&&provablyZero(n.b));
+  if(n.t==='pow')return provablyZero(n.a)&&!isNum(n.b,0);
+  return false;
+ }
+ function validateConstantSubexpressions(n){
+  if(!n)return;
+  if(n.t==='div'){
+   if(provablyZero(n.b))throw Error('مخرج عبارت تابع صفر است و تقسیم بر صفر تعریف نشده است.');
+   if(!depends(n.b)&&evaluate(n.b,0)===0)throw Error('مخرج عبارت تابع صفر است و تقسیم بر صفر تعریف نشده است.');
+  }
+  if(!depends(n)){evaluate(n,0);return;}
+  if(n.a)validateConstantSubexpressions(n.a);
+  if(n.b)validateConstantSubexpressions(n.b);
+ }
+ function rationalLabel(value){const sign=value<0?'−':'',v=Math.abs(value);for(let den=2;den<=100;den++){const nume=Math.round(v*den);if(nume>0&&Math.abs(v-nume/den)<=1e-10*Math.max(1,v)){const gcd=(a,b)=>b?gcd(b,a%b):a;const g=gcd(nume,den),n=nume/g,d=den/g;if(d>1)return sign+n+'/'+d;}}return sign+String(Number(v.toPrecision(12)));}
+ function text(n,parent=0){const precedence={'+' :1,'-':1,'mul':2,'div':2,'neg':3,'pow':4,'fn':5,'x':6,'const':6,'num':6};const p=precedence[n.t]||6;let s='';switch(n.t){case'num':s=rationalLabel(n.v);break;case'x':s='x';break;case'const':s=n.v==='pi'?'π':'e';break;case'neg':s='−'+text(n.a,2);break;case'+':s=text(n.a,p)+' + '+text(n.b,p+0.1);break;case'-':s=text(n.a,p)+' − '+text(n.b,p+0.1);break;case'mul':s=text(n.a,p)+' · '+(n.b?.t==='neg'?'('+text(n.b)+')':text(n.b,p+0.1));break;case'div':s=text(n.a,p+.1)+' / '+(n.b?.t==='num'&&rationalLabel(n.b.v).includes('/')?'('+text(n.b)+')':text(n.b,p+.1));break;case'pow':s=(n.a?.t==='num'&&(n.a.v<0||rationalLabel(n.a.v).includes('/'))?'('+text(n.a)+')':text(n.a,p+0.1))+'^('+text(n.b)+')';break;case'fn':s=(n.v==='sqrt'?'√':n.v)+'('+text(n.a)+')';break;default:s='?';}return p<parent?'('+s+')':s;}
+ function d(n){const zero=num(0),one=num(1);let out;switch(n.t){case'num':case'const':out=zero;break;case'x':out=one;break;case'neg':out=neg(d(n.a));break;case'+':out=add(d(n.a),d(n.b));break;case'-':out=sub(d(n.a),d(n.b));break;case'mul':out=add(mul(d(n.a),n.b),mul(n.a,d(n.b)));break;case'div':out=div(sub(mul(d(n.a),n.b),mul(n.a,d(n.b))),pow(n.b,num(2)));break;case'pow':if(n.a?.t==='const'&&n.a.v==='e'){out=mul(n,mul(fn('ln',n.a),d(n.b)));}else if(!depends(n.b)){out=mul(mul(n.b,pow(n.a,sub(n.b,one))),d(n.a));}else{const logTerm=add(mul(d(n.b),fn('ln',n.a)),div(mul(n.b,d(n.a)),n.a));out=mul(n,logTerm);}break;case'fn':{const u=n.a,du=d(u);switch(n.v){case'sin':out=mul(fn('cos',u),du);break;case'cos':out=neg(mul(fn('sin',u),du));break;case'tan':out=div(du,pow(fn('cos',u),num(2)));break;case'asin':out=div(du,fn('sqrt',sub(one,pow(u,num(2)))));break;case'acos':out=neg(div(du,fn('sqrt',sub(one,pow(u,num(2))))));break;case'atan':out=div(du,add(one,pow(u,num(2))));break;case'sqrt':out=div(du,mul(num(2),fn('sqrt',u)));break;case'cbrt':out=div(du,mul(num(3),pow(fn('cbrt',u),num(2))));break;case'ln':out=div(du,u);break;case'log':out=div(du,mul(u,fn('ln',num(10))));break;case'exp':out=mul(fn('exp',u),du);break;case'abs':out=div(mul(u,du),fn('abs',u));break;case'sinh':out=mul(fn('cosh',u),du);break;case'cosh':out=mul(fn('sinh',u),du);break;case'tanh':out=div(du,pow(fn('cosh',u),num(2)));break;case'sec':out=mul(mul(fn('sec',u),fn('tan',u)),du);break;case'csc':out=neg(mul(mul(fn('csc',u),fn('cot',u)),du));break;case'cot':out=neg(div(du,pow(fn('sin',u),num(2))));break;default:throw Error('مشتق این تابع در همهٔ نقاط تعریف‌پذیر نیست یا هنوز در موتور نمادین پشتیبانی نمی‌شود: '+n.v);}break;}default:throw Error('قاعدهٔ مشتق‌گیری برای این عبارت موجود نیست.');}return clean(out);}
+   /* ===== v1242: algebraic normal form (sum of products of atoms^exponent) ===== */
+  const TIDY_TERM_LIMIT=70;
+  function ratParts(c){
+   if(!Number.isFinite(c)||c===0)return null;
+   const a=Math.abs(c);
+   if(Math.abs(a-Math.round(a))<1e-12*Math.max(1,a))return{p:Math.round(a),q:1};
+   for(let q=2;q<=1000;q++){const p=Math.round(a*q);if(p>0&&Math.abs(a-p/q)<=1e-12*Math.max(1,a))return{p,q};}
+   return null;
+  }
+  function atomRank(a){const n=a.b;if(n.t==='x')return 0;if(n.t==='const')return 1;if(n.t==='pow')return 2;if(n.t==='+'||n.t==='-')return 3;if(n.t==='fn')return 4;return 5;}
+  function termKey(f){return [...f.keys()].sort().map(k=>k+'^'+f.get(k).e).join('*');}
+  function ptermMul(A,B){
+   const f=new Map();for(const [k,v] of A.f)f.set(k,{b:v.b,e:v.e});
+   for(const [k,v] of B.f){const cur=f.get(k);if(cur){cur.e+=v.e;if(Math.abs(cur.e)<1e-12)f.delete(k);}else f.set(k,{b:v.b,e:v.e});}
+   return{c:A.c*B.c,f};
+  }
+  function padd(A,B){
+   const m=new Map();
+   for(const t of A.concat(B)){const k=termKey(t.f);const cur=m.get(k);if(cur)cur.c+=t.c;else m.set(k,{c:t.c,f:t.f});}
+   const out=[];for(const t of m.values())if(Math.abs(t.c)>1e-13)out.push(t);return out;
+  }
+  function pscale(A,s){return A.map(t=>({c:t.c*s,f:t.f}));}
+  function pmul(A,B){
+   if(A.length*B.length>TIDY_TERM_LIMIT*4)throw Error('tidy-limit');
+   let out=[];for(const a of A)for(const b of B)out.push(ptermMul(a,b));
+   out=padd(out,[]);if(out.length>TIDY_TERM_LIMIT)throw Error('tidy-limit');return out;
+  }
+  function patom(base,e=1){const f=new Map();f.set(text(base),{b:base,e});return [{c:1,f}];}
+  function evenInt(e){return Number.isInteger(e)&&e%2===0;}
+  function ptermPow(t,k){
+   if(Number.isInteger(k)){
+    const f=new Map();for(const [key,v] of t.f)f.set(key,{b:v.b,e:v.e*k});
+    return{c:Math.pow(t.c,k),f};
+   }
+   if(t.c>0){let ok=true;for(const v of t.f.values())if(evenInt(v.e))ok=false;
+    if(ok){const f=new Map();for(const [key,v] of t.f)f.set(key,{b:v.b,e:v.e*k});return{c:Math.pow(t.c,k),f};}}
+   return null;
+  }
+  function powNode(b,e){
+   if(e===1)return b;
+   if(Math.abs(e-0.5)<1e-12&&!(b.t==='num'))return{t:'fn',v:'sqrt',a:b};
+   return{t:'pow',a:b,b:{t:'num',v:e}};
+  }
+  function chain(list){return list.reduce((x,y)=>x?{t:'mul',a:x,b:y}:y,null);}
+  function sortAtoms(f){return [...f.values()].sort((a,b)=>{const ra=atomRank(a),rb=atomRank(b);if(ra!==rb)return ra-rb;const ta=text(a.b),tb=text(b.b);return ta<tb?-1:ta>tb?1:0;});}
+  function termNode(t,withSign){
+   const atoms=sortAtoms(t.f),nf=[],df=[];
+   for(const a of atoms){if(a.e>0)nf.push(powNode(a.b,a.e));else df.push(powNode(a.b,-a.e));}
+   const mag=Math.abs(t.c);let nc=mag,dc=1;const r=ratParts(mag);if(r){nc=r.p;dc=r.q;}
+   const nlist=[];if(Math.abs(nc-1)>1e-13||!nf.length)nlist.push(num(nc));nlist.push(...nf);
+   const dlist=[];if(dc!==1)dlist.push(num(dc));dlist.push(...df);
+   let N=chain(nlist),body=dlist.length?{t:'div',a:N,b:chain(dlist)}:N;
+   if(withSign&&t.c<0)body={t:'neg',a:body};
+   return body;
+  }
+  function xdeg(t){const a=t.f.get('x');return a?a.e:0;}
+  function sortTerms(P){return P.slice().sort((a,b)=>{const da=xdeg(a),db=xdeg(b);if(da!==db)return db-da;const ka=termKey(a.f),kb=termKey(b.f);return ka<kb?-1:ka>kb?1:0;});}
+  function sumNode(P){
+   if(!P.length)return num(0);
+   const T=sortTerms(P);let out=termNode(T[0],true);
+   for(let i=1;i<T.length;i++){const t=T[i];out=t.c<0?{t:'-',a:out,b:termNode({c:-t.c,f:t.f},false)}:{t:'+',a:out,b:termNode(t,false)};}
+   return out;
+  }
+  let SUMATOMS=null;
+  function toPoly(n,depth=0){
+   if(depth>200)throw Error('tidy-limit');
+   switch(n.t){
+    case'num':return n.v===0?[]:[{c:n.v,f:new Map()}];
+    case'x':return patom(n);
+    case'const':return patom(n);
+    case'neg':return pscale(toPoly(n.a,depth+1),-1);
+    case'+':return padd(toPoly(n.a,depth+1),toPoly(n.b,depth+1));
+    case'-':return padd(toPoly(n.a,depth+1),pscale(toPoly(n.b,depth+1),-1));
+    case'mul':return pmul(toPoly(n.a,depth+1),toPoly(n.b,depth+1));
+    case'div':{
+     const B=toPoly(n.b,depth+1);if(!B.length)throw Error('tidy-limit');
+     const A=toPoly(n.a,depth+1);
+     if(B.length===1){const t=B[0];const inv={c:1/t.c,f:new Map()};for(const [k,v] of t.f)inv.f.set(k,{b:v.b,e:-v.e});return pmul(A,[inv]);}
+     const base=sumNode(B);SUMATOMS.set(text(base),B);return pmul(A,patom(base,-1));
+    }
+    case'pow':{
+     const P=toPoly(n.a,depth+1);
+     if(n.b.t==='num'){
+      const k=n.b.v;if(!P.length)return k>0?[]:(()=>{throw Error('tidy-limit');})();
+      if(P.length===1){const r=ptermPow(P[0],k);if(r)return [r];}
+      const base=P.length===1?termNode(P[0],true):sumNode(P);
+      if(P.length>1)SUMATOMS.set(text(base),P);
+      return patom(base,k);
+     }
+     if(n.a.t==='const'&&n.a.v==='e'){const E=sumNode(toPoly(n.b,depth+1));return patom({t:'pow',a:n.a,b:E},1);}
+     const E=sumNode(toPoly(n.b,depth+1));
+     return patom({t:'pow',a:P.length===1?termNode(P[0],true):sumNode(P),b:E},1);
+    }
+    case'fn':{
+     const A=toPoly(n.a,depth+1);const u=sumNode(A);
+     if(n.v==='exp')return patom({t:'pow',a:{t:'const',v:'e'},b:u},1);
+     const g=fn(n.v,u);
+     if(g.t==='num')return g.v===0?[]:[{c:g.v,f:new Map()}];
+     if(n.v==='sqrt'&&A.length===1){const r=ptermPow(A[0],0.5);if(r)return [r];}
+     return patom(g,1);
+    }
+   }
+   throw Error('tidy-limit');
+  }
+  function expandAtoms(P){
+   let out=P;
+   for(let iter=0;iter<4;iter++){
+    let changed=false;const next=[];
+    for(const t of out){
+     let cur=[{c:t.c,f:new Map()}],pending=false;
+     for(const [k,v] of t.f){
+      const base=SUMATOMS.get(k);
+      if(base&&Number.isInteger(v.e)&&v.e>=1&&v.e<=6){
+       let acc=[{c:1,f:new Map()}];for(let i=0;i<v.e;i++)acc=pmul(acc,base);
+       cur=pmul(cur,acc);changed=true;
+      }else cur=pmul(cur,[{c:1,f:new Map([[k,{b:v.b,e:v.e}]])}]);
+     }
+     for(const c of cur)next.push(c);
+    }
+    out=padd(next,[]);if(out.length>TIDY_TERM_LIMIT)throw Error('tidy-limit');
+    if(!changed)break;
+   }
+   return out;
+  }
+  function polyOnlyX(P){return P.every(t=>[...t.f.keys()].every(k=>k==='x'));}
+
+  function xPolyCoeffs(P){
+   const co=[];
+   for(const t of P){const keys=[...t.f.keys()];if(keys.length>1||(keys.length===1&&keys[0]!=='x'))return null;const e=keys.length?t.f.get('x').e:0;if(!Number.isInteger(e)||e<0||e>14)return null;co[e]=(co[e]||0)+t.c;}
+   for(let i=0;i<co.length;i++)co[i]=co[i]||0;return co;
+  }
+  function polyDiv(numr,den){
+   const dl=den.length-1;if(dl<0||Math.abs(den[dl])<1e-14||numr.length<den.length)return null;
+   const n=numr.slice(),q=new Array(numr.length-dl).fill(0),scale=Math.max(1,...numr.map(Math.abs));
+   for(let i=n.length-1;i>=dl;i--){const c=n[i]/den[dl];q[i-dl]=c;for(let j=0;j<=dl;j++)n[i-dl+j]-=c*den[j];}
+   for(let i=0;i<dl;i++)if(Math.abs(n[i])>1e-9*scale)return null;
+   return q;
+  }
+  function coeffsToPoly(co){const out=[];co.forEach((c,e)=>{if(Math.abs(c)>1e-13)out.push({c,f:e?new Map([['x',{b:{t:'x'},e}]]):new Map()});});return out;}
+  function togetherNode(P){
+   if(P.length<=1)return P.length?termNode(P[0],true):num(0);
+   let denom=new Map();
+   for(const t of P)for(const [k,v] of t.f)if(v.e<0){const cur=denom.get(k);if(!cur||v.e<cur.e)denom.set(k,{b:v.b,e:v.e});}
+   for(const [k,v] of denom){if(!Number.isInteger(v.e))continue;}
+   let Q=P;
+   if(denom.size){
+    const mult={c:1,f:new Map()};for(const [k,v] of denom)mult.f.set(k,{b:v.b,e:-v.e});
+    Q=padd(Q.map(t=>ptermMul(t,mult)),[]);
+    Q=expandAtoms(Q);
+    if(!Q.length)return num(0);
+    if(polyOnlyX(Q)){let qc=xPolyCoeffs(Q);if(qc){for(const [k,v] of denom){const base=SUMATOMS.get(k);if(!base||!Number.isInteger(v.e))continue;const bc=xPolyCoeffs(base);if(!bc)continue;while(v.e<0){const quo=polyDiv(qc,bc);if(!quo)break;qc=quo;v.e+=1;}}Q=coeffsToPoly(qc);if(!Q.length)return num(0);}}
+    const G={c:1,f:new Map()};
+    // common positive factors of numerator
+    const keys=[...Q[0].f.keys()];
+    for(const k of keys){let m=Infinity;for(const t of Q){const a=t.f.get(k);m=a?Math.min(m,a.e):0;if(m<=0)break;}
+     if(m>0&&Number.isFinite(m))G.f.set(k,{b:Q[0].f.get(k).b,e:m});}
+    const R=Q.map(t=>{const f=new Map();for(const [k,v] of t.f){const g=G.f.get(k);const e=g?v.e-g.e:v.e;if(Math.abs(e)>1e-12)f.set(k,{b:v.b,e});}return{c:t.c,f};});
+    const inv={c:1,f:new Map()};for(const [k,v] of denom)if(Math.abs(v.e)>1e-12)inv.f.set(k,{b:v.b,e:v.e});
+    const Gall=ptermMul(G,inv);// exponents: common - denominator
+    return mulFactor(Gall,sumNode(padd(R,[])),R);
+   }
+   if(polyOnlyX(P))return sumNode(P);
+   const G={c:1,f:new Map()};
+   for(const k of P[0].f.keys()){let m=Infinity;for(const t of P){const a=t.f.get(k);m=a?Math.min(m,a.e):0;if(m<=0)break;}
+    if(m>0&&Number.isFinite(m))G.f.set(k,{b:P[0].f.get(k).b,e:m});}
+   if(!G.f.size)return sumNode(P);
+   let R=P.map(t=>{const f=new Map();for(const [k,v] of t.f){const g=G.f.get(k);const e=g?v.e-g.e:v.e;if(Math.abs(e)>1e-12)f.set(k,{b:v.b,e});}return{c:t.c,f};});
+   R=expandAtoms(R);
+   return mulFactor(G,sumNode(R),R);
+  }
+  function mulFactor(G,sumTree,R){
+   const atoms=sortAtoms(G.f),nf=[],df=[];
+   for(const a of atoms){if(a.e>0)nf.push(powNode(a.b,a.e));else if(a.e<0)df.push(powNode(a.b,-a.e));}
+   let body=sumTree;
+   if(R.length===1){ // single remaining term: fold it into the factor product for a flat result
+    return termNode({c:R[0].c,f:mergeF(G.f,R[0].f)},true);
+   }
+   const wrapped=(body.t==='+'||body.t==='-')?body:body;
+   const N=chain([...nf,wrapped]),D=df.length?chain(df):null;
+   return D?{t:'div',a:N,b:D}:N;
+  }
+  function mergeF(A,B){const f=new Map();for(const [k,v] of A)f.set(k,{b:v.b,e:v.e});for(const [k,v] of B){const c=f.get(k);if(c){c.e+=v.e;if(Math.abs(c.e)<1e-12)f.delete(k);}else f.set(k,{b:v.b,e:v.e});}return f;}
+  const SAMPLES=[0.37,0.61,0.83,1.17,1.62,2.2,-0.45,-1.3,3.1,0.12];
+  function sameFunction(a,b){
+   let n=0;
+   for(const x of SAMPLES){
+    let va,vb;try{va=evaluate(a,x);}catch(_){continue;}
+    try{vb=evaluate(b,x);}catch(_){return false;}
+    n++;if(Math.abs(va-vb)>1e-8*Math.max(1,Math.abs(va),Math.abs(vb)))return false;
+   }
+   return true;
+  }
+  function tidy(tree){
+   try{
+    SUMATOMS=new Map();
+    const P=toPoly(tree);
+    const out=togetherNode(P);
+    if(!sameFunction(tree,out))return tree;
+    if(size(out)>size(tree)*1.25+6)return tree;
+    return out;
+   }catch(e){if(e&&e.message==='tidy-limit')return tree;return tree;}
+  }
+
+ function derivative(source,order=1){if(!Number.isInteger(order)||order<1||order>4)throw Error('مرتبهٔ مشتق باید بین ۱ تا ۴ باشد.');let tree=parse(source),steps=derivativeRules(tree);for(let k=0;k<order;k++){tree=tidy(d(tree));if(size(tree)>6000)throw Error('عبارت مشتق بیش از حد پیچیده شد؛ مرتبهٔ پایین‌تری را انتخاب کن.');}return{tree,formula:text(tree),steps,order};}
+ function derivativeRules(n,set=new Set()){if(n.t==='+'||n.t==='-')set.add('sum');if(n.t==='mul')set.add('product');if(n.t==='div')set.add('quotient');if(n.t==='pow')set.add('power');if(n.t==='fn')set.add('chain');if(n.a)derivativeRules(n.a,set);if(n.b)derivativeRules(n.b,set);return [...set];}
+ function linearParts(n){if(!depends(n)){try{const v=evaluate(n);return{a:0,b:v};}catch(_){return null;}}if(n.t==='x')return{a:1,b:0};if(n.t==='num')return{a:0,b:n.v};if(n.t==='const')return{a:0,b:n.v==='pi'?Math.PI:Math.E};if(n.t==='neg'){const q=linearParts(n.a);return q?{a:-q.a,b:-q.b}:null;}if(n.t==='+'||n.t==='-'){const A=linearParts(n.a),B=linearParts(n.b);return A&&B?{a:A.a+(n.t==='+'?B.a:-B.a),b:A.b+(n.t==='+'?B.b:-B.b)}:null;}if(n.t==='mul'){if(!depends(n.a)){const c=evaluate(n.a);const q=linearParts(n.b);return q?{a:c*q.a,b:c*q.b}:null;}if(!depends(n.b)){const c=evaluate(n.b);const q=linearParts(n.a);return q?{a:c*q.a,b:c*q.b}:null;}}if(n.t==='div'&&!depends(n.b)){const c=evaluate(n.b);if(c!==0){const q=linearParts(n.a);return q?{a:q.a/c,b:q.b/c}:null;}}return null;}
+ function proportionalRatio(target,factor){const A=coeff(target),B=coeff(factor);if(!A.b||!B.b||!equal(A.b,B.b)||!B.c)return null;return A.c/B.c;}
+ function isReciprocalOf(n,u){return n.t==='div'&&isNum(n.a,1)&&equal(n.b,u);}
+ function primitiveInU(outer,u){if(outer.t==='pow'&&equal(outer.a,u)&&!depends(outer.b)){const p=evaluate(outer.b);if(Math.abs(p+1)<1e-12)return fn('ln',fn('abs',u));return div(pow(u,num(p+1)),num(p+1));}if(outer.t==='fn'&&equal(outer.a,u)){switch(outer.v){case'sin':return neg(fn('cos',u));case'cos':return fn('sin',u);case'tan':return neg(fn('ln',fn('abs',fn('cos',u))));case'exp':return fn('exp',u);case'ln':return sub(mul(u,fn('ln',u)),u);case'log':return div(sub(mul(u,fn('ln',u)),u),fn('ln',num(10)));}}if(isReciprocalOf(outer,u))return fn('ln',fn('abs',u));return null;}
+   /* ===== v1242: extra integration techniques (all verified numerically at runtime) ===== */
+  const X_={t:'x'};
+  function linTree(r){return r<0?add(X_,num(-r)):sub(X_,num(r));}
+  function lnAbs(u){return fn('ln',fn('abs',u));}
+  function polyTree(co){let out=null;co.forEach((c,i)=>{if(Math.abs(c)<1e-13)return;let term=i===0?num(c):mul(num(c),i===1?X_:pow(X_,num(i)));out=out?add(out,term):term;});return out||num(0);}
+  function pAdd(a,b){const n=Math.max(a.length,b.length),o=[];for(let i=0;i<n;i++)o[i]=(a[i]||0)+(b[i]||0);return o;}
+  function pMul(a,b){const o=new Array(a.length+b.length-1).fill(0);a.forEach((x,i)=>b.forEach((y,j)=>{o[i+j]+=x*y;}));return o;}
+  function pTrim(a){const o=a.slice();while(o.length>1&&Math.abs(o[o.length-1])<1e-12)o.pop();return o;}
+  function ratFunc(n,depth=0){
+   if(depth>40)return null;
+   switch(n.t){
+    case'num':return{n:[n.v],d:[1]};
+    case'x':return{n:[0,1],d:[1]};
+    case'neg':{const r=ratFunc(n.a,depth+1);return r&&{n:r.n.map(v=>-v),d:r.d};}
+    case'+':case'-':{const a=ratFunc(n.a,depth+1),b=ratFunc(n.b,depth+1);if(!a||!b)return null;const sg=n.t==='+'?1:-1;return{n:pAdd(pMul(a.n,b.d),pMul(b.n.map(v=>v*sg),a.d)),d:pMul(a.d,b.d)};}
+    case'mul':{const a=ratFunc(n.a,depth+1),b=ratFunc(n.b,depth+1);return a&&b&&{n:pMul(a.n,b.n),d:pMul(a.d,b.d)};}
+    case'div':{const a=ratFunc(n.a,depth+1),b=ratFunc(n.b,depth+1);return a&&b&&{n:pMul(a.n,b.d),d:pMul(a.d,b.n)};}
+    case'pow':{if(n.b.t!=='num'||!Number.isInteger(n.b.v)||Math.abs(n.b.v)>8)return null;const a=ratFunc(n.a,depth+1);if(!a)return null;let rn=[1],rd=[1];for(let i=0;i<Math.abs(n.b.v);i++){rn=pMul(rn,a.n);rd=pMul(rd,a.d);}return n.b.v>=0?{n:rn,d:rd}:{n:rd,d:rn};}
+    case'const':return null;
+   }
+   return null;
+  }
+  function pDivMod(a,b){
+   a=pTrim(a);b=pTrim(b);const dl=b.length-1;if(a.length<b.length)return{q:[0],r:a};
+   const r=a.slice(),q=new Array(a.length-dl).fill(0);
+   for(let i=r.length-1;i>=dl;i--){const c=r[i]/b[dl];q[i-dl]=c;for(let j=0;j<=dl;j++)r[i-dl+j]-=c*b[j];}
+   return{q:pTrim(q),r:pTrim(r.slice(0,Math.max(1,dl)))};
+  }
+  function integrateRational(tree,rules){
+   const rf=ratFunc(tree);if(!rf)return null;
+   let N=pTrim(rf.n),D=pTrim(rf.d);
+   if(D.length<2||D.length>3)return null;
+   // normalise: leading coeff of D to 1 is not needed
+   const {q,r}=pDivMod(N,D);
+   let out=null;const addOut=t=>{out=out?add(out,t):t;};
+   if(q.some(v=>Math.abs(v)>1e-13)){const pi=[0,...q.map((v,i)=>v/(i+1))];addOut(polyTree(pi));}
+   const R=pTrim(r);
+   if(R.every(v=>Math.abs(v)<1e-13)){rules.add('rational');return out||num(0);}
+   const P=R[1]||0,Qc=R[0]||0;
+   if(D.length===2){const a=D[1],b=D[0];addOut(mul(num(Qc/a),lnAbs(polyTree(D))));rules.add('rational');return out;}
+   const al=D[2],be=D[1],ga=D[0],disc=be*be-4*al*ga,Qt=polyTree(D);
+   if(Math.abs(disc)<1e-12*Math.max(1,be*be)){const r0=-be/(2*al);const lin=linTree(r0);
+    if(Math.abs(P)>1e-13)addOut(mul(num(P/al),lnAbs(lin)));
+    const k=(Qc+P*r0)/al;if(Math.abs(k)>1e-13)addOut(neg(div(num(k),lin)));
+   }else if(disc>0){const s=Math.sqrt(disc),r1=(-be+s)/(2*al),r2=(-be-s)/(2*al);
+    const Rv=x=>P*x+Qc;const A=Rv(r1)/(al*(r1-r2)),B=Rv(r2)/(al*(r2-r1));
+    if(Math.abs(A)>1e-13)addOut(mul(num(A),lnAbs(linTree(r1))));
+    if(Math.abs(B)>1e-13)addOut(mul(num(B),lnAbs(linTree(r2))));
+   }else{const s=Math.sqrt(-disc);
+    if(Math.abs(P)>1e-13)addOut(mul(num(P/(2*al)),fn('ln',Qt)));
+    const k=Qc-P*be/(2*al);if(Math.abs(k)>1e-13)addOut(mul(num(2*k/s),fn('atan',div(add(mul(num(2*al),X_),num(be)),num(s)))));
+   }
+   rules.add('rational');return out;
+  }
+  function expTab(n,a,E){const co=new Array(n+1).fill(0);let fall=1;for(let k=0;k<=n;k++){if(k>0)fall*=(n-k+1);co[n-k]=((k%2)?-1:1)*fall/Math.pow(a,k+1);}return mul(E,polyTree(co));}
+  function xTrig(n,kind,u,a){
+   if(n===0)return kind==='sin'?div(neg(fn('cos',u)),num(a)):div(fn('sin',u),num(a));
+   const xn=n===1?X_:pow(X_,num(n));
+   if(kind==='sin')return add(div(neg(mul(xn,fn('cos',u))),num(a)),mul(num(n/a),xTrig(n-1,'cos',u,a)));
+   return sub(div(mul(xn,fn('sin',u)),num(a)),mul(num(n/a),xTrig(n-1,'sin',u,a)));
+  }
+  function integrateTerm(t,rules){
+   const atoms=[...t.f.values()];let p=0;const others=[];
+   for(const a of atoms){if(a.b.t==='x')p=a.e;else others.push(a);}
+   const xn=(k)=>k===1?X_:pow(X_,num(k));
+   if(!others.length){
+    if(Math.abs(p+1)<1e-12)return lnAbs(X_);
+    rules.add('power');return div(xn(p+1),num(p+1));
+   }
+   if(others.length===1){
+    const o=others[0],b=o.b,e=o.e;
+    const isE=b.t==='pow'&&b.a.t==='const'&&b.a.v==='e';
+    if(isE&&e===1&&Number.isInteger(p)&&p>=0){const L=linearParts(b.b);if(L&&L.a!==0){rules.add('byParts');return expTab(p,L.a,b);}}
+    if(b.t==='fn'&&(b.v==='sin'||b.v==='cos')&&e===1&&Number.isInteger(p)&&p>=0){const L=linearParts(b.a);if(L&&L.a!==0){rules.add(p>0?'byParts':'trigonometric');return xTrig(p,b.v,b.a,L.a);}}
+    if(b.t==='fn'&&b.v==='ln'&&b.a.t==='x'){
+     if(e===1){if(Math.abs(p+1)<1e-12){rules.add('byParts');return div(pow(b,num(2)),num(2));}
+      rules.add('byParts');return sub(div(mul(xn(p+1),b),num(p+1)),div(xn(p+1),num((p+1)*(p+1))));}
+     if(e===2&&p===0){rules.add('byParts');return add(sub(mul(X_,pow(b,num(2))),mul(num(2),mul(X_,b))),mul(num(2),X_));}
+    }
+    if(p===0&&b.t==='fn'&&e===1&&(b.v==='atan'||b.v==='asin'||b.v==='acos')){const L=linearParts(b.a);if(L&&L.a!==0){rules.add('byParts');const u=b.a;let core;
+      if(b.v==='atan')core=sub(mul(u,b),mul(num(0.5),fn('ln',add(num(1),pow(u,num(2))))));
+      else{const s=fn('sqrt',sub(num(1),pow(u,num(2))));core=b.v==='asin'?add(mul(u,b),s):sub(mul(u,b),s);}
+      return div(core,num(L.a));}}
+    if(p===0&&b.t==='fn'&&(b.v==='sin'||b.v==='cos')&&Number.isInteger(e)&&e>=2&&e<=3){const L=linearParts(b.a);if(L&&L.a!==0){rules.add('trigonometric');const a=L.a,u=b.a;
+      if(e===2){const s2=div(fn('sin',mul(num(2),u)),num(4*a));return b.v==='sin'?sub(div(X_,num(2)),s2):add(div(X_,num(2)),s2);}
+      if(b.v==='sin')return add(div(neg(fn('cos',u)),num(a)),div(pow(fn('cos',u),num(3)),num(3*a)));
+      return sub(div(fn('sin',u),num(a)),div(pow(fn('sin',u),num(3)),num(3*a)));}}
+    if(p===0&&b.t==='fn'){const L=linearParts(b.a);if(L&&L.a!==0){const a=L.a,u=b.a;let r=null;
+      if(e===1&&b.v==='sinh')r=fn('cosh',u);else if(e===1&&b.v==='cosh')r=fn('sinh',u);
+      else if(e===1&&b.v==='cot')r=lnAbs(fn('sin',u));
+      else if(e===1&&b.v==='sec')r=lnAbs(add(fn('sec',u),fn('tan',u)));
+      else if(e===1&&b.v==='csc')r=neg(lnAbs(add(fn('csc',u),fn('cot',u))));
+      else if(e===2&&b.v==='sec')r=fn('tan',u);
+      else if(e===2&&b.v==='csc')r=neg(fn('cot',u));
+      else if(e===-2&&b.v==='cos')r=fn('tan',u);
+      else if(e===-2&&b.v==='sin')r=neg(fn('cot',u));
+      else if(e===-1&&b.v==='cos')r=lnAbs(add(fn('sec',u),fn('tan',u)));
+      else if(e===-1&&b.v==='sin')r=neg(lnAbs(add(fn('csc',u),fn('cot',u))));
+      if(r){rules.add('trigonometric');return div(r,num(a));}}}
+    if(p===0&&b.t==='fn'&&b.v==='tan'&&e===2){const L=linearParts(b.a);if(L&&L.a!==0){rules.add('trigonometric');return sub(div(b,num(L.a)),X_);}}
+    if(p===0&&b.t==='fn'&&(b.v==='sqrt')&&(e===1||e===-1)){const Q=toPolyArr(b.a);if(Q&&Q.length===3){return integrateRadical(Q,e,b.a,rules);}}
+    return null;
+   }
+   if(others.length===2&&p===0){
+    let ex=others.find(o=>o.b.t==='pow'&&o.b.a.t==='const'&&o.b.a.v==='e'&&o.e===1),tr=others.find(o=>o.b.t==='fn'&&(o.b.v==='sin'||o.b.v==='cos')&&o.e===1);
+    if(ex&&tr){const L1=linearParts(ex.b.b),L2=linearParts(tr.b.a);if(L1&&L2&&L1.a!==0&&L2.a!==0){rules.add('byParts');const pp=L1.a,r=L2.a,den=pp*pp+r*r;const s=tr.b,c=fn(tr.b.v==='sin'?'cos':'sin',tr.b.a);
+      const inner=tr.b.v==='sin'?sub(mul(num(pp),s),mul(num(r),c)):add(mul(num(pp),s),mul(num(r),c));return div(mul(ex.b,inner),num(den));}}
+    const sn=others.find(o=>o.b.t==='fn'&&o.b.v==='sin'&&o.e===1),cs=others.find(o=>o.b.t==='fn'&&o.b.v==='cos'&&o.e===1);
+    if(sn&&cs&&text(sn.b.a)===text(cs.b.a)){const L=linearParts(sn.b.a);if(L&&L.a!==0){rules.add('trigonometric');return div(neg(fn('cos',mul(num(2),sn.b.a))),num(4*L.a));}}
+   }
+   return null;
+  }
+  function toPolyArr(n){const rf=ratFunc(n);if(!rf)return null;const D=pTrim(rf.d);if(D.length!==1)return null;return pTrim(rf.n.map(v=>v/D[0]));}
+  function integrateRadical(Q,e,arg,rules){
+   const ga=Q[0],be=Q[1],al=Q[2];if(Math.abs(al)<1e-13)return null;
+   const lin=add(mul(num(2*al),X_),num(be));
+   let invInt;
+   if(al<0){const s=Math.sqrt(be*be-4*al*ga);if(!(s>0))return null;invInt=div(fn('asin',div(add(mul(num(-2*al),X_),num(-be)),num(s))),num(Math.sqrt(-al)));}
+   else invInt=div(lnAbs(add(mul(num(2*Math.sqrt(al)),fn('sqrt',arg)),lin)),num(Math.sqrt(al)));
+   rules.add('radical');
+   if(e===-1)return invInt;
+   const k=(4*al*ga-be*be)/(8*al);
+   return add(div(mul(lin,fn('sqrt',arg)),num(4*al)),mul(num(k),invInt));
+  }
+  function integrateExtra(tree,rules){
+   let r=null;try{r=integrateRational(tree,rules);}catch(_){r=null;}
+   if(r)return r;
+   try{
+    SUMATOMS=new Map();let P=toPoly(tree);P=expandAtoms(P);if(!P.length)return null;
+    let total=null;
+    for(const t of P){const v=integrateTerm(t,rules);if(!v)return null;const term=Math.abs(t.c-1)<1e-13?v:mul(num(t.c),v);total=total?add(total,term):term;}
+    return total;
+   }catch(_){return null;}
+  }
+
+ function verifyPrimitive(primitive,tree){
+  const pts=[0.37,0.61,0.83,1.17,1.62,2.2,-0.45,-1.3,3.1,0.12,-2.4,5.3];let n=0,bad=0;
+  for(const x of pts){let a,b;try{const h=1e-5*Math.max(1,Math.abs(x));a=(evaluate(primitive,x+h)-evaluate(primitive,x-h))/(2*h);b=evaluate(tree,x);}catch(_){continue;}
+   if(!Number.isFinite(a)||!Number.isFinite(b))continue;n++;if(Math.abs(a-b)>2e-4*Math.max(1,Math.abs(a),Math.abs(b)))bad++;}
+  return n===0||bad===0||(n>=8&&bad<=0);
+ }
+ function integral(source){const tree=parse(source),rules=new Set();let primitive=integrateNode(tree,rules,0);if(!primitive&&typeof integrateExtra==='function'){const extraRules=new Set();primitive=integrateExtra(tree,extraRules);if(primitive)extraRules.forEach(r=>rules.add(r));}if(!primitive) return{supported:false,tree,steps:[...rules],formula:null};let result=clean(primitive);if(!verifyPrimitive(result,tree)){const extraRules=new Set();const alt=typeof integrateExtra==='function'?integrateExtra(tree,extraRules):null;if(alt&&verifyPrimitive(clean(alt),tree)){result=clean(alt);extraRules.forEach(r=>rules.add(r));}else return{supported:false,tree,steps:[...rules],formula:null};}{const pretty=tidy(result);if(pretty!==result&&verifyPrimitive(pretty,tree))result=pretty;}return{supported:true,tree,primitive:result,formula:text(result)+' + C',steps:[...rules]};}
+ function integrateNode(n,rules,depth){if(depth>90)throw Error('عمق روش انتگرال‌گیری بیش از حد مجاز است.');
+  if(!depends(n)){rules.add('constant');return mul(n,{t:'x'});}
+  if(n.t==='x'){rules.add('power');return div(pow({t:'x'},num(2)),num(2));}
+  if(n.t==='neg'){return neg(integrateNode(n.a,rules,depth+1));}
+  if(n.t==='+'){rules.add('linearity');const A=integrateNode(n.a,rules,depth+1),B=integrateNode(n.b,rules,depth+1);return A&&B?add(A,B):null;}
+  if(n.t==='-'){rules.add('linearity');const A=integrateNode(n.a,rules,depth+1),B=integrateNode(n.b,rules,depth+1);return A&&B?sub(A,B):null;}
+  if(n.t==='mul'){
+   if(!depends(n.a)){rules.add('constantFactor');const q=integrateNode(n.b,rules,depth+1);return q?mul(n.a,q):null;}
+   if(!depends(n.b)){rules.add('constantFactor');const q=integrateNode(n.a,rules,depth+1);return q?mul(n.b,q):null;}
+   const factors=[];function flatten(q){if(q.t==='mul'){flatten(q.a);flatten(q.b);}else factors.push(q);}flatten(n);
+   for(let i=0;i<factors.length;i++)for(let j=0;j<factors.length;j++){if(i===j)continue;const outer=factors[j];let u=null;if(outer.t==='pow')u=outer.a;else if(outer.t==='fn'||isReciprocalOf(outer,outer.b))u=outer.a;if(!u||!depends(u))continue;const derivative=clean(d(u));const ratio=proportionalRatio(derivative,factors[i]);if(ratio===null||Math.abs(ratio)<1e-14)continue;const p=primitiveInU(outer,u);if(!p)continue;const rest=factors.filter((_,k)=>k!==i&&k!==j).reduce((a,b)=>mul(a,b),num(1));if(depends(rest))continue;rules.add('substitution');return mul(div(p,num(ratio)),rest);
+   }
+   return null;
+  }
+  if(n.t==='div'){
+   if(!depends(n.b)){rules.add('constantFactor');const q=integrateNode(n.a,rules,depth+1);return q?div(q,n.b):null;}
+   const lin=linearParts(n.b);if(isNum(n.a,1)&&lin&&Math.abs(lin.a)>1e-14){rules.add('reciprocal');return div(fn('ln',fn('abs',n.b)),num(lin.a));}
+   if(n.a.t==='num'&&lin&&Math.abs(lin.a)>1e-14){rules.add('reciprocal');return mul(n.a,div(fn('ln',fn('abs',n.b)),num(lin.a)));}
+    
+   const denominatorDerivative=clean(d(n.b)),ratio=proportionalRatio(denominatorDerivative,n.a);
+   if(ratio!==null&&Math.abs(ratio)>1e-14){rules.add('substitution');return div(fn('ln',fn('abs',n.b)),num(ratio));}
+    
+   if(n.b.t==='+'){
+    const candidates=[[n.b.a,n.b.b],[n.b.b,n.b.a]];
+    for(const [squareTerm,constantTerm] of candidates){
+     if(squareTerm?.t!=='pow'||!isNum(squareTerm.b,2)||depends(constantTerm))continue;
+     if(depends(n.a))continue;const k2=evaluate(constantTerm);if(!(k2>0))continue;
+     const linArg=linearParts(squareTerm.a);if(!linArg||Math.abs(linArg.a)<1e-14)continue;
+     const k=Math.sqrt(k2),scaled=div(squareTerm.a,num(k));
+     rules.add('arctangent');return div(mul(n.a,fn('atan',scaled)),num(linArg.a*k));
+    }
+   }
+   if(n.b.t==='pow'&&isNum(n.a,1)&&depends(n.b.a)){const u=n.b.a,du=clean(d(u)),ratio=proportionalRatio(du,n.a);if(ratio!==null&&Math.abs(ratio)>1e-14){const p=primitiveInU({t:'pow',a:u,b:neg(n.b.b)},u);if(p){rules.add('substitution');return div(p,num(ratio));}}}
+   return null;
+  }
+  if(n.t==='pow'){
+   if(n.a?.t==='const'&&!depends(n.b)){return mul(n, {t:'x'});}
+   if((n.a?.t==='const'&&n.a.v==='e')||(!depends(n.a)&&n.a.t!=='const'&&depends(n.b))){const base=n.a?.t==='const'?Math.E:evaluate(n.a);const expLin=linearParts(n.b);if(base>0&&Math.abs(base-1)>1e-14&&expLin&&Math.abs(expLin.a)>1e-14){rules.add('exponential');return div(n,Math.abs(base-Math.E)<1e-14?num(expLin.a):mul(num(expLin.a),fn('ln',n.a?.t==='const'?n.a:n.a)));}}
+   if(n.a?.t==='const'&&n.a.v==='e'){const expLin=linearParts(n.b);if(expLin&&Math.abs(expLin.a)>1e-14){rules.add('exponential');return div(n,num(expLin.a));}}
+   const lin=linearParts(n.a);if(!lin||Math.abs(lin.a)<1e-14||depends(n.b))return null;const exponent=evaluate(n.b);rules.add(Math.abs(exponent+1)<1e-12?'reciprocal':'power');if(Math.abs(exponent+1)<1e-12)return div(fn('ln',fn('abs',n.a)),num(lin.a));return div(pow(n.a,num(exponent+1)),num(lin.a*(exponent+1)));
+  }
+  if(n.t==='fn'){
+   const u=n.a;
+   if(n.v==='abs'){
+    
+
+    if(u?.t==='fn'&&u.v==='abs'){
+     rules.add('absoluteValue');
+     return integrateNode(u,rules,depth+1);
+    }
+    const absLinear=linearParts(u);
+    if(!absLinear||Math.abs(absLinear.a)<1e-14)return null;
+    rules.add('absoluteValue');
+    return div(mul(u,fn('abs',u)),num(2*absLinear.a));
+   }
+   const lin=linearParts(u);if(!lin||Math.abs(lin.a)<1e-14)return null;const a=lin.a;switch(n.v){case'sin':rules.add('trig');return div(neg(fn('cos',u)),num(a));case'cos':rules.add('trig');return div(fn('sin',u),num(a));case'tan':rules.add('trig');return div(neg(fn('ln',fn('abs',fn('cos',u)))),num(a));case'exp':rules.add('exponential');return div(fn('exp',u),num(a));case'ln':rules.add('logarithm');return div(sub(mul(u,fn('ln',u)),u),num(a));case'log':rules.add('logarithm');return div(sub(mul(u,fn('ln',u)),u),mul(num(a),fn('ln',num(10))));case'sqrt':return integrateNode(pow(u,num(.5)),rules,depth+1);default:return null;}
+  }
+  return null;
+ }
+ function gk15(f,a,b){const x=[.9914553711208126,.9491079123427585,.8648644233597691,.7415311855993945,.5860872354676911,.4058451513773972,.2077849550078985,0];const wk=[.02293532201052922,.06309209262997855,.1047900103222502,.1406532597155259,.1690047266392679,.1903505780647854,.2044329400752989,.2094821410847278];const wg=[.1294849661688697,.2797053914892766,.3818300505051189,.4179591836734694];const c=(a+b)/2,h=(b-a)/2;const fc=f(c);let k=wk[7]*fc,g=wg[3]*fc;for(let i=0;i<7;i++){const f1=f(c-h*x[i]),f2=f(c+h*x[i]),sum=f1+f2;k+=wk[i]*sum;if(i===1)g+=wg[0]*sum;else if(i===3)g+=wg[1]*sum;else if(i===5)g+=wg[2]*sum;}return{v:k*h,e:Math.abs((k-g)*h)};}
+ function collectAbsoluteBreakpoints(n,a,b,out){
+  if(!n)return out;
+  if(n.t==='fn'&&n.v==='abs'){
+   try{
+    const linear=linearParts(n.a);
+    if(linear&&Math.abs(linear.a)>1e-14){
+     const root=-linear.b/linear.a,edgeTolerance=1e-12*Math.max(1,Math.abs(a),Math.abs(b));
+     if(Number.isFinite(root)&&root>a+edgeTolerance&&root<b-edgeTolerance)out.push(root);
+    }
+   }catch(_){ }
+  }
+  if(n.a)collectAbsoluteBreakpoints(n.a,a,b,out);
+  if(n.b)collectAbsoluteBreakpoints(n.b,a,b,out);
+  return out;
+ }
+ function quadrature(tree,a,b){
+  if(a===b)return{value:0,error:0,evaluations:0};
+  let sign=1;if(b<a){[a,b]=[b,a];sign=-1;}
+  let evaluations=0;
+  const f=x=>{evaluations++;if(evaluations>50000)throw Error('برای حفظ دقت، تعداد ارزیابی‌های عددی از حد مجاز عبور کرد.');return evaluate(tree,x);};
+  function recurse(fn,lo,hi,tol,depth,toleranceSlack=1){
+   const q=gk15(fn,lo,hi);
+   if(q.e<=tol*toleranceSlack*Math.max(1,Math.abs(q.v)))return q;
+   if(depth<=0)throw Error('انتگرال در این بازه همگرا نشد؛ احتمال ناپیوستگی یا تکینگی وجود دارد.');
+   const mid=(lo+hi)/2,L=recurse(fn,lo,mid,tol/2,depth-1,toleranceSlack),R=recurse(fn,mid,hi,tol/2,depth-1,toleranceSlack);
+   return{v:L.v+R.v,e:L.e+R.e};
+  }
+  function integrateSegment(lo,hi,tol){
+   try{return recurse(f,lo,hi,tol,18);}
+   catch(primaryError){
+    
+
+    const regularized=t=>{
+     const angle=(Math.PI/2)*t,s=Math.sin(angle),c=Math.cos(angle),span=hi-lo;
+     const minOffset=Number.EPSILON*Math.max(1,Math.abs(lo),Math.abs(hi),Math.abs(span));
+     let x=t<0.5?lo+span*s*s:hi-span*c*c;
+     if(t<0.5&&x===lo&&span*s*s>0)x=lo+minOffset;
+     if(t>=0.5&&x===hi&&span*c*c>0)x=hi-minOffset;
+     const jacobian=span*Math.PI*s*c;
+     return f(x)*jacobian;
+    };
+    try{return recurse(regularized,0,1,tol,36,2);}
+    catch(regularizedError){throw regularizedError||primaryError;}
+   }
+  }
+  
+
+  const roots=collectAbsoluteBreakpoints(tree,a,b,[]).sort((x,y)=>x-y);
+  const cuts=[a];
+  for(const root of roots){if(root-cuts[cuts.length-1]>1e-12*Math.max(1,Math.abs(root)))cuts.push(root);}
+  cuts.push(b);
+  const segmentCount=cuts.length-1,segmentTolerance=2e-10/Math.max(1,segmentCount);
+  let total=0,error=0;
+  for(let i=0;i<segmentCount;i++){
+   const q=integrateSegment(cuts[i],cuts[i+1],segmentTolerance);
+   total+=q.v;error+=q.e;
+  }
+  return{value:sign*total,error,evaluations};
+ }
+ function isConstantExpression(n){return !depends(n);}
+ const api=Object.freeze({version:'1.1',normalize,parse,text,size,depends,evaluate,derivative,integral,quadrature,isConstantExpression});
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;
+ if(root)root.OrbitXCalculusEngine=api;
+})(typeof window!=='undefined'?window:globalThis);
+
+</script>
+
+
+
+<script id="orbitx-v825-calculus-solver-ui">
+(()=>{
+ 'use strict';
+ const card=document.getElementById('solveCalculusCard');
+ const button=document.getElementById('solveCalculus');
+ const input=document.getElementById('calculusExpression');
+ const output=document.getElementById('calculusOut');
+ const status=document.getElementById('calculusStatus');
+ const Engine=window.OrbitXCalculusEngine;
+ if(!card||!button||!input||!output||!Engine)return;
+ const $=id=>document.getElementById(id);
+ const en=()=>document.documentElement.lang==='en';
+ const words=(fa,english)=>en()?english:fa;

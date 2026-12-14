@@ -1,0 +1,1000 @@
+ const hint=document.createElement('small');hint.id='meanCountHint';hint.className='mean-count-hint';hint.setAttribute('aria-live','polite');hint.setAttribute('role','status');hint.textContent=english?'Choose 1–100 numbers, then create matching fields.':'تعداد دلخواه را از ۱ تا ۱۰۰ وارد کن؛ به همان تعداد کادر ساخته می‌شود.';
+ controls.append(countLabel,countInput,action);builder.append(controls,hint);
+ const list=document.createElement('div');list.className='mean-number-grid';list.setAttribute('aria-label',english?'Number fields':'کادرهای اعداد');
+ const createCard=(i,useInitialValues=false)=>{
+  const label=document.createElement('label');label.className='mean-number-card';
+  const top=document.createElement('span');top.className='mean-number-card-top';
+  const index=document.createElement('span');index.className='mean-number-index';index.textContent=String(i+1).padStart(2,'0');
+  const caption=document.createElement('span');caption.textContent=english?'NUMBER '+(i+1):'عدد '+(i+1);
+  top.append(index,caption);
+  const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.autocomplete='off';input.spellcheck=false;input.className='mean-number-input';input.id='meanValue'+(i+1);input.setAttribute('aria-label',(english?'Number ':'عدد شمارهٔ ')+(i+1));input.placeholder=english?'Enter a number':'عدد را وارد کن';
+  const val=useInitialValues?(values[i]!==undefined?values[i]:(i===0?'12':i===1?'18':i===2?'25':'')):'';input.value=val;
+  input.addEventListener('focus',()=>{
+   const sequential = i===0 || (guidedEntryActive && i===nextExpectedIndex);
+   if(i===0){guidedEntryActive=true;nextExpectedIndex=1;guideToResultDone=false;}
+   else if(sequential){nextExpectedIndex=i+1;}
+   else {guidedEntryActive=false;nextExpectedIndex=0;guideToResultDone=false;}
+    
+   if(sequential&&workspace.dataset.kind==='mean')requestMeanScroll(input,'focus');
+   else cancelMeanScroll();
+  });
+  input.addEventListener('input',()=>{
+   updateWorkspace();
+    
+   if(!guidedEntryActive)cancelMeanScroll();
+  });
+  
+
+  input.addEventListener('keydown',event=>{
+   const imeAction=['Enter','Search','Go','Done'].includes(event.key)||
+     (event.key==='Unidentified'&&event.keyCode===84);
+   if(!imeAction||event.isComposing||event.keyCode===229)return;
+   const currentInputs=[...list.querySelectorAll('.mean-number-input')],at=currentInputs.indexOf(input);
+   if(at<0)return;
+   event.preventDefault();
+   if(at<currentInputs.length-1){currentInputs[at+1].focus();return;}
+   guidedEntryActive=true;nextExpectedIndex=currentInputs.length;guideToResultDone=false;
+   input.blur();
+  });
+  input.addEventListener('blur',()=>{
+   const currentInputs=[...list.querySelectorAll('.mean-number-input')];
+   if(workspace.dataset.kind!=='mean'||!guidedEntryActive||guideToResultDone||
+      !currentInputs.length||currentInputs[currentInputs.length-1]!==input||
+      currentInputs.some(field=>field.value.trim()===''||!Number.isFinite(Number(normalizeSolverNumber(field.value)))))return;
+    
+   guideToResultDone=true;
+   const resultCard=workspaceResult.closest('.workspace-result');
+   if(resultCard)requestMeanScroll(resultCard,'result');
+  });
+  label.append(top,input);return label;
+ };
+ const makeInputs=(n,initialBuild=false)=>{
+  
+
+  const current=list.children.length;
+  if(n<current){for(let i=current-1;i>=n;i--)list.children[i].remove();}
+  else if(n>current){
+   const additions=document.createDocumentFragment();
+   for(let i=current;i<n;i++)additions.append(createCard(i,initialBuild));
+   list.append(additions);
+  }
+ };
+ makeInputs(safeCount,true);builder.append(list);
+ countInput.addEventListener('focus',()=>{guidedEntryActive=false;nextExpectedIndex=0;guideToResultDone=false;cancelMeanScroll();});
+ const buildRequestedCount=()=>{
+  cancelMeanScroll();
+  const raw=normalizeSolverNumber(countInput.value);const requested=Number(raw);
+  if(!raw||!Number.isInteger(requested)||requested<1||requested>100){
+   hint.textContent=english?'Enter a whole number from 1 to 100.':'یک عدد صحیح بین ۱ تا ۱۰۰ وارد کن.';hint.classList.add('is-error');countInput.setAttribute('aria-invalid','true');return;
+  }
+  countInput.removeAttribute('aria-invalid');hint.classList.remove('is-error');
+  if(requested===list.children.length){
+    
+   hint.textContent=english?'Already showing '+requested+' number field'+(requested===1?'':'s')+'.':'همین حالا '+requested+' کادر وجود دارد؛ پنل‌ها بدون تغییر حفظ شدند.';
+   return;
+  }
+  guidedEntryActive=false;nextExpectedIndex=0;guideToResultDone=false;
+  makeInputs(requested);
+  hint.textContent=english?'Created '+requested+' number field'+(requested===1?'':'s')+'.':'تعداد '+requested+' کادر ورود عدد ساخته شد.';
+  updateWorkspace();
+ };
+ action.addEventListener('click',buildRequestedCount);
+ countInput.addEventListener('keydown',event=>{if(['Enter','Search','Go','Done'].includes(event.key)||(event.key==='Unidentified'&&event.keyCode===84)){event.preventDefault();buildRequestedCount();}});
+ const previousBuilder=host.querySelector('.mean-builder');
+ if(previousBuilder&&typeof previousBuilder._disposeMeanScroll==='function')previousBuilder._disposeMeanScroll();
+ host.replaceChildren(builder);
+}
+
+document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>{
+ const workspaceWasHidden=workspace.hidden||workspace.dataset.orbitReopenAfterClose==='true';workspace.removeAttribute('data-orbit-reopen-after-close');
+ const kind=b.dataset.tool,baseConfig=toolConfigs[kind];workspace.classList.remove('orbitx-v752-refined-opening');if(!baseConfig)return;
+  
+ const fullscreenNow=!!(document.fullscreenElement||document.webkitFullscreenElement||document.body.classList.contains('orbit-fullscreen-fallback'));
+ const stableFullscreenTool=fullscreenNow;  
+ const refinedOpening=['force','pressure','energy','circle','convert'].includes(kind)&&workspaceWasHidden&&!(fullscreenNow&&stableFullscreenTool)&&!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)&&typeof workspace.animate==='function';
+ let refinedEntryPromise=Promise.resolve();
+ document.body.classList.toggle('orbitx-fullscreen-converter-stable',fullscreenNow&&stableFullscreenTool);
+ const englishUI=document.documentElement.lang==='en';
+ const config=englishUI&&kind==='stats'?{...baseConfig,title:'Descriptive statistics',note:'Choose how many numbers to enter, then create matching input fields. Quartiles and the box plot update automatically.'}:englishUI&&kind==='time'?{...baseConfig,title:'Time Conversion Studio',fields:baseConfig.fields.map(([id,label,type,value])=>[id,({timeValue:'Time value',timeFrom:'From unit',timeTo:'To unit'})[id]||label,type,value]),note:'Precise duration conversion using seconds as the reference unit. A Julian year is defined as 365.25 days; calendar months are omitted because their duration varies.'}:englishUI&&kind==='mean'?{...baseConfig,title:'Mean of numbers',note:'Choose how many numbers to enter, then create matching input fields. The mean updates as you fill them.'}:englishUI&&kind==='energy'?{...baseConfig,title:'Energy conversion',fields:baseConfig.fields.map(([id,label,type,value])=>[id,({energyValue:'Energy value',energyFrom:'From unit',energyTo:'To unit'})[id]||label,type,value]),note:'Convert using joules as the reference unit and standard energy-unit factors. Positive and negative values are supported; results update as inputs change.'}:englishUI&&kind==='volume'?{...baseConfig,title:'Volume conversion',fields:baseConfig.fields.map(([id,label,type,value])=>[id,({volumeValue:'Volume value',volumeFrom:'From unit',volumeTo:'To unit'})[id]||label,type,value]),note:'Convert using cubic-metre reference factors for metric, US customary and Imperial units. Results update automatically when inputs change.'}:englishUI&&kind==='pressure'?{
+  ...baseConfig,title:'Pressure conversion',
+  fields:baseConfig.fields.map(([id,label,type,value])=>[id,({pressureValue:'Pressure value',pressureFrom:'From unit',pressureTo:'To unit'})[id]||label,type,value]),
+  note:'Convert using standard Pascal reference factors. Water- and mercury-column units use conventional factors. The result and calculation steps update as you change an input.'
+ }:englishUI&&kind==='area'?{
+  ...baseConfig,title:'Area conversion',
+  fields:baseConfig.fields.map(([id,label,type,value])=>[id,({areaValue:'Area value',areaFrom:'From unit',areaTo:'To unit'})[id]||label,type,value]),
+  note:'Conversion uses standard area factors based on square metres. Length units are squared when converted to area. The result updates automatically when inputs change.'
+ }:englishUI&&kind==='force'?{...baseConfig,title:'Force conversion',fields:baseConfig.fields.map(([id,label,type,value])=>[id,({forceValue:'Force value',forceFrom:'From unit',forceTo:'To unit'})[id]||label,type,value]),note:'Convert using newtons as the reference unit and standard force-unit factors. Positive and negative values are preserved; results update automatically.'}:englishUI&&kind==='density'?{...baseConfig,title:'Density conversion',fields:baseConfig.fields.map(([id,label,type,value])=>[id,({densityValue:'Density value',densityFrom:'From unit',densityTo:'To unit'})[id]||label,type,value]),note:'Converts with exact rational arithmetic using kg/m³ as the SI reference. Metric, US customary and Imperial units are supported; results update automatically.'}:englishUI&&kind==='power'?{...baseConfig,title:'Power conversion',fields:baseConfig.fields.map(([id,label,type,value])=>[id,({powerValue:'Power value',powerFrom:'From unit',powerTo:'To unit'})[id]||label,type,value]),note:'Converts with exact rational arithmetic using the watt as the SI reference. Metric, horsepower, BTU/h, refrigeration-ton and logarithmic dBW / dBm units are supported; results update automatically. Definitions: hp = 550 ft·lbf/s, PS = 75 kgf·m/s, hp(el) = 746 W, TR = 12,000 BTU/h (IT BTU), cal = 4.184 J.'}:baseConfig;
+ document.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('selected',x===b));
+ workspace.dataset.kind=kind;workspace.querySelector('.speed-road-scene')?.remove();workspace.querySelector('.pressure-gauge-scene')?.remove();workspace.querySelector('.ax-stage')?.remove();const thermalBadge=document.getElementById('temperatureStateBadge');if(thermalBadge){thermalBadge.hidden=true;if(kind!=='temperature')thermalBadge.textContent='';}const resultCard=workspaceResult.closest('.workspace-result');if(resultCard&&kind!=='temperature')resultCard.classList.remove('temp-state-cold','temp-state-mild','temp-state-hot','temp-state-subzero','temp-state-deepfreeze','temp-state-very-cold','temp-state-warm','temp-state-very-hot');workspaceTitle.textContent=config.title;if(typeof workspaceFields._disposeStatsScroll==='function'){workspaceFields._disposeStatsScroll();workspaceFields._disposeStatsScroll=null;}workspaceFields.replaceChildren(...config.fields.map(makeField));if(kind==='time')buildTimeStudio(workspaceFields);if(kind==='date')buildDateStudio(workspaceFields);if(kind==='mean')buildMeanNumberPanels(3,['12','18','25']);if(kind==='stats')buildStatsNumberPanels(5,['12','18','25','25','40']);if(kind==='temperature')window.OrbitXThermo&&window.OrbitXThermo.build(workspaceFields);
+ if(kind==='convert'){
+  const scene=document.createElement('div');scene.className='speed-road-scene';scene.setAttribute('role','img');
+  scene.setAttribute('aria-label',document.documentElement.lang==='en'?'Animated car on an asphalt road; road motion responds to the selected speed':'ماشین متحرک روی آسفالت؛ حرکت جاده با سرعت انتخاب‌شده هماهنگ می‌شود');
+  scene.innerHTML='<div class="speed-road-sky" aria-hidden="true"><span class="speed-road-horizon"></span><span class="speed-road-cloud speed-cloud-a"></span><span class="speed-road-cloud speed-cloud-b"></span></div><div class="speed-road-asphalt" aria-hidden="true"><span class="road-edge road-edge-top"></span><span class="road-edge road-edge-bottom"></span><span class="speed-road-speedlines" aria-hidden="true"></span><span class="road-lane-markers"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="speed-road-finish-gate" aria-hidden="true"></span><span class="speed-road-boundary-indicator speed-road-boundary-left" aria-hidden="true"></span><span class="speed-road-boundary-indicator speed-road-boundary-right" aria-hidden="true"></span><svg class="speed-road-car" viewBox="0 0 260 104" aria-hidden="true" focusable="false"><defs><linearGradient id="speedCarBody417" x1="0" y1="0" x2=".15" y2="1"><stop offset="0" stop-color="#8199a8"/><stop offset=".16" stop-color="#3c596b"/><stop offset=".42" stop-color="#1c3548"/><stop offset=".78" stop-color="#0d1b29"/><stop offset="1" stop-color="#060c14"/></linearGradient><linearGradient id="speedCarGlass417" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#9bbbc7"/><stop offset=".22" stop-color="#426578"/><stop offset=".65" stop-color="#142b3b"/><stop offset="1" stop-color="#09131e"/></linearGradient><linearGradient id="speedCarHighlight417" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#8caab7" stop-opacity=".18"/><stop offset=".35" stop-color="#d8e8ed" stop-opacity=".62"/><stop offset=".7" stop-color="#9ac4d0" stop-opacity=".25"/><stop offset="1" stop-color="#6b8797" stop-opacity=".12"/></linearGradient><linearGradient id="speedCarHeadlamp417" x1="0%" y1="0%" x2="100%" y2="0%"><stop stop-color="#c7fff7"/><stop offset="1" stop-color="#52cfc7"/></linearGradient><linearGradient id="speedCarTail417" x1="0%" y1="0%" x2="100%" y2="0%"><stop stop-color="#e34d62"/><stop offset="1" stop-color="#ff9b9e"/></linearGradient><linearGradient id="speedCarWheelMetal417" x1="0%" y1="0%" x2="100%" y2="100%"><stop stop-color="#8b9ba6"/><stop offset=".3" stop-color="#303e49"/><stop offset=".7" stop-color="#101923"/><stop offset="1" stop-color="#657782"/></linearGradient></defs><ellipse cx="130" cy="86.5" rx="105" ry="4.2" fill="#02060b" opacity=".5"/><!-- Tires and graphite alloy wheels: no bright outer halo --><g class="speed-car-wheels"><g><circle cx="59" cy="72" r="16.1" fill="#080d13"/><circle cx="59" cy="72" r="12.1" fill="#111a23" stroke="#384651" stroke-width="1.1"/><circle cx="59" cy="72" r="9.5" fill="url(#speedCarWheelMetal417)" stroke="#202d37" stroke-width=".7"/><g stroke="#9aaab3" stroke-width="1.25" stroke-linecap="round"><path d="M59 63.8V80.2M50.8 72H67.2M53.2 66.2L64.8 77.8M64.8 66.2L53.2 77.8M55.5 64.8L62.5 79.2M51.8 68.3L66.2 75.7"/></g><circle cx="59" cy="72" r="2.5" fill="#293945" stroke="#8b9ba6" stroke-width=".8"/></g><g><circle cx="199" cy="72" r="16.1" fill="#080d13"/><circle cx="199" cy="72" r="12.1" fill="#111a23" stroke="#384651" stroke-width="1.1"/><circle cx="199" cy="72" r="9.5" fill="url(#speedCarWheelMetal417)" stroke="#202d37" stroke-width=".7"/><g stroke="#9aaab3" stroke-width="1.25" stroke-linecap="round"><path d="M199 63.8V80.2M190.8 72H207.2M193.2 66.2L204.8 77.8M204.8 66.2L193.2 77.8M195.5 64.8L202.5 79.2M191.8 68.3L206.2 75.7"/></g><circle cx="199" cy="72" r="2.5" fill="#293945" stroke="#8b9ba6" stroke-width=".8"/></g></g><!-- Refined low, planted fastback body --><path d="M8 63.5 L11 57.8 Q14 53.1 25 51.1 L48 47.4 L76 42.9 L96 28.4 Q105 22.1 119 21.6 L149 22.2 Q163 23 173 35.1 L188 46.2 L221 49.2 Q235 51.1 245 58.5 L249 63.5 L244 66.7 L218 68.2 L216.5 68.2 A17.5 17.5 0 0 0 181.5 68.2 L76.5 68.2 A17.5 17.5 0 0 0 41.5 68.2 L17.5 67.7 L10 66Z" fill="url(#speedCarBody417)" stroke="#506b7c" stroke-width="1" stroke-linejoin="round"/><!-- Glasshouse, subtly shaded instead of bright --><path d="M81 42 L99 29.2 Q107 24.2 119.5 24.1 L135.2 24.5 L135.2 42.2Z" fill="url(#speedCarGlass417)" stroke="#8ba7b4" stroke-opacity=".56" stroke-width=".75"/><path d="M140 24.7 L148.5 25.3 Q160.5 27 169.2 37.5 L172.5 42.2 L140 42.2Z" fill="url(#speedCarGlass417)" stroke="#8ba7b4" stroke-opacity=".56" stroke-width=".75"/><path d="M102 29.1 Q116 23.9 131.8 25.1" fill="none" stroke="#d8e7ec" stroke-opacity=".4" stroke-width="1.5" stroke-linecap="round"/><path d="M138 24.7 L138 42.8" stroke="#a9c0c9" stroke-opacity=".55" stroke-width=".8"/><!-- Side mirror and body shoulder --><path d="M76 43 L68 40.5 L65.5 42.2 L73.5 45.1Z" fill="#263e4d" stroke="#819eac" stroke-width=".65"/><path d="M24 52.6 L50 49.1 L77 45.4 L99 44.5 L169 45.2 L195 49.2 L231 53.8" fill="none" stroke="url(#speedCarHighlight417)" stroke-width="1.7" stroke-linecap="round"/><path d="M16 59.3 L44 57.6 L76 55.4 L107 55.6 L144 55.1 L178 55.2 L211 57.7 L244 59.7" fill="none" stroke="#9bbbc8" stroke-opacity=".47" stroke-width="1.1" stroke-linecap="round"/><!-- Door cuts and subtle recessed intake --><path d="M108 44.8 L105.5 58.1 M161.2 45 L165.5 55.5" fill="none" stroke="#7f9baa" stroke-opacity=".52" stroke-width=".8"/><path d="M119.5 48.4 L146 48.4" stroke="#b5cbd3" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round"/><path d="M174 51.5 L190 52.6 L184 58.2 L169.5 57.7Z" fill="#08141e" stroke="#4b7b8a" stroke-opacity=".7" stroke-width=".7"/><path d="M176.8 53.5 L185 54.3 L180.5 56Z" fill="#55b9b5" opacity=".62"/><!-- Lower aero sill and restrained bumper details --><path d="M108 63 L154 63 L147 66 L112 66Z" fill="#050b12" stroke="#4c7583" stroke-opacity=".6" stroke-width=".65"/><path d="M24 64 L39 64.8 L36 67 L20 66.6Z M221 64.7 L242 63.7 L237.8 67 L219.5 68Z" fill="#050b12" stroke="#5e8793" stroke-opacity=".5" stroke-width=".65"/><!-- Tail lamp and crisp but non-glowing front lamp --><path d="M16 53.5 L38 49.7 L34 54.5 L15.5 57.2Z" fill="url(#speedCarTail417)" stroke="#8d3544" stroke-width=".55"/><path d="M18.5 54 L32.2 51.4" stroke="#ffd1d4" stroke-opacity=".75" stroke-width=".75" stroke-linecap="round"/><path d="M225 50.6 L241 55.3 L246 59.3 L226.5 57.6 L219 54.3Z" fill="url(#speedCarHeadlamp417)" stroke="#5d9999" stroke-width=".65"/><path d="M229.5 53.5 L241.5 57.1" stroke="#e3fffb" stroke-width=".8" stroke-linecap="round"/><path d="M13 63.4 L30 64.1 M223 62.8 L244 61.8" stroke="#7394a3" stroke-opacity=".52" stroke-width=".7"/></svg><span class="speed-road-motion-glow"></span></div><div class="speed-road-caption"><span class="speed-road-status-dot"></span><span class="speed-road-caption-text">حرکت جاده با سرعت ورودی هماهنگ می‌شود</span><strong class="speed-road-readout">0 km/h</strong></div>';
+   
+   
+  const driveTelemetry=document.createElement('div');driveTelemetry.className='speed-road-telemetry';driveTelemetry.setAttribute('aria-hidden','true');
+  driveTelemetry.innerHTML=`<div class="speed-road-telemetry-top"><div class="speed-road-telemetry-brand"><span class="speed-road-telemetry-emblem">OX</span><span class="speed-road-telemetry-names"><b>ORBIT X</b><small>${document.documentElement.lang==='en'?'VEHICLE MOTION SYSTEM':'سامانهٔ حرکت خودرو'}</small></span></div><span class="speed-road-telemetry-live"><i></i>${document.documentElement.lang==='en'?'LIVE':'فعال'}</span></div><div class="speed-road-telemetry-track"><i></i></div>`;
+  scene.prepend(driveTelemetry);
+   
+   
+  const carSvgV603=scene.querySelector('.speed-road-car');
+  if(carSvgV603&&!carSvgV603.querySelector('.orbitx-v603-car-details')){
+   const detailLayer=document.createElementNS('http://www.w3.org/2000/svg','g');
+   detailLayer.setAttribute('class','orbitx-v603-car-details');
+   detailLayer.innerHTML=`
+    <path class="orbitx-v603-roof-glint" d="M99 29.5 Q109 24.4 122 24.8 L132 25.2" fill="none" stroke="#e9fbff" stroke-opacity=".58" stroke-width="1.15" stroke-linecap="round"/>
+    <path class="orbitx-v603-glass-reflection" d="M104 30.2 L116.5 29.1 L126.2 29.6 M145 27.1 Q157.6 29.4 165.8 38.3" fill="none" stroke="#d5f1f7" stroke-opacity=".36" stroke-width="1.05" stroke-linecap="round"/>
+    <path class="orbitx-v603-waistline" d="M43 49.7 L75.5 45.5 L98 44.4 L172 45.2 L194 49.1 L222 52.7" fill="none" stroke="#d8f1f6" stroke-opacity=".24" stroke-width=".75" stroke-linecap="round"/>
+    <path class="orbitx-v603-door-contour" d="M108.8 46.4 L107.4 57.4 Q125 59.2 145.8 57.9 L151.3 46.9 M162.6 46.6 L166.1 55.3" fill="none" stroke="#87a8b8" stroke-opacity=".48" stroke-width=".72" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="orbitx-v603-door-handle" d="M124 49.3 L136.5 49.3" fill="none" stroke="#d8e9ef" stroke-opacity=".72" stroke-width="1.05" stroke-linecap="round"/>
+    <path class="orbitx-v603-roof-fin" d="M143.7 22.1 L146.4 19.1 L148.6 22.25Z" fill="#152735" stroke="#91aab6" stroke-opacity=".62" stroke-width=".55"/>
+    <path class="orbitx-v603-brake-lamp" d="M16.2 53.55 L37.5 49.85 L33.3 54.45 L15.8 57.15Z" fill="#ff3e54" opacity=".12"/>
+    <path class="orbitx-v603-brake-lamp-core" d="M18.1 54.25 L32.2 51.75" fill="none" stroke="#ffdadd" stroke-opacity=".78" stroke-width=".8" stroke-linecap="round"/>
+    <path class="orbitx-v603-headlamp-glint" d="M227 52.9 L240 56.7" fill="none" stroke="#efffff" stroke-opacity=".9" stroke-width=".75" stroke-linecap="round"/>
+    <path class="orbitx-v603-lower-reflection" d="M47 64.1 Q87 66.2 124 65.2 L150 64.6" fill="none" stroke="#8dbac7" stroke-opacity=".27" stroke-width=".85" stroke-linecap="round"/>
+   `;
+   carSvgV603.appendChild(detailLayer);
+  }
+   
+  const touchCar=scene.querySelector('.speed-road-car');
+  if(touchCar){
+   scene.setAttribute('role','group');
+   touchCar.setAttribute('role','button');
+   touchCar.setAttribute('tabindex','0');
+   touchCar.setAttribute('focusable','true');
+   touchCar.setAttribute('aria-label',document.documentElement.lang==='en'?'Touch the car to feel its suspension respond':'برای واکنش تعلیق، ماشین را لمس کن');
+   let touchStartX=0,touchStartY=0,activePointer=null;
+   const releaseTouch=()=>{touchCar.classList.remove('orbitx-car-touch-press423');touchCar.classList.remove('orbitx-car-touch-jolt423');};
+   touchCar.addEventListener('pointerdown',e=>{
+    if(e.isPrimary===false)return;
+    activePointer=e.pointerId;touchStartX=e.clientX;touchStartY=e.clientY;
+    touchCar.classList.remove('orbitx-car-touch-jolt423');
+    touchCar.classList.add('orbitx-car-touch-press423');
+    try{touchCar.setPointerCapture(e.pointerId)}catch(_){ }
+   });
+   const finishTouch=e=>{
+    if(activePointer===null||(e&&e.pointerId!==activePointer))return;
+    const dx=e?e.clientX-touchStartX:0,dy=e?e.clientY-touchStartY:0;
+    activePointer=null;touchCar.classList.remove('orbitx-car-touch-press423');
+     
+    const direction=Math.abs(dx)>2?(dx>0?1:-1):((touchStartX%2)>1?1:-1);
+    touchCar.style.setProperty('--touch-direction423',String(direction));
+    touchCar.style.setProperty('--touch-jolt-a423',direction>0?'-1.8px':'1.8px');
+    touchCar.style.setProperty('--touch-jolt-b423',direction>0?'1.05px':'-1.05px');
+    touchCar.style.setProperty('--touch-jolt-c423',direction>0?'-.42px':'.42px');
+    touchCar.style.setProperty('--touch-drag423',Math.max(-7,Math.min(7,dx*.22)).toFixed(2)+'px');
+    touchCar.classList.remove('orbitx-car-touch-jolt423');void touchCar.getBoundingClientRect();
+    touchCar.classList.add('orbitx-car-touch-jolt423');
+   };
+   touchCar.addEventListener('pointerup',finishTouch);
+   touchCar.addEventListener('pointercancel',()=>{activePointer=null;releaseTouch()});
+   touchCar.addEventListener('lostpointercapture',()=>{if(activePointer!==null){activePointer=null;releaseTouch()}});
+   touchCar.addEventListener('animationend',e=>{if(e.animationName==='orbitxCarTouchJolt423')touchCar.classList.remove('orbitx-car-touch-jolt423')});
+   touchCar.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();finishTouch(null);if(activePointer===null){touchCar.style.setProperty('--touch-direction423','1');touchCar.style.setProperty('--touch-jolt-a423','-1.8px');touchCar.style.setProperty('--touch-jolt-b423','1.05px');touchCar.style.setProperty('--touch-jolt-c423','-.42px');touchCar.style.setProperty('--touch-drag423','2px');touchCar.classList.remove('orbitx-car-touch-jolt423');void touchCar.getBoundingClientRect();touchCar.classList.add('orbitx-car-touch-jolt423')}}});
+  }
+  workspaceFields.insertAdjacentElement('afterend',scene);
+ }
+ if(kind==='area'&&window.OrbitXArea)window.OrbitXArea.build(workspaceFields);
+ if(kind==='pressure'){
+  const gauge=document.createElement('section');gauge.className='pressure-gauge-scene';
+  const en=document.documentElement.lang==='en';
+  gauge.setAttribute('role','img');
+  gauge.setAttribute('aria-label',en?'Air pressure gauge, scaled from 0 to 200 kilopascals':'فشارسنج هوا با مقیاس صفر تا ۲۰۰ کیلوپاسکال');
+  const polar=(r,deg)=>({x:100+Math.cos(deg*Math.PI/180)*r,y:91+Math.sin(deg*Math.PI/180)*r});
+  const arc=(r,a0,a1)=>{const p0=polar(r,a0),p1=polar(r,a1),large=(a1-a0)>180?1:0;return `M${p0.x.toFixed(2)} ${p0.y.toFixed(2)} A${r} ${r} 0 ${large} 1 ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`};
+  const tickMarks=[];
+  for(let i=0;i<=100;i++){
+   const a=135+i*270/100,major=i%25===0,medium=i%5===0;
+   const r1=i%50===0?46.5:major?49:medium?54:58.5,r2=61.5,p1=polar(r1,a),p2=polar(r2,a);
+   tickMarks.push(`<line x1="${p1.x.toFixed(2)}" y1="${p1.y.toFixed(2)}" x2="${p2.x.toFixed(2)}" y2="${p2.y.toFixed(2)}" class="pg-tick598 ${major?'pg-major':medium?'pg-medium':''}"/>`);
+  }
+  const labels=[0,1,2,3,4].map((i)=>{const v=i*50,a=135+i*67.5,p=polar(44,a);const x=i===2?108:p.x,y=i===2?50:p.y+3.2,anchor=i===2?'start':'middle';return `<text id="pressureGaugeLabel598_${i}" x="${x.toFixed(2)}" y="${y.toFixed(2)}" class="pg-number598" text-anchor="${anchor}" direction="ltr">${v}</text>`}).join('');
+  gauge.innerHTML=`<div class="pressure-gauge-top"><span class="pressure-gauge-led"></span><span>${en?'PRECISION PRESSURE SCALE':'مقیاس دقیق فشار'}</span><span class="pressure-gauge-cal" id="pressureGaugeScaleCaption598">0–200 kPa</span></div><div class="pressure-gauge-body"><div class="pg-stage907"><svg class="pressure-gauge-svg598" viewBox="0 0 200 172" aria-hidden="true" focusable="false"><defs><linearGradient id="pgBezel598" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6fafc"/><stop offset=".24" stop-color="#8fa4b3"/><stop offset=".5" stop-color="#34495a"/><stop offset=".76" stop-color="#c3d2dc"/><stop offset="1" stop-color="#52697a"/></linearGradient><radialGradient id="pgFace598" cx=".5" cy=".36" r=".78"><stop offset="0" stop-color="#1f3a50"/><stop offset=".5" stop-color="#0f2233"/><stop offset="1" stop-color="#060f17"/></radialGradient><linearGradient id="pgArc598" gradientUnits="userSpaceOnUse" x1="34" y1="0" x2="166" y2="0"><stop offset="0" stop-color="var(--a)"/><stop offset=".55" stop-color="var(--b)"/><stop offset="1" stop-color="#ffad68"/></linearGradient><linearGradient id="pgNeedle598" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff9a78"/><stop offset=".5" stop-color="#ff3d2e"/><stop offset="1" stop-color="#9c110e"/></linearGradient><radialGradient id="pgHub598" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff7de"/><stop offset=".5" stop-color="#c8a35a"/><stop offset="1" stop-color="#58411f"/></radialGradient><linearGradient id="pgGlass598" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".45" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#7ce6e0" stop-opacity=".02"/></linearGradient><filter id="pgShadow598" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.2"/></filter><filter id="pgGlow598" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.4"/></filter></defs><circle cx="100" cy="92" r="77" fill="#020912" opacity=".5" filter="url(#pgShadow598)"/><circle cx="100" cy="89" r="75" fill="url(#pgBezel598)"/><circle cx="100" cy="89" r="73.2" fill="none" stroke="#0b1620" stroke-opacity=".38" stroke-width="2" stroke-dasharray=".5 1.1"/><circle cx="100" cy="89" r="74" fill="none" stroke="#d6e6ef" stroke-opacity=".35" stroke-width=".5"/><circle cx="100" cy="89" r="69.8" fill="#050d14" stroke="#1d3243" stroke-width="1"/><circle cx="100" cy="89" r="66.5" fill="url(#pgFace598)" stroke="#0a121b" stroke-width=".8"/><circle cx="100" cy="89" r="31" fill="none" stroke="#a6e3ee" stroke-opacity=".055" stroke-width="30" stroke-dasharray=".45 1.5"/><path d="${arc(51.6,135,283.5)}" fill="none" stroke="#3ddc97" stroke-width="1.7" stroke-opacity=".9"/><path d="${arc(51.6,283.5,351)}" fill="none" stroke="#ffc247" stroke-width="1.7" stroke-opacity=".92"/><path d="${arc(51.6,351,405)}" fill="none" stroke="#ff5a4d" stroke-width="1.7" stroke-opacity=".95"/><text x="100" y="120" text-anchor="middle" font-size="4.4" font-weight="800" letter-spacing="1.6" fill="#9db7c7" opacity=".85">ORBIT·X</text><path d="${arc(64.8,135,405)}" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width="2.6" stroke-linecap="round"/><path class="pg-glow908" d="${arc(64.8,135,405)}" pathLength="100" fill="none" stroke="url(#pgArc598)" stroke-width="5" stroke-linecap="round" stroke-dasharray="50 100" opacity=".5" filter="url(#pgGlow598)"/><path class="pg-val908" d="${arc(64.8,135,405)}" pathLength="100" fill="none" stroke="url(#pgArc598)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="50 100"/><g class="pg-head908"><circle cx="100" cy="26.2" r="4.6" fill="var(--a)" opacity=".3"/><circle cx="100" cy="26.2" r="2" fill="#fff"/></g>${tickMarks.join('')}${labels}<rect x="82.5" y="130" width="35" height="16" rx="8" fill="#050d14" fill-opacity=".9" stroke="var(--a)" stroke-opacity=".6" stroke-width=".8"/><text x="100" y="141" class="pg-unit598">kPa</text><g id="pressureGaugeNeedle598" transform="rotate(0 100 91)"><path d="M100 33.5 L102.3 90 L103 105 Q100 109 97 105 L97.7 90Z" fill="#020912" opacity=".5" transform="translate(1.6 2.2)" filter="url(#pgShadow598)"/><path d="M100 33.5 L102.2 88 L101.8 92 L98.2 92 L97.8 88Z" fill="url(#pgNeedle598)" stroke="#ffd9cf" stroke-width=".3" stroke-opacity=".7"/><path d="M98.3 91 L101.7 91 L102.7 103 Q100 107.5 97.3 103Z" fill="url(#pgNeedle598)"/><circle cx="100" cy="102.4" r="2.3" fill="#d02a20" stroke="#ffb3a3" stroke-width=".3"/><path d="M100 38 L100 84" stroke="#fff" stroke-width=".55" opacity=".55" stroke-linecap="round"/></g><circle cx="100" cy="91" r="9.5" fill="#050d14" opacity=".7"/><circle cx="100" cy="91" r="7.6" fill="url(#pgHub598)" stroke="#e9f3f8" stroke-width=".6"/><circle cx="100" cy="91" r="3.4" fill="#242a31" stroke="#ecdcae" stroke-width=".5"/><path d="M98.4 91h3.2" stroke="#8b929a" stroke-width=".7" stroke-linecap="round"/><ellipse cx="84" cy="52" rx="30" ry="11" transform="rotate(-32 84 52)" fill="url(#pgGlass598)" opacity=".9"/><path d="M54 120 Q100 156 146 120" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="4.5" stroke-linecap="round"/><circle cx="100" cy="89" r="66" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width=".6"/></svg>${buildPressureCylinder907(en)}</div><div class="pressure-gauge-readout"><strong id="pressureGaugeValue598">100.0</strong><span>kPa</span><small id="pressureGaugeState598">${en?'Calculated value · illustrative scale':'مقدار محاسبه‌شده · مقیاس نمایشی'}</small></div></div><div class="pressure-gauge-foot"><span>${en?'Reference: 1 atm = 101.325 kPa':'مرجع: ۱ اتمسفر = ۱۰۱٫۳۲۵ kPa'}</span><span class="pressure-gauge-live">${en?'CALCULATED':'محاسباتی'}</span></div>`;
+  workspaceFields.insertAdjacentElement('afterend',gauge);attachPressureCylinder907(gauge);
+ }
+ workspaceNote.textContent=config.note;workspace.inert=false;workspace.removeAttribute('aria-hidden');workspace.dataset.orbitCloseState='open';workspace.hidden=false;
+   
+  if(workspaceWasHidden&&!(fullscreenNow&&stableFullscreenTool)&&!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)&&typeof workspace.animate==='function'){
+    
+
+    workspace.getAnimations().forEach(animation=>{try{animation.cancel();}catch(_){}});
+    if(refinedOpening)workspace.classList.add('orbitx-v752-refined-opening');
+    const entrance=workspace.animate(
+      refinedOpening
+        ?[{opacity:.92,transform:'translate3d(0,4px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}]
+        :[{opacity:.9,transform:'translate3d(0,3px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],
+      {duration:refinedOpening?220:160,easing:'cubic-bezier(.16,1,.3,1)',fill:'both'}
+    );
+    if(refinedOpening){
+      const settleEntry=()=>{if(workspace.dataset.kind===kind)workspace.classList.remove('orbitx-v752-refined-opening');try{entrance.cancel();}catch(_){}};
+      refinedEntryPromise=entrance.finished.then(settleEntry,settleEntry);
+    }else entrance.onfinish=()=>{try{entrance.cancel();}catch(_){}};
+  }
+  
+
+ if(refinedOpening){
+  
+
+  refinedEntryPromise.then(()=>{
+   if(!workspace.hidden&&workspace.dataset.kind===kind&&workspace.dataset.orbitCloseState!=='closing')updateWorkspace();
+  });
+ }else if(kind==='circle'){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(!workspace.hidden&&workspace.dataset.kind===kind)updateWorkspace();
+  }));
+ }else if(kind==='pressure'||kind==='length'||kind==='area'||kind==='volume'||kind==='energy'||kind==='force'||kind==='density'||kind==='power'||kind==='time'){
+  
+
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   if(!workspace.hidden&&workspace.dataset.kind===kind)updateWorkspace();
+  }));
+ }else updateWorkspace();
+ 
+
+ const revealWorkspace=()=>{
+   
+  if(workspace.hidden||workspace.dataset.orbitCloseState==='closing'||Date.now()<(Number(window.__orbitXSuppressToolAutoScrollUntil)||0)||workspace.dataset.kind!==kind||!b.classList.contains('selected'))return;
+  const rect=workspace.getBoundingClientRect();
+  const viewportHeight=(window.visualViewport&&window.visualViewport.height>0)?window.visualViewport.height:window.innerHeight;
+  const headingTooLow=rect.top>viewportHeight*.28;
+  const headingAboveView=rect.top<8;
+  const panelBelowView=rect.bottom>viewportHeight-16;
+  if(headingTooLow||headingAboveView||panelBelowView){
+   workspace.scrollIntoView?.({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start',inline:'nearest'});
+  }
+ };
+ if(refinedOpening)refinedEntryPromise.then(()=>requestAnimationFrame(()=>requestAnimationFrame(revealWorkspace)));
+ else requestAnimationFrame(()=>requestAnimationFrame(revealWorkspace));
+}));
+$('closeTool').onclick=()=>{workspace.hidden=true;document.body.classList.remove('orbitx-fullscreen-converter-stable');document.querySelectorAll('[data-tool]').forEach(x=>x.classList.remove('selected'));};  
+function filterTools(){
+ if(document.querySelector('#toolsPanel .os-field.os-dict')){window.__oxFilterTools=filterTools;return}
+ window.__oxFilterTools=filterTools;
+ const q=$('toolSearch').value.trim().toLocaleLowerCase();
+ const activeCategory=document.querySelector('.tool-category.active')?.dataset.category||'all';
+ const tools=[...document.querySelectorAll('#toolsPanel .tool-grid [data-tool]')];
+ const normalizeToolSearchText=value=>String(value||'').normalize('NFKC').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u200c\u200f\u202a-\u202e\u2066-\u2069]/g,'').toLocaleLowerCase().replace(/\s+/g,' ').trim();
+ const searchTokens=normalizeToolSearchText(q).split(' ').filter(Boolean);
+ let visibleCount=0;
+ tools.forEach(tool=>{
+  const groups=(tool.dataset.groups||tool.dataset.category||'basic').split(/[\s,]+/).filter(Boolean);
+  const lang=document.documentElement.lang;let sc=tool.__oxSt;if(!sc||sc.l!==lang){sc=tool.__oxSt={l:lang,t:normalizeToolSearchText((tool.dataset.search||'')+' '+tool.textContent)};}
+  const searchableText=sc.t;
+  const matchesText=!searchTokens.length||searchTokens.every(token=>searchableText.includes(token));
+  const matchesCategory=activeCategory==='all'||groups.includes(activeCategory);
+  const hide=!(matchesText&&matchesCategory);if(tool.hidden!==hide)tool.hidden=hide;
+  if(!hide)visibleCount++;
+ });
+ document.querySelectorAll('#toolCategoryFilters .tool-category').forEach(button=>{
+  const category=button.dataset.category||'all';
+  const groupCount=category==='all'?tools.length:tools.filter(tool=>(tool.dataset.groups||tool.dataset.category||'basic').split(/[\s,]+/).includes(category)).length;
+  const countNode=button.querySelector('.tool-category-count');
+  if(countNode)countNode.textContent=new Intl.NumberFormat(document.documentElement.lang==='en'?'en-US':'fa-IR',{useGrouping:false}).format(groupCount);
+ });
+ const countLabel=document.getElementById('toolCount');
+ if(countLabel)countLabel.textContent=new Intl.NumberFormat(document.documentElement.lang==='en'?'en-US':'fa-IR',{useGrouping:false}).format(visibleCount)+(document.documentElement.lang==='en'?' tools':' ابزار');
+ const status=document.getElementById('toolFilterStatus');
+ if(status)status.textContent=document.documentElement.lang==='en'?`${visibleCount} tools shown`:`${new Intl.NumberFormat('fa-IR',{useGrouping:false}).format(visibleCount)} ابزار نمایش داده می‌شود`;
+}
+$('toolSearch').addEventListener('input',filterTools);document.querySelectorAll('.tool-category').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tool-category').forEach(x=>{const active=x===b;x.classList.toggle('active',active);x.setAttribute('aria-pressed',String(active));});filterTools();}));
+
+
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;const tag=e.target?.tagName?.toLowerCase();if(['input','textarea','select'].includes(tag)||e.target?.isContentEditable)return;if((e.key==='Enter'||e.key===' ')&&tag==='button')return;if(e.key==='Enter'||e.key==='='){e.preventDefault();calculate();return;}if(e.key==='Backspace'){e.preventDefault();del();return;}if(e.key==='Escape'){clear();return;}if(/^[0-9.,]$/.test(e.key)){insert(e.key===','?'.':e.key);return;}const keyMap={'*':'×','/':'÷','-':'−','+':'+','^':'^','(':'(',')':')','%':'%','!':'!'};if(keyMap[e.key]){insert(keyMap[e.key]);return;}if(/^[a-zA-Z]$/.test(e.key)){const k=e.key.toLowerCase();if(k==='p')insert('pi');else if(k==='e')insert('e');else if(k==='a')insert('Ans');}});
+$('reset').onclick=()=>{clear();theme('orbit');S.angle='DEG';S.sci=false;updateMemoryUI();$('deg').classList.add('active');$('rad').classList.remove('active');$('deg').setAttribute('aria-pressed','true');$('rad').setAttribute('aria-pressed','false');document.querySelector('[data-key-layout="bottom-up"]')?.click();if(typeof workspace!=='undefined'&&workspace)workspace.hidden=true;document.querySelectorAll('[data-tool].selected').forEach(b=>b.classList.remove('selected'));panel('calc');toggleMore(false);toast('حالت محاسبه بازنشانی شد؛ تاریخچه و حافظه حفظ شدند','success');};
+ 
+(function improveSolverWorkspace(){
+ const cards=[...document.querySelectorAll('#mathPanel .solver-card')];
+ const defaults=new Map();
+ const outputFor=card=>card.querySelector('.solver-output');
+ const solveFor=card=>card.querySelector('.solve-btn');
+ const copyAnswerText=raw=>{
+  const text=String(raw||'').trim();
+  const marker=text.match(/(?:^|\n)نتیجهٔ نهایی:?\s*\n([\s\S]*)$/);
+  if(marker)return marker[1].trim();
+  const lines=text.split('\n').map(x=>x.trim()).filter(Boolean);
+  const resultLines=lines.filter(x=>/^(?:نتیجه|جواب|پاسخ|دو ریشه|ریشهٔ مضاعف|ریشه‌های مختلط|x[₁₂]?\s*=|دترمینان|det\(|tr\(|A⁻¹|Aᵀ|A\s*[+−×]=)/i.test(x));
+  return resultLines.length?resultLines.join('\n'):text;
+ };
+ cards.forEach((card,index)=>{
+  const inputs=[...card.querySelectorAll('input,select')];
+  defaults.set(card,inputs.map(el=>el.value));
+  const intro=card.querySelector('p');
+  if(intro){const kicker=document.createElement('div');kicker.className='solver-input-kicker';kicker.innerHTML='<span class="solver-live-dot" aria-hidden="true"></span><span>ورودی‌های مسئله</span>';intro.insertAdjacentElement('afterend',kicker);}
+  const actions=document.createElement('div');actions.className='solver-card-actions';
+  const reset=document.createElement('button');reset.type='button';reset.className='solver-utility-btn solver-reset-btn';reset.innerHTML='↺ <span>بازگردانی ورودی‌ها</span>';reset.setAttribute('aria-label','بازگردانی ورودی‌های این پنل');
+  const copy=document.createElement('button');copy.type='button';copy.className='solver-utility-btn solver-copy-answer';copy.innerHTML='<svg class="solver-copy-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8.2" y="7.4" width="11.3" height="13" rx="2.1"/><path d="M15.1 7.4V5.9a2.2 2.2 0 0 0-2.2-2.2H6.5a2.2 2.2 0 0 0-2.2 2.2v9.2a2.2 2.2 0 0 0 2.2 2.2h1.7"/><path d="M11.1 11.1h4.9M11.1 14.4h4.9"/></svg><span class="solver-copy-label">کپی پاسخ</span>';copy.setAttribute('aria-label','کپی پاسخ نهایی');copy.title='کپی پاسخ نهایی';
+  const explain=document.createElement('button');explain.type='button';explain.className='solver-utility-btn solver-explain-toggle';explain.innerHTML='<span class="solver-explain-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span><span>توضیح راه‌حل</span>';explain.setAttribute('aria-expanded','false');explain.setAttribute('aria-label','نمایش یا پنهان کردن توضیح کوتاه حل');
+  explain.addEventListener('click',()=>{const details=output?.querySelector('.solver-details');if(!details){toast('برای این ورودی توضیحی در دسترس نیست');return;}const opening=details.hidden;details.hidden=!opening;explain.setAttribute('aria-expanded',String(opening));explain.innerHTML=(opening?'<span class="solver-explain-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span><span>بستن توضیح</span>':'<span class="solver-explain-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span><span>توضیح راه‌حل</span>');if(opening)details.scrollIntoView?.({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});});
+  actions.append(reset,explain,copy);
+  const solve=solveFor(card); if(solve)solve.insertAdjacentElement('afterend',actions);
+  const output=outputFor(card); if(output){output.dataset.solved='false';output.dataset.emptyMessage=output.textContent.trim();}
+   
+  if(output&&solve&&actions){solve.before(output);output.after(actions);solve.textContent='محاسبهٔ مجدد';}
+  inputs.forEach(el=>{
+   el.autocomplete='off';
+   if(el.tagName==='INPUT'){
+    el.spellcheck=false;
+    el.addEventListener('focus',()=>{card.classList.add('is-editing');});
+    el.addEventListener('blur',()=>{card.classList.remove('is-editing');});
+   }
+   const changed=()=>{
+    card.classList.add('has-edited-input');
+    if(output?.dataset.solved==='true'){
+     output.dataset.solved='false';
+      
+     output.classList.add('needs-recompute');
+     card.dataset.liveState='updating';
+    }
+   };
+   if(el.tagName==='INPUT')el.addEventListener('input',changed);else el.addEventListener('change',changed);
+  });
+  solve?.addEventListener('click',()=>{
+   if(output){output.dataset.solved='true';output.classList.remove('needs-recompute');}
+   card.classList.remove('has-edited-input');card.classList.add('has-result');
+  });
+  reset.addEventListener('click',()=>{
+   inputs.forEach((el,i)=>{el.value=defaults.get(card)[i];});
+   card.classList.remove('has-edited-input','has-result');
+   if(output){output.dataset.solved='false';output.classList.remove('needs-recompute','updated');showOut(output.id,output.dataset.emptyMessage||'مقادیر پیش‌فرض بازیابی شدند.');}
+   const explainBtn=card.querySelector('.solver-explain-toggle');if(explainBtn){explainBtn.setAttribute('aria-expanded','false');explainBtn.innerHTML='<span class="solver-explain-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span><span>توضیح راه‌حل</span>';}
+   setTimeout(()=>{if(solve)solve.click();},230);
+  });
+  copy.addEventListener('click',async()=>{
+   if(copy.dataset.copyPending==='true')return;
+   const raw=output?.dataset.rawOutput||output?.textContent||'';
+   if(output?.dataset.solved!=='true'||!raw||raw===output?.dataset.emptyMessage||/^خطا[:：]/.test(raw.trim())||/ورودی‌ها را کامل کن|برای دیدن پاسخ به‌روز/.test(raw)){toast('برای کپی پاسخ، ابتدا ورودی‌ها را کامل کن');return;}
+   copy.dataset.copyPending='true';
+   try{
+    const copied=await copyText(copyAnswerText(raw),'پاسخ نهایی کپی شد');
+    if(copied)showCopySuccess(copy);
+   }finally{delete copy.dataset.copyPending;}
+  });
+ });
+})();
+
+ 
+(function hardenSolverEntry(){
+ const cards=[...document.querySelectorAll('#mathPanel .solver-card')];
+ function scheduleLiveSolve(card){
+  clearTimeout(card._orbitLiveSolve);
+  card.dataset.liveState='updating';
+  card._orbitLiveSolve=setTimeout(()=>{
+   const fields=[...card.querySelectorAll('input:not([type=button]),select')].filter(el=>!el.closest('[hidden]'));
+   const output=card.querySelector('.solver-output');
+   if(fields.some(el=>el.dataset.solverOptional!=='true'&&!String(el.value??'').trim())){
+    if(output){output.dataset.solved='false';output.classList.remove('needs-recompute');showOut(output.id,'برای نمایش پاسخ، همهٔ ورودی‌های فعال را کامل کن.');}
+    card.dataset.liveState='incomplete';card.classList.remove('has-result');return;
+   }
+   const solve=card.querySelector('.solve-btn');
+   if(solve){solve.click();card.dataset.liveState='ready';}
+  },140);
+ }
+ cards.forEach(card=>{
+  const solve=card.querySelector('.solve-btn');
+  card.querySelectorAll('select').forEach(select=>select.addEventListener('change',()=>scheduleLiveSolve(card)));
+  card.querySelectorAll('input').forEach(input=>{
+   input.autocomplete='off';input.autocapitalize='off';input.spellcheck=false;input.setAttribute('enterkeyhint','done');
+   if(!input.hasAttribute('inputmode'))input.setAttribute('inputmode','decimal');
+   const normalizeLiveChars=value=>String(value??'').replace(/[۰-۹]/g,ch=>String(ch.charCodeAt(0)-1776)).replace(/[٠-٩]/g,ch=>String(ch.charCodeAt(0)-1632)).replace(/[−﹣－]/g,'-').replace(/٫/g,'.').replace(/٬/g,'');
+   input.addEventListener('input',()=>{const before=input.value;const start=input.selectionStart,end=input.selectionEnd;const next=normalizeLiveChars(before);if(next!==before){input.value=next;try{const nextStart=normalizeLiveChars(before.slice(0,start??before.length)).length;const nextEnd=normalizeLiveChars(before.slice(0,end??before.length)).length;input.setSelectionRange(nextStart,nextEnd);}catch{}}input.removeAttribute('aria-invalid');});
+   input.addEventListener('paste',()=>{setTimeout(()=>{input.value=normalizeSolverNumber(input.value);input.removeAttribute('aria-invalid');scheduleLiveSolve(card);},0);});
+   input.addEventListener('input',()=>scheduleLiveSolve(card));
+  });
+  card.addEventListener('keydown',event=>{
+   if(event.key!=='Enter'||event.isComposing||event.ctrlKey||event.metaKey||event.altKey)return;
+   const tag=event.target?.tagName?.toLowerCase();if(tag==='select')return;
+   if(solve){event.preventDefault();solve.click();}
+  });
+ });
+ const style=document.createElement('style');style.id='orbit-x-v57-input-diagnostics';style.textContent=`#mathPanel .solver-card input[aria-invalid="true"]{border-color:var(--bad)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 13%,transparent)!important;background:color-mix(in srgb,var(--bad) 5%,var(--bg))}#mathPanel .solver-output .diagnostic-line{display:block;margin-top:5px;padding:9px 10px;border-radius:10px;border-inline-start:3px solid var(--bad);background:color-mix(in srgb,var(--bad) 7%,var(--bg2));color:var(--muted);font-size:12px;line-height:1.8}#mathPanel .solver-output .result-line.error-line{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--bad) 7%,transparent)}`;document.head.append(style);
+ const originalRenderResultContent=renderResultContent;
+ renderResultContent=function(el,raw,mode='solver'){
+  originalRenderResultContent(el,raw,mode);
+  if(/^خطا[:：]/.test(String(raw).trim())){const existing=[...el.querySelectorAll('.result-line')].find(node=>node.textContent.startsWith('راهنمای بررسی:'));if(existing)existing.classList.add('diagnostic-line');else{const hint=document.createElement('span');hint.className='diagnostic-line';hint.textContent=solverTroubleshooting(String(raw));el.append(hint);}}
+ };
+})();
+
+ 
+(()=>{
+ const studio=$('orbitxThemeStudio');if(!studio)return;
+ const root=document.documentElement;
+ const fieldMap={a:'ctsSwatchPrimary',b:'ctsSwatchSecondary',bg:'ctsSwatchBackground',panel:'ctsSwatchSurface',text:'ctsSwatchText'};
+ const hexMap={a:'ctsHexA',b:'ctsHexB',bg:'ctsHexBg',panel:'ctsHexPanel',text:'ctsHexText'};
+ const presets={
+  ocean:{a:'#49e1cf',b:'#72a9ff',bg:'#07151d',panel:'#102b36',text:'#ecfbff'},
+  aurora:{a:'#58e8bf',b:'#b58cff',bg:'#0b1724',panel:'#14273b',text:'#f0fffb'},
+  ember:{a:'#ffb36b',b:'#f07958',bg:'#1e120d',panel:'#302016',text:'#fff5eb'},
+  violet:{a:'#c69aff',b:'#74c8ff',bg:'#170f25',panel:'#2a1b40',text:'#fbf5ff'},
+  pearl:{a:'#087f8c',b:'#4264cf',bg:'#edf2fa',panel:'#ffffff',text:'#172238'}
+ };
+ const fallback=()=>themes.orbit;
+ let startingThemeName=(safeStore.get('orbitx-theme')||'orbit');
+ let startingPalette=themes[startingThemeName]||fallback();
+ let draft={a:startingPalette.a,b:startingPalette.b,bg:startingPalette.bg,panel:startingPalette.panel,text:startingPalette.text};
+ const byId=id=>document.getElementById(id);
+ const colorButtons=Object.fromEntries(Object.entries(fieldMap).map(([key,id])=>[key,byId(id)]));
+ const preview=byId('orbitxCustomThemePreview'),contrast=byId('orbitxThemeContrast');
+ const themeCount=byId('orbitxThemeCount'),savedGrid=byId('ctsSavedThemes');
+ const validHex=value=>/^#[0-9a-f]{6}$/i.test(String(value||''));
+ const clamp=value=>Math.max(0,Math.min(255,Math.round(value)));
+ const rgb=value=>{const h=String(value).replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];};
+ const hex=values=>'#'+values.map(v=>clamp(v).toString(16).padStart(2,'0')).join('').toUpperCase();
+ const mix=(one,two,amount)=>hex(rgb(one).map((v,i)=>v+(rgb(two)[i]-v)*amount));
+ const luminance=value=>{const [r,g,b]=rgb(value).map(v=>v/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*r+.7152*g+.0722*b;};
+ const ratio=(one,two)=>{const values=[luminance(one),luminance(two)].sort((a,b)=>b-a);return (values[0]+.05)/(values[1]+.05);};
+ const paletteIsValid=value=>!!(value&&Object.values(value).every(validHex));
+ function persistCustomThemes(){
+  const list=orbitCustomThemes.map(item=>({id:item.id,name:item.name,palette:item.palette}));
+  safeStore.set('orbitx-custom-themes-v2',JSON.stringify(list));
+ }
+ function updateThemeCount(){if(themeCount)themeCount.textContent=root.lang==='en'?(22+orbitCustomThemes.length)+' THEMES':(22+orbitCustomThemes.length).toLocaleString('fa-IR')+' تم';}
+ function swatchNode(color){const node=document.createElement('i');node.className='swatch';node.style.background=color;return node;}
+ function renderSavedThemes(){
+  if(!savedGrid)return;
+  savedGrid.textContent='';
+  orbitCustomThemes.forEach(item=>{
+   const wrapper=document.createElement('div');wrapper.className='cts-custom-theme-item';wrapper.dataset.customThemeId=item.id;
+   const card=document.createElement('button');card.type='button';card.className='theme-card cts-saved-theme-card';card.dataset.theme=item.id;card.setAttribute('aria-pressed',String(root.dataset.theme===item.id));card.title=item.name;card.setAttribute('aria-label',(root.lang==='en'?'Activate theme ':'فعال‌سازی تم ')+item.name);
+   const top=document.createElement('span');top.className='theme-card-top';const check=document.createElement('span');check.className='theme-check';check.textContent='✓';top.append(check);
+   const swatches=document.createElement('span');swatches.className='swatches';[item.palette.bg,item.palette.a,item.palette.b].forEach(color=>swatches.append(swatchNode(color)));
+   const title=document.createElement('strong');title.textContent=item.name;
+   const subtitle=document.createElement('small');subtitle.className='cts-gallery-i18n';subtitle.textContent=root.lang==='en'?'Personal color theme':'تم رنگی شخصی';
+   card.append(top,swatches,title,subtitle);
+   card.addEventListener('click',()=>{
+    if(!themes[item.id])return;
+    startingThemeName=item.id;startingPalette=item.palette;(window.orbitXAfterThemeApply||(f=>f()))(()=>setDraftFromPalette(item.palette));clearPresetSelection();
+    theme(item.id);syncThemeNote(root.lang==='en'?'Theme “'+item.name+'” is active.':'تم «'+item.name+'» فعال شد.');
+    toast(root.lang==='en'?'Theme '+item.name+' enabled':'تم '+item.name+' فعال شد','theme');
+   });
+   const del=document.createElement('button');del.type='button';del.className='cts-theme-delete';del.textContent='×';del.title=root.lang==='en'?'Delete this theme':'حذف این تم';del.setAttribute('aria-label',(root.lang==='en'?'Delete theme ':'حذف تم ')+item.name);
+   del.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();showDeleteConfirmation(item.id,item.name,event.currentTarget);});
+   wrapper.append(card,del);savedGrid.append(wrapper);
+  });
+  savedGrid.hidden=orbitCustomThemes.length===0;
+  updateThemeCount();
+ }
+ function buildPalette(){
+  const bg=draft.bg,surface=draft.panel,text=draft.text,a=draft.a;
+  return {bg,bg2:mix(bg,surface,.48),panel:surface,key:mix(surface,bg,.34),hover:mix(surface,a,.18),line:mix(surface,text,.22),text,muted:mix(text,surface,.48),a,b:draft.b,bad:luminance(surface)>.42?'#b4233f':'#ff8299'};
+ }
+ function paintPreview(){
+  if(!preview)return;
+  const vars={'--cts-bg':draft.bg,'--cts-surface':draft.panel,'--cts-key':mix(draft.panel,draft.bg,.34),'--cts-text':draft.text,'--cts-muted':mix(draft.text,draft.panel,.48),'--cts-primary':draft.a,'--cts-secondary':draft.b,'--cts-on-primary':ratio('#07131d',draft.a)>=ratio('#ffffff',draft.a)?'#07131d':'#ffffff'};
+  for(const [name,value] of Object.entries(vars))preview.style.setProperty(name,value);
+  Object.entries(fieldMap).forEach(([key,id])=>{
+   const button=byId(id),code=byId(hexMap[key]);if(button){button.style.setProperty('--cts-swatch',draft[key]);button.querySelector('i')?.style.setProperty('background',draft[key]);button.setAttribute('aria-label',(root.lang==='en'?'Choose ':'انتخاب ')+colorName(key));}
+   if(code)code.textContent=draft[key].toUpperCase();
+  });
+  const value=ratio(draft.text,draft.panel),good=value>=4.5;
+  if(contrast){contrast.textContent=(root.lang==='en'?'Text contrast: ':'کنتراست متن: ')+value.toFixed(2)+':1 · '+(good?(root.lang==='en'?'Good':'مناسب'):(root.lang==='en'?'Low':'کم'));contrast.dataset.level=good?'good':'warn';}
+ }
+ function colorName(key){const en=root.lang==='en';return ({a:en?'primary accent':'رنگ اصلی',b:en?'secondary accent':'رنگ دوم',bg:en?'background':'پس‌زمینه',panel:en?'panel surface':'سطح پنل‌ها',text:en?'text':'نوشته‌ها'})[key]||key;}
+ function setDraftFromPalette(palette){
+  if(!palette)return;
+  draft={a:palette.a||fallback().a,b:palette.b||fallback().b,bg:palette.bg||fallback().bg,panel:palette.panel||palette.bg2||fallback().panel,text:palette.text||fallback().text};
+  paintPreview();
+ }
+ function syncThemeNote(message){const note=byId('ctsSavedNote')?.querySelectorAll('span')[1];if(note&&message)note.textContent=message;}
+ function clearPresetSelection(){studio.querySelectorAll('[data-custom-preset]').forEach(item=>item.classList.remove('active'));}
+
+  
+ const studioToggle=byId('ctsStudioToggle'),studioBody=byId('ctsStudioBody');
+ let studioMotionToken=0,studioMotionTimer=0,studioMotionRaf=0;
+ const clearStudioMotion=()=>{
+  if(studioMotionTimer){window.clearTimeout(studioMotionTimer);studioMotionTimer=0;}
+  if(studioMotionRaf){cancelAnimationFrame(studioMotionRaf);studioMotionRaf=0;}
+ };
+ function finishStudioMotion(open,token){
+  if(token!==studioMotionToken)return;
+  clearStudioMotion();
+  studioBody.style.removeProperty('transition');
+  studioBody.style.height=open?'auto':'0px';
+  studioBody.style.opacity=open?'1':'0';
+  studioBody.style.transform=open?'translateY(0)':'translateY(-5px)';
+  studioBody.style.overflow=open?'visible':'hidden';
+  if(!open)studioBody.classList.remove('is-open');
+ }
+ function setStudioOpen(open,focusFirst=false){
+  if(!studioToggle||!studioBody)return;
+  const token=++studioMotionToken;
+  const wasOpen=studioBody.classList.contains('is-open');
+  const currentHeight=wasOpen?studioBody.getBoundingClientRect().height:0;
+  const targetHeight=open?Math.max(0,studioBody.scrollHeight,studioBody.querySelector('.cts-studio-collapse-inner')?.scrollHeight||0):0;
+  const currentOpacity=wasOpen?Math.max(0,Math.min(1,Number.parseFloat(getComputedStyle(studioBody).opacity)||0)):0;
+  clearStudioMotion();
+  studioBody.setAttribute('aria-hidden',String(!open));studioBody.inert=!open;
+  studioToggle.setAttribute('aria-expanded',String(open));
+  const label=studioToggle.querySelector('span');if(label)label.textContent=root.lang==='en'?(open?'Close studio':'Open studio'):(open?'بستن استودیو':'باز کردن استودیو');
+  studioToggle.classList.toggle('is-open',open);
+  if(!open)closeColorPicker(false);
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   studioBody.classList.toggle('is-open',open);
+   studioBody.style.removeProperty('transition');
+   studioBody.style.height=open?'auto':'0px';studioBody.style.opacity=open?'1':'0';
+   studioBody.style.transform=open?'translateY(0)':'translateY(-5px)';studioBody.style.overflow=open?'visible':'hidden';
+  }else if(open){
+   studioBody.classList.add('is-open');
+   studioBody.style.transition='none';studioBody.style.overflow='hidden';
+   studioBody.style.height=Math.max(0,currentHeight)+'px';
+   studioBody.style.opacity=String(currentOpacity);
+   studioBody.style.transform=currentHeight>1?'translateY(0)':'translateY(-5px)';
+   studioMotionRaf=requestAnimationFrame(()=>{
+    studioMotionRaf=0;if(token!==studioMotionToken)return;
+    studioBody.style.transition='height 300ms cubic-bezier(.22,.78,.22,1), opacity 210ms ease, transform 240ms cubic-bezier(.22,.78,.22,1)';
+    studioBody.style.height=targetHeight+'px';studioBody.style.opacity='1';studioBody.style.transform='translateY(0)';
+   });
+   studioMotionTimer=window.setTimeout(()=>finishStudioMotion(true,token),340);
+  }else{
+   studioBody.style.transition='none';studioBody.style.overflow='hidden';
+   studioBody.style.height=Math.max(0,currentHeight)+'px';
+   studioBody.style.opacity=String(currentOpacity);studioBody.style.transform='translateY(0)';
+   void studioBody.offsetHeight;
+   studioMotionRaf=requestAnimationFrame(()=>{
+    studioMotionRaf=0;if(token!==studioMotionToken)return;
+    studioBody.style.transition='height 300ms cubic-bezier(.22,.78,.22,1), opacity 210ms ease, transform 240ms cubic-bezier(.22,.78,.22,1)';
+    studioBody.style.height='0px';studioBody.style.opacity='0';studioBody.style.transform='translateY(-5px)';
+   });
+   studioMotionTimer=window.setTimeout(()=>finishStudioMotion(false,token),340);
+  }
+  if(open&&focusFirst)window.setTimeout(()=>byId('ctsThemeName')?.focus(),120);
+ }
+ studioToggle?.addEventListener('click',()=>setStudioOpen(studioToggle.getAttribute('aria-expanded')!=='true'));
+
+  
+ const picker=byId('ctsColorPicker'),pickerSV=byId('ctsPickerSV'),pickerCursor=byId('ctsPickerCursor');
+ const pickerHue=byId('ctsPickerHue'),pickerSat=byId('ctsPickerSat'),pickerVal=byId('ctsPickerVal'),pickerHex=byId('ctsPickerHex');
+ const pickerCurrent=byId('ctsPickerCurrentSwatch'),pickerCurrentCode=byId('ctsPickerCurrentCode');
+ let activeColorKey=null,activeColorButton=null,hsv={h:174,s:0.56,v:0.92};
+ function rgbToHsv(value){
+  const [r0,g0,b0]=rgb(value).map(c=>c/255),max=Math.max(r0,g0,b0),min=Math.min(r0,g0,b0),delta=max-min;
+  let h=0;if(delta){if(max===r0)h=60*(((g0-b0)/delta)%6);else if(max===g0)h=60*((b0-r0)/delta+2);else h=60*((r0-g0)/delta+4);}if(h<0)h+=360;
+  return {h,s:max===0?0:delta/max,v:max};
+ }
+ function hsvToHex({h,s,v}){
+  const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c;let values;
+  if(h<60)values=[c,x,0];else if(h<120)values=[x,c,0];else if(h<180)values=[0,c,x];else if(h<240)values=[0,x,c];else if(h<300)values=[x,0,c];else values=[c,0,x];
+  return hex(values.map(value=>(value+m)*255));
+ }
+ function renderPickerControls(){
+  if(!picker)return;
+  const chosen=hsvToHex(hsv);picker.style.setProperty('--cts-hue',hsv.h+'deg');picker.style.setProperty('--cts-picker-hue-color',hsvToHex({h:hsv.h,s:1,v:1}));picker.style.setProperty('--cts-picker-sat-start',hsvToHex({h:hsv.h,s:0,v:hsv.v}));picker.style.setProperty('--cts-picker-sat-end',hsvToHex({h:hsv.h,s:1,v:hsv.v}));picker.style.setProperty('--cts-picker-val-end',hsvToHex({h:hsv.h,s:hsv.s,v:1}));
+  if(pickerHue)pickerHue.value=String(Math.round(hsv.h));if(pickerSat)pickerSat.value=String(Math.round(hsv.s*100));if(pickerVal)pickerVal.value=String(Math.round(hsv.v*100));
+  if(pickerHex&&document.activeElement!==pickerHex)pickerHex.value=chosen;
+  if(pickerCurrent)pickerCurrent.style.background=chosen;if(pickerCurrentCode)pickerCurrentCode.textContent=chosen;
+  if(pickerCursor){pickerCursor.style.left=(hsv.s*100)+'%';pickerCursor.style.top=((1-hsv.v)*100)+'%';}
+  if(pickerSV){pickerSV.setAttribute('aria-label',(root.lang==='en'?'Saturation '+Math.round(hsv.s*100)+'%, brightness '+Math.round(hsv.v*100)+'%':'اشباع '+Math.round(hsv.s*100)+' درصد، روشنایی '+Math.round(hsv.v*100)+' درصد'));}
+  if(activeColorKey){draft[activeColorKey]=chosen;paintPreview();}
+ }
+ function setPickerFromHex(value){if(!validHex(value))return;hsv=rgbToHsv(value);renderPickerControls();}
+ function openColorPicker(key,button){
+  if(!picker||!fieldMap[key])return;
+  if(activeColorButton&&activeColorButton!==button){activeColorButton.classList.remove('is-picker-active');activeColorButton.setAttribute('aria-expanded','false');}
+  activeColorKey=key;activeColorButton=button||byId(fieldMap[key]);
+  activeColorButton?.classList.add('is-picker-active');activeColorButton?.setAttribute('aria-expanded','true');
+  const en=root.lang==='en';const title=picker.querySelector('#ctsPickerTitle');if(title)title.textContent=(en?'Choose ':'انتخاب ')+colorName(key);
+  picker.dataset.activeColor=key;
+  const wasHidden=picker.hidden;picker.hidden=false;hsv=rgbToHsv(draft[key]);renderPickerControls();
+  if(wasHidden){picker.classList.remove('is-opening');requestAnimationFrame(()=>{if(!picker.hidden)picker.classList.add('is-opening');});}
+  const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(window.matchMedia&&window.matchMedia('(max-width:560px)').matches)picker.scrollIntoView({behavior:reduced?'auto':'smooth',block:'nearest'});
+ }
+ function closeColorPicker(returnFocus=true){
+  if(!picker||picker.hidden)return;
+  picker.classList.remove('is-opening');picker.hidden=true;delete picker.dataset.activeColor;
+  const target=activeColorButton;target?.classList.remove('is-picker-active');target?.setAttribute('aria-expanded','false');
+  activeColorKey=null;activeColorButton=null;
+  if(returnFocus)target?.focus();
+ }
+ Object.entries(fieldMap).forEach(([key,id])=>byId(id)?.addEventListener('click',event=>openColorPicker(key,event.currentTarget)));
+ byId('ctsPickerClose')?.addEventListener('click',()=>closeColorPicker());
+ byId('ctsPickerDone')?.addEventListener('click',()=>closeColorPicker());
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'){if(picker&&!picker.hidden){event.preventDefault();closeColorPicker();}else if(!byId('ctsDeleteConfirm')?.hidden){event.preventDefault();hideDeleteConfirmation();}}});
+ pickerHue?.addEventListener('input',()=>{hsv.h=Number(pickerHue.value);renderPickerControls();});
+ pickerSat?.addEventListener('input',()=>{hsv.s=Number(pickerSat.value)/100;renderPickerControls();});
+ pickerVal?.addEventListener('input',()=>{hsv.v=Number(pickerVal.value)/100;renderPickerControls();});
+ pickerHex?.addEventListener('input',()=>{
+  let value=pickerHex.value.trim();if(/^[0-9a-f]{6}$/i.test(value))value='#'+value;
+  if(validHex(value)){hsv=rgbToHsv(value);renderPickerControls();pickerHex.value=value.toUpperCase();}
+ });
+ pickerHex?.addEventListener('change',()=>{if(activeColorKey){const clean=pickerHex.value.trim();if(validHex(clean))setPickerFromHex(clean);else pickerHex.value=draft[activeColorKey].toUpperCase();}});
+ let activeSVPointerId=null,pendingSVPoint=null,svRenderFrame=0;
+ const updateSVFromClient=(clientX,clientY)=>{
+  if(!pickerSV||!activeColorKey)return;const rect=pickerSV.getBoundingClientRect();if(!rect.width||!rect.height)return;
+  hsv.s=Math.max(0,Math.min(1,(clientX-rect.left)/rect.width));hsv.v=1-Math.max(0,Math.min(1,(clientY-rect.top)/rect.height));renderPickerControls();
+ };
+ const flushSVPoint=()=>{
+  if(svRenderFrame){cancelAnimationFrame(svRenderFrame);svRenderFrame=0;}
+  const point=pendingSVPoint;pendingSVPoint=null;if(point)updateSVFromClient(point.x,point.y);
+ };
+ const queueSVPoint=event=>{
+  pendingSVPoint={x:event.clientX,y:event.clientY};
+  if(!svRenderFrame)svRenderFrame=requestAnimationFrame(()=>{svRenderFrame=0;const point=pendingSVPoint;pendingSVPoint=null;if(point)updateSVFromClient(point.x,point.y);});
+ };
+ pickerSV?.addEventListener('pointerdown',event=>{
+  if(!activeColorKey||!event.isPrimary||(event.pointerType==='mouse'&&event.button!==0))return;
+  event.preventDefault();activeSVPointerId=event.pointerId;
+  try{pickerSV.setPointerCapture(event.pointerId);}catch(_){ }
+  queueSVPoint(event);
+ });
+ pickerSV?.addEventListener('pointermove',event=>{if(activeSVPointerId===event.pointerId)queueSVPoint(event);});
+ pickerSV?.addEventListener('pointerup',event=>{if(activeSVPointerId!==event.pointerId)return;queueSVPoint(event);flushSVPoint();activeSVPointerId=null;});
+ pickerSV?.addEventListener('pointercancel',event=>{if(activeSVPointerId!==event.pointerId)return;flushSVPoint();activeSVPointerId=null;});
+ pickerSV?.addEventListener('lostpointercapture',event=>{if(activeSVPointerId===event.pointerId){flushSVPoint();activeSVPointerId=null;}});
+ pickerSV?.addEventListener('keydown',event=>{
+  const step=event.shiftKey ? .1 : .01;let handled=true;
+  if(event.key==='ArrowLeft')hsv.s=Math.max(0,hsv.s-step);
+  else if(event.key==='ArrowRight')hsv.s=Math.min(1,hsv.s+step);
+  else if(event.key==='ArrowDown')hsv.v=Math.max(0,hsv.v-step);
+  else if(event.key==='ArrowUp')hsv.v=Math.min(1,hsv.v+step);
+  else if(event.key==='Home')hsv.s=0;else if(event.key==='End')hsv.s=1;else if(event.key==='PageDown')hsv.v=0;else if(event.key==='PageUp')hsv.v=1;else handled=false;
+  if(handled){event.preventDefault();renderPickerControls();}
+ });
+
+ Object.entries(presets).forEach(([name,palette])=>{});
+ studio.querySelectorAll('[data-custom-preset]').forEach(button=>button.addEventListener('click',()=>{
+  const preset=presets[button.dataset.customPreset];if(!preset)return;
+  draft={...draft,...preset};paintPreview();
+  studio.querySelectorAll('[data-custom-preset]').forEach(item=>item.classList.toggle('active',item===button));
+ }));
+ byId('ctsAutoContrast')?.addEventListener('click',()=>{
+  const dark='#111827',light='#ffffff';draft.text=ratio(dark,draft.panel)>=ratio(light,draft.panel)?dark:light;paintPreview();
+ });
+ byId('ctsReset')?.addEventListener('click',()=>{
+  startingPalette=themes[startingThemeName]||fallback();setDraftFromPalette(startingPalette);clearPresetSelection();
+ });
+
+  
+ const maxCustomThemes=24;
+ function uniqueThemeName(raw){
+  const base=(raw||'').trim().replace(/\s+/g,' ').slice(0,26)||(root.lang==='en'?'My Theme':'تم شخصی جدید');
+  const used=new Set(orbitCustomThemes.map(item=>item.name.toLocaleLowerCase()));if(!used.has(base.toLocaleLowerCase()))return base;
+  for(let n=2;n<=99;n++){const suffix=' ('+n+')',candidate=base.slice(0,26-suffix.length)+suffix;if(!used.has(candidate.toLocaleLowerCase()))return candidate;}
+  return base.slice(0,20)+' '+Date.now().toString(36).slice(-5);
+ }
+ function createThemeId(){return 'custom_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8);}
+ let pendingDeleteTrigger=null;
+ function showDeleteConfirmation(id,name,trigger){
+  const box=byId('ctsDeleteConfirm'),label=byId('ctsDeleteConfirmText');if(!box)return;pendingDeleteTrigger=trigger||null;
+  box.dataset.themeId=id;if(label)label.textContent=root.lang==='en'?'Delete “'+name+'” permanently from this device?':'تم «'+name+'» برای همیشه از این دستگاه حذف شود؟';
+  box.hidden=false;box.classList.remove('is-visible');void box.offsetWidth;box.classList.add('is-visible');
+  byId('ctsDeleteCancel')?.focus();
+ }
+ function hideDeleteConfirmation(returnFocus=true){const box=byId('ctsDeleteConfirm');if(box){box.hidden=true;box.classList.remove('is-visible');delete box.dataset.themeId;}const target=pendingDeleteTrigger;pendingDeleteTrigger=null;if(returnFocus){if(target?.isConnected)target.focus();else byId('ctsStudioToggle')?.focus();}}
+ byId('ctsDeleteCancel')?.addEventListener('click',hideDeleteConfirmation);
+ byId('ctsDeleteAccept')?.addEventListener('click',()=>{
+  const box=byId('ctsDeleteConfirm'),id=box?.dataset.themeId;if(!id)return;
+  const item=orbitCustomThemes.find(entry=>entry.id===id);if(!item){hideDeleteConfirmation();return;}
+  if(root.dataset.theme===id)theme('orbit');
+  orbitCustomThemes=orbitCustomThemes.filter(entry=>entry.id!==id);
+  delete themes[id];if(id==='custom'){delete themes.custom;safeStore.set('orbitx-custom-theme','');}
+  persistCustomThemes();renderSavedThemes();hideDeleteConfirmation();
+  if(startingThemeName===id){startingThemeName='orbit';startingPalette=themes.orbit;setDraftFromPalette(startingPalette);}
+  byId('ctsStudioToggle')?.focus();toast(root.lang==='en'?'Theme deleted':'تم حذف شد','success');
+ });
+ byId('ctsApply')?.addEventListener('click',()=>{
+  const palette=buildPalette();
+  if(!paletteIsValid(palette)){toast(root.lang==='en'?'Please check the selected colors':'رنگ‌های انتخاب‌شده را بررسی کن','warning');return;}
+  if(orbitCustomThemes.length>=maxCustomThemes){toast(root.lang==='en'?'Theme limit reached. Delete an old theme first.':'ظرفیت تم‌های ذخیره‌شده پر است؛ ابتدا یکی را حذف کن.','warning');return;}
+  const name=uniqueThemeName(byId('ctsThemeName')?.value||'');const id=createThemeId();
+  const item={id,name,palette};orbitCustomThemes.push(item);themes[id]=palette;persistCustomThemes();renderSavedThemes();
+  startingThemeName=id;startingPalette=palette;theme(id);clearPresetSelection();
+  safeStore.set('orbitx-theme',id);if(byId('ctsThemeName'))byId('ctsThemeName').value='';
+  syncThemeNote(root.lang==='en'?'Theme “'+name+'” is active and saved on this device.':'تم «'+name+'» فعال شد و روی همین دستگاه ذخیره شد.');
+  toast(root.lang==='en'?'Theme '+name+' enabled':'تم '+name+' فعال شد','theme');
+ });
+
+  
+ document.querySelectorAll('.theme-card[data-theme]:not(.cts-saved-theme-card)').forEach(card=>card.addEventListener('click',()=>{
+  const name=card.dataset.theme;
+  (window.orbitXAfterThemeApply||(f=>window.setTimeout(f,0)))(()=>{if(themes[name]){startingThemeName=name;startingPalette=themes[name];setDraftFromPalette(startingPalette);clearPresetSelection();}});
+ }));
+
+  
+ renderSavedThemes();
+ const renderStudioLanguage=()=>{
+  const en=root.lang==='en';
+  const accessibleNames={a:en?'Choose primary accent color':'انتخاب رنگ اصلی',b:en?'Choose secondary accent color':'انتخاب رنگ دوم',bg:en?'Choose background color':'انتخاب رنگ پس‌زمینه',panel:en?'Choose panel surface color':'انتخاب رنگ سطح پنل‌ها',text:en?'Choose text color':'انتخاب رنگ نوشته‌ها'};
+  Object.entries(fieldMap).forEach(([key,id])=>byId(id)?.setAttribute('aria-label',accessibleNames[key]));
+  byId('ctsPickerSV')?.setAttribute('aria-label',en?'Adjust saturation and brightness':'تنظیم اشباع و روشنایی');
+  byId('ctsPickerHue')?.setAttribute('aria-label',en?'Hue':'طیف رنگ');byId('ctsPickerSat')?.setAttribute('aria-label',en?'Saturation':'اشباع رنگ');byId('ctsPickerVal')?.setAttribute('aria-label',en?'Brightness':'روشنایی رنگ');
+  savedGrid?.setAttribute('aria-label',en?'Saved personal themes':'تم‌های شخصی ذخیره‌شده');
+  studio.querySelectorAll('.cts-i18n[data-fa][data-en]').forEach(node=>{const wanted=node.dataset[en?'en':'fa'];if(wanted&&node.textContent!==wanted)node.textContent=wanted;});
+  const toggleLabel=studioToggle?.querySelector('span');if(toggleLabel)toggleLabel.textContent=en?(studioToggle.getAttribute('aria-expanded')==='true'?'Close studio':'Open studio'):(studioToggle.getAttribute('aria-expanded')==='true'?'بستن استودیو':'باز کردن استودیو');
+  const placeholder=byId('ctsThemeName');if(placeholder)placeholder.placeholder=en?(placeholder.dataset.placeholderEn||'e.g. Midnight Ocean'):(placeholder.dataset.placeholderFa||'مثلاً اقیانوس شب');
+  const confirmLabel=byId('ctsDeleteCancel');if(confirmLabel)confirmLabel.textContent=en?'Cancel':'انصراف';const acceptLabel=byId('ctsDeleteAccept');if(acceptLabel)acceptLabel.textContent=en?'Delete theme':'حذف تم';
+  const deleteText=byId('ctsDeleteConfirmText');if(deleteText&&!byId('ctsDeleteConfirm')?.hidden){const id=byId('ctsDeleteConfirm').dataset.themeId,item=orbitCustomThemes.find(entry=>entry.id===id);if(item)deleteText.textContent=en?'Delete “'+item.name+'” permanently from this device?':'تم «'+item.name+'» برای همیشه از این دستگاه حذف شود؟';}
+  renderSavedThemes();paintPreview();
+ };
+ new MutationObserver(records=>{if(records.some(record=>record.attributeName==='lang'))renderStudioLanguage();}).observe(root,{attributes:true,attributeFilter:['lang']});
+  
+ const lim=(value,lo,hi)=>Math.max(lo,Math.min(hi,value));
+ const hsvHex=(h,s,v)=>hsvToHex({h:((h%360)+360)%360,s:lim(s,0,1),v:lim(v,0,1)});
+ const isEn=()=>root.lang==='en';
+ const localeNum=(value,digits=0)=>Number(value).toLocaleString(isEn()?'en-US':'fa-IR',{minimumFractionDigits:digits,maximumFractionDigits:digits});
+ const currentMode=()=>luminance(draft.bg)>.35?'light':'dark';
+ const lab={harmony:'',tint:55,last:null};
+ const labHistory=[];
+ const modeButtons=[...studio.querySelectorAll('[data-ptl-mode]')];
+ const harmonyButtons=[...studio.querySelectorAll('[data-ptl-harmony]')];
+ const tintInput=byId('ptlTint'),tintOutput=byId('ptlTintValue'),undoButton=byId('ptlUndo'),fixButton=byId('ptlFix');
+ const a11yChips=[...studio.querySelectorAll('.ptl-chip[data-pair]')];
+ const pushLabHistory=()=>{labHistory.push({...draft});if(labHistory.length>14)labHistory.shift();};
+ const labIsFresh=()=>!!(lab.last&&lab.last.a===draft.a&&lab.last.b===draft.b&&lab.harmony);
+
+ function ensureContrast(color,against,target){
+  if(ratio(color,against)>=target)return color;
+  const toward=ratio('#ffffff',against)>=ratio('#000000',against)?'#ffffff':'#000000';
+  for(let step=1;step<=24;step++){const candidate=mix(color,toward,step/24);if(ratio(candidate,against)>=target)return candidate;}
+  return toward.toUpperCase();
+ }
+ function ensureAccent(color,against,target){
+  if(ratio(color,against)>=target)return color;
+  const toward=luminance(against)<.4?'#ffffff':'#000000';
+  for(let step=1;step<=24;step++){const candidate=mix(color,toward,step/30);if(ratio(candidate,against)>=target)return candidate;}
+  return mix(color,toward,.8);
+ }
+ function harmonySecondary(harmony,base,dark){
+  const offsets={complement:180,analogous:34,triad:120,split:150,mono:0};
+  if(harmony==='mono')return hsvHex(base.h,Math.max(.3,base.s*.55),dark?Math.min(1,base.v+.08):Math.max(.35,base.v-.18));
+  return hsvHex(base.h+(offsets[harmony]||0),lim(base.s,.45,.92),dark?lim(base.v,.78,1):lim(base.v,.45,.8));
+ }
+ function buildHarmonyPalette({mode=currentMode(),accent=draft.a,keepSecondary=false}={}){
+  const base=rgbToHsv(accent),dark=mode==='dark',t=lab.tint/100,chroma=lim(base.s,.3,1);
+  let surfaces;
+  if(dark){
+   const sb=lim((.12+.7*t)*chroma,0,.95);
+   surfaces={bg:hsvHex(base.h,sb,.058+.05*t),panel:hsvHex(base.h,sb*.93,.125+.075*t),text:hsvHex(base.h,.05+.05*(1-t),.98)};
+  }else{
+   const sb=lim((.03+.12*t)*chroma,0,.4);
+   surfaces={bg:hsvHex(base.h,sb,.955),panel:hsvHex(base.h,sb*.35,1),text:hsvHex(base.h,.55,.16)};
+  }
+  let secondary=draft.b;
+  if(!keepSecondary&&lab.harmony)secondary=harmonySecondary(lab.harmony,base,dark);
+  return {
+   a:ensureAccent(accent.toUpperCase(),surfaces.bg,3),
+   b:ensureAccent(secondary.toUpperCase(),surfaces.bg,3),
+   bg:surfaces.bg,panel:surfaces.panel,
+   text:ensureContrast(surfaces.text,surfaces.panel,7)
+  };
+ }
+ function applyLabPalette(next,{record=true}={}){
+  if(record)pushLabHistory();
+  draft={a:next.a,b:next.b,bg:next.bg,panel:next.panel,text:next.text};
+  lab.last={a:draft.a,b:draft.b};
+  closeColorPicker(false);clearPresetSelection();paintPreview();
+ }
+ function runHarmony(harmony){
+  lab.harmony=harmony;
+  applyLabPalette(buildHarmonyPalette({keepSecondary:false}));
+  syncThemeNote(isEn()?'Palette generated. Save it as a theme when you like it.':'پالت ساخته شد؛ اگر پسندیدی، آن را به‌عنوان تم ذخیره کن.');
+ }
+ modeButtons.forEach(button=>button.addEventListener('click',()=>{
+  applyLabPalette(buildHarmonyPalette({mode:button.dataset.ptlMode,keepSecondary:!labIsFresh()}));
+ }));
+ harmonyButtons.forEach(button=>button.addEventListener('click',()=>runHarmony(button.dataset.ptlHarmony)));
+ let tintDragging=false;
+ tintInput?.addEventListener('input',()=>{
+  lab.tint=lim(Number(tintInput.value)||0,0,100);
+  const record=!tintDragging;tintDragging=true;
+  applyLabPalette(buildHarmonyPalette({keepSecondary:!labIsFresh()}),{record});
+ });
+ tintInput?.addEventListener('change',()=>{tintDragging=false;});
+ byId('ptlSurprise')?.addEventListener('click',()=>{
+  const dark=currentMode()==='dark',names=['complement','analogous','triad','split','mono'];
+  lab.harmony=names[Math.floor(Math.random()*names.length)];
+  lab.tint=Math.round(30+Math.random()*50);if(tintInput)tintInput.value=String(lab.tint);
+  const accent=hsvHex(Math.random()*360,dark?.55+Math.random()*.4:.6+Math.random()*.35,dark?.85+Math.random()*.15:.5+Math.random()*.25);
+  applyLabPalette(buildHarmonyPalette({accent,keepSecondary:false}));
+ });
+ undoButton?.addEventListener('click',()=>{
+  const previous=labHistory.pop();if(!previous)return;
+  draft={...previous};lab.last=null;closeColorPicker(false);clearPresetSelection();paintPreview();
+ });
+
+  
+ function gradeFor(pair,value){
+  const en=isEn();
+  if(pair==='ab'){
+   if(value>=4.5)return {level:'great',text:'AA'};
+   if(value>=3)return {level:'good',text:en?'UI ok':'مناسب'};
+   return {level:'bad',text:en?'Low':'کم'};
+  }
+  if(value>=7)return {level:'great',text:'AAA'};
+  if(value>=4.5)return {level:'good',text:'AA'};
+  if(value>=3)return {level:'warn',text:en?'Large only':'فقط درشت'};
+  return {level:'bad',text:en?'Hard to read':'ناخوانا'};
+ }
+ function renderA11y(){
+  const values={tp:ratio(draft.text,draft.panel),tb:ratio(draft.text,draft.bg),ab:ratio(draft.a,draft.bg)};
+  let allGood=true;
+  a11yChips.forEach(chip=>{
+   const pair=chip.dataset.pair,value=values[pair],grade=gradeFor(pair,value);
+   chip.dataset.level=grade.level;
+   if(grade.level==='warn'||grade.level==='bad')allGood=false;
+   const ratioNode=chip.querySelector('.ptl-chip-ratio'),gradeNode=chip.querySelector('.ptl-chip-grade');
+   if(ratioNode)ratioNode.textContent=localeNum(value,1)+':1';
+   if(gradeNode)gradeNode.textContent=grade.text;
+  });
+  if(fixButton)fixButton.disabled=allGood;
+ }
+ fixButton?.addEventListener('click',()=>{
+  const text=ensureContrast(ensureContrast(draft.text,draft.panel,7),draft.bg,4.5);
+  const next={...draft,text,a:ensureAccent(draft.a,draft.bg,3),b:ensureAccent(draft.b,draft.bg,3)};
+  if(next.text===draft.text&&next.a===draft.a&&next.b===draft.b)return;
+  pushLabHistory();draft=next;lab.last=null;closeColorPicker(false);clearPresetSelection();paintPreview();
+  syncThemeNote(isEn()?'Readability adjusted. Colors stayed as close as possible to your picks.':'خوانایی اصلاح شد؛ رنگ‌ها تا حد ممکن نزدیک انتخاب خودت ماندند.');
+ });
+
+ function syncLab(){
+  const mode=currentMode(),fresh=labIsFresh();
+  modeButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.ptlMode===mode)));
+  const baseHsv=rgbToHsv(draft.a);
+  harmonyButtons.forEach(button=>{
+   button.setAttribute('aria-pressed',String(fresh&&button.dataset.ptlHarmony===lab.harmony));
+   button.style.setProperty('--ptl-a',draft.a);
+   button.style.setProperty('--ptl-b',harmonySecondary(button.dataset.ptlHarmony,baseHsv,mode==='dark'));
+  });
+  byId('ctsLab')?.style.setProperty('--ptl-a',draft.a);
+  if(undoButton)undoButton.disabled=!labHistory.length;
+  if(tintOutput)tintOutput.textContent=localeNum(lab.tint)+(isEn()?'%':'٪');
+  byId('ptlModes')?.setAttribute('aria-label',isEn()?'Palette brightness':'روشنایی پالت');
+  byId('ptlHarmonies')?.setAttribute('aria-label',isEn()?'Color harmony type':'نوع هارمونی رنگ');
+  byId('ptlA11y')?.setAttribute('aria-label',isEn()?'Color readability report':'گزارش خوانایی رنگ‌ها');
+  byId('ptlShareCode')?.setAttribute('aria-label',isEn()?'Theme share code':'کد اشتراک تم');
+ }
+ const paintPreviewBase=paintPreview;
+ paintPreview=function(){paintPreviewBase();renderA11y();syncLab();};
+
+  
+ const SHARE_PATTERN=/^ORBX1:([0-9a-f]{6}(?:,[0-9a-f]{6}){4})(?::(.*))?$/i;
+ const shareInput=byId('ptlShareCode');
+ const encodeShare=()=>{
+  const colors=['a','b','bg','panel','text'].map(key=>draft[key].replace('#','').toUpperCase()).join(',');
+  const name=(byId('ctsThemeName')?.value||'').trim().slice(0,26);
+  return 'ORBX1:'+colors+(name?':'+encodeURIComponent(name):'');
+ };
+ const decodeShare=code=>{
+  const match=SHARE_PATTERN.exec(String(code||'').trim());if(!match)return null;
+  const [a,b,bg,panel,text]=match[1].split(',').map(part=>'#'+part.toUpperCase());
+  let name='';try{name=match[2]?decodeURIComponent(match[2]).slice(0,26):'';}catch(_){name='';}
+  return {palette:{a,b,bg,panel,text},name};
+ };
+ async function copyShareText(text){
+  try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);return true;}}catch(_){ }
+  try{
+   if(!shareInput)return false;
+   shareInput.value=text;shareInput.focus();shareInput.select();shareInput.setSelectionRange(0,text.length);
+   return !!document.execCommand('copy');
+  }catch(_){return false;}
+ }
+ byId('ptlShareCopy')?.addEventListener('click',async()=>{
+  const code=encodeShare();if(shareInput)shareInput.value=code;
+  const ok=await copyShareText(code);
+  toast(ok?(isEn()?'Palette code copied':'کد پالت کپی شد'):(isEn()?'Select the code and copy it manually':'کد را انتخاب و دستی کپی کن'),ok?'success':'warning');
+ });
+ byId('ptlShareLoad')?.addEventListener('click',()=>{
+  const parsed=decodeShare(shareInput?.value);
+  if(!parsed||!paletteIsValid(parsed.palette)){toast(isEn()?'This code is not valid':'این کد معتبر نیست','warning');return;}
+  lab.harmony='';
+  applyLabPalette(parsed.palette);
+  const nameField=byId('ctsThemeName');if(nameField&&parsed.name)nameField.value=parsed.name;
+  syncThemeNote(isEn()?'Palette loaded from code. Save it to keep it.':'پالت از کد بارگذاری شد؛ برای ماندگاری، ذخیره‌اش کن.');
+  toast(isEn()?'Palette loaded':'پالت بارگذاری شد','success');
+ });
+
+  
+ const filterBar=document.getElementById('themeFilters');
+ const filterChips=filterBar?[...filterBar.querySelectorAll('[data-tg-filter]')]:[];
+ let galleryFilter='all';
+ const expandHex=v=>{const t=String(v||'').trim();return /^#[0-9a-f]{3}$/i.test(t)?'#'+[...t.slice(1)].map(c=>c+c).join(''):t;};
+ const buildMini=()=>{
+  const mini=document.createElement('span');mini.className='tc-mini';mini.setAttribute('aria-hidden','true');
+  mini.innerHTML='<span class="tc-screen"><i class="tc-expr"></i><b class="tc-ans"></b></span><span class="tc-keys">'+'<i></i>'.repeat(3)+'<i class="op"></i>'+'<i></i>'.repeat(3)+'<i class="eq"></i>'+'<i></i>'.repeat(3)+'</span>';
+  return mini;
+ };
+ const paintMini=(mini,p)=>{
+  const vars={'--m-bg':p.bg,'--m-panel':p.panel,'--m-key':p.key,'--m-text':p.text,'--m-muted':p.muted,'--m-a':p.a,'--m-b':p.b};
+  for(const [name,value] of Object.entries(vars))mini.style.setProperty(name,value);
+ };
+ const categoriesFor=(p,isCustom)=>{
+  const cats=[luminance(p.bg)>.35?'light':'dark'];
+  const ha=rgbToHsv(p.a),hb=rgbToHsv(p.b),gap=Math.abs(ha.h-hb.h),distance=Math.min(gap,360-gap);
+  if(ha.s>=.3&&hb.s>=.3&&distance>=45)cats.push('vivid');
+  if(isCustom)cats.push('custom');
+  return cats;
+ };
+ function decorateGallery(){
+  document.querySelectorAll('#themesPanel .theme-card[data-theme]').forEach(card=>{
+   const raw=themes[card.dataset.theme];if(!raw)return;
+   const p=Object.fromEntries(['a','b','bg','panel','text','key','muted'].map(k=>[k,expandHex(raw[k])]));
+   if(!paletteIsValid(p))return;
+   card.dataset.tgCats=categoriesFor(p,card.classList.contains('cts-saved-theme-card')).join(' ');
+   let mini=card.querySelector(':scope > .tc-mini');
+   if(!mini){mini=buildMini();const top=card.querySelector(':scope > .theme-card-top');if(top)top.after(mini);else card.prepend(mini);}
+   paintMini(mini,p);
+  });
+ }
+ function renderFilterLanguage(){
+  filterChips.forEach(chip=>{const label=chip.querySelector('span');const wanted=label?.dataset[isEn()?'en':'fa'];if(label&&wanted&&label.textContent!==wanted)label.textContent=wanted;});
+  filterBar?.setAttribute('aria-label',isEn()?'Filter theme gallery':'فیلتر گالری تم‌ها');
+ }
+ const galleryFilterKeys=new Set(['all','dark','light','vivid','custom']);
+ function applyGalleryFilter(){
+  const cards=[...document.querySelectorAll('#themesPanel .theme-card[data-theme]')];
+  const counts={all:cards.length,dark:0,light:0,vivid:0,custom:0};
+  const cardCategories=new Map();
+  cards.forEach(card=>{
+   const keys=(card.dataset.tgCats||'').trim().split(/\s+/).filter(key=>key==='dark'||key==='light'||key==='vivid'||key==='custom');
+   cardCategories.set(card,keys);
+   keys.forEach(key=>counts[key]++);
+  });
+  if(!galleryFilterKeys.has(galleryFilter)||(galleryFilter!=='all'&&counts[galleryFilter]===0))galleryFilter='all';
+  cards.forEach(card=>{
+   const show=galleryFilter==='all'||cardCategories.get(card).includes(galleryFilter);
+   const item=card.closest('.cts-custom-theme-item')||card;
+   item.classList.toggle('tg-hidden',!show);
+   item.setAttribute('aria-hidden',String(!show));
+   if(show)item.removeAttribute('inert');else item.setAttribute('inert','');
+  });
+  filterChips.forEach(chip=>{
+   const key=chip.dataset.tgFilter;
+   const valid=galleryFilterKeys.has(key);
+   chip.hidden=!valid||(key==='custom'&&counts.custom===0);
+   const empty=valid&&key!=='all'&&!counts[key];chip.disabled=empty;chip.setAttribute('aria-disabled',String(empty));
+   chip.setAttribute('aria-pressed',String(valid&&key===galleryFilter));
+   const count=chip.querySelector('b');
+   if(count&&valid)count.textContent=localeNum(counts[key]||0);
+  });
+ }
+ filterBar?.addEventListener('click',event=>{
+  const chip=event.target?.closest?.('button[data-tg-filter]');
+  if(!chip||!filterBar.contains(chip)||chip.hidden)return;
+  const next=chip.dataset.tgFilter;
+  if(!galleryFilterKeys.has(next))return;
+  galleryFilter=next;applyGalleryFilter();
+ });
+ const renderSavedThemesBase=renderSavedThemes;
+ renderSavedThemes=function(){renderSavedThemesBase();decorateGallery();applyGalleryFilter();renderFilterLanguage();};
+ decorateGallery();applyGalleryFilter();renderFilterLanguage();
+
+ setDraftFromPalette(startingPalette);renderStudioLanguage();setStudioOpen(false);
+})();
+
+ 
+setFeedbackPopover(false);
+theme(safeStore.get('orbitx-theme')||'orbit');syncFeedbackControls();updateMemoryUI();render();history();filterTools();
+ 
+ 
+ 
+let matrixAnswerResizeObserverV798=null;
+function enhanceMatrixFinalAnswerV798(){
+ const output=$('matrixOut');
+ if(!output)return;
+ const summary=output.querySelector(':scope > .answer-summary');
+ const answer=summary?.querySelector(':scope > .matrix-answer-summary');
+ if(!summary||!answer)return;
+ const existingMatrix=answer.querySelector('.matrix-result-scroll');
+ const existingScalar=answer.querySelector('.matrix-scalar-result');
+ const existingMessage=answer.querySelector('.matrix-result-message');
+ if(answer.dataset.matrixEnhancedV798==='true'&&(existingMatrix||existingScalar||existingMessage)){
+  const en=document.documentElement.lang==='en';
+  const heading=summary.querySelector(':scope > .answer-summary-heading');
+  if(heading)heading.textContent=en?'Final answer':'پاسخ نهایی';
+  summary.setAttribute('aria-label',en?'Final answer':'پاسخ نهایی');
+  const scroll=answer.querySelector('.matrix-result-scroll');
+  if(scroll)scroll.setAttribute('aria-label',en?'Scrollable final matrix result':'نمایش ماتریس نهایی');
+  const grid=answer.querySelector('.matrix-result-grid');
+  if(grid)grid.setAttribute('aria-label',en?'Final matrix':'ماتریس نهایی');
+  return;
+ }
+ const raw=String(answer.textContent||'').trim();
+ if(!raw)return;
+ if(matrixAnswerResizeObserverV798){matrixAnswerResizeObserverV798.disconnect();matrixAnswerResizeObserverV798=null;}
+ answer.dataset.matrixRawText=raw;
+ const lines=raw.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ if(!lines.length)return;
+ const en=document.documentElement.lang==='en';
+ const make=(tag,cls,text)=>{
+  const node=document.createElement(tag);
+  if(cls)node.className=cls;
+  if(text!==undefined)node.textContent=String(text);

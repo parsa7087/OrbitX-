@@ -1,0 +1,18 @@
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+import path from 'node:path';
+const root=process.cwd(),count=77;
+const parts=await Promise.all(Array.from({length:count},(_,i)=>readFile(path.join(root,'public','orbitx-v1428-parts','part-'+String(i+1).padStart(3,'0')+'.txt'),'utf8')));
+const html=parts.join('');
+if(!html.trimStart().startsWith('<!DOCTYPE html>'))throw new Error('v1428 page doctype is missing.');
+for(const marker of ["[[2,'Groq','/api/chat']","[3,'Cloudflare','/api/chat/cloudflare']","data?.webSources",'orbitx-bot-think-v1423','orbitx:server-progress','orbitx-memory-bridge-v1428.js'])if(!html.includes(marker))throw new Error('v1428 integration marker missing: '+marker);
+if(html.includes('orbitx-visible-thinking-v1361.js'))throw new Error('Legacy processing animation must not load.');
+if(/(?:GROQ_API_KEY|CLOUDFLARE_API_TOKEN)\s*[:=]\s*['"][^'"]+['"]/.test(html))throw new Error('Provider credentials must not be embedded in the frontend.');
+const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];let checked=0;
+for(let i=0;i<scripts.length;i++){const attrs=scripts[i][1]||'',body=scripts[i][2]||'';if(/\bsrc\s*=/i.test(attrs)||!body.trim())continue;const type=(attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i)||[])[1]||'text/javascript';if(!/^(?:text|application)\/(?:javascript|ecmascript)$/i.test(type))continue;try{new vm.Script(body,{filename:'ORBIT_X_v1428_inline_'+(i+1)+'.js'});checked++;}catch(error){throw new Error('v1428 inline script '+(i+1)+' failed syntax: '+error.message);}}
+if(checked<200)throw new Error('Unexpectedly few inline scripts validated: '+checked);
+const memory=await readFile(path.join(root,'public','orbitx-memory-bridge-v1428.js'),'utf8');
+for(const marker of ['/api/memory/bootstrap','/api/memory/conversation','ORBITAI_CHAT_MEMORY','orbitx-chat-conversation-v2'])if(!memory.includes(marker))throw new Error('Neon bridge marker missing: '+marker);
+const server=await readFile(path.join(root,'server.js'),'utf8');
+for(const marker of ["app.post('/api/chat'","app.post('/api/chat/cloudflare'","app.get('/api/chat/status","trackChatProgress","webSources: webSearchResults.slice(0, 5)","app.get('/ORBIT_X_v1428.html'","cloudflareWebSearch(message)"])if(!server.includes(marker))throw new Error('Server bridge marker missing: '+marker);
+console.log('ORBIT X v1428 integration checks passed: '+checked+' inline scripts; both model routes; Exa source list; live processing status; Neon history.');
