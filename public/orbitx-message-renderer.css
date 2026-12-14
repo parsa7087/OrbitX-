@@ -147,3 +147,30 @@ body.orbitx-chat-pan-both{touch-action:pan-x pan-y pinch-zoom}
   max-width:none!important;
  }
 }
+
+
+/* v2.0: horizontal pointer-drag fallback for tables inside the vertically scrolling chat log. */
+#botPanel .obot-log{min-width:0;max-width:100%}
+#botPanel .obot-msg.bot.ox-markdown{box-sizing:border-box;min-width:0;max-width:100%}
+#botPanel .obot-msg.bot.ox-markdown .ox-table-scroll{
+ box-sizing:border-box;display:block;width:100%;min-width:0;max-width:100%;
+ overflow-x:auto!important;overflow-y:hidden!important;
+ touch-action:pan-y pinch-zoom!important;
+ -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+ cursor:grab;scrollbar-width:thin;
+}
+#botPanel .obot-msg.bot.ox-markdown .ox-table-scroll.ox-table-dragging{
+ cursor:grabbing;user-select:none!important;-webkit-user-select:none!important;
+}
+#botPanel .obot-msg.bot.ox-markdown .ox-table-scroll.ox-table-dragging *{
+ user-select:none!important;-webkit-user-select:none!important;
+}
+#botPanel .obot-msg.bot.ox-markdown .ox-table-scroll>table{
+ width:max-content!important;min-width:100%;max-width:none!important;
+}
+@media(max-width:640px){
+ #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll>table{min-width:max(100%,560px)!important}
+}
+@media(hover:none),(pointer:coarse){
+ #botPanel .obot-msg.bot.ox-markdown .ox-table-scroll{touch-action:pan-y pinch-zoom!important}
+}
