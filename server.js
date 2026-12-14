@@ -822,6 +822,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       ? String(process.env.GROQ_SECONDARY_FALLBACK_MODEL || 'qwen/qwen3.8-27b').trim()
       : '';
     let servedModel = model;
+    let servedProvider = provider;
     const isRateLimitError = error =>
       Number(error?.status) === 429 ||
       /rate_limit_exceeded|rate.?limit|tokens per day|tokens per minute/i.test(
@@ -866,6 +867,29 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
             if (!isRateLimitError(fallbackError)) throw fallbackError;
             lastRateLimitError = fallbackError;
             activeModel = candidate;
+          }
+        }
+        // Groq's primary and secondary models can share exhausted account quotas.
+        // Fall back to the independently configured Cloudflare Workers AI route for
+        // text-only requests; never route vision payloads or browser-search tool calls
+        // through a model that cannot guarantee those capabilities.
+        if (eligibleForTextFallback && !usesBrowserSearch && cloudflareClient) {
+          try {
+            const cloudflarePayload = { ...payload, model: cloudflareTextModel };
+            delete cloudflarePayload.reasoning_effort;
+            delete cloudflarePayload.include_reasoning;
+            delete cloudflarePayload.tools;
+            console.warn('[ORBIT X] Groq text quota exhausted; trying Cloudflare Workers AI:', {
+              unavailableModel: activeModel,
+              fallbackModel: cloudflareTextModel
+            });
+            const response = await cloudflareClient.chat.completions.create(cloudflarePayload, requestOptions);
+            servedModel = cloudflareTextModel;
+            servedProvider = 'cloudflare-workers-ai';
+            return response;
+          } catch (cloudflareError) {
+            console.error('[ORBIT X] Cloudflare text fallback failed:', errorDetails(cloudflareError));
+            throw cloudflareError;
           }
         }
         throw lastRateLimitError;
@@ -998,7 +1022,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
         const userSaved = await pendingUserSave;
         if (!userSaved) return;
         await memory.saveMessage(userId, conversationId, 'assistant', answer);
-        void memory.maybeCompact(userId, conversationId, client, servedModel).catch(error => {
+        void memory.maybeCompact(userId, conversationId, servedProvider === 'cloudflare-workers-ai' ? cloudflareClient : client, servedModel).catch(error => {
           console.error('[ORBIT X] memory compaction failed:', errorDetails(error));
         });
       })().catch(error => {
@@ -1017,7 +1041,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     }
     setProgress('finalizing');
     const publicResponse = {
-      reply: answer, model: servedModel, provider, requestId,
+      reply: answer, model: servedModel, provider: servedProvider, requestId,
       memory: { persistent: !!(memory.enabled && userId) },
       ...(wantsWebSearch ? { webSearch: { provider: 'exa', sourceCount: webSearchResults.length }, webSources: webSearchResults.slice(0, 5) } : {})
     };

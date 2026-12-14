@@ -974,7 +974,7 @@ function streamRich(el){
 function stream(el){
  const rich=!el.dataset.bt&&el.dataset.fmt!=='1'&&fmtRich(el);
  if(reduced()||window.__oxRestoring)return;
- if(rich){streamRich(el);return;}
+ if(rich){el.classList.add('obot-rich-content');return;}
  if(el.dataset.fmt==='1')return;
  const t=el.textContent;if(!t||t.length>2000)return;
  const parts=t.split(/(\s+)/),n=parts.filter(p=>p.trim()).length;if(!n)return;
