@@ -321,7 +321,7 @@ if (resetSourcesAt < 0 || resetSourcesAt > submitPreflight || submitCode.slice(s
 }
 if (!runtime.includes('targetAddressSpace:localAddressSpace') ||
     !runtime.includes('navigator.permissions.query({name:permissionName})') ||
-    !ui.includes('function aiLocalServerAddressSpace(value)')) {
+    !providerUi.includes('function aiLocalServerAddressSpace(value)')) {
   throw new Error('Browser local/loopback network permission handling is missing.');
 }
 if (!runtime.includes("url.protocol!=='https:'&&!(local&&url.protocol==='http:')") ||
