@@ -11,6 +11,11 @@ if(/(?:GROQ_API_KEY|CLOUDFLARE_API_TOKEN)\s*[:=]\s*['"][^'"]+['"]/.test(html))th
 const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];let checked=0;
 for(let i=0;i<scripts.length;i++){const attrs=scripts[i][1]||'',body=scripts[i][2]||'';if(/\bsrc\s*=/i.test(attrs)||!body.trim())continue;const type=(attrs.match(/\btype\s*=\s*["']?([^"'\s>]+)/i)||[])[1]||'text/javascript';if(!/^(?:text|application)\/(?:javascript|ecmascript)$/i.test(type))continue;try{new vm.Script(body,{filename:'ORBIT_X_v1428_inline_'+(i+1)+'.js'});checked++;}catch(error){throw new Error('v1428 inline script '+(i+1)+' failed syntax: '+error.message);}}
 if(checked<200)throw new Error('Unexpectedly few inline scripts validated: '+checked);
+const latexAdapter=await readFile(path.join(root,'public','orbitx-latex-document-renderer.js'),'utf8');
+if(!latexAdapter.includes('window.ORBITXLatexDocument')||!latexAdapter.includes('preprocess'))throw new Error('Full LaTeX document adapter is missing or incomplete.');
+const messageRenderer=await readFile(path.join(root,'public','orbitx-message-renderer.js'),'utf8');
+if(!messageRenderer.includes('ORBITXLatexDocument')||!messageRenderer.includes('adapter.preprocess(text)'))throw new Error('The active message renderer does not invoke the LaTeX document adapter.');
+
 const messageRuntime=await readFile(path.join(root,'public','orbitx-v1428-parts','part-064.txt'),'utf8');
 for(const marker of ['window.ORBITXMessageRenderer','renderer.render(el,raw)','document.addEventListener(\'orbitx:message-renderer-ready\'','obot-rich-content'])if(!messageRuntime.includes(marker))throw new Error('v1428 rich message renderer bridge missing: '+marker);
 if(messageRuntime.includes('if(rich){streamRich(el);return;}'))throw new Error('Rich messages must not be split into per-word spans.');
@@ -25,7 +30,7 @@ if(!rendererCss.includes('overflow-wrap:normal;word-break:normal;hyphens:none'))
 const memory=await readFile(path.join(root,'public','orbitx-memory-bridge-v1428.js'),'utf8');
 for(const marker of ['/api/memory/bootstrap','/api/memory/conversation','ORBITAI_CHAT_MEMORY','orbitx-chat-conversation-v2'])if(!memory.includes(marker))throw new Error('Neon bridge marker missing: '+marker);
 const server=await readFile(path.join(root,'server.js'),'utf8');
-for(const marker of ["app.post('/api/chat'","app.post('/api/chat/cloudflare'","app.get('/api/chat/status","trackChatProgress","webSources: webSearchResults.slice(0, 5)","app.get('/ORBIT_X_v1428.html'","cloudflareWebSearch(message)","orbitx-message-renderer.css","orbitx-message-renderer.js","api.oncillaai.com/v1/audio/speech","gemini-3.8-flash-lite-tts","v1beta/interactions"])if(!server.includes(marker))throw new Error('Server bridge marker missing: '+marker);
+for(const marker of ["app.post('/api/chat'","app.post('/api/chat/cloudflare'","app.get('/api/chat/status","trackChatProgress","webSources: webSearchResults.slice(0, 5)","app.get('/ORBIT_X_v1428.html'","cloudflareWebSearch(message)","orbitx-message-renderer.css","orbitx-message-renderer.js","orbitx-latex-document-renderer.js","tabindex=\"0\"","api.oncillaai.com/v1/audio/speech","gemini-3.8-flash-lite-tts","v1beta/interactions"])if(!server.includes(marker))throw new Error('Server bridge marker missing: '+marker);
 const ttsRoute=server.slice(server.indexOf("app.post('/api/tts/persian'"),server.indexOf("app.post('/api/chat', chatLimiter"));
 if(!ttsRoute.includes("https://generativelanguage.googleapis.com/v1beta/interactions"))throw new Error('Gemini 3.8 TTS must use the documented Interactions endpoint.');
 if(!ttsRoute.includes("response_format: { type: 'audio' }")||!ttsRoute.includes("speech_config: [{ voice: voiceName }]"))throw new Error('Gemini Interactions speech configuration is invalid.');
