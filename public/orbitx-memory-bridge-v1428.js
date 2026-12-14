@@ -13,8 +13,22 @@
  const historyFor=query=>{const end=memory.length&&memory[memory.length-1].role==='user'&&memory[memory.length-1].content===String(query||'').trim().slice(0,MAX_TEXT)?memory.length-1:memory.length,start=Math.max(0,end-8),recent=memory.slice(start,end).map((item,i)=>({item,index:start+i})),q=new Set(terms(query)),older=memory.slice(0,start).map((item,index)=>{let score=0;for(const w of new Set(terms(item.content)))if(q.has(w))score++;return{item,index,score};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.index-a.index).slice(0,2),seen=new Set();return[...older,...recent].sort((a,b)=>a.index-b.index).filter(x=>{const k=x.item.role+'|'+x.item.content;if(seen.has(k))return false;seen.add(k);return true;}).slice(-10).map(x=>x.item);};
  const nativeFetch=window.fetch.bind(window);
  const collectMessage=el=>{if(!el||el.nodeType!==1||el.dataset.orbitMemoryRestored==='1'||el.classList.contains('obot-dots'))return;const role=el.classList.contains('me')?'user':el.classList.contains('bot')?'assistant':'';if(!role)return;const content=String(el.dataset.orbitRaw||el.textContent||'').trim();if(!content||el.dataset.orbitMemorySavedContent===content)return;remember(role,content);el.dataset.orbitMemorySavedContent=content;};
- const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes&&record.addedNodes.forEach(node=>{if(!node||node.nodeType!==1)return;if(node.matches&&node.matches('.obot-msg.me,.obot-msg.bot'))collectMessage(node);else if(node.querySelectorAll)node.querySelectorAll('.obot-msg.me,.obot-msg.bot').forEach(collectMessage);})));
- const observeMemory=()=>observer.observe(log,{childList:true,subtree:true});
+ const observer=new MutationObserver(records=>records.forEach(record=>{
+  const target=record.target;
+  if(target&&target.nodeType===1){
+   const message=target.matches&&target.matches('.obot-msg.me,.obot-msg.bot')?target:target.closest&&target.closest('.obot-msg.me,.obot-msg.bot');
+   if(message)collectMessage(message);
+  }else if(target&&target.nodeType===3&&target.parentElement){
+   const message=target.parentElement.closest&&target.parentElement.closest('.obot-msg.me,.obot-msg.bot');
+   if(message)collectMessage(message);
+  }
+  record.addedNodes&&record.addedNodes.forEach(node=>{
+   if(!node||node.nodeType!==1)return;
+   if(node.matches&&node.matches('.obot-msg.me,.obot-msg.bot'))collectMessage(node);
+   else if(node.querySelectorAll)node.querySelectorAll('.obot-msg.me,.obot-msg.bot').forEach(collectMessage);
+  });
+ }));
+ const observeMemory=()=>observer.observe(log,{childList:true,subtree:true,characterData:true});
  const sameHistory=(a,b)=>a.length===b.length&&a.every((item,i)=>item.role===b[i].role&&item.content===b[i].content);
  let renderToken=0;
  const renderHistory=items=>{
