@@ -193,6 +193,7 @@ function replyPayload(text) {
     online: true,
     fetchImpl: async url => {
       calls.push(String(url));
+      if (url === '/healthz') return replyPayload('healthy');
       if (url === '/api/chat') return replyPayload('online answer');
       throw new Error('unexpected request: ' + url);
     }
