@@ -6,19 +6,56 @@ import katex from 'katex';
 
 const source=await readFile(new URL('../public/orbitx-message-renderer.js',import.meta.url),'utf8');
 const latexAdapter=await readFile(new URL('../public/orbitx-latex-document-renderer.js',import.meta.url),'utf8');
+const panelListeners=Object.create(null);
+const panelClasses=new Set(['active']);
+const panel={
+ classList:{
+  add(name){panelClasses.add(name);},
+  remove(name){panelClasses.delete(name);},
+  contains(name){return panelClasses.has(name);}
+ },
+ addEventListener(type,handler){panelListeners[type]=handler;},
+ contains(){return true;}
+};
+const bodyClasses=new Set();
 const document={
  readyState:'complete',
+ body:{classList:{add(name){bodyClasses.add(name);},remove(name){bodyClasses.delete(name);}}},
  head:{appendChild(){}},
  querySelector(){return null;},
+ getElementById(id){return id==='botPanel'?panel:null;},
  createElement(){return {rel:'',href:'',onload:null,onerror:null};},
  dispatchEvent(){},
  addEventListener(){}
 };
 const window={markdownit:MarkdownIt,katex,addEventListener(){}};
+class MutationObserver{constructor(callback){this.callback=callback;}observe(){}}
 vm.runInNewContext(latexAdapter,{window});
-vm.runInNewContext(source,{window,document,CustomEvent:class CustomEvent{constructor(type){this.type=type;}}});
+vm.runInNewContext(source,{window,document,MutationObserver,CustomEvent:class CustomEvent{constructor(type){this.type=type;}}});
 await window.ORBITXMessageRenderer.retry();
 
+function makeTestViewport(scrollWidth=820,clientWidth=360){
+ let dragging=false,captured=null,released=null;
+ const viewport={
+  scrollWidth,clientWidth,scrollLeft:0,
+  classList:{add(name){if(name==='ox-table-dragging')dragging=true;},remove(name){if(name==='ox-table-dragging')dragging=false;}},
+  setPointerCapture(id){captured=id;},
+  releasePointerCapture(id){released=id;},
+  get dragging(){return dragging;},
+  get captured(){return captured;},
+  get released(){return released;}
+ };
+ return viewport;
+}
+function dispatchTablePointer(type,viewport,{pointerId=41,pointerType='touch',button=0,isPrimary=true,x=240,y=100,cancelable=true}={}){
+ let prevented=false;
+ const target={closest(selector){return selector==='.ox-table-scroll'?viewport:null;}};
+ const event={pointerId,pointerType,button,isPrimary,clientX:x,clientY:y,target,cancelable,preventDefault(){prevented=true;}};
+ const handler=panelListeners[type];
+ assert.equal(typeof handler,'function','table drag handler '+type+' must be attached to the chat panel');
+ handler(event);
+ return {prevented};
+}
 function render(raw){
  const el={
   dataset:{},
@@ -129,10 +166,32 @@ assert.ok(code.includes('<pre><code class="language-javascript">'),'javascript c
 const inlineCode=render('Use '+tick+'\\frac{a}{b}'+tick+' as literal code.');
 assert.ok(inlineCode.includes('<code>'),'inline code must remain literal code');
 const prose=render('A normal square bracket [not math] should stay prose.');
+const dragViewport=makeTestViewport();
+dispatchTablePointer('pointerdown',dragViewport,{x:240,y:100});
+const horizontalMove=dispatchTablePointer('pointermove',dragViewport,{x:150,y:105});
+assert.equal(dragViewport.scrollLeft,90,'a horizontal touch drag must move the table viewport.');
+assert.equal(horizontalMove.prevented,true,'a recognized horizontal drag must prevent accidental text selection.');
+assert.equal(dragViewport.dragging,true,'the table must enter its dragging state after the movement threshold.');
+dispatchTablePointer('pointerup',dragViewport,{x:150,y:105});
+assert.equal(dragViewport.dragging,false,'pointerup must clear the dragging state.');
+assert.equal(dragViewport.released,41,'pointerup must release pointer capture.');
+
+const verticalViewport=makeTestViewport();
+dispatchTablePointer('pointerdown',verticalViewport,{x:240,y:100,pointerId:42});
+dispatchTablePointer('pointermove',verticalViewport,{x:237,y:55,pointerId:42});
+assert.equal(verticalViewport.scrollLeft,0,'a vertical gesture must not move the table horizontally.');
+assert.equal(verticalViewport.dragging,false,'a vertical gesture must not activate table dragging.');
+dispatchTablePointer('pointercancel',verticalViewport,{pointerId:42});
+
+const narrowViewport=makeTestViewport(320,360);
+dispatchTablePointer('pointerdown',narrowViewport,{pointerId:43});
+dispatchTablePointer('pointermove',narrowViewport,{x:120,y:100,pointerId:43});
+assert.equal(narrowViewport.scrollLeft,0,'a table without horizontal overflow must not be dragged.');
+
 const tableScrollHtml=render('| ستون اول | ستون دوم |\n|---|---|\n| مقدار یک | مقدار دو |');
 assert.ok(tableScrollHtml.includes('class="ox-table-scroll"')&&tableScrollHtml.includes('tabindex="0"'),'Markdown tables must be placed in a keyboard-focusable horizontal scroll region.');
 const rendererCss=await readFile(new URL('../public/orbitx-message-renderer.css',import.meta.url),'utf8');
-assert.ok(rendererCss.includes('direction:ltr;touch-action:pan-x pan-y')&&rendererCss.includes('width:max-content!important'),'table scroll CSS must enable horizontal touch panning and intrinsic table width.');
+assert.ok(rendererCss.includes('touch-action:pan-y pinch-zoom!important')&&rendererCss.includes('cursor:grab')&&rendererCss.includes('width:max-content!important'),'table CSS must preserve vertical page panning while allowing the JavaScript horizontal-drag fallback.');
 assert.ok(!prose.includes('class="katex"'),'ordinary bracket prose must not become math');
 const listHtml=render('- قانون گاوس: $\\nabla \\cdot \\mathbf{E}=\\frac{\\rho}{\\epsilon_0}$\n- قانون مغناطیس: $\\nabla \\cdot \\mathbf{B}=0$');
 assert.ok((listHtml.match(/class=\"katex\"/g)||[]).length>=2,'both formulas in a Markdown list must render independently');
