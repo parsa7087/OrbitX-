@@ -53,11 +53,11 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
   const pooledDatabaseUrl = toNeonPooledConnectionString(databaseUrl);
   const pool = pooledDatabaseUrl ? new poolFactory({
     connectionString: pooledDatabaseUrl,
-    max: 4,
+    max: 5,
     min: 0,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,
-    maxUses: 1500,
+    maxUses: 7500,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000,
     application_name: 'orbitx-ai-memory',
