@@ -41,7 +41,7 @@ assert.equal(store.enabled, true);
 assert.equal(store.usesPooledEndpoint, true);
 assert.equal(store.ready, false);
 assert.equal(instance.options.connectionTimeoutMillis, 10000, 'connection timeout must allow Neon cold-start latency');
-assert.equal(instance.options.max, 4, 'the application pool must stay bounded');
+assert.equal(instance.options.max, 5, 'the application pool must stay bounded');
 assert.match(instance.options.connectionString, /-pooler\./);
 assert.equal(typeof instance.listeners.error, 'function', 'idle pool errors must be handled');
 
