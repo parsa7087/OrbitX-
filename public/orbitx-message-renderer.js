@@ -2,7 +2,7 @@
 const SCRIPT_MD='/vendor/markdown-it/markdown-it.umd.min.js';
 const SCRIPT_TEX='/vendor/katex/katex.min.js';
 const STYLE_TEX='/vendor/katex/katex.min.css';
-let md=null,observer=null,bootPromise=null,cssReady=false,nextRetry=0,touchPolicyObserver=null;
+let md=null,observer=null,bootPromise=null,cssReady=false,nextRetry=0,touchPolicyObserver=null,tableDragPanel=null;
 const mathHtmlCache=new Map();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function loadScript(src,test){
@@ -18,10 +18,58 @@ function loadStyle(){
  const link=document.createElement('link');link.rel='stylesheet';link.href=STYLE_TEX;
  link.onload=()=>{cssReady=true;};document.head.appendChild(link);
 }
+function attachTableDrag(panel){
+ if(!panel||tableDragPanel===panel||typeof panel.addEventListener!=='function')return;
+ tableDragPanel=panel;
+ let active=null;
+ const finish=(event)=>{
+  if(!active||event&&event.pointerId!==active.pointerId)return;
+  const state=active;active=null;
+  if(state.dragging&&state.viewport.classList)state.viewport.classList.remove('ox-table-dragging');
+  try{
+   if(typeof state.viewport.releasePointerCapture==='function')state.viewport.releasePointerCapture(state.pointerId);
+  }catch(_){}
+ };
+ panel.addEventListener('pointerdown',event=>{
+  if(event.isPrimary===false)return;
+  if(event.pointerType==='mouse'&&event.button!==0)return;
+  const target=event.target;
+  const viewport=target&&typeof target.closest==='function'?target.closest('.ox-table-scroll'):null;
+  if(!viewport||typeof panel.contains==='function'&&!panel.contains(viewport))return;
+  if(!Number.isFinite(viewport.scrollWidth)||!Number.isFinite(viewport.clientWidth)||viewport.scrollWidth<=viewport.clientWidth+2)return;
+  active={
+   viewport,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,
+   startScrollLeft:viewport.scrollLeft||0,dragging:false
+  };
+  try{
+   if(typeof viewport.setPointerCapture==='function')viewport.setPointerCapture(event.pointerId);
+  }catch(_){}
+ },{passive:true});
+ panel.addEventListener('pointermove',event=>{
+  if(!active||event.pointerId!==active.pointerId)return;
+  const dx=event.clientX-active.startX,dy=event.clientY-active.startY;
+  if(!active.dragging){
+   if(Math.abs(dx)<7&&Math.abs(dy)<7)return;
+   if(Math.abs(dy)>Math.abs(dx)*1.15){finish(event);return;}
+   if(Math.abs(dx)<=Math.abs(dy)*1.15)return;
+   active.dragging=true;
+   if(active.viewport.classList)active.viewport.classList.add('ox-table-dragging');
+  }
+  active.viewport.scrollLeft=active.startScrollLeft-dx;
+  if(event.cancelable&&typeof event.preventDefault==='function')event.preventDefault();
+ },{passive:false});
+ panel.addEventListener('pointerup',finish,{passive:true});
+ panel.addEventListener('pointercancel',finish,{passive:true});
+ panel.addEventListener('lostpointercapture',finish,{passive:true});
+}
 function syncChatTouchPolicy(){
- if(touchPolicyObserver||typeof document.getElementById!=='function'||typeof MutationObserver==='undefined')return;
- const panel=document.getElementById('botPanel'),body=document.body;
- if(!panel||!body||!panel.classList||!body.classList)return;
+ if(typeof document.getElementById!=='function')return;
+ const panel=document.getElementById('botPanel');
+ if(!panel)return;
+ attachTableDrag(panel);
+ if(touchPolicyObserver||typeof MutationObserver==='undefined')return;
+ const body=document.body;
+ if(!body||!panel.classList||!body.classList)return;
  const update=()=>{
   if(panel.classList.contains('active'))body.classList.add('orbitx-chat-pan-both');
   else body.classList.remove('orbitx-chat-pan-both');
@@ -331,7 +379,7 @@ function observe(){
  observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
  scan(log);
 }
-window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.7.0-latex-mixed-doc-pan'};
+window.ORBITXMessageRenderer={render,scan,retry:ensure,version:'1.8.0-horizontal-table-drag'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void ensure();},{once:true});
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
