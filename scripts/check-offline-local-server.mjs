@@ -11,12 +11,12 @@ const runtimeEnd = runtime.indexOf('\nfunction respond(raw){', runtimeStart);
 assert.ok(runtimeStart >= 0 && runtimeEnd > runtimeStart, 'offline routing runtime block must exist');
 const runtimeCode = runtime.slice(runtimeStart, runtimeEnd);
 
-function makeRuntime({ online = true, fetchImpl, permissionState, userGestureActive = false }) {
+function makeRuntime({ online = true, fetchImpl, permissionState, userGestureActive = false, permissionName = 'loopback-network' }) {
   const navigatorMock = { onLine: online, userActivation: { isActive: userGestureActive } };
   if (permissionState !== undefined) {
     navigatorMock.permissions = {
       query: async ({ name }) => {
-        assert.equal(name, 'loopback-network');
+        assert.equal(name, permissionName);
         return { state: permissionState };
       }
     };
@@ -36,6 +36,7 @@ function makeRuntime({ online = true, fetchImpl, permissionState, userGestureAct
     'globalThis.__setRemote=orbitSetRemote;' +
     'globalThis.__getConfig=()=>ORBIT_REMOTE_CONFIG;' +
     'globalThis.__isLocal=orbitIsLocalServerEndpoint;' +
+    'globalThis.__addressSpace=orbitLocalEndpointAddressSpace;' +
     'globalThis.__reply=orbitRemoteReply;',
     sandbox,
     { filename: 'orbitx-offline-routing-runtime.js' }
@@ -44,11 +45,17 @@ function makeRuntime({ online = true, fetchImpl, permissionState, userGestureAct
 }
 
 const localUrl = 'http://localhost:11434/v1/chat/completions';
+const lanUrl = 'http://192.168.1.50:11434/v1/chat/completions';
 {
   const sandbox = makeRuntime({ fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ reply: 'ok' }) }) });
   assert.equal(sandbox.__isLocal(localUrl), true);
   assert.equal(sandbox.__isLocal('http://127.0.0.1:1234/v1/chat'), true);
   assert.equal(sandbox.__isLocal('http://[::1]:1234/v1/chat'), true);
+  assert.equal(sandbox.__addressSpace('http://192.168.1.50:11434/v1/chat'), 'local');
+  assert.equal(sandbox.__addressSpace('http://10.0.0.8:8080/v1/chat'), 'local');
+  assert.equal(sandbox.__addressSpace('http://172.20.0.3:8080/v1/chat'), 'local');
+  assert.equal(sandbox.__addressSpace('http://router.local:8080/v1/chat'), 'local');
+  assert.equal(sandbox.__addressSpace('http://203.0.113.8:8080/v1/chat'), '');
   assert.equal(sandbox.__isLocal('https://api.example.com/v1/chat'), false);
   sandbox.__setRemote({ endpoint: localUrl, model: 'qwen-local' });
   const config = sandbox.__getConfig();
@@ -75,7 +82,9 @@ const localUrl = 'http://localhost:11434/v1/chat/completions';
   assert.throws(() => sandbox.__setRemote({
     endpoint: 'https://primary.example/v1/chat',
     offlineEndpoint: 'https://other.example/v1/chat'
-  }), /localhost/);
+  }), /سرور پشتیبان آفلاین باید روی همین دستگاه/);
+  sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: lanUrl, offlineModel: 'lan-model' });
+  assert.equal(sandbox.__getConfig().offlineEndpoint, lanUrl, 'private LAN endpoints must be accepted as offline-only backups');
   assert.throws(() => sandbox.__setRemote({ endpoint: 'http://remote.example/v1/chat' }), /HTTPS/);
 }
 
@@ -108,12 +117,12 @@ function providerUiConfig(slots, active) {
 }
 {
   const config = providerUiConfig([
-    { n: 'Local', e: localUrl, m: 'qwen' },
+    { n: 'Local', e: lanUrl, m: 'qwen' },
     { n: 'Remote', e: 'https://primary.example/v1/chat', m: 'remote-v2' }
   ], 1);
   assert.equal(config.endpoint, 'https://primary.example/v1/chat');
   assert.equal(config.model, 'remote-v2');
-  assert.equal(config.offlineEndpoint, localUrl, 'saved localhost server should remain available as offline-only backup');
+  assert.equal(config.offlineEndpoint, lanUrl, 'saved private-LAN server should remain available as offline-only backup');
 }
 {
   const config = providerUiConfig([{ n: 'Local', e: localUrl, m: 'qwen' }], -1);
@@ -260,6 +269,24 @@ function replyPayload(text) {
   assert.equal(sandbox.__reply.usedOfflineLocal, false);
 }
 
+{
+  const calls = [];
+  const sandbox = makeRuntime({
+    online: false,
+    permissionState: 'prompt',
+    permissionName: 'local-network',
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), targetAddressSpace: options?.targetAddressSpace });
+      if (url === lanUrl) return replyPayload('offline LAN answer');
+      throw new Error('online route must not be called while offline');
+    }
+  });
+  sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: lanUrl, offlineModel: 'lan-model' });
+  assert.equal(await sandbox.__reply('سلام', { tools: [], attachments: [] }), 'offline LAN answer');
+  assert.deepEqual(calls, [{ url: lanUrl, targetAddressSpace: 'local' }], 'private LAN requests must declare the local address space');
+  assert.equal(sandbox.__reply.usedOfflineLocal, true);
+}
+
 const submitStart = runtime.indexOf('function submit(value)');
 const submitDelay = runtime.indexOf('setTimeout(async()=>', submitStart);
 const submitPreflight = runtime.indexOf('offlinePreflight=orbitRemoteReply', submitStart);
@@ -272,8 +299,10 @@ const resetSourcesAt = submitCode.indexOf('orbitRemoteReply.sources=[]');
 if (resetSourcesAt < 0 || resetSourcesAt > submitPreflight || submitCode.slice(submitCode.indexOf('setTimeout(async()=>')).includes('orbitRemoteReply.sources=[]')) {
   throw new Error('Fast offline preflight replies must keep their source/reasoning metadata.');
 }
-if (!runtime.includes("targetAddressSpace:'loopback'") || !runtime.includes("navigator.permissions.query({name:'loopback-network'})")) {
-  throw new Error('Browser Loopback Network permission handling is missing.');
+if (!runtime.includes('targetAddressSpace:localAddressSpace') ||
+    !runtime.includes('navigator.permissions.query({name:permissionName})') ||
+    !ui.includes('function aiLocalServerAddressSpace(value)')) {
+  throw new Error('Browser local/loopback network permission handling is missing.');
 }
 
 console.log('ORBIT X offline local-server checks passed: loopback permissions, gesture-triggered offline connection, online-primary routing, offline-only local fallback, and HTTP/provider error isolation.');
