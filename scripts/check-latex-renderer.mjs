@@ -266,3 +266,5 @@ assert.equal(window.ORBITXMessageRenderer.scan(restoredMath),1,'a stale rendered
 assert.ok(restoredMath.innerHTML.includes('class="katex"'),'a restored formula must regain KaTeX markup.');
 
 console.log('Advanced math renderer regression checks passed: '+cases.length+' math cases, currency disambiguation, message-scoped macros, table/code touch drag, stale-DOM recovery, and code/prose preservation.');
+
+// Regression suite includes nested command-argument parsing cases.
