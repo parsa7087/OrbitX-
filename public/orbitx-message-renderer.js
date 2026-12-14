@@ -72,6 +72,60 @@ function normalizeTex(tex){
   .replace(/\\label\s*\{[^{}]*\}/g,'').replace(/\\(?:nonumber|notag)\b/g,'');
  return s;
 }
+function bareTexMath(state,silent){
+ const src=state.src,pos=state.pos,tail=src.slice(pos);
+ if(!tail||tail.length>12000||/[\u0600-\u06FF]/.test(tail[0]))return false;
+ // Recover formula cells/phrases emitted without $...$ or \\(...\\) delimiters.
+ // Only consume a conservative TeX-like token stream; ordinary multi-letter prose ends it.
+ let cursor=0,commands=0,operators=0,letters=0,started=false;
+ const max=Math.min(tail.length,1400);
+ while(cursor<max){
+  const ch=tail[cursor];
+  if(/[ \t]/.test(ch)){
+   let next=cursor;while(next<max&&/[ \t]/.test(tail[next]))next++;
+   const following=tail.slice(next);
+   if(!following||/[\u0600-\u06FF]/.test(following[0]))break;
+   if(/^\\[A-Za-z]+/.test(following)){cursor=next;continue;}
+   const word=/^[A-Za-zΑ-Ωα-ω]+/u.exec(following);
+   if(word&&word[0].length===1){cursor=next;continue;}
+   if(/^[0-9]/.test(following)){cursor=next;continue;}
+   break;
+  }
+  if(ch==='\\'){
+   const command=/^\\[A-Za-z]+/.exec(tail.slice(cursor));
+   if(!command)break;
+   commands++;cursor+=command[0].length;started=true;continue;
+  }
+  if(/[A-Za-zΑ-Ωα-ω]/u.test(ch)){
+   const word=/^[A-Za-zΑ-Ωα-ω]+/u.exec(tail.slice(cursor))[0];
+   if(word.length>1&&!['sin','cos','tan','log','ln','exp','lim','max','min','det','tr'].includes(word.toLowerCase()))break;
+   letters+=word.length;cursor+=word.length;started=true;continue;
+  }
+  if(/[0-9]/.test(ch)){cursor++;started=true;continue;}
+  if('{}_^=+*/()[]|.,:<>−×÷'.includes(ch)){
+   if('^_=+*/<>−×÷'.includes(ch))operators++;
+   cursor++;started=true;continue;
+  }
+  break;
+ }
+ let end=cursor;
+ while(end>0&&/[ \t.,;:]/.test(tail[end-1]))end--;
+ if(!started||end<3)return false;
+ const candidate=tail.slice(0,end).trim();
+ if(commands===0||operators===0||!/[A-Za-zΑ-Ωα-ω]/u.test(candidate))return false;
+ // Require balanced groups so prose/braces are not swallowed accidentally.
+ let braces=0,parens=0,brackets=0;
+ for(let i=0;i<candidate.length;i++){
+  if(candidate[i]==='\\'){const cmd=/^\\[A-Za-z]+/.exec(candidate.slice(i));if(cmd){i+=cmd[0].length-1;continue;}}
+  if(candidate[i]==='{')braces++;else if(candidate[i]==='}')braces--;
+  else if(candidate[i]==='(')parens++;else if(candidate[i]===')')parens--;
+  else if(candidate[i]==='[')brackets++;else if(candidate[i]===']')brackets--;
+  if(braces<0||parens<0||brackets<0)return false;
+ }
+ if(braces!==0||parens!==0||brackets!==0)return false;
+ if(!silent){const token=state.push('ox_math_inline','math',0);token.content=normalizeTex(candidate);}
+ state.pos+=end;return true;
+}
 function plainMath(state,silent){
  const src=state.src,pos=state.pos,tail=src.slice(pos);let tex='',length=0;
  const root=/^(?:sqrt|squrt|cbrt)\s*\(/i.exec(tail);
@@ -239,6 +293,7 @@ function createMarkdown(){
  markdown.inline.ruler.before('text','ox_plain_math',plainMath);
  markdown.inline.ruler.before('text','ox_math_inline',mathInline);
  markdown.inline.ruler.before('text','ox_bracket_math',bracketMath);
+ markdown.inline.ruler.before('text','ox_bare_tex_math',bareTexMath);
  markdown.block.ruler.before('fence','ox_math_block',mathBlock,{alt:['paragraph','reference','blockquote','list']});
  markdown.block.ruler.before('fence','ox_math_fence',mathFence,{alt:['paragraph','reference','blockquote','list']});
  const options={throwOnError:true,trust:false,strict:'ignore',maxExpand:1000,maxSize:20,output:'htmlAndMathml'};
