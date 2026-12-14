@@ -747,9 +747,13 @@ function aiPop(grid){
 }
 const aiSave=()=>{try{localStorage.setItem(AIK,JSON.stringify(AIS));}catch(_){}};
 const activeAI=()=>AIS.active>=0?AIS.slots[AIS.active]:null;
+function aiIsLocalServerEndpoint(value){try{const u=new URL(String(value||''),location.href),h=String(u.hostname||'').toLowerCase();return h==='localhost'||h.endsWith('.localhost')||h==='127.0.0.1'||h==='[::1]'||h==='::1';}catch(_){return false;}}
+function offlineLocalServer(){const a=activeAI();if(a&&aiIsLocalServerEndpoint(a.e))return a;return AIS.slots.find(s=>s&&aiIsLocalServerEndpoint(s.e))||null;}
 const aiMark=()=>{const b=panel.querySelector('.ob8-tool');if(b){b.classList.toggle('ai-on',!!activeAI());}};
-function aiApply(){const a=activeAI();try{window.ORBITAI.configureRemote(a?{endpoint:a.e,model:a.m}:{});}catch(_){AIS.active=-1;aiSave();try{window.ORBITAI.configureRemote({});}catch(__){}}aiMark();}
-if(AIS.active>=0)aiApply();
+function aiApply(){const a=activeAI(),local=offlineLocalServer(),online=a&&!aiIsLocalServerEndpoint(a.e)?a:null;const config={endpoint:online?.e||'/api/chat',model:online?.m||'',offlineEndpoint:local?.e||'',offlineModel:local?.m||''};try{window.ORBITAI.configureRemote(config);}catch(_){AIS.active=-1;aiSave();try{const fallback=offlineLocalServer();window.ORBITAI.configureRemote({endpoint:'/api/chat',model:'',offlineEndpoint:fallback?.e||'',offlineModel:fallback?.m||''});}catch(__){try{window.ORBITAI.configureRemote({endpoint:'/api/chat',model:''});}catch(___){} }}aiMark();}
+aiApply();
+window.addEventListener('online',aiApply);
+window.addEventListener('offline',aiApply);
 
 const tray=el('div','op-tray');box.prepend(tray);
 const back=el('div','op-back'),sheet=el('div','op-sheet');back.setAttribute('data-no-i18n','');sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');back.append(sheet);document.body.append(back);
@@ -849,7 +853,7 @@ function open(){sheet.textContent='';sheet.style.transform='';sheet.dir=t('rtl',
  const btn=(cls,title,sub)=>{const b=el('button',cls+' ox-in');b.append(el('b','',title));if(sub)b.append(el('small','',sub));return b;};
  const art=(b,cls,html)=>{const a=el('i','ox-art '+cls);a.setAttribute('aria-hidden','true');a.innerHTML=html;b.prepend(a);return b;};
  const head=el('div','ox-head ox-in'),orb=el('i','ox-orbit'),txt=el('div'),status=el('small');orb.innerHTML='<u></u><s></s><s></s>';
- const say=()=>{const n=tools.size+files.length;status.textContent=n?t(n.toLocaleString('fa')+' مورد آماده ارسال',n+' ready to send'):(activeAI()?t('هوش مصنوعی فعال: ','Active AI: ')+activeAI().n:t('چه چیزی اضافه کنم؟','What shall we add?'));head.classList.toggle('lit',n>0||!!activeAI());};
+ const say=()=>{const n=tools.size+files.length,a=activeAI();status.textContent=n?t(n.toLocaleString('fa')+' مورد آماده ارسال',n+' ready to send'):(a&&aiIsLocalServerEndpoint(a.e)?(navigator.onLine===false?t('سرور محلی فعال است: ','Local server active: '):t('سرور محلی فقط برای حالت آفلاین آماده است: ','Local server reserved for offline use: '))+a.n:(a?t('هوش مصنوعی فعال: ','Active AI: ')+a.n:t('سرور آنلاین اصلی آماده است','Primary online server is ready')));head.classList.toggle('lit',n>0||!!a);};
  txt.append(el('b','','ORBIT AI'),status);head.append(orb,txt);say();sheet._say=say;
  sheet.append(el('div','op-grab'),head);
  const bento=el('div','ox-bento');
