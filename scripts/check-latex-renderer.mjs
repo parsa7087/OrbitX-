@@ -80,12 +80,23 @@ const cases=[
  ['multiple formulas inside Persian RTL list','- میدان الکتریکی $\\mathbf{E}=\\frac{\\rho}{\\epsilon_0}$ (قانون گاوس)\n- میدان مغناطیسی $\\mathbf{B}=0$ (قانون گاوس مغناطیس)'],
  ['inline math inside ordered list','1. مقدار انرژی $E=mc^2$ است.\n2. انتگرال $\\int_0^1 x^2\\,dx=\\frac13$ است.'],
  ['inline math beside Persian punctuation','پاسخ: $\\frac{a+b}{c}$، سپس توضیح فارسی ادامه دارد.'],
- ['math inside markdown table','| متغیر | مقدار |\n|---|---|\n| x | $x^2$ |\n| y | \\(\\frac{1}{y}\\) |']
+ ['math inside markdown table','| متغیر | مقدار |\n|---|---|\n| x | $x^2$ |\n| y | \\(\\frac{1}{y}\\) |'],
+ ['inline double-dollar with surrounding Persian text','نتیجهٔ نهایی: $\\sum_{i=1}^{n}i=\\frac{n(n+1)}{2}$ و تمام.'],
+ ['nested superscript and subscript groups','توان: x^{\\frac{a}{b+1}} و اندیس y_{i+1}.'],
+ ['alignat multi-line environment','\\begin{alignat}{2}\nx &= y & u &= v \\\\\np &= q & r &= s\n\\end{alignat}'],
+ ['nested matrix in display math','\\[\\begin{aligned}A&=\\begin{bmatrix}1&0\\\\0&1\\end{bmatrix}\\\\x&=y\\end{aligned}\\]'],
+ ['equation with label and nonumber','\\begin{equation}x^2+y^2=z^2\\label{eq:test}\\nonumber\\end{equation}']
 ];
 for(const [name,input] of cases){
  const html=render(input);
  assert.ok(hasKatex(html),name+' should render with KaTeX; output was: '+html.slice(0,400));
 }
+const currencyMarkup=render('Prices are $5 and $7.');
+assert.ok(!hasKatex(currencyMarkup),'currency values must not be interpreted as inline mathematics.');
+const macrosInOneMessage=render('$\\gdef\\RR{\\mathbb{R}}$ سپس $\\RR$.');
+assert.ok((macrosInOneMessage.match(/class="katex"/g)||[]).length>=2,'KaTeX macros must remain available inside their own message.');
+const macrosDoNotLeak=render('The macro $\\RR$ is not defined in this separate message.');
+assert.ok(macrosDoNotLeak.includes('class="ox-math-unparsed"'),'macros must not leak between separate assistant messages.');
 const fullLatexDocument = [
 '\\documentclass{article}',
 '\\usepackage[table,xcdraw]{xcolor}',
@@ -236,4 +247,4 @@ restoredMath.textContent=restoredMathSource;
 assert.equal(window.ORBITXMessageRenderer.scan(restoredMath),1,'a stale rendered flag must not block formula restoration.');
 assert.ok(restoredMath.innerHTML.includes('class="katex"'),'a restored formula must regain KaTeX markup.');
 
-console.log('Message renderer regression checks passed: '+cases.length+' math cases, table/code touch drag, stale-DOM recovery, list formula count, and code/prose preservation.');
+console.log('Advanced math renderer regression checks passed: '+cases.length+' math cases, currency disambiguation, message-scoped macros, table/code touch drag, stale-DOM recovery, and code/prose preservation.');
