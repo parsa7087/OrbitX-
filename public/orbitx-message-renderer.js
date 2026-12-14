@@ -75,26 +75,36 @@ function normalizeTex(tex){
 function bareTexMath(state,silent){
  const src=state.src,pos=state.pos,tail=src.slice(pos);
  if(!tail||/[\u0600-\u06FF]/.test(tail[0]))return false;
- // Recover formula cells/phrases emitted without $...$ or \\(...\\) delimiters.
- // Only consume a conservative TeX-like token stream; ordinary multi-letter prose ends it.
+ // Recover unwrapped TeX in prose/table cells without consuming ordinary words or code.
+ // A leading or trailing escaped math delimiter is tolerated when the model emits only one side.
  let cursor=0,commands=0,operators=0,letters=0,started=false;
+ const mathCommands=new Set(['frac','dfrac','tfrac','sqrt','root','int','iint','iiint','sum','prod','lim','binom']);
  const max=Math.min(tail.length,1400);
+ if(tail.startsWith('\\\\(')||tail.startsWith('\\\\['))cursor=3;
+ else if(tail.startsWith('\\(')||tail.startsWith('\\['))cursor=2;
  while(cursor<max){
   const ch=tail[cursor];
   if(/[ \t]/.test(ch)){
    let next=cursor;while(next<max&&/[ \t]/.test(tail[next]))next++;
    const following=tail.slice(next);
    if(!following||/[\u0600-\u06FF]/.test(following[0]))break;
-   if(/^\\(?:[A-Za-z]+|[,;! ])/.test(following)){cursor=next;continue;}
+   if(/^\\(?:[A-Za-z]+|[,;! ])/.test(following)||
+      following.startsWith('\\)')||following.startsWith('\\]')||
+      following.startsWith('\\\\)')||following.startsWith('\\\\]')){
+    cursor=next;continue;
+   }
    const word=/^[A-Za-zΑ-Ωα-ω]+/u.exec(following);
    if(word&&word[0].length===1){cursor=next;continue;}
-   if(/^[0-9]/.test(following)){cursor=next;continue;}
+   if(/^[0-9]/.test(following)||/^[=+\-*/<>≤≥≠≈±−×÷]/u.test(following)){cursor=next;continue;}
    break;
   }
   if(ch==='\\'){
-   const command=/^\\(?:[A-Za-z]+|[,;! ])/.exec(tail.slice(cursor));
+   if(tail.startsWith('\\)',cursor)||tail.startsWith('\\]',cursor)){cursor+=2;started=true;continue;}
+   if(tail.startsWith('\\\\)',cursor)||tail.startsWith('\\\\]',cursor)){cursor+=3;started=true;continue;}
+   const command=/^\\([A-Za-z]+|[,;! ])/.exec(tail.slice(cursor));
    if(!command)break;
-   commands++;cursor+=command[0].length;started=true;continue;
+   commands++;if(mathCommands.has(command[1]))operators++;
+   cursor+=command[0].length;started=true;continue;
   }
   if(/[A-Za-zΑ-Ωα-ω]/u.test(ch)){
    const word=/^[A-Za-zΑ-Ωα-ω]+/u.exec(tail.slice(cursor))[0];
@@ -102,8 +112,8 @@ function bareTexMath(state,silent){
    letters+=word.length;cursor+=word.length;started=true;continue;
   }
   if(/[0-9]/.test(ch)){cursor++;started=true;continue;}
-  if('{}_^=+*/()[]|.,:<>−×÷'.includes(ch)){
-   if('^_=+*/<>−×÷'.includes(ch))operators++;
+  if('{}_^=+*/()[]|.,:<>−×÷\-≤≥≠≈±∼∝∂∇∈∉⊂⊆∪∩⋅·∑∏∫√∞&'.includes(ch)){
+   if('^_=+*/<>−×÷\-≤≥≠≈±∼∝∂∇∈∉⊂⊆∪∩⋅·∑∏∫√∞'.includes(ch))operators++;
    cursor++;started=true;continue;
   }
   break;
@@ -111,8 +121,15 @@ function bareTexMath(state,silent){
  let end=cursor;
  while(end>0&&/[ \t.,;:]/.test(tail[end-1]))end--;
  if(!started||end<3)return false;
- const candidate=tail.slice(0,end).trim();
+ let candidate=tail.slice(0,end);
+ if(candidate.startsWith('\\\\(')||candidate.startsWith('\\\\['))candidate=candidate.slice(3);
+ else if(candidate.startsWith('\\(')||candidate.startsWith('\\['))candidate=candidate.slice(2);
+ candidate=candidate.replace(/\\\\[)\]]/g,'').replace(/\\[)\]]/g,'').trim();
  if(commands===0||operators===0||!/[A-Za-zΑ-Ωα-ω]/u.test(candidate))return false;
+ // A lone TeX symbol followed by a hyphen in prose is not enough evidence of an equation.
+ const hasStrongOperator=/[=+*/^_<>≤≥≠≈±−×÷∼∝∂∇∈∉⊂⊆∪∩⋅·∑∏∫√∞]/u.test(candidate);
+ const hasGroupedStructure=/[{[\]}]/.test(candidate);
+ if(!hasStrongOperator&&!hasGroupedStructure)return false;
  // Require balanced groups so prose/braces are not swallowed accidentally.
  let braces=0,parens=0,brackets=0;
  for(let i=0;i<candidate.length;i++){
