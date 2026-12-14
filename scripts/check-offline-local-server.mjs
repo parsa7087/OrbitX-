@@ -82,7 +82,7 @@ const lanUrl = 'http://192.168.1.50:11434/v1/chat/completions';
   assert.throws(() => sandbox.__setRemote({
     endpoint: 'https://primary.example/v1/chat',
     offlineEndpoint: 'https://other.example/v1/chat'
-  }), /سرور پشتیبان آفلاین باید روی همین دستگاه/);
+  }), /سرور پشتیبان آفلاین باید روی همین دستگاه یا شبکهٔ محلی/);
   sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: lanUrl, offlineModel: 'lan-model' });
   assert.equal(sandbox.__getConfig().offlineEndpoint, lanUrl, 'private LAN endpoints must be accepted as offline-only backups');
   assert.throws(() => sandbox.__setRemote({ endpoint: 'http://remote.example/v1/chat' }), /HTTPS/);
@@ -285,6 +285,25 @@ function replyPayload(text) {
   assert.equal(await sandbox.__reply('سلام', { tools: [], attachments: [] }), 'offline LAN answer');
   assert.deepEqual(calls, [{ url: lanUrl, targetAddressSpace: 'local' }], 'private LAN requests must declare the local address space');
   assert.equal(sandbox.__reply.usedOfflineLocal, true);
+}
+
+{
+  const calls = [];
+  const sandbox = makeRuntime({
+    online: false,
+    permissionState: 'denied',
+    permissionName: 'local-network',
+    fetchImpl: async url => {
+      calls.push(String(url));
+      throw new TypeError('Local network access blocked');
+    }
+  });
+  sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: lanUrl, offlineModel: 'lan-model' });
+  await assert.rejects(
+    sandbox.__reply('سلام', { tools: [], attachments: [] }),
+    /شبکهٔ محلی/
+  );
+  assert.deepEqual(calls, [lanUrl], 'a blocked LAN permission must not cause a remote request while offline');
 }
 
 const submitStart = runtime.indexOf('function submit(value)');
