@@ -17,11 +17,14 @@ const messageRenderer=await readFile(path.join(root,'public','orbitx-message-ren
 if(!messageRenderer.includes('ORBITXLatexDocument')||!messageRenderer.includes('adapter.preprocess(text)'))throw new Error('The active message renderer does not invoke the LaTeX document adapter.');
 if(!messageRenderer.includes('tabindex="0"'))throw new Error('The generated table scroll viewport must be keyboard focusable.');
 if(!messageRenderer.includes('attachTableDrag')||!messageRenderer.includes("addEventListener('pointermove'"))throw new Error('The chat must attach a dedicated horizontal pointer-drag handler to scrollable tables.');
+if(!messageRenderer.includes("target.closest('pre')")||!messageRenderer.includes('ox-code-dragging'))throw new Error('The chat must attach the horizontal drag handler to wide code fences as well as tables.');
+if(!messageRenderer.includes("addEventListener('pageshow'")||!messageRenderer.includes("addEventListener('focus'")||!messageRenderer.includes("addEventListener('visibilitychange'")||!messageRenderer.includes('record.target'))throw new Error('The renderer must repair stale message DOM after visibility, history, and child-content changes.');
 const rendererCss=await readFile(path.join(root,'public','orbitx-message-renderer.css'),'utf8');
 if(!rendererCss.includes('touch-action:pan-y pinch-zoom!important')||!rendererCss.includes('.ox-table-dragging'))throw new Error('Scrollable tables must allow vertical panning and expose a drag state.');
 if(!messageRenderer.includes('syncChatTouchPolicy')||!messageRenderer.includes('orbitx-chat-pan-both'))throw new Error('The chat must temporarily allow horizontal touch panning while the AI panel is active.');
 const chatRendererCss=await readFile(path.join(root,'public','orbitx-message-renderer.css'),'utf8');
 if(!chatRendererCss.includes('touch-action:pan-x pan-y pinch-zoom')||!chatRendererCss.includes('width:max-content!important'))throw new Error('AI tables must have horizontal pan gestures and intrinsic width.');
+if(!chatRendererCss.includes('pre.ox-code-dragging')||!chatRendererCss.includes('touch-action:pan-y pinch-zoom!important'))throw new Error('Scrollable code fences must have their own horizontal touch-drag fallback.');
 
 const messageRuntime=await readFile(path.join(root,'public','orbitx-v1428-parts','part-064.txt'),'utf8');
 for(const marker of ['window.ORBITXMessageRenderer','renderer.render(el,raw)','document.addEventListener(\'orbitx:message-renderer-ready\'','obot-rich-content'])if(!messageRuntime.includes(marker))throw new Error('v1428 rich message renderer bridge missing: '+marker);
@@ -39,9 +42,9 @@ const server=await readFile(path.join(root,'server.js'),'utf8');
 for(const marker of ["app.post('/api/chat'","app.post('/api/chat/cloudflare'","app.get('/api/chat/status","trackChatProgress","webSources: webSearchResults.slice(0, 5)","app.get('/ORBIT_X_v1428.html'","cloudflareWebSearch(message)","orbitx-message-renderer.css","orbitx-message-renderer.js","orbitx-latex-document-renderer.js","api.oncillaai.com/v1/audio/speech","gemini-3.8-flash-lite-tts","v1beta/interactions"])if(!server.includes(marker))throw new Error('Server bridge marker missing: '+marker);
 const v1428Route=server.slice(server.indexOf("app.get('/ORBIT_X_v1428.html'"),server.indexOf("app.use(express.static"));
 if(v1428Route.includes('message renderer must be injected exactly once'))throw new Error('v1428 route must not reject renderer assets already present in the page parts.');
-for(const marker of ['v=2.0.0-table-pointer-drag','v=1.1.0-mixed-doc-math-env','v=1.8.0-horizontal-table-drag','countOccurrences(orbitV1428Html, asset) !== 1'])if(!v1428Route.includes(marker))throw new Error('v1428 route asset/version integrity check missing: '+marker);
+for(const marker of ['v=2.1.0-code-touch-lifecycle','v=1.1.0-mixed-doc-math-env','v=1.9.0-code-touch-lifecycle','countOccurrences(orbitV1428Html, asset) !== 1'])if(!v1428Route.includes(marker))throw new Error('v1428 route asset/version integrity check missing: '+marker);
 const v1428Part=await readFile(path.join(root,'public','orbitx-v1428-parts','part-005.txt'),'utf8');
-for(const marker of ['orbitx-message-renderer.css?v=2.0.0-table-pointer-drag','orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env','orbitx-message-renderer.js?v=1.8.0-horizontal-table-drag'])if(!v1428Part.includes(marker))throw new Error('v1428 page head is missing active renderer asset: '+marker);
+for(const marker of ['orbitx-message-renderer.css?v=2.1.0-code-touch-lifecycle','orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env','orbitx-message-renderer.js?v=1.9.0-code-touch-lifecycle'])if(!v1428Part.includes(marker))throw new Error('v1428 page head is missing active renderer asset: '+marker);
 const ttsRoute=server.slice(server.indexOf("app.post('/api/tts/persian'"),server.indexOf("app.post('/api/chat', chatLimiter"));
 if(!ttsRoute.includes("https://generativelanguage.googleapis.com/v1beta/interactions"))throw new Error('Gemini 3.8 TTS must use the documented Interactions endpoint.');
 if(!ttsRoute.includes("response_format: { type: 'audio' }")||!ttsRoute.includes("speech_config: [{ voice: voiceName }]"))throw new Error('Gemini Interactions speech configuration is invalid.');
