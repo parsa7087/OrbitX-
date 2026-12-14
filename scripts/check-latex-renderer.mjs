@@ -85,7 +85,59 @@ assert.ok((fullDocumentHtml.match(/<td>/g)||[]).length>=8,'all rows and columns 
 const rawLatexFence=render(fence+'text\n'+fullLatexDocument+'\n'+fence);
 assert.ok(rawLatexFence.includes('<pre><code class="language-text">')&&rawLatexFence.includes('\\begin{document}'),'fenced source code must remain literal and must not be interpreted as a document');
 
-const code=render(fence+'javascript\nconst value = x => x * x;\n'+fence);
+const mixedLatexDocument = [
+'\\documentclass{article}',
+'\\usepackage{amsmath}',
+'\\begin{document}',
+'متن فارسی پیش از کد.',
+fence+'javascript',
+'const example = "code sample";',
+fence,
+'\\begin{equation}x^2+y^2=z^2\\label{eq:pythagoras}\\end{equation}',
+'\\begin{align*}',
+'a &= b+c \\\\',
+'d &= e+f',
+'\\end{align*}',
+'\\begin{alignat}{2}',
+'x &= y & u &= v \\\\',
+'p &= q & r &= s',
+'\\end{alignat}',
+'\\begin{table}[h]',
+'\\caption{جدول ترکیبی}',
+'\\begin{tabular}{lc}',
+'\\textbf{نماد} & \\textbf{فرمول} \\\\',
+'x & $x^2+1$ \\\\',
+'y & $1/y
+assert.ok(code.includes('<pre><code class="language-javascript">'),'javascript code fences must stay code');
+const inlineCode=render('Use '+tick+'\\frac{a}{b}'+tick+' as literal code.');
+assert.ok(inlineCode.includes('<code>'),'inline code must remain literal code');
+const prose=render('A normal square bracket [not math] should stay prose.');
+const tableScrollHtml=render('| ستون اول | ستون دوم |\n|---|---|\n| مقدار یک | مقدار دو |');
+assert.ok(tableScrollHtml.includes('class="ox-table-scroll"')&&tableScrollHtml.includes('tabindex="0"'),'Markdown tables must be placed in a keyboard-focusable horizontal scroll region.');
+const rendererCss=await readFile(new URL('../public/orbitx-message-renderer.css',import.meta.url),'utf8');
+assert.ok(rendererCss.includes('direction:ltr;touch-action:pan-x pan-y')&&rendererCss.includes('width:max-content!important'),'table scroll CSS must enable horizontal touch panning and intrinsic table width.');
+assert.ok(!prose.includes('class="katex"'),'ordinary bracket prose must not become math');
+const listHtml=render('- قانون گاوس: $\\nabla \\cdot \\mathbf{E}=\\frac{\\rho}{\\epsilon_0}$\n- قانون مغناطیس: $\\nabla \\cdot \\mathbf{B}=0$');
+assert.ok((listHtml.match(/class=\"katex\"/g)||[]).length>=2,'both formulas in a Markdown list must render independently');
+console.log('LaTeX renderer regression checks passed: '+cases.length+' math cases, list formula count, and code/prose preservation.');
+,
+'\\end{tabular}',
+'\\end{table}',
+'\\end{document}'
+].join('\\n');
+const mixedDocumentHtml=render(mixedLatexDocument);
+assert.ok(mixedDocumentHtml.includes('<pre><code class="language-javascript">'),'JavaScript fences inside full LaTeX documents must remain literal code.');
+assert.ok(mixedDocumentHtml.includes('const example ='),'the preserved code fence must keep its source text.');
+assert.ok(!mixedDocumentHtml.includes('\\begin{document}')&&!mixedDocumentHtml.includes('\\usepackage'),'document preamble and wrappers must be removed even when code fences are present.');
+assert.ok(!mixedDocumentHtml.includes('\\begin{equation}')&&!mixedDocumentHtml.includes('\\begin{alignat}'),'supported display-math environment wrappers must not leak into rendered output.');
+assert.ok((mixedDocumentHtml.match(/class="katex"/g)||[]).length>=4,'equation, align, alignat and table-cell formulas must all render through KaTeX.');
+assert.ok(mixedDocumentHtml.includes('class="ox-table-scroll"'),'a table after a code fence and display equations must remain horizontally scrollable.');
+assert.ok((mixedDocumentHtml.match(/<td>/g)||[]).length>=2,'all table data cells must be retained after mixed-document preprocessing.');
+
+const inlineCodeEnvironment=render('Literal command: '+tick+'\\begin{equation}x^2\\end{equation}'+tick);
+assert.ok(inlineCodeEnvironment.includes('<code>')&&!hasKatex(inlineCodeEnvironment),'LaTeX-looking inline code must not be interpreted as math.');
+
+const code=render(fence+'javascript\\nconst value = x => x * x;\\n'+fence);
 assert.ok(code.includes('<pre><code class="language-javascript">'),'javascript code fences must stay code');
 const inlineCode=render('Use '+tick+'\\frac{a}{b}'+tick+' as literal code.');
 assert.ok(inlineCode.includes('<code>'),'inline code must remain literal code');
