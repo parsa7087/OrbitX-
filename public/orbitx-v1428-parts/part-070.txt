@@ -842,7 +842,7 @@ function aiEdit(i){
  form.onsubmit=e=>{e.preventDefault();const n=name.value.trim(),u=url.value.trim(),m=model.value.trim();
   if(!n)return fail(t('یک نام برای این هوش مصنوعی بنویس.','Give this AI a name.'),name);
   let U;try{U=new URL(u);}catch(_){return fail(t('نشانی سرویس معتبر نیست.','That URL is not valid.'),url);}
-  if(U.protocol!=='https:'&&!aiIsLocalServerEndpoint(U.href))return fail(t('برای سرور بیرونی فقط HTTPS مجاز است؛ HTTP فقط برای localhost یا آدرس خصوصی شبکهٔ محلی مجاز است.','External servers must use HTTPS; HTTP is allowed only for localhost or a private local-network address.'),url);
+  if(U.protocol!=='https:'&&!(U.protocol==='http:'&&aiIsLocalServerEndpoint(U.href)))return fail(t('برای سرور بیرونی فقط HTTPS مجاز است؛ HTTP فقط برای localhost یا آدرس خصوصی شبکهٔ محلی مجاز است.','External servers must use HTTPS; HTTP is allowed only for localhost or a private local-network address.'),url);
   if(U.username||U.password)return fail(t('نام کاربری و رمز را داخل نشانی نگذار.','Do not put credentials inside the URL.'),url);
   AIS.slots[i]={n:n.slice(0,18),e:U.href,m:m.slice(0,80)};AIS.active=i;aiSave();aiApply();open();};
  cancel.onclick=()=>open();
