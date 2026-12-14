@@ -733,73 +733,37 @@ function orbitRunLanguageRecognitionTests(){
  const results=cases.map(c=>{let actual=null,error='';try{actual=chatIntent(c.text)}catch(e){error=String(e&&e.message||e)}return{name:c.name,text:c.text,actual,passed:c.allow.includes(actual),error}});
  return{total:results.length,passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length,results};
 }
-function orbitLocalEndpointAddressSpace(value){
+function orbitIsDisabledLocalEndpoint(value){
  try{
   const url=new URL(String(value||''),location.href);
-  const host=String(url.hostname||'').toLowerCase().replace(/^\[|\]$/g,'');
-  if(host==='localhost'||host.endsWith('.localhost')||host==='::1')return 'loopback';
+  const rawHost=String(url.hostname||'').toLowerCase();
+  const host=rawHost.startsWith('[')&&rawHost.endsWith(']')?rawHost.slice(1,-1):rawHost;
+  if(host==='localhost'||host.endsWith('.localhost')||host==='::1')return true;
   const octets=host.split('.');
   if(octets.length===4&&octets.every(part=>/^\d{1,3}$/.test(part)&&Number(part)>=0&&Number(part)<=255)){
    const a=Number(octets[0]),b=Number(octets[1]);
-   if(a===127)return 'loopback';
-   if(a===10||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===169&&b===254))return 'local';
+   if(a===127||a===10||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===169&&b===254))return true;
   }
-  if(host.endsWith('.local'))return 'local';
-  if(/^(?:fc|fd)[0-9a-f]*:/i.test(host)||/^fe[89ab][0-9a-f]*:/i.test(host))return 'local';
-  return '';
- }catch(_){return '';}
+  if(host.endsWith('.local')||/^(?:fc|fd)[0-9a-f]*:/i.test(host)||/^fe[89ab][0-9a-f]*:/i.test(host))return true;
+  return false;
+ }catch(_){return false;}
 }
-function orbitIsLocalServerEndpoint(value){return !!orbitLocalEndpointAddressSpace(value);}
-function orbitValidateRemoteEndpoint(value,offlineOnly=false){
- const url=new URL(String(value||''),location.href);
- const local=orbitIsLocalServerEndpoint(url.href);
- if(url.protocol!=='https:'&&!(local&&url.protocol==='http:'))throw new Error('برای اتصال بیرونی فقط HTTPS مجاز است.');
- if(offlineOnly&&!local)throw new Error('سرور پشتیبان آفلاین باید روی همین دستگاه یا شبکهٔ محلی باشد.');
+function orbitValidateRemoteEndpoint(value){
+ const raw=String(value||'').trim();
+ const url=new URL(raw,location.href);
+ const absolute=/^[a-z][a-z0-9+.-]*:/i.test(raw)||raw.startsWith('//');
+ if(absolute&&orbitIsDisabledLocalEndpoint(url.href))throw new Error('اتصال به هستهٔ هوش مصنوعی محلی در ORBIT X به‌طور کامل غیرفعال است؛ از ارائه‌دهندهٔ آنلاین HTTPS استفاده کنید.');
+ if(url.protocol!=='https:'&&url.origin!==location.origin)throw new Error('برای اتصال به ارائه‌دهندهٔ بیرونی فقط HTTPS مجاز است.');
  if(url.username||url.password)throw new Error('نام کاربری و رمز را داخل نشانی سرویس قرار ندهید.');
  return url;
 }
-async function orbitMainServerUnavailable(){
- if(typeof navigator!=='undefined'&&navigator.onLine===false)return true;
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);
- try{
-  await fetch('/healthz',{method:'GET',cache:'no-store',credentials:'same-origin',signal:controller.signal});
-  return false;
- }catch(_){return true;}
- finally{clearTimeout(timer);}
-}
-async function orbitLocalNetworkPermissionState(addressSpace){
- const permissionName=addressSpace==='loopback'?'loopback-network':'local-network';
- if(!navigator?.permissions?.query)return 'prompt';
- try{
-  const permission=await navigator.permissions.query({name:permissionName});
-  return String(permission?.state||'prompt');
- }catch(_){return 'prompt';}
-}
-function orbitLocalNetworkPermissionError(state,addressSpace){
- const scope=addressSpace==='loopback'?'Loopback':'شبکهٔ محلی';
- if(state==='denied')return new Error('دسترسی ORBIT X به '+scope+' در تنظیمات سایت مرورگر مسدود شده است؛ مجوز مربوط به شبکهٔ محلی را در تنظیمات سایت روی Allow قرار بده.');
- return new Error('مرورگر هنوز اجازهٔ اتصال ORBIT X به سرور محلی را نداده است. هنگام قطع اینترنت درخواست را با دکمهٔ ارسال انجام بده و پنجرهٔ اجازهٔ '+scope+' را تأیید کن؛ سرور باید روشن باشد و CORS آن دامنهٔ ORBIT X را مجاز کند.');
-}
-let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',offlineEndpoint:'',offlineModel:'',enabled:false};
+let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};
 function orbitSetRemote(config){
- let endpoint=String(config?.endpoint||'').trim();
- let model=String(config?.model||'');
- let offlineEndpoint=String(config?.offlineEndpoint||'').trim();
- let offlineModel=String(config?.offlineModel||'');
- if(endpoint){
-  orbitValidateRemoteEndpoint(endpoint);
-  if(orbitIsLocalServerEndpoint(endpoint)){
-   offlineEndpoint=endpoint;
-   offlineModel=model;
-   endpoint='/api/chat';
-   model='';
-  }
- }
- if(offlineEndpoint)orbitValidateRemoteEndpoint(offlineEndpoint,true);
- if(!endpoint&&offlineEndpoint)endpoint='/api/chat';
- if(endpoint)orbitValidateRemoteEndpoint(endpoint);
- ORBIT_REMOTE_CONFIG={endpoint,model,offlineEndpoint,offlineModel,enabled:!!(endpoint||offlineEndpoint)};
- return{enabled:ORBIT_REMOTE_CONFIG.enabled,endpoint:endpoint?new URL(endpoint,location.href).origin:'',offlineBackupConfigured:!!offlineEndpoint,note:'کلید API را در فایل HTML قرار ندهید؛ آن را فقط در سرور واسط نگه دارید.'};
+ const endpoint=String(config?.endpoint||'/api/chat').trim();
+ const model=String(config?.model||'');
+ orbitValidateRemoteEndpoint(endpoint);
+ ORBIT_REMOTE_CONFIG={endpoint,model,enabled:!!endpoint};
+ return{enabled:ORBIT_REMOTE_CONFIG.enabled,endpoint:new URL(endpoint,location.href).origin,localCoreEnabled:false,note:'هستهٔ محلی غیرفعال است؛ درخواست‌ها فقط به سرور آنلاین ORBIT X یا ارائه‌دهندهٔ HTTPS انتخاب‌شده ارسال می‌شوند.'};
 }
 async function orbitRemoteReply(message,extra){
  if(!ORBIT_REMOTE_CONFIG.enabled||!ORBIT_REMOTE_CONFIG.endpoint)return null;
@@ -807,96 +771,54 @@ async function orbitRemoteReply(message,extra){
  const timeoutMs=extra?.attachments?.length||extra?.tools?.includes('web_search')||extra?.tools?.includes('deep_think')?90000:30000;
  let userAborted=false,activeController=null;
  orbitRemoteReply.usedOfflineLocal=false;
- const send=async(target,targetModel)=>{
-  const controller=new AbortController();
-  activeController=controller;
-  orbitRemoteReply.abort=()=>{userAborted=true;activeController?.abort();};
-  const timer=setTimeout(()=>controller.abort(),timeoutMs);
-  let pollActive=false,pollTimer=0;
-  const endpointUrl=new URL(target,location.href);
-  const localCall=!!ORBIT_REMOTE_CONFIG.offlineEndpoint&&target===ORBIT_REMOTE_CONFIG.offlineEndpoint;
-  const localAddressSpace=localCall?orbitLocalEndpointAddressSpace(target):'';
-  const canPoll=!localCall&&endpointUrl.origin===location.origin&&/^\/api\/chat(?:\/cloudflare)?$/.test(endpointUrl.pathname)&&/^[0-9a-f-]{36}$/i.test(requestId);
-  const poll=async()=>{
-   if(!pollActive||controller.signal.aborted)return;
-   try{
-    const statusResponse=await fetch('/api/chat/status?id='+encodeURIComponent(requestId),{cache:'no-store',credentials:'same-origin'});
-    if(statusResponse.ok){
-     const status=await statusResponse.json();
-     window.dispatchEvent(new CustomEvent('orbitx:server-progress',{detail:{requestId,phase:String(status?.phase||'pending')}}));
-     if(status?.phase==='complete'||status?.phase==='failed'){pollActive=false;return;}
-    }
-   }catch(_){}
-   if(pollActive&&!controller.signal.aborted)pollTimer=setTimeout(poll,650);
-  };
+ const target=ORBIT_REMOTE_CONFIG.endpoint,targetModel=ORBIT_REMOTE_CONFIG.model;
+ const endpointUrl=new URL(target,location.href);
+ const canPoll=endpointUrl.origin===location.origin&&(endpointUrl.pathname==='/api/chat'||endpointUrl.pathname==='/api/chat/cloudflare')&&/^[0-9a-f-]{36}$/i.test(requestId);
+ const pollState={active:false,timer:0};
+ const poll=async controller=>{
+  if(!pollState.active||controller.signal.aborted)return;
   try{
-   if(canPoll){pollActive=true;void poll();}
-   const response=await fetch(target,{
-    method:'POST',
-    headers:{'Content-Type':'application/json',...(requestId&&!localCall?{'X-Orbit-Request-Id':requestId}:{})},
-    body:JSON.stringify({message,model:targetModel||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments:extra?.attachments||[]}),
-    signal:controller.signal,credentials:'same-origin',
-    ...(localCall?{targetAddressSpace:localAddressSpace}:{})
-   });
-   let data={};try{data=await response.json();}catch(_){}
-   if(!response.ok){
-    const error=new Error(typeof data?.error==='string'&&data.error.trim()?data.error:'سرویس هوش مصنوعی پاسخگو نبود ('+response.status+').');
-    error.status=response.status;
-    throw error;
+   const statusResponse=await fetch('/api/chat/status?id='+encodeURIComponent(requestId),{cache:'no-store',credentials:'same-origin'});
+   if(statusResponse.ok){
+    const status=await statusResponse.json();
+    window.dispatchEvent(new CustomEvent('orbitx:server-progress',{detail:{requestId,phase:String(status?.phase||'pending')}}));
+    if(status?.phase==='complete'||status?.phase==='failed'){pollState.active=false;return;}
    }
-   const answer=typeof data==='string'?data:(data.reply||data.answer||data.output_text||data.choices?.[0]?.message?.content||data.response||'');
-   if(typeof answer!=='string'||!answer.trim())throw new Error('پاسخ سرویس خالی یا با قالب ناشناخته بود.');
-   return{
-    answer:answer.trim(),
-    sources:window.orbitxSources?.normalize(data,answer)||[],
-    reasoning:typeof (data?.reasoning||data?.thinking||data?.choices?.[0]?.message?.reasoning_content||data?.choices?.[0]?.message?.reasoning)==='string'?(data.reasoning||data.thinking||data.choices?.[0]?.message?.reasoning_content||data.choices?.[0]?.message?.reasoning):''
-   };
-  }finally{
-   pollActive=false;
-   if(pollTimer)clearTimeout(pollTimer);
-   clearTimeout(timer);
-  }
+  }catch(_){}
+  if(pollState.active&&!controller.signal.aborted)pollState.timer=setTimeout(()=>poll(controller),650);
  };
- const offlineEndpoint=ORBIT_REMOTE_CONFIG.offlineEndpoint;
- const offlineAtStart=!!offlineEndpoint&&typeof navigator!=='undefined'&&navigator.onLine===false;
- let result,usedOfflineLocal=false;
- if(offlineAtStart){
-  try{
-   result=await send(offlineEndpoint,ORBIT_REMOTE_CONFIG.offlineModel);
-   usedOfflineLocal=true;
-  }catch(error){
-   const addressSpace=orbitLocalEndpointAddressSpace(offlineEndpoint);
-   const permissionState=await orbitLocalNetworkPermissionState(addressSpace);
-   if(permissionState==='denied'||permissionState==='prompt')throw orbitLocalNetworkPermissionError(permissionState,addressSpace);
+ const controller=new AbortController();
+ activeController=controller;
+ orbitRemoteReply.abort=()=>{userAborted=true;activeController?.abort();};
+ const timer=setTimeout(()=>controller.abort(),timeoutMs);
+ let result;
+ try{
+  if(canPoll){pollState.active=true;void poll(controller);}
+  const response=await fetch(target,{
+   method:'POST',
+   headers:{'Content-Type':'application/json',...(requestId?{'X-Orbit-Request-Id':requestId}:{})},
+   body:JSON.stringify({message,model:targetModel||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments:extra?.attachments||[]}),
+   signal:controller.signal,credentials:'same-origin'
+  });
+  let data={};try{data=await response.json();}catch(_){}
+  if(!response.ok){
+   const error=new Error(typeof data?.error==='string'&&data.error.trim()?data.error:'سرویس هوش مصنوعی پاسخگو نبود ('+response.status+').');
+   error.status=response.status;
    throw error;
   }
- }else{
-  // Probe the same-origin server while the Send button's user activation is still fresh.
-  // This catches Wi-Fi-without-internet cases where navigator.onLine can remain true.
-  const primaryUnavailable=!!offlineEndpoint&&await orbitMainServerUnavailable();
-  if(primaryUnavailable){
-   const addressSpace=orbitLocalEndpointAddressSpace(offlineEndpoint);
-   const permissionState=await orbitLocalNetworkPermissionState(addressSpace);
-   const userGestureActive=navigator?.userActivation?.isActive===true;
-   if(permissionState==='denied'||(permissionState==='prompt'&&!userGestureActive))throw orbitLocalNetworkPermissionError(permissionState,addressSpace);
-   result=await send(offlineEndpoint,ORBIT_REMOTE_CONFIG.offlineModel);
-   usedOfflineLocal=true;
-  }else{
-   try{
-    result=await send(ORBIT_REMOTE_CONFIG.endpoint,ORBIT_REMOTE_CONFIG.model);
-   }catch(error){
-    const transportFailure=error?.name==='TypeError'||error?.name==='AbortError';
-    if(!offlineEndpoint||userAborted||!transportFailure||!(await orbitMainServerUnavailable()))throw error;
-    const addressSpace=orbitLocalEndpointAddressSpace(offlineEndpoint);
-    const permissionState=await orbitLocalNetworkPermissionState(addressSpace);
-    const userGestureActive=navigator?.userActivation?.isActive===true;
-    if(permissionState==='denied'||(permissionState==='prompt'&&!userGestureActive))throw orbitLocalNetworkPermissionError(permissionState,addressSpace);
-    result=await send(offlineEndpoint,ORBIT_REMOTE_CONFIG.offlineModel);
-    usedOfflineLocal=true;
-   }
-  }
+  const answer=typeof data==='string'?data:(data.reply||data.answer||data.output_text||data.choices?.[0]?.message?.content||data.response||'');
+  if(typeof answer!=='string'||!answer.trim())throw new Error('پاسخ سرویس خالی یا با قالب ناشناخته بود.');
+  result={
+   answer:answer.trim(),
+   sources:window.orbitxSources?.normalize(data,answer)||[],
+   reasoning:typeof (data?.reasoning||data?.thinking||data?.choices?.[0]?.message?.reasoning_content||data?.choices?.[0]?.message?.reasoning)==='string'?(data.reasoning||data.thinking||data.choices?.[0]?.message?.reasoning_content||data.choices?.[0]?.message?.reasoning):''
+  };
+ }finally{
+  pollState.active=false;
+  if(pollState.timer)clearTimeout(pollState.timer);
+  clearTimeout(timer);
  }
- orbitRemoteReply.usedOfflineLocal=usedOfflineLocal;
+ orbitRemoteReply.usedOfflineLocal=false;
  orbitRemoteReply.sources=result.sources;
  orbitRemoteReply.reasoning=result.reasoning;
  return result.answer;
@@ -922,9 +844,9 @@ function respond(raw){
 
 let busy=false,turn=0;function sync(){send.disabled=busy||(!input.value.trim()&&!window.OrbitPlus?.has());}
 window.__oxBotAbort=()=>{try{orbitRemoteReply.abort?.();}catch(_){}turn++;busy=false;sync();};window.__oxBotHello=()=>TXT[lang()].hello;
-function submit(value){let q=String(value||'').trim();if(busy||(!q&&!window.OrbitPlus?.has()))return;busy=true;const mine=++turn;const extra=window.OrbitPlus?.take()||{attachments:[],tools:[]};if(!q)q=lang()==='fa'?'این پیوست‌ها را بررسی کن':'Look at these attachments';const rich=extra.attachments.length+extra.tools.length>0;let remoteEligible=true;try{remoteEligible=rich||!isLikelyMathInput(q);}catch(_){remoteEligible=false;}const meEl=add('me',q);window.OrbitPlus?.show(meEl,extra);input.value='';sync();const wait=add('bot obot-dots');wait.innerHTML='<i></i><i></i><i></i>';wait._q=q;wait._x=extra;wait._rid=crypto.randomUUID();orbitRemoteReply.sources=[];orbitRemoteReply.reasoning='';let offlinePreflight=null;if(remoteEligible&&window.ORBITAI?.offlineLocalConfigured?.()&&window.ORBITAI?.remoteEnabled?.()){try{offlinePreflight=orbitRemoteReply(q,{...extra,requestId:wait._rid});}catch(error){offlinePreflight=Promise.reject(error);}}const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(900+Math.round(Math.random()*500));setTimeout(async()=>{if(mine!==turn)return;let result,body='',sources=[],state='local';try{if(remoteEligible&&window.ORBITAI?.remoteEnabled?.()){try{body=await (offlinePreflight||orbitRemoteReply(q,{...extra,requestId:wait._rid}))||'';sources=orbitRemoteReply.sources;state=orbitRemoteReply.usedOfflineLocal?'local':'ok';}catch(remoteError){state='fail';body=String(remoteError?.message||'ارتباط با سرور هوش مصنوعی برقرار نشد.');console.warn('[ORBIT AI] remote provider unavailable:',remoteError);}}if(rich&&!window.ORBITAI?.remoteEnabled?.())state='nosrv';if(!body&&extra.tools.includes('web_search')&&!window.ORBITAI?.remoteEnabled?.()){sources=window.orbitxSources?.demo(q)||[];if(sources.length)body=lang()==='fa'?'سرور هنوز وصل نیست؛ این‌ها لینک‌های جستجوی پرسش شما هستند، نه پاسخ جستجو.':'No server is connected yet. These are search links for your question, not search results.';}if(!body&&rich)body=lang()==='fa'?'برای پیوست‌ها و ابزارها باید سرور هوش مصنوعی وصل و در دسترس باشد. فعلاً پاسخی از سرور دریافت نشد.':'Attachments and tools need a connected AI server. No server reply was received.';if(!body){result=respond(q);body=typeof result==='string'?result:(result&&typeof result.answer==='string'?result.answer:'');if(result&&Array.isArray(result.steps)&&result.steps.length)body+='\n\n'+(lang()==='fa'?'مراحل حل:':'Steps:')+'\n'+result.steps.map((x,i)=>(i+1)+'. '+String(x)).join('\n');}if(!body.trim())body=orbitUnknownReply(q);}catch(e){console.warn('[ORBIT AI] recovered request:',e);body=orbitUnknownReply(q);}if(mine!==turn)return;const trace=window.orbitxThink?.finish(wait,{sources,reasoning:state==='ok'?orbitRemoteReply.reasoning:'',state});if(trace){panel.classList.remove('obot-thinking');wait.remove();}else(window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());const out=add('bot',body);if(trace&&out){out.dataset.oxt='1';out.before(trace);trace._m=out;}if(sources.length&&out)out.dataset.websrc=JSON.stringify(sources);busy=false;sync();},delay);}
+function submit(value){let q=String(value||'').trim();if(busy||(!q&&!window.OrbitPlus?.has()))return;busy=true;const mine=++turn;const extra=window.OrbitPlus?.take()||{attachments:[],tools:[]};if(!q)q=lang()==='fa'?'این پیوست‌ها را بررسی کن':'Look at these attachments';const rich=extra.attachments.length+extra.tools.length>0;let remoteEligible=true;try{remoteEligible=rich||!isLikelyMathInput(q);}catch(_){remoteEligible=false;}const meEl=add('me',q);window.OrbitPlus?.show(meEl,extra);input.value='';sync();const wait=add('bot obot-dots');wait.innerHTML='<i></i><i></i><i></i>';wait._q=q;wait._x=extra;wait._rid=crypto.randomUUID();orbitRemoteReply.sources=[];orbitRemoteReply.reasoning='';const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(900+Math.round(Math.random()*500));setTimeout(async()=>{if(mine!==turn)return;let result,body='',sources=[],state='local';try{if(remoteEligible&&window.ORBITAI?.remoteEnabled?.()){try{body=await orbitRemoteReply(q,{...extra,requestId:wait._rid})||'';sources=orbitRemoteReply.sources;state='ok';}catch(remoteError){state='fail';body=String(remoteError?.message||'ارتباط با سرور هوش مصنوعی برقرار نشد.');console.warn('[ORBIT AI] online provider unavailable:',remoteError);}}if(rich&&!window.ORBITAI?.remoteEnabled?.())state='nosrv';if(!body&&extra.tools.includes('web_search')&&!window.ORBITAI?.remoteEnabled?.()){sources=window.orbitxSources?.demo(q)||[];if(sources.length)body=lang()==='fa'?'سرور هنوز وصل نیست؛ این‌ها لینک‌های جستجوی پرسش شما هستند، نه پاسخ جستجو.':'No server is connected yet. These are search links for your question, not search results.';}if(!body&&rich)body=lang()==='fa'?'برای پیوست‌ها و ابزارها باید سرور هوش مصنوعی وصل و در دسترس باشد. فعلاً پاسخی از سرور دریافت نشد.':'Attachments and tools need a connected AI server. No server reply was received.';if(!body){result=respond(q);body=typeof result==='string'?result:(result&&typeof result.answer==='string'?result.answer:'');if(result&&Array.isArray(result.steps)&&result.steps.length)body+='\\n\\n'+(lang()==='fa'?'مراحل حل:':'Steps:')+'\\n'+result.steps.map((x,i)=>(i+1)+'. '+String(x)).join('\\n');}if(!body.trim())body=orbitUnknownReply(q);}catch(e){console.warn('[ORBIT AI] recovered request:',e);body=orbitUnknownReply(q);}if(mine!==turn)return;const trace=window.orbitxThink?.finish(wait,{sources,reasoning:state==='ok'?orbitRemoteReply.reasoning:'',state});if(trace){panel.classList.remove('obot-thinking');wait.remove();}else(window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());const out=add('bot',body);if(trace&&out){out.dataset.oxt='1';out.before(trace);trace._m=out;}if(sources.length&&out)out.dataset.websrc=JSON.stringify(sources);busy=false;sync();},delay);}
 input.addEventListener('input',sync);input.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit(input.value);}});send.addEventListener('click',()=>submit(input.value));panel.querySelectorAll('.obot-chips button').forEach(b=>b.addEventListener('click',()=>submit(b.textContent)));new MutationObserver(()=>setTimeout(paint,50)).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});paint();sync();
-window.ORBITAI={version:'3.3.0-speech-and-language-recognition',respond,normalize,tokenize,runLanguageRecognitionTests:orbitRunLanguageRecognitionTests,runSpeechRecognitionTests:()=>window.ORBITXSpeechQA?.run?.(),configureRemote:orbitSetRemote,remoteEnabled:()=>ORBIT_REMOTE_CONFIG.enabled,offlineLocalConfigured:()=>!!ORBIT_REMOTE_CONFIG.offlineEndpoint,remoteReply:orbitRemoteReply,capabilities:['unicode-digit-normalization','arabic-persian-letter-normalization','unicode-operator-normalization','superscript-and-root-normalization','decimal-and-grouping-separator-normalization','expanded-bilingual-unit-aliases','mixed-script-unit-input','unit-intent-without-operators','extended-dimensional-unit-catalog','dimensional-consistency-validation','affine-temperature-conversion','longest-alias-unit-matching','unicode-minus-normalization','persian-minus-words','underscore-minus-alias','implicit-multiplication','operator-precedence','arithmetic-engine-bridge','equation-solver-bridge','matrix-solver-bridge','limit-solver-bridge','symbolic-calculus-engine','unit-conversion-engine','mean-tool-bridge','statistics-tool-bridge','percent-tool-bridge','fraction-solver-bridge','circle-tool-bridge','hidden-panel-textcontent-reader','non-empty-response-guard','visible-routing-errors','math-symbol-definition-qa','greek-letter-recognition','si-unit-symbol-definition-qa','context-aware-latin-letter-explanations','integer-to-words-fa-en','ordered-source-target-unit-conversion','fuzzy-unit-alias-recognition','spoken-number-unit-conversion','persian-casual-conversation-intents','english-small-talk-intents','conservative-typo-tolerance-for-chat','repeat-letter-and-zwnj-normalization','math-and-unit-routing-protection','helpful-unknown-intent-fallback','conservative-persian-math-command-typo-correction','expanded-persian-english-everyday-intents','fuzzy-phrase-level-conversation-matching','polite-filler-tolerant-chat-routing','clarification-repeat-feedback-and-social-response-intents','rotating-contextual-reply-variants','expanded-everyday-smalltalk-taxonomy','multi-turn-friendly-conversation-categories','emotion-aware-supportive-responses','conversational-style-and-depth-requests','out-of-scope-social-intent-fallback','input-language-aware-social-replies','social-first-safe-routing','fault-isolated-chat-classifier','fault-tolerant-math-normalization','expanded-colloquial-smalltalk-patterns','clarification-and-rephrase-intents','conversation-processing-error-recovery','math-first-intent-routing','numeric-expression-priority-guard','unit-conversion-priority-guard','no-social-interception-of-math-requests','arabic-persian-character-canonicalization','conservative-longer-word-typo-tolerance','nonrepeating-consecutive-intent-replies','spoken-persian-number-phrase-parsing','spoken-english-number-phrase-parsing','natural-language-addition-subtraction-multiplication-division','verb-first-arithmetic-phrase-recognition','division-with-or-without-spacing','unicode-division-slash-variants','colon-style-numeric-division','common-math-command-typo-recovery','natural-language-exponent-phrases','negative-number-word-recognition','mean-and-percent-word-number-recognition','unit-ratio-protection-during-math-normalization','expanded-bilingual-conversational-intent-taxonomy','broad-colloquial-persian-english-phrase-coverage','contextual-unknown-message-recovery','non-error-clarification-fallback','optional-openai-compatible-proxy-bridge','remote-provider-timeout-and-local-fallback','no-client-side-api-key-storage','multilingual-whisper-auto-language-detection','adaptive-whisper-small-webgpu-high-memory','whisper-base-webgpu-wasm-fallback','higher-beam-speech-decoding','persian-transcript-canonicalization','speech-transcript-normalization-qa','bilingual-conversation-recognition-qa']};
+window.ORBITAI={version:'3.3.0-speech-and-language-recognition',respond,normalize,tokenize,runLanguageRecognitionTests:orbitRunLanguageRecognitionTests,runSpeechRecognitionTests:()=>window.ORBITXSpeechQA?.run?.(),configureRemote:orbitSetRemote,remoteEnabled:()=>ORBIT_REMOTE_CONFIG.enabled,remoteReply:orbitRemoteReply,capabilities:['unicode-digit-normalization','arabic-persian-letter-normalization','unicode-operator-normalization','superscript-and-root-normalization','decimal-and-grouping-separator-normalization','expanded-bilingual-unit-aliases','mixed-script-unit-input','unit-intent-without-operators','extended-dimensional-unit-catalog','dimensional-consistency-validation','affine-temperature-conversion','longest-alias-unit-matching','unicode-minus-normalization','persian-minus-words','underscore-minus-alias','implicit-multiplication','operator-precedence','arithmetic-engine-bridge','equation-solver-bridge','matrix-solver-bridge','limit-solver-bridge','symbolic-calculus-engine','unit-conversion-engine','mean-tool-bridge','statistics-tool-bridge','percent-tool-bridge','fraction-solver-bridge','circle-tool-bridge','hidden-panel-textcontent-reader','non-empty-response-guard','visible-routing-errors','math-symbol-definition-qa','greek-letter-recognition','si-unit-symbol-definition-qa','context-aware-latin-letter-explanations','integer-to-words-fa-en','ordered-source-target-unit-conversion','fuzzy-unit-alias-recognition','spoken-number-unit-conversion','persian-casual-conversation-intents','english-small-talk-intents','conservative-typo-tolerance-for-chat','repeat-letter-and-zwnj-normalization','math-and-unit-routing-protection','helpful-unknown-intent-fallback','conservative-persian-math-command-typo-correction','expanded-persian-english-everyday-intents','fuzzy-phrase-level-conversation-matching','polite-filler-tolerant-chat-routing','clarification-repeat-feedback-and-social-response-intents','rotating-contextual-reply-variants','expanded-everyday-smalltalk-taxonomy','multi-turn-friendly-conversation-categories','emotion-aware-supportive-responses','conversational-style-and-depth-requests','out-of-scope-social-intent-fallback','input-language-aware-social-replies','social-first-safe-routing','fault-isolated-chat-classifier','fault-tolerant-math-normalization','expanded-colloquial-smalltalk-patterns','clarification-and-rephrase-intents','conversation-processing-error-recovery','math-first-intent-routing','numeric-expression-priority-guard','unit-conversion-priority-guard','no-social-interception-of-math-requests','arabic-persian-character-canonicalization','conservative-longer-word-typo-tolerance','nonrepeating-consecutive-intent-replies','spoken-persian-number-phrase-parsing','spoken-english-number-phrase-parsing','natural-language-addition-subtraction-multiplication-division','verb-first-arithmetic-phrase-recognition','division-with-or-without-spacing','unicode-division-slash-variants','colon-style-numeric-division','common-math-command-typo-recovery','natural-language-exponent-phrases','negative-number-word-recognition','mean-and-percent-word-number-recognition','unit-ratio-protection-during-math-normalization','expanded-bilingual-conversational-intent-taxonomy','broad-colloquial-persian-english-phrase-coverage','contextual-unknown-message-recovery','non-error-clarification-fallback','optional-openai-compatible-proxy-bridge','remote-provider-timeout-without-local-fallback','no-client-side-api-key-storage','multilingual-whisper-auto-language-detection','adaptive-whisper-small-webgpu-high-memory','whisper-base-webgpu-wasm-fallback','higher-beam-speech-decoding','persian-transcript-canonicalization','speech-transcript-normalization-qa','bilingual-conversation-recognition-qa']};
 })();
 </script>
 <style id="orbitx-bot-fluid-motion">
