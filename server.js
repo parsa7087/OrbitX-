@@ -545,6 +545,8 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
     }
     const controller = new AbortController();
     // One bounded request budget for the original call and transient retries.
+    const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
+    res.once('close', abortOnClose);
     const timeout = setTimeout(() => controller.abort(), 35000);
     try {
       let upstream = null;
@@ -568,7 +570,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
             generationConfig: {
               responseModalities: ['AUDIO'],
               speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName } }
+                voiceConfig: { voice: voiceName }
               }
             }
           }),
@@ -640,6 +642,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       if (!res.headersSent) return res.status(502).json({ error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' });
     } finally {
       clearTimeout(timeout);
+      res.off('close', abortOnClose);
     }
     return;
   }
