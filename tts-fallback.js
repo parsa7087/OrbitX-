@@ -49,18 +49,25 @@ function safeField(value) {
   return clean || undefined;
 }
 
-function redactMessage(value, input) {
-  let message = String(value || '').replace(/\s+/g, ' ').trim();
-  const requestText = String(input || '').trim();
-  if (requestText) message = message.split(requestText).join('[request text redacted]');
-  return message
-    .replace(/(api[-_ ]?key|authorization|token|secret|password)\s*[:=]\s*["']?[^,\s"']+/gi, '$1=[redacted]')
-    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+/gi, 'Bearer [redacted]')
-    .replace(/\b(?:sk|key)[_-][A-Za-z0-9_-]{16,}\b/gi, '[credential redacted]')
-    .slice(0, 180);
+function classifyCillaErrorMessage(value) {
+  const message = String(value || '').toLowerCase();
+  const categories = [
+    ['authentication', /auth|api.?key|credential|unauthori[sz]ed|forbidden/],
+    ['credits', /credit|balance|billing|payment|quota/],
+    ['concurrency', /concurr|too many requests|rate.?limit|busy|capacity/],
+    ['model', /model|engine/],
+    ['voice', /voice|speaker/],
+    ['format', /format|mime|content.?type|encoding/],
+    ['input_length', /too long|length|character limit|max(?:imum)? characters/],
+    ['input', /input|text|prompt|empty/]
+  ];
+  for (const [category, pattern] of categories) {
+    if (pattern.test(message)) return category;
+  }
+  return 'unclassified';
 }
 
-export function sanitizeCillaProviderError(rawBody, input = '') {
+export function sanitizeCillaProviderError(rawBody) {
   let payload = null;
   try { payload = JSON.parse(String(rawBody || '')); } catch (_) {}
   const error = payload?.error && typeof payload.error === 'object' ? payload.error : {};
@@ -71,6 +78,6 @@ export function sanitizeCillaProviderError(rawBody, input = '') {
     code: safeField(error.code || payload?.code),
     type: safeField(error.type || payload?.type),
     param: safeField(error.param || payload?.param),
-    message: redactMessage(rawMessage, input) || undefined
+    messageClass: classifyCillaErrorMessage(rawMessage)
   };
 }
