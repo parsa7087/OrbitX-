@@ -446,29 +446,26 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         res.once('close', abortOnClose);
         try {
           let upstream;
-          // A cancelled request can take a moment to release the provider slot.
-          // Retry transient 429 responses internally, and stop immediately when
-          // this session is superseded or the browser disconnects.
-          for (let attempt = 0; attempt < 1; attempt++) {
-            if (res.destroyed || !isCurrentTtsRequest()) return { status: 499 };
-            upstream = await fetch('https://api.oncillaai.com/v1/tts', {
-              method: 'POST',
-              headers: {
-                'x-api-key': cillaApiKey,
-                'Content-Type': 'application/json',
-                'Accept': 'application/x-ndjson'
-              },
-              body: JSON.stringify({
-                model: modelId,
-                voice_id: voiceId,
-                text: input,
-                output_format: 'mp3',
-                stream: true
-              }),
-              signal: controller.signal
-            });
-            if (upstream.status !== 429 || attempt === 0) break;
-          }
+          // This legacy streaming route is retained for compatibility. Avoid
+          // provider-side retry loops: Cilla's account concurrency is serialized
+          // by enqueueCilla and a 429 is returned to the caller for backoff.
+          if (res.destroyed || !isCurrentTtsRequest()) return { status: 499 };
+          upstream = await fetch('https://api.oncillaai.com/v1/tts', {
+            method: 'POST',
+            headers: {
+              'x-api-key': cillaApiKey,
+              'Content-Type': 'application/json',
+              'Accept': 'application/x-ndjson'
+            },
+            body: JSON.stringify({
+              model: modelId,
+              voice_id: voiceId,
+              text: input,
+              output_format: 'mp3',
+              stream: true
+            }),
+            signal: controller.signal
+          });
           if (!upstream.ok) {
             let errorBody = '';
             try { errorBody = String(await upstream.text()).slice(0, 4096); } catch (_) {}
@@ -490,7 +487,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
               return { status: 429, body: { error: 'Cilla Persian speech monthly credits are exhausted.', code: 'TTS_CREDITS_REQUIRED' } };
             }
             if (upstream.status === 429) {
-              console.warn('[ORBIT X] Cilla stream remained rate-limited after internal retries.');
+              console.warn('[ORBIT X] Cilla stream is rate-limited; returning provider-unavailable.');
               return { status: 503, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
             }
             if (upstream.status === 400 || upstream.status === 413) {
@@ -576,25 +573,22 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       const timeout = setTimeout(() => controller.abort(), 28000);
       try {
         let upstream;
-        for (let attempt = 0; attempt < 1; attempt++) {
-          if (res.destroyed || !isCurrentTtsRequest()) return { status: 499 };
-          upstream = await fetch('https://api.oncillaai.com/v1/audio/speech', {
-            method: 'POST',
-            headers: {
-              'Authorization': 'Bearer ' + cillaApiKey,
-              'Content-Type': 'application/json',
-              'Accept': 'audio/mpeg'
-            },
-            body: JSON.stringify({
-              model: modelId,
-              voice: apiVoiceName,
-              input,
-              response_format: 'mp3'
-            }),
-            signal: controller.signal
-          });
-          if (upstream.status !== 429 || attempt === 0) break;
-        }
+        if (res.destroyed || !isCurrentTtsRequest()) return { status: 499 };
+        upstream = await fetch('https://api.oncillaai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: {
+            'Authorization': 'Bearer ' + cillaApiKey,
+            'Content-Type': 'application/json',
+            'Accept': 'audio/mpeg'
+          },
+          body: JSON.stringify({
+            model: modelId,
+            voice: apiVoiceName,
+            input,
+            response_format: 'mp3'
+          }),
+          signal: controller.signal
+        });
   
         if (!upstream.ok) {
           let errorBody = '';
@@ -617,7 +611,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
             return { status: 429, body: { error: 'Cilla Persian speech monthly credits are exhausted.', code: 'TTS_CREDITS_REQUIRED' } };
           }
           if (upstream.status === 429) {
-            console.warn('[ORBIT X] Cilla remained rate-limited after internal retries.');
+            console.warn('[ORBIT X] Cilla is rate-limited; returning provider-unavailable.');
             return { status: 503, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
           }
           if (upstream.status === 400 || upstream.status === 413) {
