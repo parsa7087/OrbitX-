@@ -1722,24 +1722,26 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
       const partNames = Array.from({ length: ORBIT_V1428_PART_COUNT }, (_, index) => 'part-' + String(index + 1).padStart(3, '0') + '.txt');
       const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1428-parts', name), 'utf8')));
       orbitV1428Html = parts.join('');
-      if (orbitV1428Html.includes('orbitx-message-renderer.js')) {
-        throw new Error('ORBIT X message renderer must be injected exactly once by the server.');
+
+      // v1428 already owns its renderer tags in part-005. Validate and version those
+      // exact tags instead of injecting a second copy into the document head.
+      const rendererAssets = [
+        '<link rel="stylesheet" href="/orbitx-message-renderer.css?v=2.0.0-table-pointer-drag">',
+        '<script defer src="/orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env"></script>',
+        '<script defer src="/orbitx-message-renderer.js?v=1.8.0-horizontal-table-drag"></script>'
+      ];
+      for (const asset of rendererAssets) {
+        if (countOccurrences(orbitV1428Html, asset) !== 1) {
+          throw new Error('ORBIT X v1428 renderer asset must appear exactly once: ' + asset);
+        }
       }
-      const rendererHeadEnd = orbitV1428Html.toLowerCase().indexOf('</head>');
-      if (rendererHeadEnd < 0) throw new Error('ORBIT X v1428 page is missing its head element.');
-      const rendererAssets =
-        '<link rel="stylesheet" href="/vendor/katex/katex.min.css">' +
-        '<link rel="stylesheet" href="/orbitx-message-renderer.css?v=2.0.0-table-pointer-drag">' +
-        '<script defer src="/vendor/markdown-it/markdown-it.umd.min.js"></script>' +
-        '<script defer src="/vendor/katex/katex.min.js"></script>' +
-        '<script defer src="/orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env"></script>' +
-        '<script defer src="/orbitx-message-renderer.js?v=1.8.0-horizontal-table-drag"></script>';
-      orbitV1428Html = orbitV1428Html.slice(0, rendererHeadEnd) + rendererAssets + orbitV1428Html.slice(rendererHeadEnd);
       if (!orbitV1428Html.trimStart().startsWith('<!DOCTYPE html>') ||
           !orbitV1428Html.includes("[[2,'Groq','/api/chat']") ||
           !orbitV1428Html.includes("[3,'Cloudflare','/api/chat/cloudflare']") ||
           !orbitV1428Html.includes('orbitx-bot-think-v1423') ||
-          !orbitV1428Html.includes('orbitx-memory-bridge-v1428.js')) throw new Error('ORBIT X v1428 assembled page failed integration checks.');
+          !orbitV1428Html.includes('orbitx-memory-bridge-v1428.js')) {
+        throw new Error('ORBIT X v1428 assembled page failed integration checks.');
+      }
     }
     res.set('Cache-Control', 'no-store');
     res.type('html').send(orbitV1428Html);
