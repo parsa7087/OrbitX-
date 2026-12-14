@@ -75,65 +75,85 @@ function normalizeTex(tex){
 function bareTexMath(state,silent){
  const src=state.src,pos=state.pos,tail=src.slice(pos);
  if(!tail||/[\u0600-\u06FF]/.test(tail[0]))return false;
- // Recover unwrapped TeX in prose/table cells without consuming ordinary words or code.
- // A leading or trailing escaped math delimiter is tolerated when the model emits only one side.
- let cursor=0,commands=0,operators=0,letters=0,started=false;
- const mathCommands=new Set(['frac','dfrac','tfrac','sqrt','root','int','iint','iiint','sum','prod','lim','binom']);
- const max=Math.min(tail.length,1400);
+ if(tail.startsWith('\\\\(')||tail.startsWith('\\\\[')||tail.startsWith('\\(')||tail.startsWith('\\['))return false;
+ // Scan a complete TeX expression rather than stopping at words inside
+ // command arguments such as \operatorname{index} or \text{...}.
+ let cursor=0,commands=0,operators=0,started=false,groups=0;
+ const mathCommands=new Set(['frac','dfrac','tfrac','sqrt','root','int','iint','iiint','oint','sum','prod','lim','binom','operatorname']);
+ const functionNames=new Set(['sin','cos','tan','cot','sec','csc','sinh','cosh','tanh','log','ln','exp','max','min','det','tr','rank','dim','ker','im','arg','sup','inf','lim','Re','Im','Pr','gcd','deg']);
+ const max=Math.min(tail.length,2400);
  if(tail.startsWith('\\\\(')||tail.startsWith('\\\\['))cursor=3;
  else if(tail.startsWith('\\(')||tail.startsWith('\\['))cursor=2;
  while(cursor<max){
-  const ch=tail[cursor];
-  if(/[ \t]/.test(ch)){
-   let next=cursor;while(next<max&&/[ \t]/.test(tail[next]))next++;
+  if(tail.startsWith('\\\\(',cursor)||tail.startsWith('\\\\[',cursor)||tail.startsWith('\\(',cursor)||tail.startsWith('\\[',cursor)){
+   if(cursor===0)return false;
+   break;
+  }
+  const rest=tail.slice(cursor),ch=tail[cursor];
+  if(/^<br\s*\/?>/i.test(rest)){cursor+=rest.match(/^<br\s*\/?>/i)[0].length;continue;}
+  if(/[ \t\r\n]/.test(ch)){
+   let next=cursor;while(next<max&&/[ \t\r\n]/.test(tail[next]))next++;
    const following=tail.slice(next);
    if(!following||/[\u0600-\u06FF]/.test(following[0]))break;
-   if(/^\\(?:[A-Za-z]+|[,;! ])/.test(following)||
-      following.startsWith('\\)')||following.startsWith('\\]')||
-      following.startsWith('\\\\)')||following.startsWith('\\\\]')){
+   if(/^\\(?:[A-Za-z]+|[^A-Za-z])/.test(following)||
+      /^<br\s*\/?>/i.test(following)||
+      /^[0-9]/.test(following)||
+      /^[=+\-*/<>≤≥≠≈±−×÷]/u.test(following)){
     cursor=next;continue;
    }
    const word=/^[A-Za-zΑ-Ωα-ω]+/u.exec(following);
    if(word&&word[0].length===1){cursor=next;continue;}
-   if(/^[0-9]/.test(following)||/^[=+\-*/<>≤≥≠≈±−×÷]/u.test(following)){cursor=next;continue;}
+   if(word&&functionNames.has(word[0])){cursor=next;continue;}
    break;
   }
   if(ch==='\\'){
    if(tail.startsWith('\\)',cursor)||tail.startsWith('\\]',cursor)){cursor+=2;started=true;continue;}
    if(tail.startsWith('\\\\)',cursor)||tail.startsWith('\\\\]',cursor)){cursor+=3;started=true;continue;}
-   const command=/^\\([A-Za-z]+|[,;! ])/.exec(tail.slice(cursor));
+   const command=/^\\([A-Za-z]+|[^A-Za-z])/.exec(rest);
    if(!command)break;
-   commands++;if(mathCommands.has(command[1]))operators++;
+   const name=command[1]||'';
+   commands++;
+   if(mathCommands.has(name)||['wedge','vee','times','cdot','otimes','oplus','pm','mp','leq','geq','neq','approx','equiv','in','notin','to','mapsto','partial','nabla','forall','exists','propto','infty','sum','prod','int','oint'].includes(name))operators++;
    cursor+=command[0].length;started=true;continue;
   }
+  if(ch==='{'){
+   const group=readBalancedTexGroup(tail,cursor);
+   if(!group)return false;
+   groups++;started=true;
+   if(/[=+*/^_<>≤≥≠≈±−×÷∂∇∈∉⊂⊆∪∩⋅·∑∏∫√∞]/u.test(group.inner))operators++;
+   cursor=group.end;continue;
+  }
   if(/[A-Za-zΑ-Ωα-ω]/u.test(ch)){
-   const word=/^[A-Za-zΑ-Ωα-ω]+/u.exec(tail.slice(cursor))[0];
-   if(word.length>1&&!['sin','cos','tan','log','ln','exp','lim','max','min','det','tr'].includes(word.toLowerCase()))break;
-   letters+=word.length;cursor+=word.length;started=true;continue;
+   const word=/^[A-Za-zΑ-Ωα-ω]+/u.exec(rest)[0];
+   if(word.length>1&&!functionNames.has(word))break;
+   cursor+=word.length;started=true;continue;
   }
   if(/[0-9]/.test(ch)){cursor++;started=true;continue;}
-  if('{}_^=+*/()[]|.,:<>−×÷\-≤≥≠≈±∼∝∂∇∈∉⊂⊆∪∩⋅·∑∏∫√∞&'.includes(ch)){
+  if('{}_^=+*/()[]|.,:<>−×÷\-≤≥≠≈±∼∝∂∇∈∉⊂⊆∪∩⋅·∑∏∫√∞&!'.includes(ch)){
    if('^_=+*/<>−×÷\-≤≥≠≈±∼∝∂∇∈∉⊂⊆∪∩⋅·∑∏∫√∞'.includes(ch))operators++;
    cursor++;started=true;continue;
   }
   break;
  }
  let end=cursor;
- while(end>0&&/[ \t.,;:]/.test(tail[end-1]))end--;
+ while(end>0&&/[ \t\r\n.,;:]/.test(tail[end-1]))end--;
  if(!started||end<3)return false;
- let candidate=tail.slice(0,end);
+ let candidate=tail.slice(0,end)
+  .replace(/<br\s*\/?>/gi,' ')
+  .replace(/(?:\\\\|\\)[)\]]\s*$/,'')
+  .trim();
  if(candidate.startsWith('\\\\(')||candidate.startsWith('\\\\['))candidate=candidate.slice(3);
  else if(candidate.startsWith('\\(')||candidate.startsWith('\\['))candidate=candidate.slice(2);
- candidate=candidate.replace(/\\\\[)\]]/g,'').replace(/\\[)\]]/g,'').trim();
  if(commands===0||operators===0||!/[A-Za-zΑ-Ωα-ω]/u.test(candidate))return false;
- // A lone TeX symbol followed by a hyphen in prose is not enough evidence of an equation.
  const hasStrongOperator=/[=+*/^_<>≤≥≠≈±−×÷∼∝∂∇∈∉⊂⊆∪∩⋅·∑∏∫√∞]/u.test(candidate);
- const hasGroupedStructure=/[{}]/.test(candidate);
+ const hasGroupedStructure=groups>0||/[{}]/.test(candidate);
  if(!hasStrongOperator&&!hasGroupedStructure)return false;
- // Require balanced groups so prose/braces are not swallowed accidentally.
  let braces=0,parens=0,brackets=0;
  for(let i=0;i<candidate.length;i++){
-  if(candidate[i]==='\\'){const cmd=/^\\(?:[A-Za-z]+|[,;! ])/.exec(candidate.slice(i));if(cmd){i+=cmd[0].length-1;continue;}}
+  if(candidate[i]==='\\'){
+   const cmd=/^\\(?:[A-Za-z]+|[^A-Za-z])/.exec(candidate.slice(i));
+   if(cmd){i+=cmd[0].length-1;continue;}
+  }
   if(candidate[i]==='{')braces++;else if(candidate[i]==='}')braces--;
   else if(candidate[i]==='(')parens++;else if(candidate[i]===')')parens--;
   else if(candidate[i]==='[')brackets++;else if(candidate[i]===']')brackets--;
