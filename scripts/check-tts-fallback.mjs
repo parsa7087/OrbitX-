@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import {
+  geminiTtsCooldownDurationMs,
+  parseTtsRetryAfterMs,
+  sanitizeCillaProviderError
+} from '../tts-fallback.js';
+
+const minuteLimit = 'Rate limit exceeded (limit: 3 requests per minute on Free Tier). Please retry in 30s.';
+const dailyLimit = 'Rate limit exceeded (limit: 10 requests per day on Free Tier). Please retry in 1h15m3s.';
+assert.equal(geminiTtsCooldownDurationMs(429, minuteLimit, null, 0), 30_000);
+assert.equal(geminiTtsCooldownDurationMs(429, dailyLimit, null, 0), 4_503_000);
+assert.equal(geminiTtsCooldownDurationMs(429, '10 requests per day', null, 0), 86_400_000);
+assert.equal(geminiTtsCooldownDurationMs(429, 'rate limit exceeded', null, 0), 60_000);
+assert.equal(geminiTtsCooldownDurationMs(503, dailyLimit, null, 0), 0);
+assert.equal(parseTtsRetryAfterMs('2', '', 0), 2_000);
+assert.equal(parseTtsRetryAfterMs(null, 'Please retry in 45s.', 0), 45_000);
+
+const requestText = 'متن محرمانهٔ آزمایشی';
+const diagnostic = sanitizeCillaProviderError(JSON.stringify({
+  error: {
+    code: 'invalid_request',
+    type: 'invalid_request_error',
+    message: 'Rejected text: ' + requestText + '; api_key=sk_live_super_secret_credential_123456'
+  }
+}), requestText);
+assert.equal(diagnostic.code, 'invalid_request');
+assert.equal(diagnostic.type, 'invalid_request_error');
+assert.ok(!diagnostic.message.includes(requestText), 'provider diagnostics must not log user text');
+assert.ok(!diagnostic.message.includes('sk_live_super_secret_credential_123456'), 'provider diagnostics must redact credentials');
+assert.ok(diagnostic.message.includes('[request text redacted]'));
+
+const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
+const ttsRoute = server.slice(server.indexOf("app.post('/api/tts/persian'"), server.indexOf("app.post('/api/chat', chatLimiter"));
+assert.ok(ttsRoute.includes('geminiTtsCooldownUntil > Date.now()'), 'Gemini cooldown gate is missing');
+assert.ok(ttsRoute.includes('if (upstreamStatus === 429)'), 'Gemini 429 must activate cooldown');
+assert.ok(ttsRoute.includes('const retryable = [500, 502, 503, 504].includes(upstreamStatus)'), 'Gemini retries must be limited to transient 5xx failures');
+assert.ok(!ttsRoute.includes('upstreamStatus === 429 &&'), 'Gemini 429 must never be retried');
+assert.ok(ttsRoute.includes('sanitizeCillaProviderError'), 'Cilla provider diagnostics are missing');
+assert.ok(ttsRoute.includes("protocol: 'openai-compatible'"), 'Active Cilla protocol diagnostic is missing');
+assert.ok(ttsRoute.includes('voice: apiVoiceName'), 'Cilla must use the canonical API voice name');
+assert.ok(ttsRoute.includes("https://api.oncillaai.com/v1/audio/speech"), 'Cilla OpenAI-compatible endpoint is missing');
+
+console.log('ORBIT X TTS fallback checks passed: minute/day cooldowns, no Gemini 429 retries, Cilla fallback diagnostics, credential and user-text redaction.');
