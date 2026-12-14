@@ -11,11 +11,20 @@ const runtimeEnd = runtime.indexOf('\nfunction respond(raw){', runtimeStart);
 assert.ok(runtimeStart >= 0 && runtimeEnd > runtimeStart, 'offline routing runtime block must exist');
 const runtimeCode = runtime.slice(runtimeStart, runtimeEnd);
 
-function makeRuntime({ online = true, fetchImpl }) {
+function makeRuntime({ online = true, fetchImpl, permissionState }) {
+  const navigatorMock = { onLine: online };
+  if (permissionState !== undefined) {
+    navigatorMock.permissions = {
+      query: async ({ name }) => {
+        assert.equal(name, 'loopback-network');
+        return { state: permissionState };
+      }
+    };
+  }
   const sandbox = {
     URL,
     location: { href: 'https://orbitx.example/ORBIT_X_v1428.html' },
-    navigator: { onLine: online },
+    navigator: navigatorMock,
     AbortController,
     setTimeout,
     clearTimeout,
@@ -120,6 +129,42 @@ function replyPayload(text) {
   const calls = [];
   const sandbox = makeRuntime({
     online: true,
+    permissionState: 'granted',
+    fetchImpl: async url => {
+      calls.push(String(url));
+      if (url === '/api/chat') throw new TypeError('Network unavailable');
+      if (url === '/healthz') throw new TypeError('Host unreachable');
+      if (url === localUrl) return replyPayload('granted offline recovery');
+      throw new Error('unexpected request: ' + url);
+    }
+  });
+  sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
+  assert.equal(await sandbox.__reply('سلام', { tools: [], attachments: [] }), 'granted offline recovery');
+  assert.deepEqual(calls, ['/api/chat', '/healthz', localUrl]);
+  assert.equal(sandbox.__reply.usedOfflineLocal, true);
+}
+{
+  for (const permissionState of ['prompt', 'denied']) {
+    const calls = [];
+    const sandbox = makeRuntime({
+      online: true,
+      permissionState,
+      fetchImpl: async url => {
+        calls.push(String(url));
+        if (url === '/api/chat') throw new TypeError('Network unavailable');
+        if (url === '/healthz') throw new TypeError('Host unreachable');
+        throw new Error('the browser permission gate must prevent a background localhost request');
+      }
+    });
+    sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
+    await assert.rejects(sandbox.__reply('سلام', { tools: [], attachments: [] }), /Loopback|اجازهٔ اتصال/);
+    assert.deepEqual(calls, ['/api/chat', '/healthz']);
+  }
+}
+{
+  const calls = [];
+  const sandbox = makeRuntime({
+    online: true,
     fetchImpl: async url => {
       calls.push(String(url));
       if (url === '/api/chat') return replyPayload('online answer');
@@ -135,15 +180,16 @@ function replyPayload(text) {
   const calls = [];
   const sandbox = makeRuntime({
     online: false,
-    fetchImpl: async url => {
-      calls.push(String(url));
+    permissionState: 'prompt',
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), targetAddressSpace: options?.targetAddressSpace });
       if (url === localUrl) return replyPayload('offline local answer');
       throw new Error('online route must not be called while offline');
     }
   });
   sandbox.__setRemote({ endpoint: '/api/chat', offlineEndpoint: localUrl, offlineModel: 'local-model' });
   assert.equal(await sandbox.__reply('سلام', { tools: [], attachments: [] }), 'offline local answer');
-  assert.deepEqual(calls, [localUrl]);
+  assert.deepEqual(calls, [{ url: localUrl, targetAddressSpace: 'loopback' }], 'the first local request must be explicitly classified as loopback');
   assert.equal(sandbox.__reply.usedOfflineLocal, true);
 }
 {
@@ -195,4 +241,14 @@ function replyPayload(text) {
   assert.equal(sandbox.__reply.usedOfflineLocal, false);
 }
 
-console.log('ORBIT X offline local-server routing checks passed: localhost classification, online-primary routing, offline-only local fallback, and no fallback for HTTP quota/provider errors.');
+const submitStart = providerUi.indexOf('function submit(value)');
+const submitDelay = providerUi.indexOf('setTimeout(async()=>', submitStart);
+const submitPreflight = providerUi.indexOf('offlinePreflight=orbitRemoteReply', submitStart);
+if (submitStart < 0 || submitPreflight < submitDelay) {
+  throw new Error('Offline localhost request must start during the send gesture, before the delayed chat animation.');
+}
+if (!runtime.includes("targetAddressSpace:'loopback'") || !runtime.includes("navigator.permissions.query({name:'loopback-network'})")) {
+  throw new Error('Browser Loopback Network permission handling is missing.');
+}
+
+console.log('ORBIT X offline local-server checks passed: loopback permissions, gesture-triggered offline connection, online-primary routing, offline-only local fallback, and HTTP/provider error isolation.');
