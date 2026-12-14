@@ -194,7 +194,7 @@ const submitSource = runtime.slice(submitStart2, submitEnd2);
 const remoteBranch = submitSource.indexOf("if(route==='remote-online')");
 const offlineBranch = submitSource.indexOf("else if(route==='local-offline')");
 assert.ok(remoteBranch >= 0 && offlineBranch > remoteBranch, 'remote branch must be selected before any local branch');
-assert.ok(submitSource.includes('orbitRemoteReply(q,{...extra,requestId:wait._rid})'), 'all online prompts must use the remote provider');
+assert.ok(submitSource.includes('orbitRemoteReply(q,{...extra,requestId:wait._rid,onDelta:renderGapgptDelta})'), 'all online prompts must use the remote provider and preserve GapGPT-only streaming callbacks');
 assert.ok(submitSource.includes('result=respond(q)'), 'local responder remains available in offline-only mode');
 assert.equal(submitSource.includes('isLikelyMathInput'), false, 'math prompts must not bypass the online provider');
 assert.equal(submitSource.includes('orbitUnknownReply(q)'), false, 'generic local fallback must not run after online failures');

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { createMemoryStore } from './memory.js';
+import { consumeGapGPTStream } from './gapgpt-stream.js';
 import { randomUUID } from 'node:crypto';
 import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError } from './tts-fallback.js';
 
@@ -1512,6 +1513,24 @@ const gapgptChatLimiter = rateLimit({
 // GapGPT is accessed only through this server-side OpenAI-compatible client.
 // API credentials never leave Render and automatic retries are disabled to avoid
 // duplicate paid requests after an ambiguous upstream timeout.
+function compactGapGPTHistory(items) {
+  const source = Array.isArray(items) ? items.slice(-8) : [];
+  const selected = [];
+  let remaining = 9000;
+  for (const item of source.slice().reverse()) {
+    if (!item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string') continue;
+    const raw = item.content.trim();
+    if (!raw || remaining <= 0) continue;
+    const limit = Math.min(2400, remaining);
+    const content = raw.length > limit ? raw.slice(-limit) : raw;
+    selected.push({ role: item.role, content });
+    remaining -= content.length;
+  }
+  return selected.reverse();
+}
+
+// GapGPT supports the OpenAI-compatible Chat Completions endpoint. Stream only
+// this provider's normal UI requests; never retry an ambiguous paid request.
 app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (!gapgptClient) {
@@ -1520,6 +1539,13 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
       code: 'GAPGPT_NOT_CONFIGURED'
     });
   }
+
+  const requestStartedAt = Date.now();
+  let firstTokenMs = null;
+  let streamController = null;
+  let streamHeartbeat = null;
+  let streamAbortHandler = null;
+  const wantsStream = req.body?.stream === true;
 
   const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
   if (!message || message.length > 6000) {
@@ -1569,13 +1595,7 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
   }
 
   const setProgress = trackChatProgress(req, wantsWebSearch ? 'searching' : 'thinking');
-  const rawHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-10) : [];
-  const history = [];
-  for (const item of rawHistory) {
-    if (!item || !['user', 'assistant'].includes(item.role) || typeof item.content !== 'string') continue;
-    const content = item.content.trim().slice(0, 4000);
-    if (content) history.push({ role: item.role, content });
-  }
+  const history = compactGapGPTHistory(req.body?.history);
   const conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId)
     ? req.body.conversationId : randomUUID();
 
@@ -1589,6 +1609,8 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
   let chatHistory = history;
   let memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
+  let answer = '';
+  let completionId = null;
 
   try {
     if (memory.enabled) {
@@ -1601,12 +1623,12 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
       let setupTimer = 0;
       const setupResult = await Promise.race([
         setupTask.then(loaded => ({ loaded }), error => ({ error })),
-        new Promise(resolve => { setupTimer = setTimeout(() => resolve({ timeout: true }), 650); })
+        new Promise(resolve => { setupTimer = setTimeout(() => resolve({ timeout: true }), wantsStream ? 300 : 650); })
       ]);
       if (setupTimer) clearTimeout(setupTimer);
       if (setupResult.loaded) {
-        chatHistory = setupResult.loaded.recent;
-        memoryContext = setupResult.loaded.context;
+        chatHistory = compactGapGPTHistory(setupResult.loaded.recent);
+        memoryContext = String(setupResult.loaded.context || '').slice(0, 3600);
       } else if (setupResult.error) {
         console.error('[ORBIT X] GapGPT memory context unavailable:', errorDetails(setupResult.error));
       }
@@ -1637,6 +1659,7 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
           code: 'GAPGPT_WEB_SEARCH_UNAVAILABLE'
         });
       }
+      setProgress('searching');
       try {
         webSearchResults = await cloudflareWebSearch(message);
       } catch (error) {
@@ -1666,31 +1689,106 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
       });
     }
 
+    messages.push({
+      role: 'system',
+      content: 'Response length and style: Answer in the user’s language. For ordinary questions, be concise and direct: give the answer first, then only the essential explanation. Avoid repeating the question, generic introductions, repeated conclusions, and unnecessary lists. For simple questions, 1–3 sentences are usually enough. Expand when the user explicitly requests detail, when a calculation or coding task needs full steps, or when accuracy and safety require important qualifications. Never omit necessary information just to be brief.'
+    });
+
     setProgress('thinking');
     const userContent = imageParts.length
       ? [{ type: 'text', text: (wantsImageAnalysis ? 'Analyze the attached image(s) carefully. Read legible text and explain relevant diagrams or mathematical notation. State uncertainty rather than guessing. User request: ' : '') + message }, ...imageParts]
       : message;
     messages.push({ role: 'user', content: userContent });
 
+    const explicitlyDetailed = /(با جزئیات|کامل و جامع|به طور کامل|به‌طور کامل|مفصل|مرحله به مرحله|مرحله‌به‌مرحله|گام به گام|گام‌به‌گام|ریز به ریز|comprehensive|in detail|step[- ]by[- ]step|thorough|full explanation|elaborate)/i.test(message);
+    const maxOutputTokens = wantsDeepThink || explicitlyDetailed ? 3072 : 1536;
     const requestOptions = {
       model: selectedModel,
       messages,
-      max_tokens: wantsDeepThink ? 6144 : 4096
+      max_tokens: maxOutputTokens
     };
     const requestBytes = Buffer.byteLength(JSON.stringify(requestOptions), 'utf8');
     if (requestBytes > 16 * 1024 * 1024) {
       return res.status(413).json({ error: 'حجم درخواست از سقف امن این اتصال بیشتر است.', code: 'GAPGPT_PAYLOAD_TOO_LARGE' });
     }
 
-    const completion = await gapgptClient.chat.completions.create(requestOptions);
-    const rawAnswer = completion.choices?.[0]?.message?.content;
-    const answer = typeof rawAnswer === 'string'
-      ? rawAnswer.trim()
-      : Array.isArray(rawAnswer)
-        ? rawAnswer.map(item => typeof item?.text === 'string' ? item.text : '').join('').trim()
-        : '';
+    if (wantsStream) {
+      streamController = new AbortController();
+      streamAbortHandler = () => {
+        if (!res.writableEnded && !streamController.signal.aborted) streamController.abort();
+      };
+      res.once('close', streamAbortHandler);
+      streamHeartbeat = setInterval(() => {
+        if (res.destroyed || res.writableEnded) {
+          streamController.abort();
+          return;
+        }
+        try {
+          res.write(': keep-alive\n\n');
+          if (typeof res.flush === 'function') res.flush();
+        } catch (_) {
+          streamController.abort();
+        }
+      }, 10000);
+      streamHeartbeat.unref?.();
+
+      res.status(200).set({
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        'Connection': 'keep-alive',
+        'X-Accel-Buffering': 'no'
+      });
+      if (typeof res.flushHeaders === 'function') res.flushHeaders();
+      res.write(': connected\n\n');
+
+      const completionStream = await gapgptClient.chat.completions.create(
+        { ...requestOptions, stream: true },
+        { signal: streamController.signal }
+      );
+      answer = await consumeGapGPTStream(
+        completionStream,
+        async (delta, chunk) => {
+          if (!completionId && chunk?.id) completionId = chunk.id;
+          if (firstTokenMs === null) firstTokenMs = Date.now() - requestStartedAt;
+          if (res.destroyed || res.writableEnded || streamController.signal.aborted) {
+            streamController.abort();
+            return;
+          }
+          const frame = 'data: ' + JSON.stringify({ delta }) + '\n\n';
+          if (!res.write(frame)) {
+            await new Promise(resolve => {
+              const done = () => {
+                res.off('drain', done);
+                res.off('close', done);
+                resolve();
+              };
+              res.once('drain', done);
+              res.once('close', done);
+              if (res.destroyed || res.writableEnded) done();
+            });
+          }
+          if (typeof res.flush === 'function') res.flush();
+        },
+        () => res.destroyed || res.writableEnded || streamController.signal.aborted
+      );
+    } else {
+      const completion = await gapgptClient.chat.completions.create(requestOptions);
+      completionId = completion.id || null;
+      const rawAnswer = completion.choices?.[0]?.message?.content;
+      answer = typeof rawAnswer === 'string'
+        ? rawAnswer.trim()
+        : Array.isArray(rawAnswer)
+          ? rawAnswer.map(item => typeof item?.text === 'string' ? item.text : '').join('').trim()
+          : '';
+    }
+
+    answer = String(answer || '').trim();
     if (!answer) {
       setProgress('failed');
+      if (wantsStream && res.headersSent && !res.destroyed) {
+        res.write('event: error\ndata: ' + JSON.stringify({ error: 'GapGPT پاسخ متنی قابل استفاده برنگرداند.', code: 'GAPGPT_EMPTY_RESPONSE' }) + '\n\n');
+        return res.end();
+      }
       return res.status(502).json({ error: 'GapGPT پاسخ متنی قابل استفاده برنگرداند.', code: 'GAPGPT_EMPTY_RESPONSE' });
     }
 
@@ -1706,49 +1804,87 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
       })().catch(error => {
         console.error('[ORBIT X] GapGPT assistant message persistence failed:', errorDetails(error));
       });
-      let persistenceTimer = 0;
-      await Promise.race([
-        persistenceTask,
-        new Promise(resolve => {
-          persistenceTimer = setTimeout(resolve, 700);
-          persistenceTimer.unref?.();
-        })
-      ]);
-      if (persistenceTimer) clearTimeout(persistenceTimer);
+      // Keep database writes off the response critical path. The guarded task
+      // continues after the stream ends and still records errors safely.
+      void persistenceTask;
     }
 
     setProgress('complete');
-    return res.json({
+    const publicResponse = {
       reply: answer,
       model: selectedModel,
       provider: 'gapgpt',
-      requestId: completion.id || null,
+      requestId: completionId,
       memory: { persistent: !!(memory.enabled && userId) },
       ...(wantsWebSearch ? { webSearch: { provider: 'exa', sourceCount: webSearchResults.length }, webSources: webSearchResults.slice(0, 5) } : {})
+    };
+
+    console.info('[ORBIT X] GapGPT response metrics:', {
+      model: selectedModel,
+      streaming: wantsStream,
+      durationMs: Date.now() - requestStartedAt,
+      firstTokenMs: firstTokenMs === null ? undefined : firstTokenMs,
+      outputChars: answer.length,
+      webSearch: wantsWebSearch,
+      deepThink: wantsDeepThink
     });
+
+    if (wantsStream) {
+      if (res.destroyed || res.writableEnded) return;
+      res.write('data: ' + JSON.stringify({ ...publicResponse, done: true }) + '\n\n');
+      res.write('data: [DONE]\n\n');
+      return res.end();
+    }
+    return res.json(publicResponse);
   } catch (error) {
     setProgress('failed');
     const status = Number(error?.status) || 0;
-    const code = String(error?.code || '').slice(0, 80);
-    console.warn('[ORBIT X] GapGPT request failed:', { status: status || undefined, code: code || undefined });
+    const providerCode = String(error?.code || '').slice(0, 80);
+    console.warn('[ORBIT X] GapGPT request failed:', {
+      status: status || undefined,
+      code: providerCode || undefined,
+      streaming: wantsStream,
+      name: String(error?.name || 'Error').slice(0, 40)
+    });
+
+    let responseStatus = 502;
+    let responseCode = 'GAPGPT_UPSTREAM_ERROR';
+    let publicMessage = 'ارتباط با GapGPT برقرار نشد؛ وضعیت اتصال و شبکه را بررسی کنید.';
     if (status === 401 || status === 403) {
-      return res.status(503).json({ error: 'GapGPT کلید API یا مجوز این حساب را نپذیرفت؛ کلید و وضعیت دسترسی را در پنل GapGPT بررسی کنید.', code: 'GAPGPT_AUTH_OR_ACCESS' });
+      responseStatus = 503;
+      responseCode = 'GAPGPT_AUTH_OR_ACCESS';
+      publicMessage = 'GapGPT کلید API یا مجوز این حساب را نپذیرفت؛ کلید و وضعیت دسترسی را در پنل GapGPT بررسی کنید.';
+    } else if (status === 402) {
+      responseStatus = 402;
+      responseCode = 'GAPGPT_PAYMENT_REQUIRED';
+      publicMessage = 'اعتبار API یا پرداخت GapGPT برای این درخواست کافی نیست؛ موجودی و قیمت مدل را بررسی کنید.';
+    } else if (status === 429 || /rate.?limit|quota|limit exceeded/i.test(providerCode + ' ' + String(error?.message || ''))) {
+      responseStatus = 429;
+      responseCode = 'GAPGPT_RATE_LIMITED';
+      publicMessage = 'محدودیت نرخ یا سهمیه GapGPT فعال شده است؛ پس از آزادشدن سهمیه دوباره تلاش کنید.';
+    } else if (status === 400 || status === 404 || status === 422) {
+      responseStatus = 502;
+      responseCode = 'GAPGPT_MODEL_OR_REQUEST_REJECTED';
+      publicMessage = 'GapGPT مدل یا قالب این درخواست را نپذیرفت؛ شناسه مدل و قابلیت‌های فعال API را بررسی کنید.';
+    } else if (status === 503 || status === 529 || status >= 500) {
+      responseStatus = 503;
+      responseCode = 'GAPGPT_UPSTREAM_UNAVAILABLE';
+      publicMessage = 'سرویس GapGPT موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کنید.';
     }
-    if (status === 402) {
-      return res.status(402).json({ error: 'اعتبار API یا پرداخت GapGPT برای این درخواست کافی نیست؛ موجودی و قیمت مدل را بررسی کنید.', code: 'GAPGPT_PAYMENT_REQUIRED' });
+
+    if (res.headersSent) {
+      if (!res.destroyed && !res.writableEnded) {
+        try {
+          res.write('event: error\ndata: ' + JSON.stringify({ error: publicMessage, code: responseCode }) + '\n\n');
+          res.end();
+        } catch (_) {}
+      }
+      return;
     }
-    if (status === 429 || /rate.?limit|quota|limit exceeded/i.test(code)) {
-      const retryAfter = Number(error?.headers?.get?.('retry-after') || error?.headers?.['retry-after'] || 0);
-      if (retryAfter > 0 && retryAfter < 3600) res.set('Retry-After', String(Math.ceil(retryAfter)));
-      return res.status(429).json({ error: 'محدودیت نرخ یا سهمیه GapGPT فعال شده است؛ پس از آزادشدن سهمیه دوباره تلاش کنید.', code: 'GAPGPT_RATE_LIMITED' });
-    }
-    if (status === 400 || status === 404 || status === 422) {
-      return res.status(502).json({ error: 'GapGPT مدل یا قالب این درخواست را نپذیرفت؛ شناسه مدل و قابلیت‌های فعال API را بررسی کنید.', code: 'GAPGPT_MODEL_OR_REQUEST_REJECTED' });
-    }
-    if (status === 503 || status === 529 || status >= 500) {
-      return res.status(503).json({ error: 'سرویس GapGPT موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کنید.', code: 'GAPGPT_UPSTREAM_UNAVAILABLE' });
-    }
-    return res.status(502).json({ error: 'ارتباط با GapGPT برقرار نشد؛ وضعیت اتصال و شبکه را بررسی کنید.', code: 'GAPGPT_UPSTREAM_ERROR' });
+    return res.status(responseStatus).json({ error: publicMessage, code: responseCode });
+  } finally {
+    if (streamHeartbeat) clearInterval(streamHeartbeat);
+    if (streamAbortHandler) res.off('close', streamAbortHandler);
   }
 });
 

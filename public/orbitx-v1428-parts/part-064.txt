@@ -770,10 +770,11 @@ async function orbitRemoteReply(message,extra){
  const requestId=String(extra?.requestId||'');
  const target=ORBIT_REMOTE_CONFIG.endpoint,targetModel=ORBIT_REMOTE_CONFIG.model;
  const endpointUrl=new URL(target,location.href);
- const timeoutMs=endpointUrl.pathname==='/api/chat/gapgpt'||extra?.attachments?.length||extra?.tools?.includes('web_search')||extra?.tools?.includes('deep_think')?90000:30000;
+ const isGapgpt=endpointUrl.pathname==='/api/chat/gapgpt';
+ const timeoutMs=isGapgpt||extra?.attachments?.length||extra?.tools?.includes('web_search')||extra?.tools?.includes('deep_think')?90000:30000;
  let userAborted=false,activeController=null;
  orbitRemoteReply.usedOfflineLocal=false;
- const canPoll=endpointUrl.origin===location.origin&&(endpointUrl.pathname==='/api/chat'||endpointUrl.pathname==='/api/chat/cloudflare'||endpointUrl.pathname==='/api/chat/gapgpt')&&/^[0-9a-f-]{36}$/i.test(requestId);
+ const canPoll=endpointUrl.origin===location.origin&&(endpointUrl.pathname==='/api/chat'||endpointUrl.pathname==='/api/chat/cloudflare'||isGapgpt)&&/^[0-9a-f-]{36}$/i.test(requestId);
  const pollState={active:false,timer:0};
  const poll=async controller=>{
   if(!pollState.active||controller.signal.aborted)return;
@@ -794,19 +795,59 @@ async function orbitRemoteReply(message,extra){
  let result;
  try{
   if(canPoll){pollState.active=true;void poll(controller);}
+  const requestBody={message,model:targetModel||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments:extra?.attachments||[]};
+  if(isGapgpt)requestBody.stream=true;
   const response=await fetch(target,{
    method:'POST',
    headers:{'Content-Type':'application/json',...(requestId?{'X-Orbit-Request-Id':requestId}:{})},
-   body:JSON.stringify({message,model:targetModel||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments:extra?.attachments||[]}),
+   body:JSON.stringify(requestBody),
    signal:controller.signal,credentials:'same-origin'
   });
-  let data={};try{data=await response.json();}catch(_){}
   if(!response.ok){
-   const error=new Error(typeof data?.error==='string'&&data.error.trim()?data.error:'سرویس هوش مصنوعی پاسخگو نبود ('+response.status+').');
+   let errorData={};try{errorData=await response.json();}catch(_){}
+   const error=new Error(typeof errorData?.error==='string'&&errorData.error.trim()?errorData.error:'سرویس هوش مصنوعی پاسخگو نبود ('+response.status+').');
    error.status=response.status;
    throw error;
   }
-  const answer=typeof data==='string'?data:(data.reply||data.answer||data.output_text||data.choices?.[0]?.message?.content||data.response||'');
+
+  let data={},streamedAnswer='';
+  const contentType=String(response.headers?.get?.('content-type')||'').toLowerCase();
+  if(isGapgpt&&contentType.includes('text/event-stream')&&response.body?.getReader){
+   const reader=response.body.getReader(),decoder=new TextDecoder();
+   let buffer='',finalPayload=null,streamError=null;
+   const handleBlock=block=>{
+    const lines=block.split('\n'),dataLines=lines.filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart());
+    if(!dataLines.length)return;
+    const raw=dataLines.join('\n');
+    if(!raw||raw==='[DONE]')return;
+    let eventData;try{eventData=JSON.parse(raw);}catch(_){return;}
+    if(typeof eventData.delta==='string'&&eventData.delta){
+     streamedAnswer+=eventData.delta;
+     if(typeof extra?.onDelta==='function')extra.onDelta(eventData.delta);
+    }
+    if(eventData.done===true)finalPayload=eventData;
+    if(typeof eventData.error==='string'&&eventData.error)streamError=eventData.error;
+   };
+   while(true){
+    const part=await reader.read();
+    buffer+=decoder.decode(part.value||new Uint8Array(),{stream:!part.done});
+    buffer=buffer.replace(/\r\n/g,'\n');
+    let boundary;
+    while((boundary=buffer.indexOf('\n\n'))>=0){
+     handleBlock(buffer.slice(0,boundary));
+     buffer=buffer.slice(boundary+2);
+    }
+    if(part.done)break;
+   }
+   if(buffer.trim())handleBlock(buffer);
+   if(streamError)throw new Error(streamError);
+   data=finalPayload||{};
+   if(typeof data.reply!=='string'&&streamedAnswer)data.reply=streamedAnswer;
+  }else{
+   try{data=await response.json();}catch(_){data={};}
+  }
+
+  const answer=typeof data==='string'?data:(data.reply||data.answer||data.output_text||data.choices?.[0]?.message?.content||data.response||streamedAnswer||'');
   if(typeof answer!=='string'||!answer.trim())throw new Error('پاسخ سرویس خالی یا با قالب ناشناخته بود.');
   result={
    answer:answer.trim(),
@@ -871,7 +912,19 @@ function submit(value){
  wait._rid=crypto.randomUUID();
  orbitRemoteReply.sources=[];
  orbitRemoteReply.reasoning='';
- const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(900+Math.round(Math.random()*500));
+ const gapgptFastPath=(()=>{try{return new URL(ORBIT_REMOTE_CONFIG.endpoint,location.href).pathname==='/api/chat/gapgpt';}catch(_){return false;}})();
+ let gapgptPartialNode=null;
+ const renderGapgptDelta=delta=>{
+  if(!gapgptFastPath||mine!==turn||typeof delta!=='string'||!delta)return;
+  if(!gapgptPartialNode){
+   gapgptPartialNode=add('bot','');
+   gapgptPartialNode.classList.add('obot-stream-preview');
+   gapgptPartialNode.dataset.gapgptStreamPreview='1';
+  }
+  gapgptPartialNode.textContent+=delta;
+  if(log.scrollHeight-log.scrollTop-log.clientHeight<180)log.scrollTop=log.scrollHeight;
+ };
+ const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(gapgptFastPath?70:(900+Math.round(Math.random()*500)));
  setTimeout(async()=>{
   if(mine!==turn)return;
   let result,body='',sources=[],state='fail';
@@ -881,13 +934,14 @@ function submit(value){
     // Online means server-only for every prompt, including maths and short messages.
     // Never call the browser-local responder after a remote error or empty response.
     try{
-     body=await orbitRemoteReply(q,{...extra,requestId:wait._rid})||'';
+     body=await orbitRemoteReply(q,{...extra,requestId:wait._rid,onDelta:renderGapgptDelta})||'';
      if(!body.trim())throw new Error('سرور آنلاین پاسخ معتبری برنگرداند.');
      sources=orbitRemoteReply.sources||[];
      state='ok';
     }catch(remoteError){
      state='fail';
-     body=String(remoteError?.message||'ارتباط با سرور آنلاین هوش مصنوعی برقرار نشد.');
+     const partialText=gapgptPartialNode?.textContent?.trim()||'';
+     body=partialText?partialText+'\n\n'+String(remoteError?.message||'ارتباط با سرور آنلاین هوش مصنوعی پیش از تکمیل پاسخ قطع شد.') : String(remoteError?.message||'ارتباط با سرور آنلاین هوش مصنوعی برقرار نشد.');
      console.warn('[ORBIT AI] online provider unavailable; local core remains disabled:',remoteError);
     }
    }else if(route==='local-offline'){
@@ -923,6 +977,7 @@ function submit(value){
    console.warn('[ORBIT AI] chat routing error:',e);
   }
   if(mine!==turn)return;
+  if(gapgptPartialNode?.isConnected)gapgptPartialNode.remove();
   const trace=window.orbitxThink?.finish(wait,{sources,reasoning:state==='ok'?orbitRemoteReply.reasoning:'',state});
   if(trace){panel.classList.remove('obot-thinking');wait.remove();}
   else(window.__obotDotsOut?window.__obotDotsOut(wait):wait.remove());
