@@ -1732,7 +1732,7 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
         '<script defer src="/vendor/katex/katex.min.js?v=0.19.1"></script>',
         '<script defer src="/orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env"></script>',
         '<script defer src="/orbitx-message-renderer.js?v=2.0.0-advanced-math-persistence"></script>',
-        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.1.0-math-history-restore"></script>'
+        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.2.0-conversation-isolation"></script>'
       ];
       for (const asset of rendererAssets) {
         if (countOccurrences(orbitV1428Html, asset) !== 1) {
@@ -1761,7 +1761,7 @@ app.listen(port, '0.0.0.0', () => {
   // Build and cache the final client page before the first visitor requests it.
   setImmediate(() => {
     const startedAt = Date.now();
-    void fetch(`http://127.0.0.1:${port}/ORBIT_X_v1360.html`)
+    void fetch(`http://127.0.0.1:${port}/ORBIT_X_v1428.html`)
       .then(async response => {
         if (!response.ok) throw new Error('Client page warm-up returned HTTP ' + response.status);
         const reader = response.body?.getReader();

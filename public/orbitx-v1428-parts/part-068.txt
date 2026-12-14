@@ -627,7 +627,7 @@ let store=[];
 try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(a))store=a.filter(c=>c&&c.id&&Array.isArray(c.msgs));}catch(_){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(store));}catch(_){}};
 const fresh=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-let id=fresh();
+let id=fresh();window.__orbitxCurrentChatId=id;
 const textOf=m=>{if(m.dataset&&m.dataset.src!=null)return m.dataset.src;const c=m.cloneNode(true);c.querySelectorAll('.ov,.obot-took,.gx-caret,.obot-fx,.obx-bar').forEach(x=>x.remove());return c.textContent;};
 const messages=()=>[...log.querySelectorAll(':scope>.obot-msg:not(.obot-dots):not([data-bt]):not(.ocx-leave):not(.obu-gone)')];
 function save(){
@@ -727,7 +727,7 @@ new MutationObserver(ms=>{
 
 let turning=false;
 function swap(build){
- if(turning)return;turning=true;const kind=swapKind;swapKind='new';
+ if(turning)return;window.dispatchEvent(new CustomEvent('orbitx:conversation-switching'));turning=true;const kind=swapKind;swapKind='new';
   try{dispatchEvent(new CustomEvent('orbitx:bot-swap',{detail:'out'}));}catch(_){}
  const old=[...log.children],anim=!still()&&panel.classList.contains('active');
  if(anim)old.slice(-8).forEach((n,i)=>n.animate&&n.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-18px) scale(.97)'}],{duration:230,delay:i*18,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'}));
@@ -735,19 +735,19 @@ function swap(build){
 }
 function newChat(){
  if(!log.querySelector('.obot-msg.me')&&!panel.classList.contains('obot-thinking')){toast(T().already);return;}
- save();swap(()=>{id=fresh();hello();welcome();});
+ save();swap(()=>{id=fresh();window.__orbitxCurrentChatId=id;hello();welcome();window.dispatchEvent(new CustomEvent('orbitx:conversation-change',{detail:{id,history:[]}}));});
 }
 function openChat(c){
  if(c.id===id)return;
  save();swapKind='open';swap(()=>{
-  id=c.id;window.__oxRestoring=true;
-  const made=c.msgs.map(m=>{const d=el('div','obot-msg obot-in '+(m.r==='me'?'me':'bot'));d.textContent=m.t;if(m.s)d.dataset.websrc=m.s;log.append(d);
+  id=c.id;window.__orbitxCurrentChatId=id;window.dispatchEvent(new CustomEvent('orbitx:conversation-change',{detail:{id,history:c.msgs.map(m=>({role:m.r==='me'?'user':'assistant',content:m.t}))}}));window.__oxRestoring=true;
+  const made=c.msgs.map(m=>{const d=el('div','obot-msg obot-in '+(m.r==='me'?'me':'bot'));d.dataset.orbitMemoryRestored='1';d.textContent=m.t;if(m.s)d.dataset.websrc=m.s;log.append(d);
    return[d,m];});
   panel.classList.add('obot-started');
   if(!still())made.slice(-10).forEach(([d],i)=>d.animate?.([{opacity:0,translate:'0 34px',scale:.94,filter:'blur(8px)'},{opacity:1,translate:'0 0',scale:1,filter:'blur(0)'}],{duration:520,delay:i*55,easing:'cubic-bezier(.22,1.15,.36,1)',fill:'backwards'}));
   setTimeout(()=>{made.forEach(([d,m])=>{if(m.h)d.dataset.t=m.h;
     /* an empty tool row is what makes each answer's action bar appear */
-    if(m.r!=='me'&&d.isConnected)d.after(el('div','obot-tools'));});window.__oxRestoring=false;log.scrollTop=log.scrollHeight;obot.scrollTop=obot.scrollHeight;},60);
+    if(m.r!=='me'&&d.isConnected)d.after(el('div','obot-tools'));});window.__oxRestoring=false;log.scrollTop=log.scrollHeight;obot.scrollTop=obot.scrollHeight;document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored'));},60);
  });
 }
 function toast(text){panel.querySelector('.ocx-toast')?.remove();const n=el('div','ocx-toast');n.textContent=text;n.setAttribute('role','status');app.querySelector('.ocx-toast')?.remove();app.append(n);setTimeout(()=>n.remove(),1900);}

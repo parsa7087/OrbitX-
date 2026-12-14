@@ -1,85 +1,142 @@
 (()=>{'use strict';
  const panel=document.getElementById('botPanel'),log=panel&&panel.querySelector('.obot-log');
  if(!log||window.ORBITAI_CHAT_MEMORY)return;
- const KEY='orbitx-chat-history-v1',CK='orbitx-chat-conversation-v2',MAX=120,MAX_TEXT=12000;
+ const PREFIX='orbitx-chat-history-v2:',MAP_KEY='orbitx-chat-conversation-map-v1',MAX=120,MAX_TEXT=12000;
+ const validUUID=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
  const clean=(role,content)=>({role,content:String(content||'').trim().slice(0,MAX_TEXT)});
- const load=()=>{try{const a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string').slice(-MAX).map(x=>clean(x.role,x.content)).filter(x=>x.content):[];}catch(_){return[];}};
- let memory=load(),conversationId='';
- try{conversationId=localStorage.getItem(CK)||'';if(!/^[0-9a-f-]{36}$/i.test(conversationId)){conversationId=crypto.randomUUID();localStorage.setItem(CK,conversationId);}}catch(_){}
- const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(memory.slice(-MAX)));}catch(_){}};
- const remember=(role,content)=>{const item=clean(role,content);if(!item.content||!['user','assistant'].includes(role))return;const last=memory[memory.length-1];if(last&&last.role===item.role&&last.content===item.content)return;memory.push(item);if(memory.length>MAX)memory=memory.slice(-MAX);save();};
+ const normalizeHistory=items=>(Array.isArray(items)?items:[]).map(item=>{
+  const role=item?.role||(item?.r==='me'?'user':item?.r==='bot'?'assistant':'');
+  return clean(role,item?.content??item?.t??'');
+ }).filter(item=>['user','assistant'].includes(item.role)&&item.content).slice(-MAX);
+ const readJSON=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key)||'null');return value&&typeof value==='object'?value:fallback;}catch(_){return fallback;}};
+ const writeJSON=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(_){return false;}};
+ const loadedMap=readJSON(MAP_KEY,{});
+ let conversationMap=loadedMap&&!Array.isArray(loadedMap)?loadedMap:{};
+ const makeUUID=()=>{
+  try{if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return crypto.randomUUID();}catch(_){}
+  const bytes=new Uint8Array(16);
+  try{crypto.getRandomValues(bytes);}catch(_){for(let i=0;i<16;i++)bytes[i]=Math.floor(Math.random()*256);}
+  bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+  const hex=[...bytes].map(value=>value.toString(16).padStart(2,'0')).join('');
+  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+ };
+ const uuidFor=appId=>{
+  const key=String(appId||'').trim()||'initial-chat';
+  if(validUUID(key))return key;
+  if(validUUID(conversationMap[key]))return conversationMap[key];
+  const value=makeUUID();conversationMap[key]=value;
+  const keys=Object.keys(conversationMap);
+  if(keys.length>300)for(const old of keys.slice(0,keys.length-300))delete conversationMap[old];
+  writeJSON(MAP_KEY,conversationMap);
+  return value;
+ };
+ let appChatId=String(window.__orbitxCurrentChatId||'initial-chat');
+ let conversationId=uuidFor(appChatId);
+ let memory=normalizeHistory(readJSON(PREFIX+conversationId,[]));
+ const save=()=>writeJSON(PREFIX+conversationId,memory.slice(-MAX));
+ const remember=(role,content)=>{
+  const item=clean(role,content);
+  if(!item.content||!['user','assistant'].includes(role))return null;
+  const last=memory[memory.length-1];
+  if(last&&last.role===item.role&&last.content===item.content)return last;
+  memory.push(item);
+  if(memory.length>MAX)memory=memory.slice(-MAX);
+  save();
+  return item;
+ };
  const stop=new Set('the and for with that this from have what when where which who you your are was were been can could would should please tell me about into onto then than also just like want need did do does how why it is a an to of in on at as be or we i من و به از که را با برای این آن اون یک تا در هم چه چی چطور چرا گفتی گفتم قبلا قبلی درباره میشه میخواهم میخوام'.split(' '));
- const terms=v=>{const s=String(v||'').toLowerCase(),words=(s.match(/[\p{L}\p{N}]{2,}/gu)||[]).filter(x=>!stop.has(x)),emoji=(s.match(/[\p{Extended_Pictographic}](?:\uFE0F|\u200D[\p{Extended_Pictographic}]|[\u{1F3FB}-\u{1F3FF}])*/gu)||[]);return words.concat(emoji);};
- const historyFor=query=>{const end=memory.length&&memory[memory.length-1].role==='user'&&memory[memory.length-1].content===String(query||'').trim().slice(0,MAX_TEXT)?memory.length-1:memory.length,start=Math.max(0,end-8),recent=memory.slice(start,end).map((item,i)=>({item,index:start+i})),q=new Set(terms(query)),older=memory.slice(0,start).map((item,index)=>{let score=0;for(const w of new Set(terms(item.content)))if(q.has(w))score++;return{item,index,score};}).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.index-a.index).slice(0,2),seen=new Set();return[...older,...recent].sort((a,b)=>a.index-b.index).filter(x=>{const k=x.item.role+'|'+x.item.content;if(seen.has(k))return false;seen.add(k);return true;}).slice(-10).map(x=>x.item);};
+ const terms=value=>(String(value||'').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu)||[]).filter(word=>!stop.has(word));
+ const historyFor=query=>{
+  const end=memory.length&&memory[memory.length-1].role==='user'&&memory[memory.length-1].content===String(query||'').trim().slice(0,MAX_TEXT)?memory.length-1:memory.length;
+  const start=Math.max(0,end-8),recent=memory.slice(start,end).map((item,index)=>({item,index:start+index})),queryTerms=new Set(terms(query));
+  const older=memory.slice(0,start).map((item,index)=>{
+   let score=0;for(const word of new Set(terms(item.content)))if(queryTerms.has(word))score++;
+   return{item,index,score};
+  }).filter(item=>item.score>0).sort((a,b)=>b.score-a.score||b.index-a.index).slice(0,2);
+  const seen=new Set();
+  return[...older,...recent].sort((a,b)=>a.index-b.index).filter(entry=>{
+   const key=entry.item.role+'|'+entry.item.content;
+   if(seen.has(key))return false;
+   seen.add(key);return true;
+  }).slice(-10).map(entry=>entry.item);
+ };
  const nativeFetch=window.fetch.bind(window);
- const collectMessage=el=>{if(!el||el.nodeType!==1||el.dataset.orbitMemoryRestored==='1'||el.classList.contains('obot-dots'))return;const role=el.classList.contains('me')?'user':el.classList.contains('bot')?'assistant':'';if(!role)return;const content=String(el.dataset.orbitRaw||el.textContent||'').trim();if(!content||el.dataset.orbitMemorySavedContent===content)return;remember(role,content);el.dataset.orbitMemorySavedContent=content;};
- const observer=new MutationObserver(records=>records.forEach(record=>{
-  const target=record.target;
-  if(target&&target.nodeType===1){
-   const message=target.matches&&target.matches('.obot-msg.me,.obot-msg.bot')?target:target.closest&&target.closest('.obot-msg.me,.obot-msg.bot');
-   if(message)collectMessage(message);
-  }else if(target&&target.nodeType===3&&target.parentElement){
-   const message=target.parentElement.closest&&target.parentElement.closest('.obot-msg.me,.obot-msg.bot');
-   if(message)collectMessage(message);
+ const nodeRecords=new WeakMap(),pendingTimers=new Map();
+ const recordMessage=element=>{
+  if(!element||element.nodeType!==1||!element.isConnected||window.__oxRestoring||
+     element.dataset.orbitMemoryRestored==='1'||element.dataset.bt||
+     element.classList.contains('obot-dots'))return;
+  const role=element.classList.contains('me')?'user':element.classList.contains('bot')?'assistant':'';
+  if(!role)return;
+  const content=String(element.dataset.orbitRaw||element.textContent||'').trim();
+  if(!content)return;
+  const record=nodeRecords.get(element);
+  if(record&&record.conversationId===conversationId&&memory.includes(record.item)){
+   if(record.item.content!==content){record.item.content=content;save();}
+   return;
   }
-  record.addedNodes&&record.addedNodes.forEach(node=>{
+  const item=remember(role,content);
+  if(item)nodeRecords.set(element,{conversationId,item});
+ };
+ const scheduleMessage=element=>{
+  if(!element||element.nodeType!==1||element.dataset.orbitMemoryRestored==='1'||element.dataset.bt||element.classList.contains('obot-dots'))return;
+  const previous=pendingTimers.get(element);if(previous)clearTimeout(previous);
+  const owner=conversationId;
+  const timer=setTimeout(()=>{
+   pendingTimers.delete(element);
+   if(owner===conversationId)recordMessage(element);
+  },220);
+  pendingTimers.set(element,timer);
+ };
+ const cancelPending=()=>{for(const timer of pendingTimers.values())clearTimeout(timer);pendingTimers.clear();};
+ const snapshotAndSave=()=>{
+  cancelPending();
+  log.querySelectorAll('.obot-msg.me,.obot-msg.bot').forEach(recordMessage);
+  save();
+ };
+ const observer=new MutationObserver(records=>records.forEach(record=>{
+  const target=record.target;let message=null;
+  if(target&&target.nodeType===1)message=target.matches?.('.obot-msg.me,.obot-msg.bot')?target:target.closest?.('.obot-msg.me,.obot-msg.bot');
+  else if(target&&target.nodeType===3)message=target.parentElement?.closest?.('.obot-msg.me,.obot-msg.bot')||null;
+  if(message)scheduleMessage(message);
+  record.addedNodes?.forEach(node=>{
    if(!node||node.nodeType!==1)return;
-   if(node.matches&&node.matches('.obot-msg.me,.obot-msg.bot'))collectMessage(node);
-   else if(node.querySelectorAll)node.querySelectorAll('.obot-msg.me,.obot-msg.bot').forEach(collectMessage);
+   if(node.matches?.('.obot-msg.me,.obot-msg.bot'))scheduleMessage(node);
+   else node.querySelectorAll?.('.obot-msg.me,.obot-msg.bot').forEach(scheduleMessage);
   });
  }));
- const observeMemory=()=>observer.observe(log,{childList:true,subtree:true,characterData:true});
- const sameHistory=(a,b)=>a.length===b.length&&a.every((item,i)=>item.role===b[i].role&&item.content===b[i].content);
- let renderToken=0;
- const renderHistory=items=>{
-  const token=++renderToken;observer.disconnect();
-  log.querySelectorAll('[data-orbit-memory-restored="1"]').forEach(node=>node.remove());
-  let index=0;
-  const chunk=()=>{
-   if(token!==renderToken)return;
-   const fragment=document.createDocumentFragment(),end=Math.min(index+8,items.length);
-   for(;index<end;index++){
-    const item=items[index],node=document.createElement('div');
-    node.className='obot-msg '+(item.role==='user'?'me':'bot');
-    node.dataset.orbitRaw=item.content;node.dataset.orbitMemoryRestored='1';
-    if(item.role==='assistant'&&window.ORBITXMessageRenderer?.render)window.ORBITXMessageRenderer.render(node,item.content,true);else node.textContent=item.content;
-    fragment.appendChild(node);
-   }
-   if(fragment.childNodes.length)log.appendChild(fragment);
-   if(index<items.length){requestAnimationFrame(chunk);return;}
-   log.scrollTop=log.scrollHeight;observeMemory();
-   window.ORBITXMessageRenderer?.refresh?.();
-   document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored'));
-  };
-  requestAnimationFrame(chunk);
- };
- observeMemory();
- renderHistory(memory.slice(-MAX));
- window.fetch=async function(input,init){const url=typeof input==='string'?input:(input&&input.url)||'',method=String(init&&init.method||'GET').toUpperCase();if(url.includes('/api/chat')&&method==='POST'&&init&&typeof init.body==='string'){let payload;try{payload=JSON.parse(init.body);}catch(_){return nativeFetch(input,init);}remember('user',payload.message);payload.history=historyFor(payload.message);if(conversationId)payload.conversationId=conversationId;return nativeFetch(input,Object.assign({},init,{body:JSON.stringify(payload),credentials:'same-origin'}));}return nativeFetch(input,init);};
- const restoreFromDatabase=async()=>{
-  try{
-   await nativeFetch('/api/memory/bootstrap',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({history:memory.slice(-MAX),conversationId}),credentials:'same-origin'});
-   const response=await nativeFetch('/api/memory/conversation?conversationId='+encodeURIComponent(conversationId),{cache:'no-store',credentials:'same-origin'});
-   if(!response.ok)return;
-   const data=await response.json();
-   if(!Array.isArray(data.messages)||!data.messages.length)return;
-   const databaseHistory=data.messages.map(item=>clean(item.role,item.content)).filter(item=>item.content);
-   let matchedLocalIndex=-1;
-   for(let i=memory.length-1;i>=0;i--){
-    if(databaseHistory.some(item=>item.role===memory[i].role&&item.content===memory[i].content)){matchedLocalIndex=i;break;}
-   }
-   const pending=matchedLocalIndex>=0?memory.slice(matchedLocalIndex+1):memory.filter(item=>!databaseHistory.some(saved=>saved.role===item.role&&saved.content===item.content));
-   const mergedHistory=[...databaseHistory,...pending].slice(-MAX);
-   const changed=!sameHistory(memory,mergedHistory);
-   memory=mergedHistory;save();
-   if(changed&&!log.querySelector('.obot-dots,.obot-streaming'))renderHistory(memory);
-   else window.ORBITXMessageRenderer?.refresh?.();
-  }catch(error){console.warn('[ORBIT X] database conversation restore unavailable:',error?.name||'unknown');}
-};
-void restoreFromDatabase();
- const snapshotAndSave=()=>{
-  log.querySelectorAll('.obot-msg.me,.obot-msg.bot').forEach(collectMessage);
+ observer.observe(log,{childList:true,subtree:true,characterData:true});
+ window.addEventListener('orbitx:conversation-switching',snapshotAndSave,{capture:true});
+ window.addEventListener('orbitx:conversation-change',event=>{
+  cancelPending();
+  const detail=event?.detail||{};
+  appChatId=String(detail.id||window.__orbitxCurrentChatId||'initial-chat');
+  conversationId=uuidFor(appChatId);
+  memory=Array.isArray(detail.history)?normalizeHistory(detail.history):normalizeHistory(readJSON(PREFIX+conversationId,[]));
   save();
+  document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored',{detail:{conversationId,appChatId}}));
+ });
+ window.fetch=async function(input,init){
+  const url=typeof input==='string'?input:(input&&input.url)||'';
+  const pathname=url.split('?')[0].split('#')[0];
+  const method=String(init&&init.method||'GET').toUpperCase();
+  if((pathname==='/api/chat'||pathname==='/api/chat/cloudflare')&&method==='POST'&&init&&typeof init.body==='string'){
+   let payload;
+   try{payload=JSON.parse(init.body);}catch(_){return nativeFetch(input,init);}
+   const requestConversationId=conversationId;
+   remember('user',payload.message);
+   payload.history=historyFor(payload.message);
+   payload.conversationId=requestConversationId;
+   return nativeFetch(input,Object.assign({},init,{body:JSON.stringify(payload),credentials:'same-origin'}));
+  }
+  return nativeFetch(input,init);
+ };
+ const clear=()=>{
+  memory=[];
+  try{localStorage.removeItem(PREFIX+conversationId);}catch(_){}
+  nativeFetch('/api/memory',{method:'DELETE',credentials:'same-origin'}).catch(()=>{});
+  log.querySelectorAll('.obot-msg').forEach(element=>element.remove());
+  return true;
  };
  window.addEventListener('pagehide',snapshotAndSave,{capture:true});
  window.addEventListener('beforeunload',snapshotAndSave,{capture:true});
@@ -88,5 +145,5 @@ void restoreFromDatabase();
   if(document.hidden)snapshotAndSave();
   else window.ORBITXMessageRenderer?.refresh?.();
  });
- window.ORBITAI_CHAT_MEMORY={count:()=>memory.length,remember:(role,content)=>remember(role,content),recent:()=>memory.slice(-MAX).map(x=>({...x})),clear:()=>{memory=[];try{localStorage.removeItem(KEY);}catch(_){}nativeFetch('/api/memory',{method:'DELETE',credentials:'same-origin'}).catch(()=>{});log.querySelectorAll('.obot-msg').forEach(x=>x.remove());return true;}};
+ window.ORBITAI_CHAT_MEMORY={count:()=>memory.length,remember:(role,content)=>remember(role,content),recent:()=>memory.slice(-MAX).map(item=>({...item})),clear};
 })();
