@@ -160,6 +160,36 @@ assert.ok(code.includes('<pre><code class="language-javascript">'),'javascript c
 const inlineCode=render('Use '+tick+'\\frac{a}{b}'+tick+' as literal code.');
 assert.ok(inlineCode.includes('<code>'),'inline code must remain literal code');
 const prose=render('A normal square bracket [not math] should stay prose.');
+const dragViewport=makeTestViewport();
+dispatchTablePointer('pointerdown',dragViewport,{x:240,y:100});
+const horizontalMove=dispatchTablePointer('pointermove',dragViewport,{x:150,y:105});
+assert.equal(dragViewport.scrollLeft,90,'a horizontal touch drag must move the table viewport.');
+assert.equal(horizontalMove.prevented,true,'a recognized horizontal drag must prevent accidental text selection.');
+assert.equal(dragViewport.dragging,true,'the table must enter its dragging state after the movement threshold.');
+dispatchTablePointer('pointerup',dragViewport,{x:150,y:105});
+assert.equal(dragViewport.dragging,false,'pointerup must clear the dragging state.');
+assert.equal(dragViewport.released,41,'pointerup must release pointer capture.');
+
+const verticalViewport=makeTestViewport();
+dispatchTablePointer('pointerdown',verticalViewport,{x:240,y:100,pointerId:42});
+dispatchTablePointer('pointermove',verticalViewport,{x:237,y:55,pointerId:42});
+assert.equal(verticalViewport.scrollLeft,0,'a vertical gesture must not move the table horizontally.');
+assert.equal(verticalViewport.dragging,false,'a vertical gesture must not activate table dragging.');
+dispatchTablePointer('pointercancel',verticalViewport,{pointerId:42});
+
+const narrowViewport=makeTestViewport(320,360);
+dispatchTablePointer('pointerdown',narrowViewport,{pointerId:43});
+dispatchTablePointer('pointermove',narrowViewport,{x:120,y:100,pointerId:43});
+assert.equal(narrowViewport.scrollLeft,0,'a table without horizontal overflow must not be dragged.');
+
+const tableScrollHtml=render('| ستون اول | ستون دوم |\n|---|---|\n| مقدار یک | مقدار دو |');
+assert.ok(tableScrollHtml.includes('class="ox-table-scroll"')&&tableScrollHtml.includes('tabindex="0"'),'Markdown tables must be placed in a keyboard-focusable horizontal scroll region.');
+const rendererCss=await readFile(new URL('../public/orbitx-message-renderer.css',import.meta.url),'utf8');
+assert.ok(rendererCss.includes('touch-action:pan-y pinch-zoom!important')&&rendererCss.includes('cursor:grab')&&rendererCss.includes('width:max-content!important'),'table CSS must preserve vertical page panning while allowing the JavaScript horizontal-drag fallback.');
+assert.ok(rendererCss.includes('pre.ox-code-dragging')&&rendererCss.includes('touch-action:pan-y pinch-zoom!important'),'code fences must preserve vertical page panning and expose a touch-drag state.');
+assert.ok(!prose.includes('class="katex"'),'ordinary bracket prose must not become math');
+const listHtml=render('- قانون گاوس: $\\nabla \\cdot \\mathbf{E}=\\frac{\\rho}{\\epsilon_0}$\n- قانون مغناطیس: $\\nabla \\cdot \\mathbf{B}=0$');
+assert.ok((listHtml.match(/class=\"katex\"/g)||[]).length>=2,'both formulas in a Markdown list must render independently');
 
 const codeViewport=makeTestViewport(1120,360,'code');
 dispatchTablePointer('pointerdown',codeViewport,{pointerId:44,x:240,y:100,kind:'code'});
@@ -170,85 +200,40 @@ assert.equal(codeViewport.classes.has('ox-code-dragging'),true,'a code block mus
 dispatchTablePointer('pointerup',codeViewport,{pointerId:44,kind:'code'});
 assert.equal(codeViewport.classes.has('ox-code-dragging'),false,'pointerup must clear the code dragging state.');
 assert.equal(codeViewport.released,44,'code pointer capture must be released.');
+
 function makeStaleMessage(raw){
- let html='',plain=raw,children=[];const classes=new Set(['ox-markdown']);
- const el={dataset:{orbitRaw:raw,orbitxRendered:'1',orbitxRenderedRaw:raw,orbitxRenderState:'ready'},matches(selector){return selector==='#botPanel .obot-msg.bot';},querySelectorAll(){return[];},
- querySelector(selector){if(selector==='pre > code')return /<pre>\s*<code/.test(html)?{}:null;if(selector==='.ox-table-scroll table')return /class="ox-table-scroll"[\s\S]*?<table>/.test(html)?{}:null;if(selector==='.katex,.ox-math-unparsed')return /class="katex"|class="ox-math-unparsed"/.test(html)?{}:null;return null;},
- classList:{add(name){classes.add(name);},remove(name){classes.delete(name);},contains(name){return classes.has(name);}},get childNodes(){return children;},get innerHTML(){return html;},set innerHTML(value){html=String(value);plain=html.replace(/<[^>]*>/g,'');children=html?[{}]:[];},get textContent(){return plain;},set textContent(value){plain=String(value);html='';children=[{}];}};
+ let html='',plain=raw,nodes=[];const classes=new Set(['ox-markdown']);
+ const el={
+  dataset:{orbitRaw:raw,orbitxRendered:'1',orbitxRenderedRaw:raw,orbitxRenderState:'ready'},
+  matches(selector){return selector==='#botPanel .obot-msg.bot';},querySelectorAll(){return[];},
+  querySelector(selector){
+   if(selector==='pre > code')return /<pre>\s*<code/.test(html)?{}:null;
+   if(selector==='.ox-table-scroll table')return /class="ox-table-scroll"[\s\S]*?<table>/.test(html)?{}:null;
+   if(selector==='.katex,.ox-math-unparsed')return /class="katex"|class="ox-math-unparsed"/.test(html)?{}:null;
+   return null;
+  },
+  classList:{add(name){classes.add(name);},remove(name){classes.delete(name);},contains(name){return classes.has(name);}},
+  get childNodes(){return nodes;},get children(){return nodes;},
+  get innerHTML(){return html;},set innerHTML(value){html=String(value);plain=html.replace(/<[^>]*>/g,'');nodes=html?[{}]:[];},
+  get textContent(){return plain;},set textContent(value){plain=String(value);html='';nodes=[{}];}
+ };
  return el;
 }
-const restoredCode=makeStaleMessage(fence+'javascript\nconst total = values.reduce((a,b)=>a+b,0);\n'+fence);
-restoredCode.textContent=restoredCode.dataset.orbitRaw;
+const restoredCodeSource=fence+'javascript\nconst total = values.reduce((a,b)=>a+b,0);\n'+fence;
+const restoredCode=makeStaleMessage(restoredCodeSource);
+restoredCode.textContent=restoredCodeSource;
 assert.equal(window.ORBITXMessageRenderer.scan(restoredCode),1,'a stale rendered flag must not block code-block restoration.');
 assert.ok(restoredCode.innerHTML.includes('<pre><code'),'a restored code fence must return to formatted code markup.');
-const restoredTable=makeStaleMessage('| name | value |\n|---|---|\n| x | $x^2$ |');
-restoredTable.textContent=restoredTable.dataset.orbitRaw;
+const dollar=String.fromCharCode(36);
+const restoredTableSource='| name | value |\n|---|---|\n| x | '+dollar+'x^2'+dollar+' |';
+const restoredTable=makeStaleMessage(restoredTableSource);
+restoredTable.textContent=restoredTableSource;
 assert.equal(window.ORBITXMessageRenderer.scan(restoredTable),1,'a stale rendered flag must not block table restoration.');
 assert.ok(restoredTable.innerHTML.includes('class="ox-table-scroll"'),'a restored Markdown table must regain its scroll wrapper.');
-const restoredMath=makeStaleMessage('Formula: $x^2+1
-const dragViewport=makeTestViewport();
-dispatchTablePointer('pointerdown',dragViewport,{x:240,y:100});
-const horizontalMove=dispatchTablePointer('pointermove',dragViewport,{x:150,y:105});
-assert.equal(dragViewport.scrollLeft,90,'a horizontal touch drag must move the table viewport.');
-assert.equal(horizontalMove.prevented,true,'a recognized horizontal drag must prevent accidental text selection.');
-assert.equal(dragViewport.dragging,true,'the table must enter its dragging state after the movement threshold.');
-dispatchTablePointer('pointerup',dragViewport,{x:150,y:105});
-assert.equal(dragViewport.dragging,false,'pointerup must clear the dragging state.');
-assert.equal(dragViewport.released,41,'pointerup must release pointer capture.');
-
-const verticalViewport=makeTestViewport();
-dispatchTablePointer('pointerdown',verticalViewport,{x:240,y:100,pointerId:42});
-dispatchTablePointer('pointermove',verticalViewport,{x:237,y:55,pointerId:42});
-assert.equal(verticalViewport.scrollLeft,0,'a vertical gesture must not move the table horizontally.');
-assert.equal(verticalViewport.dragging,false,'a vertical gesture must not activate table dragging.');
-dispatchTablePointer('pointercancel',verticalViewport,{pointerId:42});
-
-const narrowViewport=makeTestViewport(320,360);
-dispatchTablePointer('pointerdown',narrowViewport,{pointerId:43});
-dispatchTablePointer('pointermove',narrowViewport,{x:120,y:100,pointerId:43});
-assert.equal(narrowViewport.scrollLeft,0,'a table without horizontal overflow must not be dragged.');
-
-const tableScrollHtml=render('| ستون اول | ستون دوم |\n|---|---|\n| مقدار یک | مقدار دو |');
-assert.ok(tableScrollHtml.includes('class="ox-table-scroll"')&&tableScrollHtml.includes('tabindex="0"'),'Markdown tables must be placed in a keyboard-focusable horizontal scroll region.');
-const rendererCss=await readFile(new URL('../public/orbitx-message-renderer.css',import.meta.url),'utf8');
-assert.ok(rendererCss.includes('touch-action:pan-y pinch-zoom!important')&&rendererCss.includes('cursor:grab')&&rendererCss.includes('width:max-content!important'),'table CSS must preserve vertical page panning while allowing the JavaScript horizontal-drag fallback.');
-assert.ok(rendererCss.includes('pre.ox-code-dragging')&&rendererCss.includes('pre{')&&rendererCss.includes('touch-action:pan-y pinch-zoom!important'),'code fences must preserve vertical page panning and expose a touch-drag state.');
-assert.ok(!prose.includes('class="katex"'),'ordinary bracket prose must not become math');
-const listHtml=render('- قانون گاوس: $\\nabla \\cdot \\mathbf{E}=\\frac{\\rho}{\\epsilon_0}$\n- قانون مغناطیس: $\\nabla \\cdot \\mathbf{B}=0$');
-assert.ok((listHtml.match(/class=\"katex\"/g)||[]).length>=2,'both formulas in a Markdown list must render independently');
-console.log('Message renderer regression checks passed: '+cases.length+' math cases, table/code touch drag, stale-DOM recovery, list formula count, and code/prose preservation.');
-);
-restoredMath.textContent=restoredMath.dataset.orbitRaw;
+const restoredMathSource='Formula: '+dollar+'x^2+1'+dollar;
+const restoredMath=makeStaleMessage(restoredMathSource);
+restoredMath.textContent=restoredMathSource;
 assert.equal(window.ORBITXMessageRenderer.scan(restoredMath),1,'a stale rendered flag must not block formula restoration.');
 assert.ok(restoredMath.innerHTML.includes('class="katex"'),'a restored formula must regain KaTeX markup.');
 
-const dragViewport=makeTestViewport();
-dispatchTablePointer('pointerdown',dragViewport,{x:240,y:100});
-const horizontalMove=dispatchTablePointer('pointermove',dragViewport,{x:150,y:105});
-assert.equal(dragViewport.scrollLeft,90,'a horizontal touch drag must move the table viewport.');
-assert.equal(horizontalMove.prevented,true,'a recognized horizontal drag must prevent accidental text selection.');
-assert.equal(dragViewport.dragging,true,'the table must enter its dragging state after the movement threshold.');
-dispatchTablePointer('pointerup',dragViewport,{x:150,y:105});
-assert.equal(dragViewport.dragging,false,'pointerup must clear the dragging state.');
-assert.equal(dragViewport.released,41,'pointerup must release pointer capture.');
-
-const verticalViewport=makeTestViewport();
-dispatchTablePointer('pointerdown',verticalViewport,{x:240,y:100,pointerId:42});
-dispatchTablePointer('pointermove',verticalViewport,{x:237,y:55,pointerId:42});
-assert.equal(verticalViewport.scrollLeft,0,'a vertical gesture must not move the table horizontally.');
-assert.equal(verticalViewport.dragging,false,'a vertical gesture must not activate table dragging.');
-dispatchTablePointer('pointercancel',verticalViewport,{pointerId:42});
-
-const narrowViewport=makeTestViewport(320,360);
-dispatchTablePointer('pointerdown',narrowViewport,{pointerId:43});
-dispatchTablePointer('pointermove',narrowViewport,{x:120,y:100,pointerId:43});
-assert.equal(narrowViewport.scrollLeft,0,'a table without horizontal overflow must not be dragged.');
-
-const tableScrollHtml=render('| ستون اول | ستون دوم |\n|---|---|\n| مقدار یک | مقدار دو |');
-assert.ok(tableScrollHtml.includes('class="ox-table-scroll"')&&tableScrollHtml.includes('tabindex="0"'),'Markdown tables must be placed in a keyboard-focusable horizontal scroll region.');
-const rendererCss=await readFile(new URL('../public/orbitx-message-renderer.css',import.meta.url),'utf8');
-assert.ok(rendererCss.includes('touch-action:pan-y pinch-zoom!important')&&rendererCss.includes('cursor:grab')&&rendererCss.includes('width:max-content!important'),'table CSS must preserve vertical page panning while allowing the JavaScript horizontal-drag fallback.');
-assert.ok(!prose.includes('class="katex"'),'ordinary bracket prose must not become math');
-const listHtml=render('- قانون گاوس: $\\nabla \\cdot \\mathbf{E}=\\frac{\\rho}{\\epsilon_0}$\n- قانون مغناطیس: $\\nabla \\cdot \\mathbf{B}=0$');
-assert.ok((listHtml.match(/class=\"katex\"/g)||[]).length>=2,'both formulas in a Markdown list must render independently');
-console.log('LaTeX renderer regression checks passed: '+cases.length+' math cases, list formula count, and code/prose preservation.');
+console.log('Message renderer regression checks passed: '+cases.length+' math cases, table/code touch drag, stale-DOM recovery, list formula count, and code/prose preservation.');
