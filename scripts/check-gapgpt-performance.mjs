@@ -19,21 +19,18 @@ for (const marker of [
 for (const marker of [
   'requestBody.stream=true',
   'text/event-stream',
-  'extra?.onDelta',
   'gapgptFastPath?70',
-  'renderGapgptDelta',
-  'gapgptPartialNode',
-  "gapgptPartialNode.classList.add('obot-stream-preview','obot-streaming')",
-  'gapgptTextNode.appendData(batch)',
-  'flushGapgptPending();',
-  "out.classList.remove('obot-stream-preview','obot-streaming')",
+  'const prepareGapgptRenderer=async()=>',
+  'if(gapgptFastPath)await prepareGapgptRenderer();',
   'window.ORBITXMessageRenderer.render(out,body,true)'
-]) assert(client.includes(marker), 'Missing GapGPT client streaming marker: ' + marker);
+]) assert(client.includes(marker), 'Missing GapGPT complete-render marker: ' + marker);
 
 assert(!client.includes("body=await orbitRemoteReply(q,{...extra,requestId:wait._rid})||'';"), 'The client must pass the streaming callback.');
 assert(!server.includes('max_tokens: wantsDeepThink ? 6144 : 4096'), 'The former oversized default token ceiling must be gone.');
 
 console.log('GapGPT performance checks passed: streaming route, bounded prompt/output, fast dispatch, partial rendering, metrics, and non-blocking memory persistence.');
 
-assert(!client.includes('gapgptPartialNode.textContent+=delta'), 'Stream deltas must not rebuild the full text content on every token.');
-assert(!client.includes('if(log.scrollHeight-log.scrollTop-log.clientHeight<180)log.scrollTop=log.scrollHeight;'), 'Stream rendering must not force scrollHeight layout on every token.');
+assert(!client.includes('renderGapgptDelta'), 'GapGPT must not expose raw partial deltas to the UI.');
+assert(!client.includes('gapgptPartialNode'), 'GapGPT must not create an unformatted preview message.');
+assert(!client.includes('onDelta:'), 'GapGPT request must not install a raw-token UI callback.');
+assert(client.indexOf('if(gapgptFastPath)await prepareGapgptRenderer();') < client.indexOf("out=add('bot','');"), 'The renderer must be ready before the final message is displayed.');
