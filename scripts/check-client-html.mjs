@@ -115,8 +115,11 @@ if(!renderer.includes('function mathFence(state,startLine,endLine,silent)') ||
    !renderer.includes('class="ox-math-unparsed"')) {
   throw new Error('LaTeX recovery must parse explicit math fences and avoid code-styled parse-error output.');
 }
-if(!renderer.includes('const text=String(raw??\'\');el.dataset.orbitRaw=text;') || !renderer.includes('const html=md.render(text);\n  el.innerHTML=html;')) {
-  throw new Error('Markdown/KaTeX renderer must preserve the original source before replacing message HTML.');
+if(!renderer.includes('const text=String(raw??\'\');el.dataset.orbitRaw=text;') ||
+   !renderer.includes('const adapter=window.ORBITXLatexDocument;') ||
+   !renderer.includes('const prepared=adapter&&typeof adapter.preprocess===\'function\'?adapter.preprocess(text):text;') ||
+   !renderer.includes('const html=md.render(prepared);\n  el.innerHTML=html;')) {
+  throw new Error('Markdown/KaTeX renderer must preserve the original source and preprocess full LaTeX before replacing message HTML.');
 }
 if(!renderer.includes("el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:el.textContent||''")) {
   throw new Error('Renderer rescans must prefer preserved raw Markdown/LaTeX over rendered DOM text.');
