@@ -266,7 +266,7 @@ const submitPreflight = runtime.indexOf('offlinePreflight=orbitRemoteReply', sub
 if (submitStart < 0 || submitPreflight < 0 || submitDelay < 0 || submitPreflight > submitDelay) {
   throw new Error('Offline localhost request must start during the send gesture, before the delayed chat animation.');
 }
-const submitEnd = runtime.indexOf("\\ninput.addEventListener('input'", submitStart);
+const submitEnd = runtime.indexOf("input.addEventListener('input',sync)", submitStart);
 const submitCode = runtime.slice(submitStart, submitEnd);
 const resetSourcesAt = submitCode.indexOf('orbitRemoteReply.sources=[]');
 if (resetSourcesAt < 0 || resetSourcesAt > submitPreflight || submitCode.slice(submitCode.indexOf('setTimeout(async()=>')).includes('orbitRemoteReply.sources=[]')) {
