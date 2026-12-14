@@ -747,7 +747,8 @@ function aiPop(grid){
 }
 const aiSave=()=>{try{localStorage.setItem(AIK,JSON.stringify(AIS));}catch(_){}};
 const activeAI=()=>AIS.active>=0?AIS.slots[AIS.active]:null;
-function aiIsLocalServerEndpoint(value){try{const u=new URL(String(value||''),location.href),h=String(u.hostname||'').toLowerCase();return h==='localhost'||h.endsWith('.localhost')||h==='127.0.0.1'||h==='[::1]'||h==='::1';}catch(_){return false;}}
+function aiLocalServerAddressSpace(value){try{const u=new URL(String(value||''),location.href),h=String(u.hostname||'').toLowerCase().replace(/^\[|\]$/g,'');if(h==='localhost'||h.endsWith('.localhost')||h==='::1')return 'loopback';const p=h.split('.');if(p.length===4&&p.every(x=>/^\d{1,3}$/.test(x)&&Number(x)<=255)){const a=Number(p[0]),b=Number(p[1]);if(a===127)return 'loopback';if(a===10||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===169&&b===254))return 'local';}if(h.endsWith('.local')||/^(?:fc|fd)[0-9a-f]*:/i.test(h)||/^fe[89ab][0-9a-f]*:/i.test(h))return 'local';return '';}catch(_){return '';}}
+function aiIsLocalServerEndpoint(value){return !!aiLocalServerAddressSpace(value);}
 function offlineLocalServer(){const a=activeAI();if(a&&aiIsLocalServerEndpoint(a.e))return a;return AIS.slots.find(s=>s&&aiIsLocalServerEndpoint(s.e))||null;}
 const aiMark=()=>{const b=panel.querySelector('.ob8-tool');if(b){b.classList.toggle('ai-on',!!activeAI());}};
 function aiApply(){const a=activeAI(),local=offlineLocalServer(),online=a&&!aiIsLocalServerEndpoint(a.e)?a:null;const config={endpoint:online?.e||'/api/chat',model:online?.m||'',offlineEndpoint:local?.e||'',offlineModel:local?.m||''};try{window.ORBITAI.configureRemote(config);}catch(_){AIS.active=-1;aiSave();try{const fallback=offlineLocalServer();window.ORBITAI.configureRemote({endpoint:'/api/chat',model:'',offlineEndpoint:fallback?.e||'',offlineModel:fallback?.m||''});}catch(__){try{window.ORBITAI.configureRemote({endpoint:'/api/chat',model:''});}catch(___){} }}aiMark();}
@@ -828,9 +829,9 @@ function aiEdit(i){
  const field=(lbl,ph,val,ltr,max)=>{const l=el('label','ai-f'),inp=el('input');inp.type='text';inp.placeholder=ph;inp.value=val||'';inp.maxLength=max;inp.autocomplete='off';inp.autocapitalize='off';inp.spellcheck=false;
   if(ltr){inp.dir='ltr';inp.inputMode='url';}else inp.dir='auto';l.append(el('span','',lbl),inp);form.append(l);return inp;};
  const name=field(t('نام','Name'),t('مثلاً دستیار من','e.g. My assistant'),cur&&cur.n,false,18);
- const url=field(t('نشانی سرویس (HTTPS)','Service URL (HTTPS)'),'https://your-server.com/ai',cur&&cur.e,true,300);
+ const url=field(t('نشانی سرویس (HTTPS یا سرور محلی)','Service URL (HTTPS or local server)'),'https://your-server.com/ai  یا  http://192.168.1.20:11434/v1/chat/completions',cur&&cur.e,true,300);
  const model=field(t('مدل (اختیاری)','Model (optional)'),'model-name',cur&&cur.m,true,80);model.inputMode='text';
- form.append(el('div','ai-note',t('کلید API را اینجا وارد نکن؛ آن را فقط روی سرور واسط خودت نگه دار. این برنامه فقط نشانی و نام مدل را ذخیره می‌کند.','Never enter an API key here; keep it on your own proxy server. Only the URL and model name are stored.')));
+ form.append(el('div','ai-note',t('کلید API را اینجا وارد نکن؛ آن را فقط روی سرور واسط خودت نگه دار. سرور پشتیبان محلی فقط هنگام قطع اینترنت استفاده می‌شود: localhost برای همین دستگاه یا IP خصوصی مثل 192.168.1.20 برای دستگاهی در همان Wi‑Fi. سرور باید روشن باشد و CORS آن دامنهٔ ORBIT X را مجاز کند.','Never enter an API key here; keep it on your proxy server. A local backup is used only while offline: localhost on this device, or a private IP such as 192.168.1.20 for a server on the same Wi‑Fi. The server must be running and its CORS policy must allow the ORBIT X origin.')));
  const err=el('div','ai-err');err.setAttribute('role','alert');form.append(err);
  const acts=el('div','ai-acts'),save=el('button','ai-save',t('ذخیره و فعال‌سازی','Save & use')),cancel=el('button','ai-cancel',t('بازگشت','Back'));save.type='submit';
  acts.append(save,cancel);
@@ -841,7 +842,7 @@ function aiEdit(i){
  form.onsubmit=e=>{e.preventDefault();const n=name.value.trim(),u=url.value.trim(),m=model.value.trim();
   if(!n)return fail(t('یک نام برای این هوش مصنوعی بنویس.','Give this AI a name.'),name);
   let U;try{U=new URL(u);}catch(_){return fail(t('نشانی سرویس معتبر نیست.','That URL is not valid.'),url);}
-  if(U.protocol!=='https:'&&U.hostname!=='localhost'&&U.hostname!=='127.0.0.1')return fail(t('فقط نشانی HTTPS مجاز است.','Only HTTPS URLs are allowed.'),url);
+  if(U.protocol!=='https:'&&!(U.protocol==='http:'&&aiIsLocalServerEndpoint(U.href)))return fail(t('برای سرور بیرونی فقط HTTPS مجاز است؛ HTTP فقط برای localhost یا آدرس خصوصی شبکهٔ محلی مجاز است.','External servers must use HTTPS; HTTP is allowed only for localhost or a private local-network address.'),url);
   if(U.username||U.password)return fail(t('نام کاربری و رمز را داخل نشانی نگذار.','Do not put credentials inside the URL.'),url);
   AIS.slots[i]={n:n.slice(0,18),e:U.href,m:m.slice(0,80)};AIS.active=i;aiSave();aiApply();open();};
  cancel.onclick=()=>open();
