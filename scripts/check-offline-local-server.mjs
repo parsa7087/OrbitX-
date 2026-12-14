@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url);
 const runtime = await readFile(new URL('../public/orbitx-v1428-parts/part-064.txt', import.meta.url), 'utf8');
 const providerUi = await readFile(new URL('../public/orbitx-v1428-parts/part-070.txt', import.meta.url), 'utf8');
 
-const runtimeStart = runtime.indexOf('function orbitIsLocalServerEndpoint');
+const runtimeStart = runtime.indexOf('function orbitLocalEndpointAddressSpace');
 const runtimeEnd = runtime.indexOf('\nfunction respond(raw){', runtimeStart);
 assert.ok(runtimeStart >= 0 && runtimeEnd > runtimeStart, 'offline routing runtime block must exist');
 const runtimeCode = runtime.slice(runtimeStart, runtimeEnd);
