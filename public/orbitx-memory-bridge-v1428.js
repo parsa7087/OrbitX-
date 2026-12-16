@@ -1,7 +1,7 @@
 (()=>{'use strict';
  const panel=document.getElementById('botPanel'),log=panel&&panel.querySelector('.obot-log');
  if(!log||window.ORBITAI_CHAT_MEMORY)return;
- const PREFIX='orbitx-chat-history-v2:',MAP_KEY='orbitx-chat-conversation-map-v1',MAX=120,MAX_TEXT=12000;
+ const PREFIX='orbitx-chat-history-v2:',MAP_KEY='orbitx-chat-conversation-map-v1',DELETED_KEY='orbitx-chat-deleted-conversations-v1',MAX=120,MAX_TEXT=12000;
  const validUUID=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
  const clean=(role,content)=>({role,content:String(content||'').trim().slice(0,MAX_TEXT)});
  const normalizeHistory=items=>(Array.isArray(items)?items:[]).map(item=>{
@@ -34,6 +34,9 @@
  let conversationId=uuidFor(appChatId);
  let memory=normalizeHistory(readJSON(PREFIX+conversationId,[]));
  const save=()=>writeJSON(PREFIX+conversationId,memory.slice(-MAX));
+ const readDeleted=()=>{const value=readJSON(DELETED_KEY,[]);return new Set(Array.isArray(value)?value.map(String):[]);};
+ const writeDeleted=values=>writeJSON(DELETED_KEY,[...values].slice(-500));
+ let deletedIds=readDeleted();
  const remember=(role,content)=>{
   const item=clean(role,content);
   if(!item.content||!['user','assistant'].includes(role))return null;
@@ -131,7 +134,7 @@
    const response=await nativeFetch('/api/memory/conversations',{credentials:'same-origin',cache:'no-store'});
    if(!response.ok)return;
    const payload=await response.json();
-   const conversations=Array.isArray(payload?.conversations)?payload.conversations:[];
+   const conversations=(Array.isArray(payload?.conversations)?payload.conversations:[]).filter(item=>!deletedIds.has(String(item?.id||'')));
    window.dispatchEvent(new CustomEvent('orbitx:server-conversations-loaded',{detail:{conversations}}));
   }catch(error){console.warn('[ORBIT X] server conversation list could not be loaded:',String(error?.name||'Error'));}
  };
@@ -139,6 +142,12 @@
   cancelPending();
   appChatId=String(appId||window.__orbitxCurrentChatId||'initial-chat');
   conversationId=uuidFor(appChatId);
+  if(deletedIds.has(conversationId)){
+   memory=[];
+   try{localStorage.removeItem(PREFIX+conversationId);}catch(_){}
+   document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored',{detail:{conversationId,appChatId,deleted:true}}));
+   return;
+  }
   memory=Array.isArray(history)?normalizeHistory(history):normalizeHistory(readJSON(PREFIX+conversationId,[]));
   save();
   document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored',{detail:{conversationId,appChatId}}));
@@ -177,10 +186,30 @@
   }
   return nativeFetch(input,init);
  };
- const clear=()=>{
-  memory=[];
-  try{localStorage.removeItem(PREFIX+conversationId);}catch(_){}
-  nativeFetch('/api/memory',{method:'DELETE',credentials:'same-origin'}).catch(()=>{});
+ const deleteConversation=async appId=>{
+  const target=uuidFor(appId),next=new Set(deletedIds);next.add(target);deletedIds=next;writeDeleted(deletedIds);
+  try{
+   await identityReady;
+   const response=await nativeFetch('/api/memory/conversation/'+encodeURIComponent(target),{method:'DELETE',credentials:'same-origin',cache:'no-store'});
+   if(!response.ok)throw new Error('Conversation deletion request failed: '+response.status);
+   if(String(appId)===appChatId){restoreSequence++;cancelPending();memory=[];try{localStorage.removeItem(PREFIX+target);}catch(_){}}
+   return true;
+  }catch(error){deletedIds.delete(target);writeDeleted(deletedIds);console.warn('[ORBIT X] persistent conversation deletion failed:',String(error?.name||'Error'));return false;}
+ };
+ const restoreDeletedConversation=async(appId,chat)=>{
+  const target=uuidFor(appId),history=normalizeHistory((Array.isArray(chat?.msgs)?chat.msgs:[]).map(item=>({role:item?.r==='me'?'user':'assistant',content:item?.t||''})));
+  if(!history.length)return false;
+  try{
+   await identityReady;
+   const response=await nativeFetch('/api/memory/conversation/'+encodeURIComponent(target)+'/restore',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({title:String(chat?.title||''),messages:history})});
+   if(!response.ok)throw new Error('Conversation restore request failed: '+response.status);
+   deletedIds.delete(target);writeDeleted(deletedIds);
+   if(String(appId)===appChatId){memory=history;save();}
+   return true;
+  }catch(error){console.warn('[ORBIT X] persistent conversation undo failed:',String(error?.name||'Error'));return false;}
+ };
+ const clear=async()=>{
+  const ok=await deleteConversation(appChatId);if(!ok)return false;
   log.querySelectorAll('.obot-msg').forEach(element=>element.remove());
   return true;
  };
@@ -191,7 +220,7 @@
   if(document.hidden)snapshotAndSave();
   else window.ORBITXMessageRenderer?.refresh?.();
  });
- window.ORBITAI_CHAT_MEMORY={count:()=>memory.length,remember:(role,content)=>remember(role,content),recent:()=>memory.slice(-MAX).map(item=>({...item})),clear};
+ window.ORBITAI_CHAT_MEMORY={count:()=>memory.length,remember:(role,content)=>remember(role,content),recent:()=>memory.slice(-MAX).map(item=>({...item})),deleteConversation,restoreDeletedConversation,clear};
  void (async()=>{
   await identityReady;
   await loadServerConversations();
