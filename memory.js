@@ -183,7 +183,7 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     return withConversationLock(userId, conversationId, async client => {
       // Serialize the one-time browser import across tabs, while sharing the
       // conversation lock with delete/save so stale import data cannot revive it.
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['history-import:' + userId]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0)) /* orbitx-history-import-lock */', ['history-import:' + userId]);
       const deleted = await client.query(
         'SELECT 1 FROM orbitx_memory_deleted_conversations WHERE user_id=$1 AND conversation_id=$2',
         [userId, conversationId]
