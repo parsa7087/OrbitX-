@@ -68,4 +68,15 @@ assert.ok(ttsRoute.includes("protocol: 'openai-compatible'"), 'Active Cilla prot
 assert.ok(ttsRoute.includes('voice: apiVoiceName'), 'Cilla must use the canonical API voice name');
 assert.ok(ttsRoute.includes("https://api.oncillaai.com/v1/audio/speech"), 'Cilla OpenAI-compatible endpoint is missing');
 
+assert.ok(server.includes('GEMINI_TTS_SERVICE_ACCOUNT_JSON'), 'Gemini 3.8 service-account credential path is missing');
+assert.ok(server.includes('GEMINI_TTS_PROJECT_ID'), 'Gemini Vertex project ID support is missing');
+assert.ok(server.includes('https://oauth2.googleapis.com/token'), 'Google Cloud OAuth token exchange is missing');
+assert.ok(server.includes("createSign('RSA-SHA256')"), 'Google service-account JWT signing is missing');
+assert.ok(server.includes('aiplatform.googleapis.com/v1/projects/'), 'Gemini 3.8 must use the Vertex AI generateContent endpoint');
+assert.ok(server.includes("responseModalities: ['AUDIO']"), 'Vertex TTS audio response modality is missing');
+assert.ok(server.includes("geminiModelId.startsWith('gemini-3.8-')"), 'Gemini 3.8 must not fall through to API-key-only Developer API auth');
+assert.ok(server.includes('https://api.oncillaai.com/v1/models'), 'Cilla available-model discovery is missing');
+assert.ok(server.includes('rankCillaTtsModelIds(discoveredCillaModels, preferredCillaModel)'), 'Cilla model IDs must be selected from discovered provider models');
+assert.ok(server.includes("diagnostic.messageClass === 'model' && modelIndex + 1 < cillaModelCandidates.length"), 'Cilla model mismatch must try the next discovered compatible model');
+
 console.log('ORBIT X TTS fallback checks passed: minute/day cooldowns, no Gemini 429 retries, Cilla fallback diagnostics, credential and user-text redaction.');
