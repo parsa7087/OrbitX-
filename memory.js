@@ -165,27 +165,50 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
       conversationReplaced = await isConversationDeleted(userId, conversationId);
       if (conversationReplaced) conversationId = randomUUID();
       const history = Array.isArray(req.body?.history) ? req.body.history.slice(-120) : [];
-      if (history.length && !conversationReplaced) await importHistory(userId, conversationId, history);
+      if (history.length && !conversationReplaced) {
+        const imported = await importHistory(userId, conversationId, history);
+        if (imported?.skippedDeleted) {
+          conversationReplaced = true;
+          conversationId = randomUUID();
+        }
+      }
     }
     return { enabled: !!pool, scope: 'this-browser', conversationId, conversationReplaced };
   }
   async function importHistory(userId, conversationId, history) {
-    const done = await queryReadOnly('SELECT 1 FROM orbitx_memory_imports WHERE user_id=$1', [userId]);
-    if (done.rowCount) return { imported: false };
-    await pool.query('INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [conversationId, userId, 'Imported browser conversation history']);
-    const rows = history
+    const rows = (Array.isArray(history) ? history : [])
       .filter(item => item && ['user','assistant'].includes(item.role) && typeof item.content === 'string')
       .map(item => ({ role: item.role, content: item.content.trim().slice(0,12000) }))
       .filter(item => item.content);
-    if (rows.length) {
-      await pool.query(
-        'INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $1,$2,x.role,x.content FROM jsonb_to_recordset($3::jsonb) AS x(role text,content text)',
-        [userId, conversationId, JSON.stringify(rows)]
+    return withConversationLock(userId, conversationId, async client => {
+      // Serialize the one-time browser import across tabs, while sharing the
+      // conversation lock with delete/save so stale import data cannot revive it.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['history-import:' + userId]);
+      const deleted = await client.query(
+        'SELECT 1 FROM orbitx_memory_deleted_conversations WHERE user_id=$1 AND conversation_id=$2',
+        [userId, conversationId]
       );
-    }
-    const imported = rows.length;
-    await pool.query('INSERT INTO orbitx_memory_imports(user_id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
-    return { imported: true, count: imported };
+      if (deleted.rowCount) return { imported: false, skippedDeleted: true };
+      const done = await client.query('SELECT 1 FROM orbitx_memory_imports WHERE user_id=$1', [userId]);
+      if (done.rowCount) return { imported: false };
+      if (rows.length) {
+        await client.query(
+          'INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+          [conversationId, userId, 'Imported browser conversation history']
+        );
+        const owner = await client.query(
+          'SELECT 1 FROM orbitx_memory_conversations WHERE id=$1 AND user_id=$2',
+          [conversationId, userId]
+        );
+        if (!owner.rowCount) throw new Error('Conversation ownership mismatch during history import.');
+        await client.query(
+          'INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $1,$2,x.role,x.content FROM jsonb_to_recordset($3::jsonb) AS x(role text,content text)',
+          [userId, conversationId, JSON.stringify(rows)]
+        );
+      }
+      await client.query('INSERT INTO orbitx_memory_imports(user_id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+      return { imported: true, count: rows.length };
+    });
   }
   function queryTerms(text) {
     const words = (String(text || '').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || []).filter(x => !STOP.has(x)).slice(0, 10);
@@ -211,20 +234,37 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     );
     const [current, oldResult, factsResult] = await Promise.all([recentTask, oldTask, factsTask]);
     let recent = current.rows.reverse();
-    if (!recent.length && history.length && !(await isConversationDeleted(userId, conversationId))) {
-      await pool.query(
-        'INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
-        [conversationId, userId, (history.find(x => x.role === 'user')?.content || 'گفت‌وگو').slice(0,120)]
-      );
+    if (!recent.length && history.length) {
       const rows = history.slice(-10).filter(item => item && ['user','assistant'].includes(item.role) && typeof item.content === 'string' && item.content.trim())
         .map(item => ({ role: item.role, content: item.content.trim().slice(0,12000) }));
-      if (rows.length) {
-        await pool.query(
+      const fallback = await withConversationLock(userId, conversationId, async client => {
+        const deleted = await client.query(
+          'SELECT 1 FROM orbitx_memory_deleted_conversations WHERE user_id=$1 AND conversation_id=$2',
+          [userId, conversationId]
+        );
+        if (deleted.rowCount) return { rows: [], skippedDeleted: true };
+        const existing = await client.query(
+          'SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 10',
+          [userId, conversationId]
+        );
+        if (existing.rowCount) return { rows: existing.rows.reverse() };
+        if (!rows.length) return { rows: [] };
+        await client.query(
+          'INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+          [conversationId, userId, (rows.find(x => x.role === 'user')?.content || 'گفت‌وگو').slice(0,120)]
+        );
+        const owner = await client.query(
+          'SELECT 1 FROM orbitx_memory_conversations WHERE id=$1 AND user_id=$2',
+          [conversationId, userId]
+        );
+        if (!owner.rowCount) throw new Error('Conversation ownership mismatch during context fallback.');
+        await client.query(
           'INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $1,$2,x.role,x.content FROM jsonb_to_recordset($3::jsonb) AS x(role text,content text)',
           [userId, conversationId, JSON.stringify(rows)]
         );
-      }
-      recent = rows;
+        return { rows };
+      });
+      recent = fallback.rows;
     }
     const old = oldResult.rows;
     const facts = factsResult.rows;
