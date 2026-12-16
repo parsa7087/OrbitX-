@@ -1,0 +1,1000 @@
+    const rv=rank(vn);const bv=rv.list[0]?rv.list[0].score:0;
+    if(bv>best+.18&&bv>=.55){r=rv;best=bv;out.correction=vn;
+      if(!out.quick)out.quick=quickAnswer(vn,v)}
+    if(!out.quick){const qv=quickAnswer(vn,v);if(qv){out.quick=qv;out.correction=vn}}
+  }
+  out.list=r.list;out.toks=r.toks;out.approx=r.approx;
+  out.numeric=!r.toks.length&&/\d/.test(qn);
+  const tool=(out.quick&&out.quick.tool)||(pu&&pu.tool);
+  if(tool){
+    const idx=out.list.findIndex(x=>x.doc.id===tool);
+    const d=docs.find(x=>x.id===tool);
+    if(idx>=0){const [it]=out.list.splice(idx,1);it.score+=1;out.list=[it]}
+    else if(d)out.list=[{doc:d,score:1,base:1,why:null,m:[]}];
+  }
+  if(!out.list.length&&out.toks.length){
+    const sug=docs.map(d=>{let b=0;out.toks.forEach(q=>d.entries.forEach(e=>{if(e.t.length>=3&&q.length>=3){const L=Math.max(q.length,e.t.length),dd=dist(q,e.t,2),sc=Math.max(dice(q,e.t),dd<=2?1-dd/L:0);if(sc>b)b=sc}}));return{d,b}})
+      .filter(x=>x.b>=.5).sort((a,b)=>b.b-a.b).slice(0,3);
+    out.suggest=sug.map(x=>x.d);
+  }
+  return out;
+}
+function highlight(text,toks){
+  text=String(text||'');if(!toks||!toks.length)return esc(text);
+  const{n,map}=normMap(text);const ranges=[];
+  toks.forEach(q=>{
+    if(!q)return;
+    const i=n.indexOf(q);
+    if(i>=0&&(q.length>=2||i===0)){ranges.push([i,i+q.length]);return}
+    const re=/[^\s]+/g;let m;
+    while((m=re.exec(n))){const w=m[0].replace(/[.\-/]+$/,'');if(w.length>=2&&q.length>=3&&tokScore(q,w)>=.6)ranges.push([m.index,m.index+w.length])}
+  });
+  if(!ranges.length)return esc(text);
+  ranges.sort((a,b)=>a[0]-b[0]);
+  const merged=[];ranges.forEach(r=>{const l=merged[merged.length-1];if(l&&r[0]<=l[1])l[1]=Math.max(l[1],r[1]);else merged.push(r.slice())});
+  let html='',pos=0;
+  merged.forEach(([a,b])=>{
+    const oa=map[a],ob=map[b-1]+1;
+    if(oa<pos)return;
+    html+=esc(text.slice(pos,oa))+'<mark class="os-m">'+esc(text.slice(oa,ob))+'</mark>';pos=ob;
+  });
+  return html+esc(text.slice(pos));
+}
+const IC={
+ search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.6"/><path d="m20 20-3.9-3.9"/></svg>',
+ x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+ mic:'<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>',
+ clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+ bolt:'<svg viewBox="0 0 24 24"><path d="M13 2.8 5.5 13.2h5.6L10 21.2l8-11h-5.7L13 2.8Z"/></svg>',
+ bulb:'<svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z"/></svg>',
+ spark:'<svg viewBox="0 0 24 24"><path d="m12 2.8 2.15 6.05L20.2 11l-6.05 2.15L12 19.2l-2.15-6.05L3.8 11l6.05-2.15L12 2.8Z"/></svg>',
+ grid:'<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></svg>'
+};
+const shell=document.createElement('div');shell.className='os-shell';shell.id='osShell';
+const field=document.createElement('div');field.className='os-field';
+const lead=document.createElement('span');lead.className='os-lead';lead.setAttribute('aria-hidden','true');lead.innerHTML=IC.search;
+const cnt=document.createElement('span');cnt.className='os-count';cnt.hidden=true;cnt.setAttribute('aria-hidden','true');
+const clr=document.createElement('button');clr.type='button';clr.className='os-btn os-clear';clr.hidden=true;clr.innerHTML=IC.x;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const mic=document.createElement('button');mic.type='button';mic.className='os-btn os-mic';mic.innerHTML=IC.mic;mic.hidden=false;
+const kbd=document.createElement('kbd');kbd.className='os-kbd';kbd.textContent='/';kbd.setAttribute('aria-hidden','true');
+const dd=document.createElement('div');dd.className='os-panel';dd.id='osPanel';dd.hidden=true;dd.setAttribute('role','listbox');
+const note=document.createElement('div');note.className='os-note';note.id='osNote';
+search.parentNode.insertBefore(shell,search);
+shell.append(field,dd);
+field.append(lead,search,cnt,clr,mic,kbd);
+if(statusEl&&statusEl.parentNode)statusEl.parentNode.insertBefore(note,statusEl.nextSibling);else grid.parentNode.insertBefore(note,grid);
+search.setAttribute('role','combobox');search.setAttribute('aria-autocomplete','list');search.setAttribute('aria-expanded','false');
+search.setAttribute('aria-controls','osPanel');search.setAttribute('autocapitalize','off');search.setAttribute('spellcheck','false');
+search.setAttribute('enterkeyhint','search');search.setAttribute('autocomplete','off');search.setAttribute('dir','auto');
+function labels(){
+  search.placeholder=T('جست‌وجو یا بنویس: ۵ مایل به کیلومتر، ۲۰٪ از ۸۵۰…','Search tools or type: 5 miles to km, 20% of 850…');
+  search.setAttribute('aria-label',T('جست‌وجوی ابزارها','Search tools'));
+  clr.setAttribute('aria-label',T('پاک کردن جست‌وجو','Clear search'));clr.title=T('پاک کردن (Esc)','Clear (Esc)');
+  mic.setAttribute('aria-label',T('جست‌وجوی صوتی','Voice search'));mic.title=T('جست‌وجوی صوتی','Voice search');
+}
+const st={res:null,items:[],active:-1,focused:false,open:false,painted:false,lastHtml:'',vis:null};
+const catLabel=cat=>{const el=catBar&&catBar.querySelector(`[data-category="${cat}"] .tool-category-label`);return el?el.textContent.trim():cat};
+const activeCat=()=>(catBar&&catBar.querySelector('.tool-category.active')||{dataset:{}}).dataset.category||'all';
+const primaryCat=d=>CATS.find(c=>d.groups.includes(c))||d.groups[0]||'';
+const cardById=id=>grid.querySelector(`[data-tool="${CSS.escape(id)}"]`);
+const recents=()=>LS.get('orbitx-os-recent',[]).filter(x=>typeof x==='string');
+function remember(q){
+  q=(q||'').trim();if(q.length<2)return;
+  const a=[q,...recents().filter(x=>x!==q)].slice(0,6);LS.set('orbitx-os-recent',a);
+}
+function popularDocs(){
+  const u=LS.get('orbitx-os-usage',{});
+  const ids=Object.keys(u).sort((a,b)=>(u[b].n*Math.exp(-(Date.now()-u[b].t)/864e5/45))-(u[a].n*Math.exp(-(Date.now()-u[a].t)/864e5/45)));
+  const used=ids.filter(id=>docs.some(d=>d.id===id)).slice(0,5);
+  const pick=(used.length?used:SUGGEST_FALLBACK).concat(SUGGEST_FALLBACK).filter((x,i,a)=>a.indexOf(x)===i).slice(0,5);
+  return{docs:pick.map(id=>docs.find(d=>d.id===id)).filter(Boolean),personal:used.length>0};
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest&&e.target.closest('#toolsPanel .tool-grid [data-tool]');
+  if(!c)return;const id=c.dataset.tool;if(!id)return;
+  const u=LS.get('orbitx-os-usage',{});u[id]={n:((u[id]&&u[id].n)||0)+1,t:Date.now()};LS.set('orbitx-os-usage',u);
+},true);
+function rowHtml(r,i,toks){
+  const d=r.doc;
+  const why=r.why?`<em class="os-why">${esc(r.why.src==='unit'?T('واحد','unit'):T('هم‌معنی','alias'))} «${esc(r.why.t)}»</em>`:'';
+  return `<div class="os-row" role="option" id="os-opt-${i}" data-nav data-act="open" data-id="${esc(d.id)}" style="--i:${i}" aria-selected="false">
+   <span class="os-ico" aria-hidden="true">${d.svg}</span>
+   <span class="os-txt"><b class="os-t">${highlight(d.title,toks)}</b><small class="os-d">${highlight(d.desc,toks)}</small></span>
+   <span class="os-meta"><i class="os-cat" data-cat="${esc(primaryCat(d))}">${esc(catLabel(primaryCat(d)))}</i>${why}</span>
+   <kbd class="os-enter" aria-hidden="true">↵</kbd></div>`;
+}
+function quickHtml(q,i){
+  const d=docs.find(x=>x.id===q.tool);
+  const alts=q.alts&&q.alts.length?`<div class="os-qa">${q.alts.map(a=>`<span><i>${esc(a[0])}</i>${esc(a[1])}</span>`).join('')}</div>`:'';
+  const mainTxt=q.unit?`${esc(q.main)}<small>${esc(q.unit)}</small>`:esc(q.main);
+  return `<div class="os-row os-quick" role="option" id="os-opt-${i}" data-nav data-act="open" data-id="${esc(q.tool)}"${q.prefill?` data-prefill="${esc(JSON.stringify(q.prefill))}"`:''} aria-selected="false">
+   <div class="os-qh">${IC.spark}<span>${esc(q.lab||T('پاسخ سریع','Instant answer'))}</span><b>${esc(d?d.title:'')} ›</b></div>
+   <div class="os-qm"><span class="os-qe">${esc(q.title)}</span><button type="button" class="os-qv" data-act="copy" data-copy="${esc(q.copy)}" title="${esc(T('کپی نتیجه','Copy result'))}">${mainTxt}</button><button type="button" class="os-qc" data-act="copy" data-copy="${esc(q.copy)}">${esc(T('کپی','Copy'))}</button></div>${alts}</div>`;
+}
+function renderPanel(){
+  const R=st.res;const q=search.value.trim();
+  let html='';
+  if(!q){
+    const rec=recents(),pop=popularDocs();
+    if(rec.length)html+=`<div class="os-sec"><div class="os-h">${IC.clock}<span>${T('جست‌وجوهای اخیر','Recent searches')}</span><button type="button" class="os-link" data-act="clr">${T('پاک کردن','Clear')}</button></div>
+      <div class="os-chips">${rec.map((r,i)=>`<span class="os-chip ghost" data-nav data-act="q" data-q="${esc(r)}">${IC.clock}<span>${esc(r)}</span><button type="button" class="os-x" data-act="rm" data-i="${i}" aria-label="${esc(T('حذف','Remove'))}">×</button></span>`).join('')}</div></div>`;
+    html+=`<div class="os-sec"><div class="os-h">${IC.bolt}<span>${pop.personal?T('پرکاربرد برای تو','Your most used'):T('پیشنهاد ابزار','Suggested tools')}</span></div>
+      <div class="os-chips">${pop.docs.map(d=>`<button type="button" class="os-chip tool" data-nav data-act="open" data-id="${esc(d.id)}">${d.svg}<span>${esc(d.title)}</span></button>`).join('')}</div></div>`;
+    const ex=isEn()?['5 miles to km','20% of 850','100 f to c','average 12 18 24','circle radius 5','psi to bar']:['۵ مایل به کیلومتر','۲۰٪ از ۸۵۰','۱۰۰ فارنهایت به سلسیوس','میانگین ۱۲ ۱۸ ۲۴','دایره شعاع ۵','ثانیه به ساعت'];
+    html+=`<div class="os-sec"><div class="os-h">${IC.bulb}<span>${T('امتحان کن — هم جست‌وجو، هم پاسخ فوری','Try — search and instant answers')}</span></div>
+      <div class="os-chips">${ex.map(x=>`<button type="button" class="os-chip" data-nav data-act="q" data-q="${esc(x)}"><span>${esc(x)}</span></button>`).join('')}</div></div>`;
+    html+=`<div class="os-foot"><span>${T('پایین‌نوشت: همه‌چیز روی همین دستگاه می‌ماند','Everything stays on this device')}</span><span class="keys"><kbd>/</kbd> ${T('جست‌وجو','search')}</span></div>`;
+  }else if(R){
+    let i=0;const rows=[];
+    if(R.correction)html+=`<div class="os-fix"><span>${T('نمایش نتایج برای','Showing results for')} <button type="button" data-act="q" data-q="${esc(R.correction)}">${esc(R.correction)}</button></span><span class="dim">${T('(به‌جای «'+esc(R.raw)+'»؛ احتمالاً زبان کیبورد اشتباه بود)','(instead of “'+esc(R.raw)+'”; keyboard layout?)')}</span></div>`;
+    if(R.quick&&R.quick.fix)html+=`<div class="os-fix os-understood"><span>${T('برداشت من از «'+esc(R.raw)+'»','Understood “'+esc(R.raw)+'” as')}: <b>${esc(R.quick.fix)}</b></span></div>`;
+    if(R.quick)rows.push(quickHtml(R.quick,i++));
+    const vis=R.list.filter(x=>R.cat==='all'||x.doc.groups.includes(R.cat));
+    const shown=vis.slice(0,6);
+    if(shown.length){
+      const hh=`<div class="os-h">${IC.search}<span>${R.approx?T('نتایج نزدیک','Closest matches'):T('ابزارها','Tools')}</span><span class="os-link" style="pointer-events:none">${fmtInt(vis.length)}</span></div>`;
+      rows.push(hh);
+      shown.forEach(r=>rows.push(rowHtml(r,i++,R.toks)));
+      if(vis.length>shown.length)rows.push(`<div class="os-foot"><span>${T('و '+fmtInt(vis.length-shown.length)+' ابزار دیگر در فهرست پایین','and '+fmtInt(vis.length-shown.length)+' more in the list below')}</span></div>`);
+    }else if(!R.quick){
+      const sg=(R.suggest||[]);
+      rows.push(`<div class="os-empty-in"><b>${T('ابزاری پیدا نشد','No tools found')}</b>${R.numeric?T('یک واحد یا نام ابزار کنار عدد بنویس؛ مثل «۵ km»','Add a unit or a tool name next to the number, e.g. “5 km”'):T('املا را بررسی کن یا عبارت کوتاه‌تری بنویس.','Check the spelling or try fewer words.')}</div>`);
+      if(sg.length)rows.push(`<div class="os-sec"><div class="os-h">${IC.bulb}<span>${T('منظورت این بود؟','Did you mean')}</span></div><div class="os-chips">${sg.map(d=>`<button type="button" class="os-chip tool" data-nav data-act="open" data-id="${esc(d.id)}">${d.svg}<span>${esc(d.title)}</span></button>`).join('')}</div></div>`);
+      else{const pop=popularDocs();rows.push(`<div class="os-sec"><div class="os-h">${IC.bolt}<span>${T('پیشنهاد ابزار','Suggested tools')}</span></div><div class="os-chips">${pop.docs.map(d=>`<button type="button" class="os-chip tool" data-nav data-act="open" data-id="${esc(d.id)}">${d.svg}<span>${esc(d.title)}</span></button>`).join('')}</div></div>`);}
+    }
+    html+=rows.join('');
+    html+=`<div class="os-foot"><span class="keys"><kbd>↑</kbd><kbd>↓</kbd> ${T('حرکت','move')} · <kbd>↵</kbd> ${T('باز کردن','open')} · <kbd>Esc</kbd> ${T('پاک کردن','clear')}</span><span>${T('نتایج روی همین دستگاه محاسبه می‌شود','Computed on this device')}</span></div>`;
+  }
+  if(st.lastHtml!==html){
+    dd.classList.toggle('os-still',!!st.painted&&!!q);
+    const from=st.open&&!panelPend&&!dd.hidden&&!reduced()&&dd.animate&&dd.offsetHeight?boxNow():null;
+    dd.innerHTML=html;st.lastHtml=html;
+    if(from){
+      stopAnim();const to=boxNow();
+      if(from.height!==to.height||from.opacity!==to.opacity)glide(from,to,340,EASE_OPEN);
+    }
+    st.items=[...dd.querySelectorAll('[data-nav]')];
+  }
+  st.painted=!!q;
+  setActive(q&&st.items.length?0:-1,false);
+}
+const fmtInt=n=>Number(n).toLocaleString(loc(),{useGrouping:false});
+function setActive(i,scroll){
+  st.items.forEach(el=>{el.classList.remove('is-active');el.setAttribute('aria-selected','false')});
+  st.active=i;
+  const el=st.items[i];
+  if(el){el.classList.add('is-active');el.setAttribute('aria-selected','true');search.setAttribute('aria-activedescendant',el.id||'');
+    if(scroll!==false&&el.scrollIntoView)el.scrollIntoView({block:'nearest',behavior:reduced()?'auto':'smooth'})}
+  else search.removeAttribute('aria-activedescendant');
+}
+let panelAnim=null,panelPend=false,panelDone=Promise.resolve();
+const EASE_OPEN='cubic-bezier(.22,1,.36,1)',EASE_SHUT='cubic-bezier(.45,.05,.2,1)';
+const SHUT={height:'0px',paddingTop:'0px',paddingBottom:'0px',marginTop:'0px',borderTopWidth:'0px',borderBottomWidth:'0px',opacity:0};
+function boxNow(){
+  const c=getComputedStyle(dd),o={height:dd.offsetHeight+'px'};
+  ['paddingTop','paddingBottom','marginTop','borderTopWidth','borderBottomWidth','opacity'].forEach(k=>o[k]=c[k]);
+  return o;
+}
+function stopAnim(){if(panelAnim){const a=panelAnim;panelAnim=null;a.cancel()}dd.classList.remove('os-moving')}
+function glide(from,to,ms,easing,end){
+  stopAnim();dd.classList.add('os-moving');
+  const a=panelAnim=dd.animate([from,to],{duration:ms,easing,fill:'both'});
+  return new Promise(res=>{a.onfinish=()=>{if(panelAnim===a){if(end)end();stopAnim()}res()};a.oncancel=()=>res()});
+}
+function openPanel(){
+  if(st.open)return;st.open=true;
+  const from=dd.hidden?null:boxNow();
+  stopAnim();dd.classList.remove('os-out');dd.hidden=false;search.setAttribute('aria-expanded','true');
+  if(reduced()||!dd.animate)return;
+  panelPend=true;
+  queueMicrotask(()=>{  
+    panelPend=false;
+    if(!st.open||!dd.offsetHeight)return;
+    glide(from||SHUT,boxNow(),480,EASE_OPEN);
+    if(!from)[...dd.children].forEach((el,i)=>{
+      if(el.classList.contains('os-row'))return;
+      el.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:400,delay:50+Math.min(i,5)*45,easing:EASE_OPEN,fill:'backwards'});
+    });
+  });
+}
+function closePanel(){
+  if(!st.open)return panelDone;
+  st.open=false;st.painted=false;search.setAttribute('aria-expanded','false');search.removeAttribute('aria-activedescendant');
+  if(dd.hidden||reduced()||!dd.animate||!dd.offsetHeight){stopAnim();dd.hidden=true;return panelDone=Promise.resolve()}
+  const from=boxNow();dd.classList.add('os-out');
+  return panelDone=glide(from,SHUT,380,EASE_SHUT,()=>{dd.hidden=true;dd.classList.remove('os-out')});
+}
+function apply(){
+  if(field.classList.contains('os-dict')){st.dictDeferred=true;return}
+  const raw=search.value,q=raw.trim();
+  field.classList.toggle('has-q',!!q);clr.hidden=!q;
+  kbd.hidden=!!q||st.focused;
+  const cards=[...grid.querySelectorAll('[data-tool]')];
+  const cat=activeCat();
+  const badge=T('بهترین تطابق','Best match');
+  if(!q){
+    st.res=null;st.vis=null;
+    cards.forEach(c=>{c.style.removeProperty('order');c.classList.remove('os-best','os-pop');c.removeAttribute('data-os-badge')});
+    catBar&&catBar.querySelectorAll('.tool-category').forEach(b=>b.classList.remove('os-zero','os-hit'));
+    cnt.hidden=true;note.classList.remove('show');
+    if(st.focused){openPanel();renderPanel()}else closePanel();
+    return;
+  }
+  const R=compute(raw);R.cat=cat;st.res=R;
+  const rank=new Map(R.list.map((r,i)=>[r.doc.id,i]));
+  let visible=0,first=null,k=0;
+  cards.forEach(c=>{
+    const id=c.dataset.tool,ri=rank.get(id);
+    const show=ri!==undefined&&(cat==='all'||groupsOf(c).includes(cat));
+    c.hidden=!show;
+    if(show){visible++;c.style.order=String(ri);c.style.setProperty('--oi',String(k++));if(!first||ri<rank.get(first.dataset.tool))first=c}
+    else c.style.removeProperty('order');
+    c.classList.remove('os-best');c.removeAttribute('data-os-badge');
+  });
+  if(first&&R.list.length){first.classList.add('os-best');first.setAttribute('data-os-badge',badge)}
+  if(!reduced()){
+    const now=new Set(),fresh=[];
+    cards.forEach(c=>{if(c.hidden)return;const id=c.dataset.tool;now.add(id);if(!st.vis||!st.vis.has(id))fresh.push(c)});
+    st.vis=now;
+    if(fresh.length){
+      fresh.forEach(c=>c.classList.remove('os-pop'));
+      void grid.offsetWidth;
+      fresh.forEach((c,j)=>{c.style.setProperty('--oi',String(Math.min(j,8)));c.classList.add('os-pop')});
+    }
+  }
+  const total=R.list.length;
+  catBar&&catBar.querySelectorAll('.tool-category').forEach(b=>{
+    const cc=b.dataset.category||'all';
+    const n=cc==='all'?total:R.list.filter(x=>x.doc.groups.includes(cc)).length;
+    const node=b.querySelector('.tool-category-count');if(node)node.textContent=fmtInt(n);
+    b.classList.toggle('os-zero',n===0&&cc!=='all');b.classList.toggle('os-hit',n>0&&cc!=='all');
+  });
+  cnt.hidden=false;cnt.textContent=fmtInt(R.quick&&!total?1:visible||total);
+  if(countEl)countEl.textContent=fmtInt(visible)+T(' ابزار',visible===1?' tool':' tools');
+  if(statusEl)statusEl.textContent=visible
+    ?T(`${fmtInt(visible)} ابزار برای «${raw.trim()}»`,`${fmtInt(visible)} ${visible===1?'tool':'tools'} for “${raw.trim()}”`)
+    :T('ابزاری با این عبارت پیدا نشد.','No matching tools found.');
+  if(!visible){
+    if(total&&cat!=='all'){
+      note.innerHTML=`<b>${T('در این دسته نتیجه‌ای نیست','Nothing in this category')}</b>${T(fmtInt(total)+' نتیجه در دسته‌های دیگر هست.',fmtInt(total)+' results exist in other categories.')}<br><button type="button" data-act="all">${T('جست‌وجو در همهٔ دسته‌ها','Search all categories')}</button>`;
+    }else if(R.quick){
+      note.innerHTML=`<b>${T('پاسخ سریع بالاست','Instant answer above')}</b>${T('برای محاسبهٔ کامل، ابزار پیشنهادی را باز کن.','Open the suggested tool for the full calculation.')}`;
+    }else{
+      note.innerHTML=`<b>${T('ابزاری پیدا نشد','No tools found')}</b>${T('عبارت را کوتاه‌تر کن یا یکی از پیشنهادها را امتحان کن.','Try a shorter phrase or a suggestion.')}<br><button type="button" data-act="clear">${T('پاک کردن جست‌وجو','Clear search')}</button>`;
+    }
+    note.classList.add('show');
+  }else note.classList.remove('show');
+  if(st.focused){openPanel();renderPanel()}
+}
+function setQuery(v,keepFocus){
+  search.value=v;
+  search.dispatchEvent(new Event('input',{bubbles:true}));
+  if(keepFocus!==false){try{search.focus({preventScroll:true})}catch(_){search.focus()}const l=search.value.length;try{search.setSelectionRange(l,l)}catch(_){}}
+}
+function afterKeyboard(fn){
+  if(!small()){fn();return}
+  const vv=window.visualViewport;const t0=Date.now();let prev=vv?vv.height:innerHeight,last=t0;
+  const poll=()=>{const h=vv?vv.height:innerHeight;if(Math.abs(h-prev)>2){prev=h;last=Date.now()}
+    const e=Date.now()-t0;if((e>=200&&Date.now()-last>=110)||e>=850)requestAnimationFrame(fn);else setTimeout(poll,40)};
+  setTimeout(poll,40);
+}
+function openTool(id,prefill){
+  const card=cardById(id);if(!card)return;
+  remember(search.value);
+  const was=document.activeElement===search;
+  const shut=closePanel();search.blur();
+  const name=(docs.find(d=>d.id===id)||{}).title||id;
+  if(statusEl)statusEl.textContent=T(`در حال باز کردن ${name}…`,`Opening ${name}…`);
+  const go=()=>shut.then(()=>{card.hidden=false;card.click();if(prefill)fillTool(prefill)});
+  if(was)afterKeyboard(go);else go();
+}
+function fillTool(map){
+  let tries=0;
+  const put=()=>{
+    const ids=Object.keys(map),els=ids.map(k=>document.getElementById(k));
+    if(els.every(Boolean)&&els.every(e=>e.offsetParent!==null||e.getClientRects().length)){
+      ids.forEach((k,i)=>{const e=els[i];e.value=map[k];e.dispatchEvent(new Event('input',{bubbles:true}))});
+      return;
+    }
+    if(++tries<14)setTimeout(put,80);
+  };
+  setTimeout(put,60);
+}
+function doAct(el){
+  if(!el)return;
+  const a=el.dataset.act;
+  if(a==='open'){let pf=null;try{pf=el.dataset.prefill?JSON.parse(el.dataset.prefill):null}catch(_){}openTool(el.dataset.id,pf)}
+  else if(a==='q')setQuery(el.dataset.q||'');
+  else if(a==='rm'){const arr=recents();arr.splice(+el.dataset.i,1);LS.set('orbitx-os-recent',arr);renderPanel()}
+  else if(a==='clr'){LS.set('orbitx-os-recent',[]);renderPanel()}
+  else if(a==='all'){const b=catBar&&catBar.querySelector('[data-category="all"]');if(b)b.click()}
+  else if(a==='clear')setQuery('',false);
+  else if(a==='copy'){
+    const v=el.dataset.copy||'';
+    const done=()=>{const b=dd.querySelector('.os-qc');if(b){const o=b.textContent;b.textContent=T('کپی شد ✓','Copied ✓');b.classList.add('ok');setTimeout(()=>{b.textContent=o;b.classList.remove('ok')},1300)}};
+    try{navigator.clipboard.writeText(v).then(done,done)}catch(_){done()}
+  }
+}
+dd.addEventListener('mousedown',e=>{e.preventDefault()});
+dd.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el||!dd.contains(el))return;
+  e.preventDefault();doAct(el);
+});
+dd.addEventListener('mousemove',e=>{
+  const el=e.target.closest('[data-nav]');if(!el)return;
+  const i=st.items.indexOf(el);if(i>=0&&i!==st.active)setActive(i,false);
+});
+note.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(el)doAct(el)});
+clr.addEventListener('mousedown',e=>e.preventDefault());
+clr.addEventListener('click',()=>setQuery('',true));
+new MutationObserver(()=>{if(st.dictDeferred&&!field.classList.contains('os-dict')){st.dictDeferred=false;window.__oxFlush={y:scrollY,t:performance.now()};try{window.__oxFilterTools&&window.__oxFilterTools()}catch(_){}apply()}}).observe(field,{attributes:true,attributeFilter:['class']});
+let applyFrame=0;search.addEventListener('input',()=>{if(applyFrame)return;applyFrame=requestAnimationFrame(()=>{applyFrame=0;apply()})});  
+search.addEventListener('focus',()=>{st.focused=true;kbd.hidden=true;apply()});
+search.addEventListener('blur',()=>{st.focused=false;setTimeout(()=>{if(document.activeElement!==search){closePanel();kbd.hidden=!!search.value.trim()}},130)});
+search.addEventListener('search',apply);
+if(catBar)catBar.querySelectorAll('.tool-category').forEach(b=>b.addEventListener('click',()=>{apply()}));
+const imeAction=e=>['Enter','Search','Go','Done'].includes(e.key)||(e.key==='Unidentified'&&(e.keyCode===84||e.keyCode===13))||(e.key==='Enter'&&e.keyCode===13);
+const isTyping=t=>{const n=t&&t.tagName&&t.tagName.toLowerCase();return n==='input'||n==='textarea'||n==='select'||(t&&t.isContentEditable)};
+const panelVisible=()=>panel.getClientRects().length>0&&getComputedStyle(panel).visibility!=='hidden';
+document.addEventListener('keydown',e=>{
+  if(e.target===search){
+    if(e.isComposing||e.keyCode===229)return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      if(!st.open){openPanel();renderPanel()}
+      if(!st.items.length)return;
+      e.preventDefault();
+      const n=st.items.length,d=e.key==='ArrowDown'?1:-1;
+      setActive(st.active<0?(d>0?0:n-1):(st.active+d+n)%n);
+      return;
+    }
+    if(e.key==='Home'&&e.ctrlKey||e.key==='End'&&e.ctrlKey){return}
+    if(imeAction(e)){
+      const q=search.value.trim();if(!q)return;
+      e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+      if(!st.res||st.res.raw!==search.value)apply();
+      const el=st.items[st.active>=0?st.active:0];
+      if(el)doAct(el);
+      else{remember(q);if(statusEl)statusEl.textContent=T('ابزاری با این عبارت پیدا نشد.','No matching tools found.')}
+      return;
+    }
+    if(e.key==='Escape'){
+      e.stopPropagation();
+      if(search.value){setQuery('',true)}else{closePanel();search.blur()}
+      return;
+    }
+    if(e.key==='Tab'){closePanel()}
+    return;
+  }
+  if(e.ctrlKey||e.metaKey||e.altKey){
+    if((e.key==='k'||e.key==='K')&&(e.ctrlKey||e.metaKey)&&panelVisible()){e.preventDefault();e.stopImmediatePropagation();search.focus();search.select()}
+    return;
+  }
+  if(e.key==='/'&&!isTyping(e.target)&&panelVisible()){
+    e.preventDefault();e.stopImmediatePropagation();
+    search.focus();search.select();
+  }
+},true);
+(()=>{
+  let TG={mic:mic,input:search,status:statusEl,set:(v,k,i)=>liveSet(search,v,i,()=>setQuery(search.value,k)),digits:false,post:null};
+  const hasMedia=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+  mic.hidden=false;  
+  const canGUM=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const say=m=>{if(TG.status)TG.status.textContent=m||''};
+  const V={state:'idle',stop:null,cancel:false,srBad:false,raf:0};
+  const ui=on=>{const m=TG.mic;m.classList.toggle('listening',on);m.setAttribute('aria-pressed',on?'true':'false');if(!on){m.classList.remove('vu');m.style.removeProperty('--lvl')}};
+  const NW={'صفر':0,'یک':1,'دو':2,'سه':3,'چهار':4,'پنج':5,'شش':6,'شیش':6,'هفت':7,'هشت':8,'نه':9,'ده':10,'یازده':11,'دوازده':12,'سیزده':13,'چهارده':14,'پانزده':15,'شانزده':16,'هفده':17,'هجده':18,'نوزده':19,'بیست':20,'سی':30,'چهل':40,'پنجاه':50,'شصت':60,'هفتاد':70,'هشتاد':80,'نود':90,'صد':100,'یکصد':100,'دویست':200,'سیصد':300,'چهارصد':400,'پانصد':500,'ششصد':600,'هفتصد':700,'هشتصد':800,'نهصد':900};
+  const NM={'هزار':1e3,'میلیون':1e6,'میلیارد':1e9};
+  function wordsToDigits(text){
+    const tk=text.split(/\s+/),out=[];let i=0;
+    const run=()=>{let tot=0,cur=0,any=false;
+      while(i<tk.length){const w=tk[i];
+        if(w in NW){cur+=NW[w];any=true;i++}
+        else if(w in NM){tot+=(cur||1)*NM[w];cur=0;any=true;i++}
+        else if(w==='و'&&any&&i+1<tk.length&&(tk[i+1] in NW||tk[i+1] in NM))i++;
+        else break}
+      return any?tot+cur:null};
+    while(i<tk.length){const s=i,n=run();
+      if(n===null){out.push(tk[i]);i++;continue}
+      let v=String(n);
+      if(tk[i]==='ممیز'){const save=i;i++;const f=run();if(f===null)i=save;else v+='.'+f}
+      out.push(v)}
+    return out.join(' ')}
+  function finalizeText(t){
+    t=String(t||'');try{t=t.normalize('NFC')}catch(_){}
+    t=t.replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[ۀة]/g,'ه')
+      .replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[\u200e\u200f\ufeff]/g,'')
+      .replace(/[\t\r\n ]+/g,' ').replace(/[.،؛!؟?…]+$/,'').trim();
+    if(!isEn()&&/(^|\s)(به|از|درصد)(\s|$)|٪|%/.test(t)){try{t=wordsToDigits(t)}catch(_){}}
+    return t}
+  const finTxt=t=>{let x=finalizeText(t);if(TG.digits&&!isEn()){try{x=wordsToDigits(x)}catch(_){}}if(TG.post){try{x=TG.post(x)}catch(_){}}return x};
+  const speechQACases=[
+    {name:'Persian Arabic Yeh normalization',run:()=>finalizeText('علي')==='علی'},
+    {name:'Persian Arabic Kaf normalization',run:()=>finalizeText('كتاب')==='کتاب'},
+    {name:'Diacritic cleanup',run:()=>finalizeText('سَلام')==='سلام'},
+    {name:'Whitespace cleanup',run:()=>finalizeText('  سلام   خوبی  ')==='سلام خوبی'},
+    {name:'Trailing punctuation cleanup',run:()=>finalizeText('سلام؟')==='سلام'},
+    {name:'ZWNJ preservation',run:()=>finalizeText('می‌خواهم').includes('‌')},
+    {name:'Persian compound number',run:()=>wordsToDigits('بیست و سه')==='23'},
+    {name:'Large spoken number',run:()=>wordsToDigits('دو هزار و بیست و شش')==='2026'},
+    {name:'Spoken decimal',run:()=>wordsToDigits('سه ممیز چهار')==='3.4'},
+    {name:'Number words inside sentence',run:()=>wordsToDigits('عدد بیست و سه')==='عدد 23'},
+    {name:'Latin text preservation',run:()=>finalizeText('hello ORBIT')==='hello ORBIT'},
+    {name:'Empty transcript safety',run:()=>finalizeText('')===''}
+  ];
+  window.ORBITXSpeechQA={run(){const results=speechQACases.map(c=>{let passed=false,error='';try{passed=!!c.run()}catch(e){error=String(e&&e.message||e)}return{name:c.name,passed,error}});return{total:results.length,passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length,results}}};
+  function pickAlt(res){
+    let best='',bs=-1;
+    for(let k=0;k<res.length;k++){
+      const t=(res[k].transcript||'').trim();if(!t)continue;
+      let s=(res[k].confidence||0)+(k===0?.15:0);
+      try{if(window.orbitxVoiceScore)s+=window.orbitxVoiceScore(t)*.45}catch(_){}
+      if(res.isFinal&&res.length>1){try{const c=compute(finalizeText(t));if(c&&c.list&&c.list.length)s+=.35}catch(_){}}
+      if(s>bs){bs=s;best=t}}
+    return best}
+  async function getStream(){
+    if(!window.isSecureContext&&location.protocol!=='file:')throw{name:'InsecureContext'};
+    return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+  }
+  function micErr(e){
+    const n=e&&e.name;
+    if(n==='InsecureContext')return T('میکروفن فقط در صفحهٔ امن (https) کار می‌کند.','The microphone only works on a secure (https) page.');
+    if(n==='NotAllowedError'||n==='SecurityError')return T('اجازهٔ میکروفن داده نشده؛ آن را در تنظیمات مرورگر/برنامه برای این صفحه فعال کن.','Microphone permission was denied; enable it for this page in your browser/app settings.');
+    if(n==='NotFoundError'||n==='OverconstrainedError')return T('میکروفنی پیدا نشد.','No microphone found.');
+    if(n==='NotReadableError'||n==='AbortError')return T('میکروفن در دسترس نیست؛ شاید برنامهٔ دیگری از آن استفاده می‌کند.','The microphone is busy or unavailable.');
+    return T('دسترسی به میکروفن ممکن نشد.','Microphone is unavailable.')}
+  async function permMsg(e){
+    const n=e&&e.name;let st='';
+    try{st=(await navigator.permissions.query({name:'microphone'})).state}catch(_){}
+    if(n==='NotAllowedError'||n==='SecurityError'){
+      if(location.protocol==='file:')return T('صفحه به‌صورت فایل محلی (file://) باز شده و کروم برای آن اجازهٔ میکروفن نمی‌دهد یا نگه نمی‌دارد. صفحه را از آدرس https یا localhost باز کن.','This page is opened as a local file (file://) and Chrome will not grant or keep microphone permission for it. Open it from an https or localhost address.');
+      try{if(window.top!==window)return T('صفحه داخل یک قاب (iframe) است و اجازهٔ میکروفن به آن داده نشده است.','This page is inside an iframe without microphone permission.')}catch(_){return T('صفحه داخل یک قاب است و اجازهٔ میکروفن ندارد.','This page is framed without microphone permission.')}
+      if(st==='denied')return T('میکروفن برای این سایت مسدود است؛ در تنظیمات سایت کروم روی «اجازه» بگذار و صفحه را رفرش کن.','Microphone is blocked for this site; set it to Allow in Chrome site settings and reload.');
+      return T('مرورگر اجازهٔ میکروفن را نداد؛ دسترسی میکروفن خود کروم را در تنظیمات گوشی هم بررسی کن.','The browser refused microphone access; also check Chrome\'s microphone permission in the phone settings.')}
+    return micErr(e)}
+  const CONT=/(^|\s)(و|یا|به|از|با|تا|که|در|برای|را|روی|بر|مثل|برابر|معادل|چند|چقدر|and|or|to|from|of|in|for|per|by|the|a|into|equals|how)\s*$/i;
+  function waitFor(text,fin){
+    const t=String(text||'').trim();
+    if(!t)return 9000;
+    let ms=480;
+    const w=t.split(/\s+/).length;
+    if(CONT.test(t))ms=1100;
+    else if(/[\d۰-۹]\s*$/.test(t))ms=750;
+    else{
+      let ok=false;try{const c=compute(finalizeText(t));ok=!!(c&&c.list&&c.list.length)}catch(_){}
+      if(ok&&w>=2)ms=300;
+    }
+    if(w<=1)ms+=180;
+    if(fin)ms-=150;
+    return Math.max(220,ms);
+  }
+  function runSR(){
+    return new Promise(resolve=>{
+      const langs=isEn()?['en-US','en-GB']:['fa-IR','fa'];
+      let li=0,rec=null,final='',live='',stopping=false,retries=0,sawAudio=false,t0=0,settled=false,err='',guard=0,nat=0,epT=0,lastAct=Date.now(),lastFin=false,carry='',quick=0,beginFail=0;
+      const settle=kind=>{if(settled)return;settled=true;clearTimeout(guard);clearTimeout(nat);clearInterval(epT);window.orbitxVoiceEP=null;V.stop=null;resolve({kind,text:live||final,err})};
+      const begin=()=>{
+        if(settled||stopping||V.cancel)return;
+        err='';sawAudio=false;t0=Date.now();if(!carry)lastAct=Date.now();
+        try{
+          rec=new SR();rec.lang=langs[li];rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=5;
+          try{if(window.orbitxVoicePhrases&&typeof SpeechRecognitionPhrase!=='undefined'&&'phrases' in rec){const ph=window.orbitxVoicePhrases();if(ph.length)rec.phrases=ph.map(x=>new SpeechRecognitionPhrase(x[0],x[1]))}}catch(_){}
+          rec.onaudiostart=()=>{sawAudio=true};
+          rec.onspeechstart=()=>{sawAudio=true;lastAct=Date.now();say(T('در حال شنیدن…','Listening…'))};
+          rec.onresult=ev=>{
+            let txt='',fin=false;
+            for(let i=0;i<ev.results.length;i++){const r=ev.results[i];const seg=(r.isFinal?pickAlt(r):(r[0]&&r[0].transcript||'')).trim();if(seg){if(txt&&seg.startsWith(txt))txt=seg;else txt+=(txt?' ':'')+seg}fin=r.isFinal}
+            txt=txt.trim();if(!txt)return;
+            if(carry)txt=carry+' '+txt;
+            live=txt;if(fin)final=txt;lastAct=Date.now();lastFin=fin;
+            TG.set(fin?finTxt(txt):txt,false,!fin)};
+          rec.onerror=ev=>{err=ev.error||'error'};
+          rec.onend=()=>{
+            if(settled)return;
+            if(TG.persist&&!stopping&&!V.cancel&&(live||carry)&&err!=='not-allowed'&&err!=='service-not-allowed'&&err!=='audio-capture'&&err!=='language-not-supported'){
+              carry=live;final='';lastFin=false;
+              quick=(Date.now()-t0<700)?quick+1:0;
+              if(quick>6)return settle('done');
+              return void setTimeout(begin,quick?220:40);
+            }
+            if(final||stopping)return settle(final||live?'done':'none');
+            if(err==='aborted')return settle(live?'done':'none');
+            if(err==='not-allowed'||err==='service-not-allowed'||err==='network')return settle('fallback');
+            if(err==='audio-capture')return settle('capture');
+            if(err==='language-not-supported'){if(++li<langs.length)return begin();return settle('fallback')}
+            if(live)return settle('done');
+            if(!err&&!sawAudio&&Date.now()-t0<900)return settle('fallback');  
+            if(hasMedia){err='nospeech';return settle('fallback')}  
+            if(retries++<2&&!V.cancel){say(T('صدایی نشنیدم؛ هنوز گوش می‌دهم…','Still listening…'));return setTimeout(begin,120)}
+            settle('none')};
+          rec.start();
+          clearTimeout(nat);nat=setTimeout(()=>{if(!settled&&!sawAudio&&!live){try{rec.abort()}catch(_){}err='noaudio';settle('fallback')}},20000);  
+        }catch(_){if(TG.persist&&live&&!stopping&&!V.cancel&&++beginFail<6){setTimeout(begin,250);return}settle('fallback')}
+      };
+      V.stop=()=>{stopping=true;try{rec.stop()}catch(_){}guard=setTimeout(()=>settle(final||live?'done':'none'),500)};
+      epT=setInterval(()=>{
+        if(settled||stopping){if(settled)window.orbitxVoiceEP=null;return}
+        if(window.__oxHold){window.orbitxVoiceEP=null;return}
+        const idle=Date.now()-lastAct,need=(TG.endMs&&live)?TG.endMs+(CONT.test(live)?600:0):waitFor(live,lastFin);
+        window.orbitxVoiceEP={on:idle>140&&!!live,rem:1-idle/need};
+        if(idle>=need&&V.stop){window.orbitxVoiceEP=null;V.stop()}
+      },30);
+      begin();
+    });
+  }
+  let asrP=null;const pf={};
+  const prog=p=>{if(!p||p.status!=='progress'||!p.file)return;pf[p.file]={l:p.loaded||0,t:p.total||0};let l=0,t=0;for(const k in pf){l+=pf[k].l;t+=pf[k].t}
+    if(t)say(T('بارگیری مدل تشخیص گفتار (فقط بار اول): ','Loading speech model (first time only): ')+Math.round(l/t*100)+'%')};
+  function loadASR(){
+    if(asrP)return asrP;
+    asrP=(async()=>{
+      const m=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+      try{m.env.allowLocalModels=false;m.env.useBrowserCache=true}catch(_){}
+      const gpu=!!navigator.gpu,mem=Number(navigator.deviceMemory||0),cores=Number(navigator.hardwareConcurrency||0);
+      const opts={dtype:{encoder_model:'fp32',decoder_model_merged:'q4'},device:'webgpu',progress_callback:prog};
+      if(gpu&&mem>=8&&cores>=8){try{return await m.pipeline('automatic-speech-recognition','onnx-community/whisper-small',opts)}catch(e){console.warn('[ORBIT ASR] small model unavailable; falling back to base:',e)}}
+      if(gpu){try{return await m.pipeline('automatic-speech-recognition','onnx-community/whisper-base',opts)}catch(e){console.warn('[ORBIT ASR] WebGPU unavailable; falling back to WASM:',e)}}
+      return m.pipeline('automatic-speech-recognition','onnx-community/whisper-base',{dtype:'q8',device:'wasm',progress_callback:prog});
+    })();
+    asrP.catch(()=>{asrP=null});
+    return asrP}
+  async function decode16k(blob){
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ab=await blob.arrayBuffer();let ctx;
+    try{ctx=new AC({sampleRate:16000})}catch(_){ctx=new AC()}
+    const buf=await new Promise((ok,no)=>{const p=ctx.decodeAudioData(ab,ok,no);if(p&&p.catch)p.catch(no)});
+    try{ctx.close()}catch(_){}
+    const ch=buf.numberOfChannels,n0=buf.length;let d=new Float32Array(n0);
+    for(let c=0;c<ch;c++){const x=buf.getChannelData(c);for(let i=0;i<n0;i++)d[i]+=x[i]/ch}
+    if(buf.sampleRate!==16000){const r=buf.sampleRate/16000,n=Math.floor(n0/r),o=new Float32Array(n);
+      for(let i=0;i<n;i++){const p=i*r,a=Math.floor(p),f=p-a;o[i]=d[a]*(1-f)+(d[a+1]||d[a])*f}d=o}
+    let pk=0;for(let i=0;i<d.length;i++){const v=Math.abs(d[i]);if(v>pk)pk=v}
+    if(pk>.001){const g=Math.min(25,.92/pk);if(g>1.05)for(let i=0;i<d.length;i++)d[i]*=g}
+    {const th=Math.max(.012,pk*.04),pad=3200;let a=0,b=d.length-1;while(a<b&&Math.abs(d[a])<th)a++;while(b>a&&Math.abs(d[b])<th)b--;a=Math.max(0,a-pad);b=Math.min(d.length,b+pad);if(b-a>8000&&(b-a)<d.length)d=d.subarray(a,b)}
+    return d}
+  async function runRec(stream){
+    const AC=window.AudioContext||window.webkitAudioContext;
+    let ac=null,mr=null,manual=false,heard=false;const chunks=[];
+    try{
+      ac=new AC();try{await ac.resume()}catch(_){}
+      const an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.5;ac.createMediaStreamSource(stream).connect(an);
+      const mime=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'].find(m=>{try{return MediaRecorder.isTypeSupported(m)}catch(_){return false}})||'';
+      mr=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);
+      mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+      const stopped=new Promise(r=>{mr.onstop=r});
+      mr.start(200);TG.mic.classList.add('vu');
+      const buf=new Float32Array(an.fftSize),t0=performance.now();
+      let floor=.004,calibN=0,calibS=0,voice=0,lastVoice=0,firstVoice=0;
+      await new Promise(done=>{
+        V.stop=()=>{manual=true;done()};
+        const tick=()=>{
+          if(V.cancel)return done();
+          an.getFloatTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++)s+=buf[i]*buf[i];
+          const rms=Math.sqrt(s/buf.length),now=performance.now(),el=now-t0;
+          TG.mic.style.setProperty('--lvl',Math.min(1,rms*10).toFixed(2));
+          if(el<400){calibS+=rms;calibN++;floor=Math.max(.002,Math.min(.03,calibS/calibN))}
+          else{
+            const thr=Math.max(.009,floor*2.2);  
+            if(rms>thr){voice++;lastVoice=now;if(voice>=3&&!heard){heard=true;firstVoice=now;loadASR().catch(()=>{})}}else floor+=(rms-floor)*.02}
+          if(heard&&!window.__oxHold){const idle=performance.now()-lastVoice,need=TG.endMs?TG.endMs:((lastVoice-firstVoice<1800)?800:600);window.orbitxVoiceEP={on:idle>140,rem:1-idle/need};if(idle>need){window.orbitxVoiceEP=null;return done()}}
+          if(!heard&&el>9000)return done();
+          if(el>(TG.persist?600000:25000))return done();
+          V.raf=requestAnimationFrame(tick)};
+        V.raf=requestAnimationFrame(tick)});
+      cancelAnimationFrame(V.raf);V.stop=null;
+      V.state='processing';TG.mic.classList.remove('vu');TG.mic.style.removeProperty('--lvl');
+      if(mr.state!=='inactive')mr.stop();
+      await stopped;
+      stream.getTracks().forEach(t=>t.stop());
+      if(V.cancel||(!heard&&!manual)||!chunks.length)return{kind:'none'};
+      say(T('در حال تبدیل گفتار به متن…','Transcribing…'));
+      const pcm=await decode16k(new Blob(chunks,{type:(mr.mimeType||mime||'audio/webm')}));
+      if(pcm.length<4000)return{kind:'none'};
+      let asr;try{asr=await loadASR()}catch(_){return{kind:'model'}}
+      const o=await asr(pcm,{task:'transcribe',chunk_length_s:30,stride_length_s:5,num_beams:3,return_timestamps:false});
+      const text=((o&&o.text)||'').trim();
+      return text?{kind:'done',text}:{kind:'none'};
+    }finally{
+      try{stream.getTracks().forEach(t=>t.stop())}catch(_){}
+      try{ac&&ac.close()}catch(_){}
+    }
+  }
+  async function conclude(o){
+    const k=o&&o.kind;
+    if(k==='done'&&o.text){TG.set(finTxt(o.text),false);if(TG.status&&/…|%/.test(TG.status.textContent))say('');return}
+    say(k==='capture'?T('میکروفن در دسترس نیست؛ شاید برنامهٔ دیگری از آن استفاده می‌کند.','The microphone is busy or unavailable.')
+      :k==='model'?T('مدل تشخیص گفتار بارگیری نشد؛ بار اول به اینترنت نیاز دارد.','The speech model could not be loaded; the first use needs internet.')
+      :k==='unsupported'?(o.err==='not-allowed'?await permMsg({name:'NotAllowedError'}):T('این مرورگر از تشخیص گفتار پشتیبانی نمی‌کند.','Speech recognition is not supported here.'))
+      :T('صدایی شنیده نشد؛ نزدیک‌تر و واضح‌تر بگو و دوباره بزن.','No speech heard; speak closer and try again.'))}
+  function openKeyboard(){
+    const f=TG.input;
+    try{
+      f.lang=isEn()?'en-US':'fa-IR';
+      f.setAttribute('inputmode','text');f.setAttribute('enterkeyhint','search');
+      f.setAttribute('autocorrect','off');f.setAttribute('autocapitalize','off');f.setAttribute('spellcheck','false');
+    }catch(_){}
+    try{f.focus({preventScroll:true})}catch(_){f.focus()}
+    try{const l=f.value.length;f.setSelectionRange(l,l)}catch(_){}
+  }
+  async function keyboardFallback(err){
+    openKeyboard();V.kb=true;
+    let why='';
+    if(err==='nosr')why=T('این مرورگر تشخیص گفتار صفحه را ندارد.','This browser has no page speech recognition.');
+    else if(err==='insecure')why=T('صفحه امن (https) نیست.','The page is not secure (https).');
+    else{try{why=await permMsg({name:'NotAllowedError'})}catch(_){why=''}}
+    say((why?why+' ':'')+T('فعلاً با میکروفن کیبورد صحبت کن.','Meanwhile use the keyboard\'s microphone key.'))}
+  async function voiceFlow(p){
+    let out=null,stream=null;
+    try{
+      out=await p;
+      if(V.cancel){say('');return}
+      if(out.kind==='fallback'){
+        const err=out.err||'';
+        if(err==='not-allowed'||err==='service-not-allowed'||err==='insecure'||err==='nosr'){await keyboardFallback(err);return}
+        if(err!=='nospeech')V.srBad=true;
+        if(!hasMedia){await keyboardFallback('nosr');return}
+        V.state='starting';
+        try{stream=await getStream()}catch(e){await keyboardFallback('not-allowed');return}
+        if(V.cancel){say('');return}
+        V.state='listening';say(T('در حال شنیدن…','Listening…'));
+        const s2=stream;stream=null;out=await runRec(s2)}
+      if(!V.cancel)await conclude(out);
+    }catch(e){say(T('تشخیص گفتار انجام نشد؛ دوباره تلاش کن.','Speech recognition failed; try again.'))}
+    finally{
+      if(stream){try{stream.getTracks().forEach(t=>t.stop())}catch(_){}}
+      V.state='idle';V.stop=null;V.cancel=false;window.orbitxVoiceEP=null;ui(false)}
+  }
+  const liveT=new WeakMap();
+  function liveSet(inp,v,interim,full){
+    inp.value=v;
+    if(!interim){const o=liveT.get(inp);if(o){clearTimeout(o);liveT.delete(inp)}full();return}
+    try{inp.dispatchEvent(new CustomEvent('orbitx:live'))}catch(_){}
+    if(!liveT.has(inp))liveT.set(inp,setTimeout(()=>{liveT.delete(inp);full()},170));
+  }
+  window.orbitxVoiceLiveSet=liveSet;
+  function wire(cfg){
+    const M=cfg.mic;let dictT=0;
+    M.setAttribute('aria-pressed','false');
+    M.addEventListener('mousedown',e=>e.preventDefault());
+    const NUMRX=/(^|\s)(صفر|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|بیست|سی|چهل|پنجاه|صد|هزار|میلیون)(\s|$)/;
+    const CONVRX=/(^|\s)(به|از|درصد)(\s|$)|٪|%/;
+    cfg.input.addEventListener('input',e=>{
+      if(!V.kb||e.isTrusted===false||e.isComposing||TG!==cfg&&V.kb!==cfg)return;
+      clearTimeout(dictT);
+      dictT=setTimeout(()=>{
+        if(document.activeElement!==cfg.input||isEn())return;
+        const v=cfg.input.value;
+        if(!(NUMRX.test(v)&&(cfg.digits||CONVRX.test(v)))&&!(cfg.post&&/(تقسیم|ضرب|علاوه|منهای|منفی|توان)/.test(v)))return;
+        let nv=v;try{nv=wordsToDigits(v)}catch(_){}
+        if(cfg.post){try{nv=cfg.post(nv)}catch(_){}}
+        if(nv!==v)cfg.set(nv,true);
+      },1100);
+    });
+    cfg.input.addEventListener('blur',()=>{setTimeout(()=>{if(document.activeElement!==cfg.input){V.kb=false;clearTimeout(dictT)}},4000)});
+    M.addEventListener('click',()=>{
+      if(V.state==='processing')return;
+      if(V.state==='starting'){V.cancel=true;return}
+      if(V.state==='listening'){if(V.stop)V.stop();return}
+      TG=cfg;V.cancel=false;V.kb=cfg;
+      if(!cfg.keepFocus){try{cfg.input.blur()}catch(_){}}
+      let p;
+      if(SR&&!V.srBad&&window.isSecureContext&&location.protocol!=='file:'){
+        V.state='listening';ui(true);say(T('در حال شنیدن… (اگر پرسید، اجازهٔ میکروفن را بزن)','Listening… (allow the microphone if asked)'));
+        p=runSR();
+      }else{
+        V.state='starting';ui(true);
+        if(hasMedia)loadASR().catch(()=>{});
+        p=Promise.resolve({kind:'fallback',err:!SR?'nosr':(location.protocol==='file:'||!window.isSecureContext)?'insecure':'nosr'});
+      }
+      voiceFlow(p);
+    });
+  }
+  wire({mic:mic,input:search,status:statusEl,set:(v,k,i)=>liveSet(search,v,i,()=>setQuery(search.value,k)),digits:false,post:null});
+  window.orbitxVoiceWire=wire;
+  window.orbitxVoiceCtl={cancel(){if(V.state==='listening'||V.state==='starting'){V.cancel=true;if(V.stop)V.stop()}},state:()=>V.state};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&V.state==='listening'&&V.stop)V.stop()});
+})();
+(()=>{
+ const m=document.getElementById('historyMic'),inp=document.getElementById('historySearch'),note=document.getElementById('historyVoiceNote');
+ if(!m||!inp||!window.orbitxVoiceWire||!window.__orbitxHistorySet)return;
+ const spoken=t=>String(t).replace(/تقسیم\s*بر/g,'/').replace(/ضرب\s*در|ضربدر/g,'*').replace(/به\s*علاوه|بعلاوه/g,'+').replace(/منهای|منفی/g,'-').replace(/به\s*توان/g,'^').replace(/\s*([+\-*/^])\s*/g,'$1').replace(/\s+/g,' ').trim();
+ window.orbitxVoiceWire({mic:m,input:inp,status:note,set:(v,k,i)=>window.orbitxVoiceLiveSet(inp,v,i,()=>window.__orbitxHistorySet(inp.value,k===true)),digits:true,post:spoken});
+})();
+labels();
+new MutationObserver(r=>{if(r.some(x=>x.attributeName==='lang')){labels();docsSig='';setTimeout(apply,0)}}).observe(root,{attributes:true,attributeFilter:['lang']});
+buildDocs();
+if(search.value.trim())apply();
+window.orbitxSearchStudio={compute,rank:q=>compute(q).list.map(x=>x.doc.id),norm,quickAnswer};
+})();
+</script>
+<script id="orbitx-v1277-voice-dictation-script">/*━━ [VOICE-002] Voice / mic / dictation │ v1277 │ v1277-voice-dictation-script │ JS 24.4KB ━━*/
+
+(function orbitVoiceDictationV1277(){
+ 'use strict';
+ const root=document.documentElement;
+ const mic=document.querySelector('#toolsPanel .os-mic');
+ const field=mic&&mic.closest('.os-field');
+ const input=field&&field.querySelector('.tool-search');
+ const status=document.getElementById('toolFilterStatus');
+ if(!mic||!field||!input||mic.dataset.v1277)return;
+ mic.dataset.v1277='1';
+ const canAnim=typeof Element.prototype.animate==='function';
+ const reduced=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches||root.classList.contains('orbitx-reduce-motion')}catch(_){return false}};
+ const isEn=()=>root.lang==='en';
+ const T=(fa,en)=>isEn()?en:fa;
+ const hasLinear=!!(window.CSS&&CSS.supports&&CSS.supports('animation-timing-function','linear(0,1)'));
+ const spring=(zeta,cycles)=>{
+  if(!hasLinear)return 'cubic-bezier(.2,1.15,.3,1)';
+  const wd=2*Math.PI*cycles,w0=wd/Math.sqrt(1-zeta*zeta),N=48,pts=[];
+  for(let i=0;i<=N;i++){const t=i/N,e=Math.exp(-zeta*w0*t);pts.push((1-e*(Math.cos(wd*t)+zeta*w0/wd*Math.sin(wd*t))).toFixed(4))}
+  pts[N]='1';return 'linear('+pts.join(',')+')';
+ };
+ const SPR=spring(.62,1.25),SOFT=spring(.86,.85),OUT='cubic-bezier(.16,1,.3,1)',IN='cubic-bezier(.5,0,.2,1)';
+ const A=(el,kf,o)=>{if(!canAnim||reduced()||!el)return null;try{return el.animate(kf,o)}catch(_){return null}};
+ let _rk='',_rv=false;const rtl=()=>{const k=root.lang+'|'+root.dir+'|'+document.body.dir;if(k!==_rk){_rk=k;_rv=getComputedStyle(field).direction==='rtl'}return _rv};
+ const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(_){}};
+ const nz=w=>String(w||'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[ةۀ]/g,'ه').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[،.؟?!:؛,"«»()]/g,'').trim();
+ let vocab=null,canon=new Map();
+ function buildVocab(){
+  const m=new Map();
+  document.querySelectorAll('#toolsPanel [data-tool]').forEach(c=>{
+   const t=((c.getAttribute('data-search')||'')+' '+(c.textContent||'')).replace(/\s+/g,' ');
+   t.split(' ').forEach(w=>{w=nz(w);if(w.length>=3&&!/[0-9۰-۹a-z]/i.test(w))m.set(w,(m.get(w)||0)+1)});
+  });
+  vocab=m;canon=new Map();m.forEach((c,k)=>{const z=k.replace(/\u200c/g,'');const o=canon.get(z);if(!o||m.get(o)<c)canon.set(z,k)});
+ }
+ function lev(a,b,max){
+  if(Math.abs(a.length-b.length)>max)return max+1;
+  let prev=new Array(b.length+1),cur=new Array(b.length+1);
+  for(let j=0;j<=b.length;j++)prev[j]=j;
+  for(let i=1;i<=a.length;i++){
+   cur[0]=i;let rowMin=cur[0];
+   for(let j=1;j<=b.length;j++){const c=a[i-1]===b[j-1]?0:1;cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+c);if(cur[j]<rowMin)rowMin=cur[j]}
+   if(rowMin>max)return max+1;[prev,cur]=[cur,prev];
+  }
+  return prev[b.length];
+ }
+ function snap(w){
+  if(vocab.has(w)||w.length<4)return w;
+  {const c=canon.get(w.replace(/\u200c/g,''));if(c)return c}
+  const max=w.length<=6?1:2;let best=null,bd=99,bc=0;
+  vocab.forEach((c,k)=>{
+   if(k[0]!==w[0])return;
+   const d=lev(w,k,max);
+   if(d<=max&&(d<bd||(d===bd&&c>bc))){best=k;bd=d;bc=c}
+  });
+  return best||w;
+ }
+ function alias(v){
+  if(isEn())return v;
+  return v.replace(/کیلو\s+متر/g,'کیلومتر').replace(/سانتی\s*متر/g,'سانتی‌متر').replace(/میلی\s*متر/g,'میلی‌متر').replace(/میلی\s*لیتر/g,'میلی‌لیتر').replace(/میلی\s*گرم/g,'میلی‌گرم').replace(/کیلو\s*گرم/g,'کیلوگرم').replace(/کیلو\s*وات/g,'کیلووات').replace(/کیلو\s*ژول/g,'کیلوژول').replace(/مگا\s*ژول/g,'مگاژول').replace(/کیلو\s*پاسکال/g,'کیلوپاسکال').replace(/مگا\s*پاسکال/g,'مگاپاسکال').replace(/کیلو\s*نیوتن/g,'کیلونیوتن').replace(/فارن\s*هایت|فارنهایت/g,'فارنهایت').replace(/سانتی\s*گراد/g,'سانتی‌گراد').replace(/میکرو\s*ثانیه/g,'میکروثانیه').replace(/نانو\s*ثانیه/g,'نانوثانیه').replace(/میلی\s*ثانیه/g,'میلی‌ثانیه').replace(/سلسیس/g,'سلسیوس').replace(/کِلوین/g,'کلوین').replace(/مایل\s*بر\s*ساعت/g,'مایل بر ساعت').replace(/کیلومتر\s*بر\s*ساعت/g,'کیلومتر بر ساعت').replace(/متر\s*بر\s*ثانیه/g,'متر بر ثانیه');
+ }
+ function correct(v,final){
+  if(isEn()||!v)return v;
+  if(!vocab||!vocab.size)buildVocab();
+  if(!vocab.size)return v;
+  let toks=alias(String(v)).replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u064B-\u0652\u0640]/g,'').split(/\s+/).filter(Boolean);
+  const stable=final?toks.length:toks.length-1;   
+  const out=[];
+  for(let i=0;i<toks.length;i++){
+   const t=toks[i];
+   if(i+1<stable+(final?0:0)&&i+1<toks.length&&i+1<stable){
+    const a=nz(t),b=nz(toks[i+1]);
+    if(a.length>=2&&b.length>=2&&/^[^\d۰-۹a-z]+$/i.test(a+b)){
+     const j1=a+b,j2=a+'\u200c'+b;
+     const hit=vocab.has(j1)?j1:vocab.has(j2)?j2:null;
+     if(hit&&hit.length>=5){out.push(hit);i++;continue}
+    }
+   }
+   out.push(i<stable&&!/[\d۰-۹a-z]/i.test(t)?(()=>{const n=nz(t);const s=snap(n);return s!==n?s:t})():t);
+  }
+  return out.join(' ');
+ }
+ window.orbitxVoiceCorrect=correct;
+ window.orbitxVoiceCancel=()=>{if(sess&&!sess.cancelled){sess.cancelled=true;if(window.orbitxVoiceCtl)window.orbitxVoiceCtl.cancel()}};
+ window.orbitxVoiceScore=t=>{if(isEn())return 0;if(!vocab||!vocab.size)buildVocab();const a=String(t).split(/\s+/).map(nz).filter(Boolean);if(!a.length)return 0;let h=0;a.forEach(w=>{if(vocab.has(w)||canon.has(w.replace(/\u200c/g,'')))h++;else if(/^[\d۰-۹]+$/.test(w))h+=.5});return h/a.length};
+ window.orbitxVoicePhrases=()=>{
+  if(isEn())return ['kilometer','mile','kilogram','pound','celsius','fahrenheit','kelvin','liter','gallon','meter','centimeter','millimeter','inch','foot','yard','joule','calorie','pascal','bar','psi','newton','watt','kilowatt','hour','minute','second','convert','speed','area','volume','pressure','energy','force','temperature','length','time','square meter','hectare','kilometers per hour','miles per hour','history'].map(w=>[w,5]);
+  if(!vocab||!vocab.size)buildVocab();
+  const out=[...vocab.entries()].sort((a,b)=>b[1]-a[1]).slice(0,420).map(([w,c])=>[w,c>3?5:3]);
+  ['کیلومتر','سانتی‌متر','میلی‌متر','میلی‌لیتر','کیلوگرم','فارنهایت','سانتی‌گراد','سلسیوس','کلوین','مایل بر ساعت','کیلومتر بر ساعت','متر بر ثانیه','متر مربع','تبدیل واحد','تبدیل زمان','تبدیل دما','تبدیل طول','تبدیل حجم','تبدیل انرژی','تاریخچه','ماشین‌حساب','مگاپاسکال','کیلوپاسکال','میکروثانیه','نانوثانیه','میلی‌ثانیه'].forEach(w=>out.push([w,8]));
+  return out};
+ input.addEventListener('input',e=>{
+  if(!sess||sess.cancelled||e.isTrusted!==false)return;
+  const c=correct(input.value,false);
+  if(c!==input.value)input.value=c;
+ },true);
+ input.addEventListener('orbitx:live',()=>{if(!sess||sess.cancelled)return;const c=correct(input.value,false);if(c!==input.value)input.value=c;sync(false)});
+ const pill=document.createElement('div');pill.className='os-dict-pill';pill.hidden=true;pill.setAttribute('aria-hidden','true');
+ pill.innerHTML='<span class="od-rec"><i class="od-dot"></i><b class="od-time">00:00</b></span>'
+  +'<canvas class="od-wave"></canvas>'
+  +'<span class="od-txt"><span class="od-run"></span><span class="od-ghost" hidden><svg viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></svg><span></span></span></span>'
+  +'<span class="od-prog"></span><span class="od-sweep"></span><span class="od-ep"></span>';
+ const halo1=document.createElement('span'),halo2=document.createElement('span');halo1.className=halo2.className='od-halo';
+ field.insertBefore(halo1,mic);field.insertBefore(halo2,mic);
+ field.appendChild(pill);
+ const q=s=>pill.querySelector(s);
+ const timeEl=q('.od-time'),cv=q('.od-wave'),txt=q('.od-txt'),run=q('.od-run'),ghost=q('.od-ghost'),ghostT=ghost.querySelector('span'),ghostSvg=ghost.querySelector('svg path'),prog=q('.od-prog'),sweep=q('.od-sweep'),rec=q('.od-rec');
+ const cx=cv.getContext('2d');
+ const STOP='<rect x="7" y="7" width="10" height="10" rx="2.8" fill="currentColor" stroke="none"/>';
+ let micInner='',micLabel='';
+ let sess=null,pending=0,endTimer=0,raf=0,words=[],lastVal='',lastChange=0,impulse=0,enterEnd=0,spin=null,proc=false,svgDim=null,drag=null;
+ let lv=0,lv2=0,hist=[],lastPush=0,gA='#65eadb',gB='#8da8ff';
+ const WW=68,WH=24,STEP=3.7,BW=2.1,NB=Math.ceil(WW/STEP)+2;
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ cv.width=WW*dpr;cv.height=WH*dpr;
+ const pad=n=>Number(n).toLocaleString(isEn()?'en-US':'fa-IR',{minimumIntegerDigits:2,useGrouping:false});
+ const fmt=s=>pad(Math.floor(s/60))+':'+pad(s%60);
+ const clipMic=()=>rtl()?'inset(0 calc(100% - 42px) 0 0 round 15px)':'inset(0 0 0 calc(100% - 42px) round 15px)';
+ const clipFull='inset(0px 0px 0px 0px round 15px)';
+ function layoutRun(){
+  const over=run.offsetWidth-txt.clientWidth,r=rtl();
+  txt.classList.toggle('od-over',over>1);
+  txt.style.setProperty('--od-to',r?'left':'right');
+  run.style.transform=over>1?'translateX('+(r?over:-over)+'px)':'translateX(0)';
+ }
+ function sync(final){
+  const v=input.value.replace(/\s+/g,' ').trim();
+  const next=v?v.split(' '):[];
+  let added=0,changed=0,removed=0;
+  for(let i=0;i<next.length;i++){
+   const w=words[i];
+   if(w){
+    if(w.t!==next[i]){w.t=next[i];w.el.textContent=next[i];changed++;w.el.classList.add('fresh');setTimeout(()=>w.el.classList.remove('fresh'),700);
+     A(w.el,[{opacity:.45,transform:'translateY(2px)',filter:'blur(2px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:230,easing:OUT})}
+   }else{
+    const el=document.createElement('span');el.className='od-w';el.textContent=next[i];run.appendChild(el);words.push({t:next[i],el});el.classList.add('fresh');setTimeout(()=>el.classList.remove('fresh'),950);
+    const d=Math.min(added*26,130);added++;
+    A(el,[{opacity:0,transform:'translateY(8px) scale(.94)',filter:'blur(3px)'},{opacity:1,transform:'translateY(0) scale(1)',filter:'blur(0px)'}],{duration:340,delay:d,easing:OUT,fill:'backwards'});
+    enterEnd=Math.max(enterEnd,performance.now()+d+340);
+   }
+  }
+  while(words.length>next.length){words.pop().el.remove();removed++}
+  if(added||changed||removed){impulse=Math.min(1,.55+(added+changed)*.2);lastChange=performance.now()}
+  words.forEach((w,i)=>w.el.classList.toggle('tent',!final&&!proc&&i===words.length-1));
+  ghost.hidden=words.length>0||(!proc&&false);
+  if(words.length&&!proc)ghost.hidden=true;
+  lastVal=input.value;
+  layoutRun();
+ }
+ function drawWave(now,level){
+  if(now-lastPush>=62){lastPush=now;hist.push(level);hist.shift()}
+  const frac=Math.min(1,(now-lastPush)/62),r=rtl();
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,WW,WH);
+  const g=cx.createLinearGradient(0,0,WW,0);g.addColorStop(0,r?gB:gA);g.addColorStop(1,r?gA:gB);cx.fillStyle=g;
+  for(let i=0;i<hist.length;i++){
+   const age=hist.length-1-i,x=(age+frac)*STEP;
+   if(x>WW)continue;
+   const px=r?WW-x-BW:x,hh=Math.max(3,Math.min(WH,hist[i]*WH)),y=(WH-hh)/2;
+   cx.globalAlpha=Math.max(.12,1-x/WW*.88)*(age===0?frac:1);
+   cx.beginPath();if(cx.roundRect)cx.roundRect(px,y,BW,hh,BW/2);else cx.rect(px,y,BW,hh);cx.fill();
+  }
+  {const ex=r?WW-2.4:2.4,ph=Math.min(1,level*1.3);cx.globalAlpha=.55+ph*.45;cx.fillStyle=gA;cx.beginPath();cx.arc(ex,WH/2,3.6+ph*3.2,0,6.2832);cx.globalAlpha=.18+ph*.18;cx.fill();cx.globalAlpha=.55+ph*.45;cx.beginPath();cx.arc(ex,WH/2,1.8+ph*1.6,0,6.2832);cx.fill()}
+  cx.globalAlpha=1;
+ }
+ function levelNow(now){
+  if(proc)return .3+.22*Math.sin(now/230);
+  const raw=parseFloat(mic.style.getPropertyValue('--lvl'));
+  if(!isNaN(raw))return .1+Math.min(1,raw*1.15)*.88;
+  impulse*=.93;
+  const since=now-lastChange,sp=since<1000?(1-since/1000):0;
+  const n=Math.abs(Math.sin(now/83)*Math.cos(now/41+1.3));
+  return Math.max(.09+.03*Math.sin(now/340),(.3+.5*n)*sp,impulse*.85);
+ }
+ let lastT=0,sm=0;
+ function tick(now){
+  if(!sess)return;
+  raf=requestAnimationFrame(tick);
+  if(document.hidden){lastT=0;return}
+  const dt=Math.min(64,lastT?now-lastT:16.7);lastT=now;
+  if(input.value!==lastVal)sync(false);
+  const st=(status&&status.textContent)||'';
+  const isProc=/تبدیل گفتار|Transcribing|بارگیری مدل|Loading speech model/i.test(st);
+  if(isProc!==proc)setProc(isProc,st);
+  else if(proc){const lb=label(st);if(ghostT.textContent!==lb)ghostT.textContent=lb}
+  if(proc){const m=st.match(/(\d+)%/);if(m){prog.classList.add('on');prog.style.setProperty('--p',Math.min(1,m[1]/100).toFixed(3))}}
+  const el=Math.floor((now-sess.t0)/1000);
+  if(el!==sess.sec&&!proc){sess.sec=el;timeEl.textContent=fmt(el)}
+  const tgt=levelNow(now);
+  lv+=(tgt-lv)*(1-Math.exp(-dt/(tgt>lv?42:150)));
+  lv2+=(lv-lv2)*(1-Math.exp(-dt/210));
+  sm+=(lv-sm)*(1-Math.exp(-dt/55));
+  drawWave(now,sm);
+  {const q=Math.round(lv*160);if(q!==pill.__q){pill.__q=q;let g=pill.__g;if(!g){g=pill.__g=document.createElement('i');g.className='od-glow';g.setAttribute('aria-hidden','true');pill.insertBefore(g,pill.firstChild)}const v=q/160;g.style.opacity=(.28+v*.72).toFixed(3);g.style.transform='translate3d('+((v-.5)*26).toFixed(2)+'%,0,0)'}}
+  {const ep=window.orbitxVoiceEP,on=!!(ep&&ep.on&&!proc);if(on){pill.style.setProperty('--ep',Math.max(0,Math.min(1,ep.rem)).toFixed(3));pill.style.setProperty('--ep-o',rtl()?'right':'left')}if(on!==pill.classList.contains('od-waiting')){pill.classList.toggle('od-waiting',on);if(!on)pill.style.setProperty('--ep','1')}}{const m=Math.round(lv2*50);if(m!==pill.__m){pill.__m=m;mic.style.scale=(1+m/50*.06).toFixed(3)}}
+  if((now-(pill.__ht||0))>=32){pill.__ht=now;const h1=Math.round(lv*50),h2=Math.round(lv2*50);if(h1!==pill.__h1){pill.__h1=h1;halo1.style.transform='scale('+(1+h1/50*.7).toFixed(2)+')';halo1.style.opacity=(.2+h1/50*.42).toFixed(2)}if(h2!==pill.__h2){pill.__h2=h2;halo2.style.transform='scale('+(1.05+h2/50*1.35).toFixed(2)+')';halo2.style.opacity=(.1+h2/50*.26).toFixed(2)}}
+ }
+ function label(st){
+  const m=(st||'').match(/(\d+)%/);
+  if(/بارگیری مدل|Loading speech model/i.test(st||''))return T('بارگیری مدل گفتار','Loading speech model')+(m?' '+Number(m[1]).toLocaleString(isEn()?'en-US':'fa-IR',{useGrouping:false})+(isEn()?'%':'٪'):'…');
+  return T('در حال تبدیل گفتار به متن…','Transcribing…');
+ }
+ function setProc(on,st){
+  proc=on;
+  pill.classList.toggle('od-proc',on);field.classList.toggle('od-proc',on);
+  words.forEach((w,i)=>w.el.classList.toggle('tent',!on&&i===words.length-1));
+  if(on){
+   ghostT.textContent=label(st);ghost.hidden=words.length>0;
+   A(ghost,[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:440,easing:OUT});
+   A(rec,[{opacity:1},{opacity:.4}],{duration:300,fill:'forwards'});
+   if(!spin){spin=document.createElement('span');spin.className='od-spin';mic.appendChild(spin);
+    A(spin,[{opacity:0,scale:.7},{opacity:1,scale:1}],{duration:400,easing:SPR,fill:'forwards'});
+    const r=A(spin,[{rotate:'0deg'},{rotate:'360deg'}],{duration:900,iterations:Infinity,easing:'linear'});if(!r)spin.style.opacity='1'}
+   const svg=mic.querySelector('svg');if(svg){if(svgDim)svgDim.cancel();svgDim=A(svg,[{opacity:1},{opacity:.5}],{duration:300,fill:'forwards'})}
+  }
+ }
+ function morph(toStop){
+  const svg=mic.querySelector('svg');if(!svg)return;
+  if(!micInner)micInner=svg.innerHTML;
+  const set=()=>{svg.innerHTML=toStop?STOP:micInner};
+  const out=A(svg,[{transform:'scale(1) rotate(0deg)',opacity:1},{transform:'scale(.3) rotate(-80deg)',opacity:0}],{duration:130,easing:IN,fill:'forwards'});
+  const back=()=>{set();const a=A(svg,[{transform:'scale(.3) rotate(80deg)',opacity:0},{transform:'scale(1) rotate(0deg)',opacity:1}],{duration:540,easing:SPR});if(a)a.onfinish=()=>{svg.getAnimations().forEach(x=>x.cancel())}};
+  if(out)out.onfinish=()=>{out.cancel();back()};else set();
+ }
+ function placeHalos(){
+  const cxm=mic.offsetLeft+mic.offsetWidth/2,cym=mic.offsetTop+mic.offsetHeight/2;
+  [halo1,halo2].forEach(h=>{h.style.left=(cxm-23)+'px';h.style.top=(cym-23)+'px'});
+ }
+ function burst(){
+  const r=document.createElement('span');r.className='od-ring';mic.appendChild(r);
+  const a=A(r,[{opacity:.7,scale:1},{opacity:0,scale:2.6}],{duration:760,easing:OUT});
+  (a?a.finished.catch(()=>{}):Promise.resolve()).then(()=>r.remove());
+ }
+ function checkPop(){const c=document.createElement('span');c.className='od-check';c.innerHTML='<svg viewBox="0 0 24 24"><path d="m5.5 12.5 4.2 4.2 8.8-9.4"/></svg>';mic.appendChild(c);
+  const a=A(c,[{opacity:0,scale:.2,rotate:'-30deg'},{opacity:1,scale:1.15,rotate:'0deg',offset:.4},{opacity:1,scale:1,offset:.75},{opacity:0,scale:.92}],{duration:1150,easing:OUT});(a?a.finished.catch(()=>{}):Promise.resolve()).then(()=>c.remove())}
+ function haloOut(){
+  [halo1,halo2].forEach(h=>{const a=A(h,[{opacity:parseFloat(h.style.opacity)||.2},{opacity:0}],{duration:360,easing:OUT,fill:'forwards'});h.style.opacity='0';if(!a)return;a.finished.then(()=>{try{a.cancel()}catch(_){}}).catch(()=>{})});
+ }
+ function resetPill(){
+  pill.getAnimations({subtree:true}).forEach(a=>{try{a.cancel()}catch(_){}});
+  run.textContent='';words=[];lastVal='';enterEnd=0;proc=false;impulse=0;lv=lv2=0;hist=new Array(NB).fill(.08);
+  pill.classList.remove('od-proc','od-done');field.classList.remove('od-proc');
+  ghost.hidden=true;prog.classList.remove('on');prog.style.setProperty('--p','0');
+  run.style.transform='translateX(0)';txt.classList.remove('od-over');
+  pill.style.transform='';pill.style.removeProperty('clip-path');pill.style.setProperty('--cp','0');
+  timeEl.textContent=fmt(0);
+  if(spin){spin.remove();spin=null}
+  cx.clearRect(0,0,WW,WH);
+ }
+ function start(){
+  if(endTimer){clearTimeout(endTimer);endTimer=0}
+  resetPill();
+  const cs=getComputedStyle(pill);gA=cs.getPropertyValue('--a').trim()||gA;gB=cs.getPropertyValue('--b').trim()||gB;
+  sess={t0:performance.now(),sec:0,prev:input.value,cancelled:false};
+  field.classList.add('os-dict');mic.classList.add('od-on');
+  micLabel=mic.getAttribute('aria-label')||'';mic.setAttribute('aria-label',T('توقف و ثبت گفتار','Stop dictation'));
+  const r=rtl();
+  ghostSvg.setAttribute('d',r?'m9.5 6 6 6-6 6':'m14.5 6-6 6 6 6');
+  ghost.style.setProperty('--od-nudge',(r?4:-4)+'px');
+  ghostT.textContent=T('حرف بزن… برای لغو بکش','Speak… slide to cancel');ghost.hidden=false;
+  pill.hidden=false;placeHalos();
+  const from=clipMic();
+  A(pill,[{clipPath:from,opacity:.4,transform:'translateX('+((r?-1:1)*10)+'px)'},{clipPath:clipFull,opacity:1,transform:'translateX(0)'}],{duration:540,easing:SOFT,fill:'backwards'});
+  A(rec,[{opacity:0,transform:'scale(.2)'},{opacity:1,transform:'scale(1)'}],{duration:480,delay:90,easing:SPR,fill:'backwards'});
+  A(cv,[{opacity:0,transform:'scaleY(.2)'},{opacity:1,transform:'scaleY(1)'}],{duration:460,delay:130,easing:SPR,fill:'backwards'});
+  A(txt,[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:420,delay:180,easing:OUT,fill:'backwards'});
+  [halo1,halo2].forEach((h,i)=>A(h,[{opacity:0,scale:.5},{opacity:.2,scale:1}],{duration:620,delay:i*90,easing:SPR,fill:'backwards'}));
+  morph(true);buzz(9);
+  sync(false);
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
+ }
+ function exit(kind){
+  const fin=()=>{if(sess)return;pill.hidden=true;pill.getAnimations({subtree:true}).forEach(x=>{try{x.cancel()}catch(_){}});resetPill()};
+  let a=null;
+  if(kind==='ok'){
+   A(txt,[{opacity:1},{opacity:0}],{duration:200,easing:IN,fill:'forwards'});
+   A(cv,[{opacity:1},{opacity:0}],{duration:160,easing:IN,fill:'forwards'});
+   a=A(pill,[{clipPath:clipFull,opacity:1},{clipPath:clipMic(),opacity:0}],{duration:380,easing:'cubic-bezier(.5,0,.15,1)',fill:'forwards'});
+  }else if(kind==='cancel'){
+   const sgn=rtl()?1:-1,cur=getComputedStyle(pill).transform;
+   A(txt,[{opacity:1},{opacity:0}],{duration:180,fill:'forwards'});
+   a=A(pill,[{transform:cur==='none'?'translateX(0)':cur,opacity:1},{transform:'translateX('+(sgn*140)+'px) scale(.88)',opacity:0}],{duration:460,easing:'cubic-bezier(.5,0,.75,.3)',fill:'forwards'});
+   A(mic,[{transform:'translateX(0)'},{transform:'translateX(-4px)',offset:.2},{transform:'translateX(4px)',offset:.45},{transform:'translateX(-2px)',offset:.7},{transform:'translateX(0)'}],{duration:420});
+  }else{
+   a=A(pill,[{opacity:1,transform:'translateX(0)'},{opacity:1,transform:'translateX(-5px)',offset:.2},{opacity:1,transform:'translateX(5px)',offset:.4},{opacity:.8,transform:'translateX(-3px)',offset:.6},{opacity:0,transform:'translateY(-4px) scale(.97)'}],{duration:540,easing:IN,fill:'forwards'});
+  }
+  if(a)a.finished.then(fin).catch(()=>{});else fin();
+ }
+ function end(){
+  if(!sess)return;
