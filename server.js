@@ -294,7 +294,7 @@ async function discoverCillaTtsModels(apiKey) {
   if (cillaModelDiscoveryCache.pending) return cillaModelDiscoveryCache.pending;
   const pending = (async () => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4500);
+    const timeout = setTimeout(() => controller.abort(), 1800);
     try {
       const response = await fetch('https://api.oncillaai.com/v1/models', {
         headers: { 'Authorization': 'Bearer ' + apiKey, 'Accept': 'application/json' },
