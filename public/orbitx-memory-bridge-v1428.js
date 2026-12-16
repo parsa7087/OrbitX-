@@ -107,14 +107,38 @@
  }));
  observer.observe(log,{childList:true,subtree:true,characterData:true});
  window.addEventListener('orbitx:conversation-switching',snapshotAndSave,{capture:true});
- window.addEventListener('orbitx:conversation-change',event=>{
+ let restoreSequence=0;
+ const loadServerConversations=async()=>{
+  try{
+   const response=await nativeFetch('/api/memory/conversations',{credentials:'same-origin',cache:'no-store'});
+   if(!response.ok)return;
+   const payload=await response.json();
+   const conversations=Array.isArray(payload?.conversations)?payload.conversations:[];
+   window.dispatchEvent(new CustomEvent('orbitx:server-conversations-loaded',{detail:{conversations}}));
+  }catch(error){console.warn('[ORBIT X] server conversation list could not be loaded:',String(error?.name||'Error'));}
+ };
+ const restoreConversation=async(appId,history)=>{
   cancelPending();
-  const detail=event?.detail||{};
-  appChatId=String(detail.id||window.__orbitxCurrentChatId||'initial-chat');
+  appChatId=String(appId||window.__orbitxCurrentChatId||'initial-chat');
   conversationId=uuidFor(appChatId);
-  memory=Array.isArray(detail.history)?normalizeHistory(detail.history):normalizeHistory(readJSON(PREFIX+conversationId,[]));
+  memory=Array.isArray(history)?normalizeHistory(history):normalizeHistory(readJSON(PREFIX+conversationId,[]));
   save();
   document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored',{detail:{conversationId,appChatId}}));
+  const requestedId=conversationId,sequence=++restoreSequence;
+  try{
+   const response=await nativeFetch('/api/memory/conversation?conversationId='+encodeURIComponent(requestedId),{credentials:'same-origin',cache:'no-store'});
+   if(!response.ok||sequence!==restoreSequence||requestedId!==conversationId)return;
+   const payload=await response.json();
+   const messages=Array.isArray(payload?.messages)?payload.messages:[];
+   if(!messages.length)return;
+   memory=normalizeHistory(messages);
+   save();
+   window.dispatchEvent(new CustomEvent('orbitx:server-conversation-restored',{detail:{id:appChatId,messages}}));
+  }catch(error){console.warn('[ORBIT X] server conversation could not be restored:',String(error?.name||'Error'));}
+ };
+ window.addEventListener('orbitx:conversation-change',event=>{
+  const detail=event?.detail||{};
+  void restoreConversation(detail.id||window.__orbitxCurrentChatId,detail.history);
  });
  window.fetch=async function(input,init){
   const url=typeof input==='string'?input:(input&&input.url)||'';
@@ -146,4 +170,6 @@
   else window.ORBITXMessageRenderer?.refresh?.();
  });
  window.ORBITAI_CHAT_MEMORY={count:()=>memory.length,remember:(role,content)=>remember(role,content),recent:()=>memory.slice(-MAX).map(item=>({...item})),clear};
+ void loadServerConversations();
+ void restoreConversation(appChatId,memory);
 })();
