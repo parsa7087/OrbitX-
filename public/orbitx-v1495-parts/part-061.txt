@@ -994,7 +994,7 @@ function rec(kind,reason,msg){const d={t:Date.now(),k:kind,r:reason??null,m:text
  panel.dispatchEvent(new CustomEvent('orbitbot:feedback',{detail:d}));}
 function label(bar){const t=T();bar.querySelectorAll('button').forEach(b=>{b.setAttribute('aria-label',t[b.dataset.a]);if(!b.classList.contains('tip'))b.dataset.tip=t[b.dataset.a];});}
 function build(msg){const bar=document.createElement('div');bar.className='obx-bar';bar.setAttribute('role','toolbar');bar._m=msg;
- bar.innerHTML='<i class="obx-pill" aria-hidden="true"></i>'+ORDER.filter(a=>a!=='speak'||'speechSynthesis' in window).map((a,k)=>'<button type="button" data-a="'+a+'" style="--k:'+k+'">'+IC[a]+'</button>').join('');
+ bar.innerHTML='<i class="obx-pill" aria-hidden="true"></i>'+ORDER.filter(a=>a!=='speak'||('fetch' in window&&'AbortController' in window)).map((a,k)=>'<button type="button" data-a="'+a+'" style="--k:'+k+'">'+IC[a]+'</button>').join('');
  bar.querySelectorAll('[data-a=like],[data-a=dislike]').forEach(b=>b.setAttribute('aria-pressed','false'));
  label(bar);bar.classList.add('obx-enter');setTimeout(()=>bar.classList.remove('obx-enter'),1500);
  const p=bar.firstChild;
