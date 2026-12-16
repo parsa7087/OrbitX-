@@ -65,7 +65,9 @@ assert.ok(ttsRoute.includes("if (![500, 502, 503, 504].includes(upstreamStatus) 
 assert.ok(!ttsRoute.includes('upstreamStatus === 429 &&'), 'Gemini 429 must never be retried');
 assert.ok(ttsRoute.includes('sanitizeCillaProviderError'), 'Cilla provider diagnostics are missing');
 assert.ok(ttsRoute.includes("protocol: 'openai-compatible'"), 'Active Cilla protocol diagnostic is missing');
-assert.ok(ttsRoute.includes('voice: apiVoiceName'), 'Cilla must use the canonical API voice name');
+assert.ok(ttsRoute.includes('const apiVoiceCandidates = [...new Set([apiVoiceName, voiceId].filter(Boolean))]'), 'Cilla must try the documented display voice and normalized ID');
+assert.ok(ttsRoute.includes("diagnostic.messageClass === 'voice' && voiceIndex + 1 < apiVoiceCandidates.length"), 'Cilla voice errors must trigger only one normalized-ID retry');
+assert.ok(ttsRoute.includes('voice: selectedVoice'), 'Cilla must use the currently selected voice candidate');
 assert.ok(ttsRoute.includes("https://api.oncillaai.com/v1/audio/speech"), 'Cilla OpenAI-compatible endpoint is missing');
 
 assert.ok(server.includes("https://generativelanguage.googleapis.com/v1beta/interactions"), 'Gemini TTS must use the official Interactions endpoint');
