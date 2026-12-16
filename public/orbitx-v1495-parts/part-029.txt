@@ -1,0 +1,1000 @@
+  lines.forEach(line=>{const row=document.createElement('span');row.className='matrix-line';row.textContent=line;if(/^\s*\[.*\]\s*$/.test(line)){row.classList.add('matrix-row');row.setAttribute('dir','ltr');}wrap.append(row);});
+  el.append(wrap);return;
+ }
+ let displayLines=lines, answerLines=null;
+ if(mode==='solver' && el.id!=='matrixOut'){
+  const marker=lines.findIndex(line=>/^نتیجهٔ نهایی(?::\s*.*)?$/.test(line.trim()));
+  if(marker>=0){
+   const before=lines.slice(0,marker).filter((line,i,a)=>line.trim()||a[i-1]?.trim());
+   const markerLine=lines[marker].trim();
+   const inlineAnswer=markerLine.match(/^نتیجهٔ نهایی:\s*(.+)$/);
+   answerLines=(inlineAnswer?[inlineAnswer[1],...lines.slice(marker+1)]:lines.slice(marker+1)).filter((line,i,a)=>line.trim()||a[i-1]?.trim());
+   displayLines=['مراحل و جزئیات',...before];
+  }
+ }
+ if(answerLines && answerLines.some(x=>x.trim()) && el.id!=='fractionOut'){
+  const summary=document.createElement('section');summary.className='answer-summary';summary.setAttribute('aria-label','پاسخ نهایی');
+  const heading=document.createElement('div');heading.className='answer-summary-heading';heading.textContent='پاسخ نهایی';summary.append(heading);
+  answerLines.forEach(line=>{const item=document.createElement('div');item.className='answer-summary-line';item.textContent=line;summary.append(item);});
+  el.append(summary);
+ }
+ const visual=document.createElement('div');visual.className='answer-visual';let hasVisual=false;
+ if(el.id==='eqOut'){
+  const finalMatch=value.match(/نتیجهٔ نهایی\s*\n([\s\S]*)$/);
+  const finalText=finalMatch?finalMatch[1].trim():'';
+  const rootPairs=[...finalText.matchAll(/(?:^|\n)(x₁|x₂|x)\s*=\s*([^\n]+)/g)];
+  if(!rootPairs.length){const linear=finalText.match(/جواب:\s*x\s*=\s*([^\n]+)/);if(linear)rootPairs.push(['','x',linear[1]]);}
+  if(rootPairs.length){
+   visual.classList.add('equation-visual');
+   rootPairs.forEach(match=>{const chip=document.createElement('div');chip.className='equation-root-chip';const label=document.createElement('small');label.textContent=match[1];const number=document.createElement('strong');number.textContent=match[2].trim();chip.append(label,number);visual.append(chip);});
+   hasVisual=true;
+  }
+ }
+ if(el.id==='fractionOut'){
+  const m=value.match(/نتیجهٔ نهایی:\s*(-?\d+)(?:\s*\/\s*(-?\d+))?/);
+  const dec=value.match(/تقریب اعشاری:\s*([^\n]+)/);
+  if(m){
+   const n=m[1],d=m[2]||'1';visual.classList.add('fraction-visual');
+   const frac=document.createElement('span');frac.className='fraction-stack';
+   const num=document.createElement('span');num.className='fraction-numerator';num.textContent=n;
+   const den=document.createElement('span');den.className='fraction-denominator';den.textContent=d;
+   frac.append(num,den);visual.append(frac);
+   const info=document.createElement('span');info.className='fraction-caption';info.textContent='کسرِ دقیقِ ساده‌شده';visual.append(info);
+   if(dec){const approx=document.createElement('span');approx.className='fraction-approx';const approxLabel=document.createElement('span');approxLabel.className='fraction-approx-label';approxLabel.textContent='تقریب اعشاری';const approxValue=document.createElement('span');approxValue.className='fraction-approx-value';const cleanDecimal=dec[1].trim().replace(/[.。؛;،,]+$/,'').trim();const approxMark=document.createElement('span');approxMark.className='fraction-approx-mark';approxMark.textContent='≈';approxValue.append(approxMark,document.createTextNode(cleanDecimal));approx.append(approxLabel,approxValue);visual.append(approx);}hasVisual=true;
+  }
+ }
+ if(el.id==='ineqOut'){
+  const m=value.match(/مجموعهٔ جواب:\s*x\s*(≤|≥|=|<|>)\s*(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)/i);
+  if(m){
+   const op=m[1],n=Number(m[2]);
+   if(Number.isFinite(n)){
+    visual.classList.add('numberline-visual');
+    const label=document.createElement('div');label.className='numberline-label';label.textContent=op==='='?'محور اعداد تعاملی · نقطهٔ توپر، جواب معادله را نشان می‌دهد':'محور اعداد تعاملی · ناحیهٔ رنگی یعنی جواب‌های درست';visual.append(label);
+    const graph=document.createElement('div');graph.className='numberline-graph';graph.dataset.relation=op==='='?'equation':'inequality';graph.setAttribute('role','group');graph.tabIndex=0;graph.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight + - Home');graph.setAttribute('aria-label',op==='='?`جواب معادله روی محور اعداد: x = ${m[2]}`:`مجموعهٔ جواب روی محور اعداد: x ${op} ${m[2]}`);graph.setAttribute('aria-roledescription','محور اعداد تعاملی');
+    const axis=document.createElement('div');axis.className='numberline-axis';
+    const left=document.createElement('span');left.className='numberline-arrow left';left.textContent='←';left.setAttribute('aria-hidden','true');
+    const right=document.createElement('span');right.className='numberline-arrow right';right.textContent='→';right.setAttribute('aria-hidden','true');
+    const isEquation=op==='=';
+    const goesLeft=(op==='<'||op==='≤');
+    const active=document.createElement('span');active.className='numberline-ray '+(goesLeft?'toward-left':'toward-right');
+    const endpoint=document.createElement('span');endpoint.className='numberline-point '+((isEquation||op==='≤'||op==='≥')?'closed':'open');
+    const tick=document.createElement('span');tick.className='numberline-tick';
+    const val=document.createElement('span');val.className='numberline-value';val.textContent=m[2];
+    const ticks=[];
+    for(let i=0;i<5;i++){
+     const t=document.createElement('span');t.className='numberline-scale-tick'+(i===2?' center':'');
+     const tx=document.createElement('span');tx.className='numberline-scale-label';ticks.push({tick:t,label:tx,index:i});graph.append(t,tx);
+    }
+    graph.prepend(axis);graph.append(active,left,right,tick,endpoint,val);
+    const controls=document.createElement('div');controls.className='numberline-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','کنترل‌های محور اعداد');
+    const makeControl=(textContent,aria,action)=>{const b=document.createElement('button');b.type='button';b.className='numberline-control';b.textContent=textContent;b.setAttribute('aria-label',aria);b.title=aria;b.addEventListener('click',action);controls.append(b);return b;};
+    const scaleSteps=[0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10,20,50,100,200,500,1000];
+    let scaleStep=1;
+    let span=scaleStep*2;
+    let center=n;
+    const formatTick=v=>{
+     if(!Number.isFinite(v))return '—';
+     const rounded=Number(v.toPrecision(12));
+     if(Object.is(rounded,-0)||rounded===0)return '0';
+     return String(rounded);
+    };
+    const scaleText=v=>v<1?v.toFixed(2):String(v);
+    const axisEnglish=()=>document.documentElement.lang==='en';
+    const setScale=chosen=>{if(!scaleSteps.includes(chosen))return;scaleStep=chosen;span=scaleStep*2;center=n;scalePicker.textContent=(axisEnglish()?'Scale · ':'مقیاس · ')+scaleText(scaleStep);renderAxis();status.textContent=(axisEnglish()?'Step size: ':'فاصلهٔ هر درجه: ')+scaleText(scaleStep)+' · '+(axisEnglish()?'Boundary: ':'مرز: ')+m[2];};
+    const scalePicker=makeControl((axisEnglish()?'Scale · ':'مقیاس · ')+ '1',axisEnglish()?'Choose number-line interval spacing from 0.01 to 1000':'انتخاب فاصلهٔ درجه‌های محور از 0.01 تا 1000',()=>{
+      const existing=controls.querySelector('.numberline-scale-menu');
+      if(existing){if(existing.classList.contains('is-closing'))return;scalePicker.setAttribute('aria-expanded','false');if(window.__orbitScaleMenu){window.__orbitScaleMenu.close(controls,existing);return;}if(document.documentElement.classList.contains('orbitx-reduce-motion')){existing.remove();return;}existing.classList.add('is-closing');setTimeout(()=>existing.remove(),270);return;}
+      const menu=document.createElement('div');menu.className='numberline-scale-menu';menu.setAttribute('role','group');menu.setAttribute('aria-label',axisEnglish()?'Choose scale value':'انتخاب مقدار مقیاس');
+      const heading=document.createElement('div');heading.className='numberline-scale-menu-title';heading.textContent=axisEnglish()?'Axis scale step':'گام مقیاس محور';menu.append(heading);
+      const current=document.createElement('div');current.className='numberline-scale-current';current.textContent=(axisEnglish()?'Current interval spacing: ':'فاصلهٔ فعلی بین درجه‌ها: ')+scaleText(scaleStep);menu.append(current);
+      const choices=document.createElement('div');choices.className='numberline-scale-choices';choices.setAttribute('role','group');choices.setAttribute('aria-label',axisEnglish()?'Scale steps':'گام‌های مقیاس');
+      scaleSteps.forEach(step=>{const b=document.createElement('button');b.type='button';b.className='numberline-scale-choice'+(step===scaleStep?' is-selected':'');b.textContent=scaleText(step);b.setAttribute('aria-pressed',step===scaleStep?'true':'false');b.setAttribute('aria-label',(axisEnglish()?'Step size ':'فاصلهٔ هر درجه ')+scaleText(step));b.addEventListener('click',()=>{setScale(step);scalePicker.setAttribute('aria-expanded','false');if(window.__orbitScaleMenu){window.__orbitScaleMenu.close(controls,menu);return;}if(document.documentElement.classList.contains('orbitx-reduce-motion')){menu.remove();return;}menu.classList.add('is-closing');setTimeout(()=>menu.remove(),270);});choices.append(b);});
+      const note=document.createElement('div');note.className='numberline-scale-note';note.textContent=axisEnglish()?'From 0.01 to 1000 · each choice updates the actual interval spacing and numeric label positions.':'از 0.01 تا 1000 · هر انتخاب، فاصلهٔ واقعی درجه‌ها و جایگاه عددی برچسب‌ها را هم‌زمان تغییر می‌دهد.';
+      menu.append(choices,note);if(window.__orbitScaleMenu){window.__orbitScaleMenu.open(controls,menu);}else{controls.append(menu);}scalePicker.setAttribute('aria-expanded','true');
+    });
+    scalePicker.classList.add('numberline-scale-picker');scalePicker.setAttribute('aria-expanded','false');
+    makeControl(axisEnglish()?'− Scale':'− مقیاس',axisEnglish()?'Decrease interval spacing':'کاهش فاصلهٔ درجه‌ها',()=>{const i=scaleSteps.indexOf(scaleStep);setScale(scaleSteps[Math.max(0,i-1)]);});
+    makeControl(axisEnglish()?'+ Scale':'+ مقیاس',axisEnglish()?'Increase interval spacing':'افزایش فاصلهٔ درجه‌ها',()=>{const i=scaleSteps.indexOf(scaleStep);setScale(scaleSteps[Math.min(scaleSteps.length-1,i+1)]);});
+    makeControl('←',axisEnglish()?'Move axis left':'حرکت محور به چپ',()=>{const next=center-span*.25;if(Number.isFinite(next))center=next;renderAxis();});
+    makeControl('→',axisEnglish()?'Move axis right':'حرکت محور به راست',()=>{const next=center+span*.25;if(Number.isFinite(next))center=next;renderAxis();});
+    makeControl(axisEnglish()?'Home':'بازنشانی',axisEnglish()?'Reset axis position':'بازنشانی موقعیت محور',()=>{center=n;renderAxis();});
+    const status=document.createElement('div');status.className='numberline-status';status.setAttribute('aria-live','polite');status.textContent=(axisEnglish()?'Boundary: ':'مرز: ')+m[2];
+    const AXIS_LEFT_PCT=3, AXIS_RIGHT_PCT=97;
+    const AXIS_WIDTH_PCT=AXIS_RIGHT_PCT-AXIS_LEFT_PCT;
+    const TICK_COUNT=5;
+    const valueToPercent=value=>50+((value-center)/(scaleStep*2))*(AXIS_WIDTH_PCT/2);
+    const tickPercent=index=>AXIS_LEFT_PCT+(index/(TICK_COUNT-1))*AXIS_WIDTH_PCT;
+    const valueAtTick=index=>center+(index-2)*scaleStep;
+    const cleanAxisNumber=value=>Number.isFinite(value)?Number(value.toPrecision(12)):value;
+    function renderAxis(){
+     span=scaleStep*2;
+     const pos=valueToPercent(n);
+     const clipped=Math.max(AXIS_LEFT_PCT,Math.min(AXIS_RIGHT_PCT,pos));
+     active.style.left=goesLeft?'3%':clipped+'%';
+     active.style.right=goesLeft?(100-clipped)+'%':'3%';
+     if(isEquation){active.style.display='none';}
+     else if(goesLeft){active.style.display=pos<3?'none':'block';if(pos>97)active.style.right='3%';}
+     else{active.style.display=pos>97?'none':'block';if(pos<3)active.style.left='3%';}
+     endpoint.style.left=clipped+'%';tick.style.left=clipped+'%';val.style.left=clipped+'%';
+     const visible=pos>=3&&pos<=97;
+     if(isEquation){left.style.display='none';right.style.display='none';}
+     endpoint.style.display=visible?'block':'none';tick.style.display=visible?'block':'none';val.style.display=visible?'block':'none';
+     ticks.forEach(({tick:t,label:tx,index})=>{
+      const x=tickPercent(index);
+      const v=cleanAxisNumber(valueAtTick(index));
+      t.style.left=x+'%';tx.style.left=x+'%';tx.textContent=formatTick(v);
+      tx.title=(axisEnglish()?'Exact tick value: ':'مقدار دقیق درجه: ')+formatTick(v);
+      tx.setAttribute('aria-label',(axisEnglish()?'Axis tick: ':'درجهٔ محور: ')+formatTick(v));
+     });
+     status.textContent=visible?(isEquation?(axisEnglish()?'Equation solution: x = ':'جواب معادله: x = ')+formatTick(n)+' · '+(axisEnglish()?'Step size: ':'فاصلهٔ هر درجه: ')+scaleText(scaleStep):(axisEnglish()?'Boundary: ':'مرز: ')+formatTick(n)+' · '+(axisEnglish()?'Step size: ':'فاصلهٔ هر درجه: ')+scaleText(scaleStep)):(axisEnglish()?'Boundary ':'مرز ')+formatTick(n)+(axisEnglish()?' is outside the visible range; use Home or zoom to find it.':' خارج از محدودهٔ دید است؛ برای یافتنش بازنشانی یا بزرگ‌نمایی کنید.');
+     graph.setAttribute('aria-label',`${isEquation?(axisEnglish()?'Equation solution: x =':'جواب معادله: x ='):(axisEnglish()?'Solution set: x ':'مجموعهٔ جواب: x ')+op} ${m[2]}. ${visible?(axisEnglish()?'The boundary is visible.':'مرز در محدودهٔ دید است.'):(axisEnglish()?'The boundary is outside the visible range.':'مرز بیرون از محدودهٔ دید است.')}`);
+    }
+    graph.addEventListener('keydown',event=>{
+     let handled=true;
+     if(event.key==='ArrowLeft'){center-=span*.25;}
+     else if(event.key==='ArrowRight'){center+=span*.25;}
+     else if(event.key==='+'||event.key==='=' ){const i=scaleSteps.indexOf(scaleStep);setScale(scaleSteps[Math.min(scaleSteps.length-1,i+1)]);return event.preventDefault();}
+     else if(event.key==='-'||event.key==='_'){const i=scaleSteps.indexOf(scaleStep);setScale(scaleSteps[Math.max(0,i-1)]);return event.preventDefault();}
+     else if(event.key==='Home'){center=n;span=scaleStep*2;}
+     else handled=false;
+     if(handled){event.preventDefault();if(!Number.isFinite(center))center=n;renderAxis();}
+    });
+    let dragState=null,axisMoveFrame=0,axisPendingX=null;
+    graph.addEventListener('pointerdown',event=>{
+     if(event.button!==undefined&&event.button!==0)return;
+     dragState={x:event.clientX,center,baseSpan:span,baseScaleStep:scaleStep};
+     axisPendingX=event.clientX;
+     graph.classList.add('is-dragging');
+     try{graph.setPointerCapture(event.pointerId);}catch(_){}
+    });
+    graph.addEventListener('pointermove',event=>{
+     if(!dragState)return;
+     axisPendingX=event.clientX;
+     if(axisMoveFrame)return;
+     axisMoveFrame=requestAnimationFrame(()=>{
+      axisMoveFrame=0;
+      if(!dragState||axisPendingX===null)return;
+      const width=Math.max(1,graph.clientWidth);
+      const delta=dragState.x-axisPendingX;
+      const pixelsPerStep=width*(AXIS_WIDTH_PCT/100)/(TICK_COUNT-1);
+      const fractionalSteps=delta/Math.max(1,pixelsPerStep);
+      const snappedSteps=Math.round(fractionalSteps);
+      const baseStepOffset=Math.round((dragState.center-n)/dragState.baseScaleStep);
+      const next=n+(baseStepOffset+snappedSteps)*dragState.baseScaleStep;
+      if(Number.isFinite(next)&&next!==center){
+       center=next;
+       span=dragState.baseSpan;
+       renderAxis();
+      }
+     });
+    });
+    const endGraphDrag=()=>{
+     dragState=null;axisPendingX=null;
+     if(axisMoveFrame){cancelAnimationFrame(axisMoveFrame);axisMoveFrame=0;}
+     graph.classList.remove('is-dragging');
+    };
+    graph.addEventListener('pointerup',endGraphDrag);
+    graph.addEventListener('pointercancel',endGraphDrag);
+    graph.addEventListener('lostpointercapture',endGraphDrag);
+    const help=document.createElement('div');help.className='numberline-help';help.id='numberline-interaction-help';graph.setAttribute('aria-describedby',help.id);help.textContent=axisEnglish()?'Drag the axis or use ← and → to pan. Choose a scale step from 0.01 to 1000 with Scale. All labels are calculated from the center and active step; Home recenters the boundary without changing the scale.':'برای جابه‌جایی، محور را بکش یا از ← و → استفاده کن. از «مقیاس» یکی از گام‌های 0.01 تا 1000 را انتخاب کن. همهٔ برچسب‌ها از مرکز و گام فعال محاسبه می‌شوند؛ Home مرز را بدون تغییر مقیاس به مرکز برمی‌گرداند.';
+    visual.append(graph,help,controls,status);
+    const caption=document.createElement('div');caption.className='numberline-caption';caption.textContent=isEquation?(axisEnglish()?'The equation is true only at this point.':'معادله فقط در همین نقطه برقرار است.'):(op==='<'||op==='≤')?(axisEnglish()?'Solution direction: left of the boundary':'جهت پاسخ: سمت چپِ عدد مرزی'):(axisEnglish()?'Solution direction: right of the boundary':'جهت پاسخ: سمت راستِ عدد مرزی');visual.append(caption);
+    const axisLanguageObserver=new MutationObserver(()=>{
+     const en=axisEnglish();
+     scalePicker.textContent=(en?'Scale · ':'مقیاس · ')+scaleText(scaleStep);
+     scalePicker.setAttribute('aria-label',en?'Choose number-line interval spacing from 0.01 to 1000':'انتخاب فاصلهٔ درجه‌های محور از 0.01 تا 1000');
+     const scaleMenu=controls.querySelector('.numberline-scale-menu');
+     if(scaleMenu){
+      const h=scaleMenu.querySelector('.numberline-scale-menu-title');if(h)h.textContent=en?'Axis scale step':'گام مقیاس محور';
+      const cur=scaleMenu.querySelector('.numberline-scale-current');if(cur)cur.textContent=(en?'Current interval spacing: ':'فاصلهٔ فعلی بین درجه‌ها: ')+scaleText(scaleStep);
+      const noteEl=scaleMenu.querySelector('.numberline-scale-note');if(noteEl)noteEl.textContent=en?'From 0.01 to 1000 · each choice updates the actual interval spacing and numeric label positions.':'از 0.01 تا 1000 · هر انتخاب، فاصلهٔ واقعی درجه‌ها و جایگاه عددی برچسب‌ها را هم‌زمان تغییر می‌دهد.';
+      const choicesEl=scaleMenu.querySelector('.numberline-scale-choices');if(choicesEl)choicesEl.setAttribute('aria-label',en?'Scale steps':'گام‌های مقیاس');
+      scaleMenu.setAttribute('aria-label',en?'Choose scale value':'انتخاب مقدار مقیاس');
+      scaleMenu.querySelectorAll('.numberline-scale-choice').forEach(b=>b.setAttribute('aria-label',(en?'Step size ':'فاصلهٔ هر درجه ')+b.textContent));
+     }
+     const buttons=controls.querySelectorAll('.numberline-control');
+     if(buttons[1]){buttons[1].textContent=en?'− Scale':'− مقیاس';buttons[1].setAttribute('aria-label',en?'Decrease interval spacing':'کاهش فاصلهٔ درجه‌ها');buttons[1].title=buttons[1].getAttribute('aria-label');}
+     if(buttons[2]){buttons[2].textContent=en?'+ Scale':'+ مقیاس';buttons[2].setAttribute('aria-label',en?'Increase interval spacing':'افزایش فاصلهٔ درجه‌ها');buttons[2].title=buttons[2].getAttribute('aria-label');}
+     if(buttons[5]){buttons[5].textContent=en?'Home':'بازنشانی';buttons[5].setAttribute('aria-label',en?'Reset axis position':'بازنشانی موقعیت محور');buttons[5].title=buttons[5].getAttribute('aria-label');}
+     help.textContent=en?'Drag the axis or use ← and → to pan. Choose a scale step from 0.01 to 1000 with Scale. All labels are calculated from the center and active step; Home recenters the boundary without changing the scale.':'برای جابه‌جایی، محور را بکش یا از ← و → استفاده کن. از «مقیاس» یکی از گام‌های 0.01 تا 1000 را انتخاب کن. همهٔ برچسب‌ها از مرکز و گام فعال محاسبه می‌شوند؛ Home مرز را بدون تغییر مقیاس به مرکز برمی‌گرداند.';
+     renderAxis();
+    });
+    axisLanguageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+    renderAxis();hasVisual=true;
+   }
+  }else if(/برای تمام xهای حقیقی برقرار است|بی‌نهایت جواب|تمام اعداد حقیقی جواب‌اند/.test(value)){
+   visual.classList.add('numberline-visual','numberline-all');visual.textContent='تمام اعداد حقیقی روی محور پذیرفته‌اند.';hasVisual=true;
+  }else if(/هیچ جواب حقیقی ندارد|جواب مشترک ندارد|معادله جواب حقیقی ندارد/.test(value)){
+   visual.classList.add('numberline-visual','numberline-none');visual.textContent='مجموعهٔ جواب تهی است.';hasVisual=true;
+  }
+ }
+ if(el.id==='systemOut'){
+  const m=value.match(/جواب یکتا:\s*x\s*=\s*([^،\n]+)\s*،\s*y\s*=\s*([^\n]+)/);
+  if(m){visual.classList.add('system-visual');[['x',m[1].trim()],['y',m[2].trim()]].forEach(([name,val])=>{const chip=document.createElement('div');chip.className='system-value';const k=document.createElement('small');k.textContent=name;const v=document.createElement('strong');const numeric=Number(val);v.textContent=val;chip.append(k,v);visual.append(chip);});hasVisual=true;}
+ }
+ if(hasVisual)el.append(visual);
+ const primaryRE=/^(?:نتیجه(?:ٔ|‌)?(?:\s|:|$)|جواب(?:\s|:|$)|پاسخ(?:\s|:|$)|ریشه(?:‌ها|ٔ|ها)?(?:\s|:|$)|x\s*[₁₂]?\s*=|x[₁₂]\s*=|میانگین:|میانه:|کمینه:|بیشینه:|دامنه:|محیط:|مساحت:|قطر:|دترمینان:|det\(|tr\(|A[⁻ᵀ]?\s*=|سرعت:|تبدیل‌شده:)/i;
+ const sectionRE=/^(?:پاسخ نهایی|مراحل(?:\s|:|$)|مراحل و جزئیات|گام\s*\d+|روش(?:\s|:|$)|تعداد داده‌ها:|مجموع اعداد:|وضعیت:|نکته:|معادلهٔ ورودی:|نتیجهٔ نهایی:?$|نتیجهٔ آمار توصیفی|نتیجهٔ هندسهٔ دایره)/;
+ for(const line of displayLines){
+  if(!line.trim()){const gap=document.createElement('span');gap.className='result-gap';gap.setAttribute('aria-hidden','true');el.append(gap);continue;}
+  const node=document.createElement('span');node.className='result-line';node.textContent=line;
+  if(/^(?:خطا|error)[:：]/i.test(line.trim()))node.classList.add('error-line');
+  else if(sectionRE.test(line.trim()))node.classList.add('section');
+  else if(primaryRE.test(line.trim())||(/^[^:]{1,26}:/.test(line.trim())&&/[-+−]?\d|∞|√|π|%/.test(line)))node.classList.add('primary');
+  else if(/^\s*(?:گام\s*\d+|مراحل:)/.test(line))node.classList.add('step');
+  el.append(node);
+ }
+}
+function solverTroubleshooting(message){
+ const m=String(message||'');
+ if(/خالی است/.test(m))return 'راهنمای بررسی: فیلد مشخص‌شده را پر کن؛ سپس دوباره حل را اجرا کن.';
+ if(/عدد معتبر نیست/.test(m)||/فقط عدد معتبر/.test(m))return 'راهنمای بررسی: فقط عدد وارد کن؛ ارقام فارسی و انگلیسی و ممیز «٫» یا «,» پشتیبانی می‌شوند. واحد و متن را حذف کن.';
+ if(/مخرج.*صفر|تقسیم بر کسر صفر/.test(m))return 'راهنمای بررسی: مخرج هر کسر باید ناصفر باشد؛ برای تقسیم، کسر دوم نیز نباید صفر باشد.';
+ if(/جواب یکتا ندارد|تکین|وارون وجود ندارد/.test(m))return 'راهنمای بررسی: وابستگی سطرها یا دترمینان صفر را بررسی کن؛ در این حالت ممکن است جواب یکتا یا وارون وجود نداشته باشد.';
+ if(/محدوده|سرریز|قابل نمایش/.test(m))return 'راهنمای بررسی: اندازهٔ ضرایب را کاهش بده و محاسبه را دوباره انجام بده؛ نتیجه ممکن است از محدودهٔ عددی قابل نمایش خارج شده باشد.';
+ if(/عدد صحیح/.test(m))return 'راهنمای بررسی: در این بخش صورت و مخرج را به شکل عدد صحیح وارد کن؛ اعداد خیلی بزرگ هم پشتیبانی می‌شوند.';
+ return 'راهنمای بررسی: ورودی‌ها، علامت عملیات و شرط‌های تعریف مسئله را کنترل کن؛ سپس دوباره محاسبه کن.';
+}
+function showOut(id,text){
+ const el=$(id);if(!el)return;let next=String(text);if(/^خطا[:：]/.test(next.trim()))next+='\n'+solverTroubleshooting(next);const changed=el.dataset.rawOutput!==next;
+ renderResultContent(el,next,'solver');
+ if(el.id==='matrixOut'){
+  const raw=String(next),match=raw.match(/(?:نتیجهٔ نهایی|Final result):\s*([\s\S]*)$/),finalText=match?match[1].trim():'';
+  el.replaceChildren();el.classList.remove('matrix-result');
+  if(finalText){
+   const summary=document.createElement('section');summary.className='answer-summary';const en=document.documentElement.lang==='en';summary.setAttribute('aria-label',en?'Final answer':'پاسخ نهایی');const heading=document.createElement('div');heading.className='answer-summary-heading';heading.textContent=en?'Final answer':'پاسخ نهایی';summary.append(heading);const answer=document.createElement('div');answer.className='matrix-answer-summary';answer.setAttribute('dir','ltr');answer.style.unicodeBidi='isolate';answer.textContent=finalText;summary.append(answer);el.append(summary);
+   const details=document.createElement('div');details.className='solver-details';details.setAttribute('dir',en?'ltr':'rtl');details.hidden=true;const detailText=raw.replace(/(?:نتیجهٔ نهایی|Final result):[\s\S]*$/,'').trim();detailText.split('\n').forEach(line=>{const isMatrixRow=/^\s*\[.*\]\s*$/.test(line);const isFormula=/^(?:A⁻¹|Aᵀ|A \+ B|A − B|A × B|det\(A\)|tr\(A\)|[-+]?\d+(?:\.\d+)?A)\s*=/.test(line);const row=document.createElement('span');row.className='matrix-line'+(isMatrixRow?' matrix-row':'');if(isMatrixRow||isFormula)row.setAttribute('dir','ltr');row.textContent=line||' ';details.append(row);});el.append(details);
+  }else{
+   raw.split('\n').filter(Boolean).forEach((line,index)=>{const row=document.createElement('span');row.className='result-line'+(index===0&&/^خطا[:：]/.test(line)?' error-line':'');row.textContent=line;if(index>0&&line.startsWith('راهنمای بررسی:'))row.classList.add('diagnostic-line');el.append(row);});
+  }
+ }else{
+  const rows=[...el.querySelectorAll(':scope > .result-line')];if(rows.length){const details=document.createElement('div');details.className='solver-details';details.hidden=true;rows.forEach(row=>{if(row.classList.contains('error-line')||row.classList.contains('diagnostic-line'))return;else details.append(row);});if(details.childNodes.length)el.append(details);}
+ }
+ const card=el.closest('.solver-card'),toggle=card?.querySelector('.solver-explain-toggle');if(toggle){toggle.setAttribute('aria-expanded','false');toggle.innerHTML='<span class="solver-explain-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span><span>توضیح راه‌حل</span>';}
+ if(el.id==='fractionOut' && /^(?:خطا|error)[:：]/i.test(String(next).trim())){
+  const firstLine=el.querySelector(':scope > .result-line');if(firstLine)firstLine.classList.add('error-line');
+  const english=document.documentElement.lang==='en';
+  const rawMsg=String(next).trim();
+  const isZero=/denominator.*zero|مخرج.*صفر|zero denominator/i.test(rawMsg);
+  const helpText=isZero?(english?'Check: each fraction denominator must be a non-zero integer. Change the denominator from 0, then press Calculate Fraction again.':'راهنمای بررسی: مخرج هر کسر باید عدد صحیحی غیر از صفر باشد. مخرج ۰ را تغییر بده و دوباره «محاسبه کسر» را بزن.'):(english?'Check the entered fraction values, then calculate again.':'راهنمای بررسی: مقادیر واردشدهٔ کسر را بررسی کن و دوباره محاسبه را اجرا کن.');
+  let details=el.querySelector(':scope > .solver-details');
+  if(!details){details=document.createElement('div');details.className='solver-details';el.append(details);}
+  details.replaceChildren();const help=document.createElement('span');help.className='result-line diagnostic-line';help.textContent=helpText;details.append(help);details.hidden=false;
+  if(toggle){toggle.setAttribute('aria-expanded','true');toggle.innerHTML='<span class="solver-explain-arrow" aria-hidden="true"><svg viewBox="0 0 20 20" focusable="false"><path d="m5.5 7.5 4.5 4.5 4.5-4.5"/></svg></span><span>پنهان کردن توضیح</span>';}
+ }
+ if(changed){
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(el._orbitResultAnimation){try{el._orbitResultAnimation.cancel();}catch{}el._orbitResultAnimation=null;}
+  el.classList.remove('updated');
+  if(!reduced&&typeof el.animate==='function'){
+   el.classList.add('updated');el._orbitResultAnimation=el.animate([{opacity:.88,transform:'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],{duration:170,easing:'cubic-bezier(.2,.75,.25,1)'});
+   el._orbitResultAnimation.onfinish=()=>{el.classList.remove('updated');el._orbitResultAnimation=null;};
+  }
+ }
+}
+function gcd(a,b){a=Math.abs(Math.trunc(a));b=Math.abs(Math.trunc(b));while(b){const t=a%b;a=b;b=t;}return a||1;}
+function solveSystem2x2(a,b,c,d,e,f){
+ const zeroRow1=a===0&&b===0,zeroRow2=d===0&&e===0;
+ if((zeroRow1&&c!==0)||(zeroRow2&&f!==0))return{kind:'inconsistent',reason:'zero-row'};
+ const s1=Math.max(Math.abs(a),Math.abs(b)),s2=Math.max(Math.abs(d),Math.abs(e));
+ const aa=s1?a/s1:0,bb=s1?b/s1:0,cc=s1?c/s1:0;
+ const dd=s2?d/s2:0,ee=s2?e/s2:0,ff=s2?f/s2:0;
+ if(![aa,bb,cc,dd,ee,ff].every(Number.isFinite))return{kind:'out-of-range'};
+ const det=aa*ee-bb*dd,dx=cc*ee-bb*ff,dy=aa*ff-cc*dd;
+ const detTol=8*Number.EPSILON*(Math.abs(aa*ee)+Math.abs(bb*dd));
+ const dxTol=8*Number.EPSILON*(Math.abs(cc*ee)+Math.abs(bb*ff));
+ const dyTol=8*Number.EPSILON*(Math.abs(aa*ff)+Math.abs(cc*dd));
+ if(Math.abs(det)>detTol){
+  const x=dx/det,y=dy/det;
+  return Number.isFinite(x)&&Number.isFinite(y)?{kind:'unique',x,y,det,dx,dy,aa,bb,cc,dd,ee,ff}:{kind:'out-of-range',det,dx,dy};
+ }
+ if(Math.abs(dx)<=dxTol&&Math.abs(dy)<=dyTol)return{kind:'infinite',det,dx,dy};
+ return{kind:'inconsistent',reason:'dependent-coefficients',det,dx,dy};
+}
+$('solveEq').onclick=()=>{try{
+ const a=num('eqA'),b=num('eqB'),c=num('eqC'),english=document.documentElement.lang==='en';
+ const lines=[(english?'Input equation: ':'معادلهٔ ورودی: ')+fmt(a)+'x² + ('+fmt(b)+')x + ('+fmt(c)+') = 0'];let out;
+ if(a===0){
+  if(b===0){
+   out=c===0?(english?'Every real number is a solution.':'همهٔ اعداد حقیقی جواب‌اند.'):(english?'There is no solution.':'معادله جواب ندارد.');
+   lines.push(c===0?(english?'Step 1: All three coefficients are zero, so every real number is a solution.':'گام ۱: چون هر سه ضریبِ x² و x و عدد ثابت صفرند، هر عدد حقیقی جواب است.'):(english?'Step 1: The x² and x coefficients are zero, but the constant is not; there is no solution.':'گام ۱: چون ضریب‌های x² و x صفرند اما عدد ثابت صفر نیست، معادله جواب ندارد.'));
+  }else{
+   const x=-c/b;if(!Number.isFinite(x))throw Error(english?'The equation root is outside the displayable range.':'ریشهٔ معادله خارج از محدودهٔ عددی قابل نمایش است.');
+   lines.push(english?'Step 1: Since a is zero, the x² term disappears and the equation is linear.':'گام ۱: چون a صفر است، جملهٔ x² حذف می‌شود و معادله خطی است.');
+   lines.push((english?'Step 2: Move the constant to the other side: ':'گام ۲: عدد ثابت را به طرف دیگر می‌بریم: ')+fmt(b)+'x = '+fmt(-c)+'.');
+   lines.push((english?'Step 3: Divide by b: x = −c / b = ':'گام ۳: بر b تقسیم می‌کنیم: x = −c ÷ b = ')+fmt(-c)+' ÷ '+fmt(b)+' = '+fmtSafe(x)+'.');
+   out=(english?'Answer: x = ':'جواب: x = ')+fmtSafe(x);
+  }
+ }else{
+  const qd=quadraticData(a,b,c),d=qd.disc,method=selectQuadraticMethod(a,b,c,qd);lines.push(...quadraticExplanation(a,b,c,qd,method).slice(1));
+  if(d<0){const re=qd.re,im=qd.im;if(![re,im].every(Number.isFinite))throw Error(english?'The complex roots are outside the displayable range.':'ریشهٔ مختلط خارج از محدودهٔ قابل نمایش است.');out=(english?'Complex roots:\n':'ریشه‌های مختلط:\n')+'x₁ = '+fmtSafe(re)+' + '+fmtSafe(im)+'i\nx₂ = '+fmtSafe(re)+' − '+fmtSafe(im)+'i';}
+  else{let x1=qd.x1,x2=qd.x2;if(![x1,x2].every(Number.isFinite))throw Error(english?'The roots are outside the displayable range.':'ریشه خارج از محدودهٔ عددی قابل نمایش است.');const exact=quadraticExactRootTexts(method,english);if(d===0){out=(english?'One repeated root: x = ':'ریشهٔ مضاعف: x = ')+(exact?exact[0]:fmtSafe(x1));}else{if(x1>x2)[x1,x2]=[x2,x1];out=(english?'Two real roots:\n':'دو ریشهٔ حقیقی:\n')+'x₁ = '+(exact?exact[0]:fmtSafe(x1))+'\nx₂ = '+(exact?exact[1]:fmtSafe(x2));}}
+ }
+ showOut('eqOut',lines.join('\n')+'\n\n'+(english?'Final answer\n':'نتیجهٔ نهایی\n')+out);
+ }catch(e){showOut('eqOut','خطا: '+e.message);}};
+document.querySelectorAll('#mathPanel #fN1,#mathPanel #fD1,#mathPanel #fN2,#mathPanel #fD2').forEach(el=>el.addEventListener('input',()=>el.removeAttribute('aria-invalid')));
+function fractionIntegerInput(id,label){
+ const el=$(id),raw=normalizeSolverNumber(el.value).trim();
+ if(!raw){el.setAttribute('aria-invalid','true');el.focus({preventScroll:true});throw Error(label+' را وارد کن.');}
+ if(!/^[+-]?\d+$/.test(raw)){el.setAttribute('aria-invalid','true');el.focus({preventScroll:true});throw Error(label+' باید عدد صحیح باشد؛ اعشار وارد نکن.');}
+ el.removeAttribute('aria-invalid');return BigInt(raw);
+}
+function fractionGcd(a,b){a=a<0n?-a:a;b=b<0n?-b:b;while(b){const r=a%b;a=b;b=r;}return a||1n;}
+function fractionNormalize(n,d){if(d===0n)throw Error(document.documentElement.lang==='en'?'The denominator cannot be zero.':'مخرج کسر نمی‌تواند صفر باشد.');if(d<0n){n=-n;d=-d;}if(n===0n)return{n:0n,d:1n};const g=fractionGcd(n,d);return{n:n/g,d:d/g};}
+function fractionDecimal(n,d,maxDigits=32){
+ if(d===0n)return 'تعریف‌نشده';const neg=(n<0n)!==(d<0n);n=n<0n?-n:n;d=d<0n?-d:d;
+ const whole=n/d;let rem=n%d;if(rem===0n)return (neg?'-':'')+whole.toString();
+ let out=(neg?'-':'')+whole.toString()+'.',seen=new Map(),digits='';
+ for(let i=0;i<maxDigits&&rem!==0n;i++){
+  if(seen.has(rem)){
+   const at=seen.get(rem),prefix=digits.slice(0,at),repeating=digits.slice(at);
+   digits=prefix+Array.from(repeating,digit=>digit+'\u0305').join('');
+   out+=digits;return out;
+  }
+  seen.set(rem,digits.length);rem*=10n;digits+=(rem/d).toString();rem%=d;
+ }
+ out+=digits;if(rem!==0n)out+='…';return out;
+}
+function syncCoefficientSign(input){const button=document.querySelector('.coefficient-sign-toggle[data-sign-target="'+input.id+'"]');if(button)button.setAttribute('aria-pressed',normalizeSolverNumber(input.value).startsWith('-')?'true':'false');}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('.coefficient-sign-toggle[data-sign-target]');if(!button)return;
+ const input=$(button.dataset.signTarget);if(!input)return;
+ const raw=normalizeSolverNumber(input.value);let value;
+ if(raw===''){value='-';}else if(raw==='-'){value='';}else if(Number.isFinite(Number(raw))){value=String(-Number(raw));}else{input.setAttribute('aria-invalid','true');input.focus({preventScroll:true});return;}
+ input.value=value;syncCoefficientSign(input);input.removeAttribute('aria-invalid');input.dispatchEvent(new Event('input',{bubbles:true}));input.focus({preventScroll:true});
+});
+document.querySelectorAll('#mathPanel .coefficient-sign-toggle[data-sign-target]').forEach(button=>{
+ const input=$(button.dataset.signTarget);if(input){input.addEventListener('input',()=>syncCoefficientSign(input));input.addEventListener('change',()=>syncCoefficientSign(input));syncCoefficientSign(input);}
+});
+document.addEventListener('input',event=>{if(event.target.matches('#toolWorkspace input[id="qa"],#toolWorkspace input[id="qb"],#toolWorkspace input[id="qc"],#toolWorkspace input[id="forceValue"]'))syncCoefficientSign(event.target);});
+const inequalityOperationSelect=$('ineqOp');
+function syncInequalityOperationButtons(){document.querySelectorAll('#mathPanel .ineq-op-btn').forEach(btn=>{const active=btn.dataset.ineqOp===inequalityOperationSelect.value;btn.classList.toggle('is-active',active);btn.setAttribute('aria-pressed',active?'true':'false');});}
+document.querySelectorAll('#mathPanel .ineq-op-btn').forEach(btn=>btn.addEventListener('click',()=>{inequalityOperationSelect.value=btn.dataset.ineqOp;syncInequalityOperationButtons();const out=$('ineqOut');if(out)out.textContent=document.documentElement.lang==='en'?'Sign selected; press “Solve relation” to refresh the answer.':'علامت انتخاب شد؛ برای دیدن پاسخ تازه، «حل رابطه» را بزن.';}));
+inequalityOperationSelect.addEventListener('change',syncInequalityOperationButtons);syncInequalityOperationButtons();
+const fractionOperationSelect=$('fOp');
+function syncFractionOperationButtons(){document.querySelectorAll('#mathPanel .fraction-op-btn:not(.ineq-op-btn)').forEach(btn=>{const active=btn.dataset.op===fractionOperationSelect.value;btn.classList.toggle('is-active',active);btn.setAttribute('aria-pressed',active?'true':'false');});}
+document.querySelectorAll('#mathPanel .fraction-op-btn:not(.ineq-op-btn)').forEach(btn=>btn.addEventListener('click',()=>{fractionOperationSelect.value=btn.dataset.op;syncFractionOperationButtons();}));
+fractionOperationSelect.addEventListener('change',syncFractionOperationButtons);syncFractionOperationButtons();
+$('solveFraction').onclick=()=>{try{
+ const n1=fractionIntegerInput('fN1','صورت کسر اول'),d1=fractionIntegerInput('fD1','مخرج کسر اول'),n2=fractionIntegerInput('fN2','صورت کسر دوم'),d2=fractionIntegerInput('fD2','مخرج کسر دوم');
+ if(d1===0n||d2===0n)throw Error(document.documentElement.lang==='en'?'The denominator cannot be zero.':'مخرج کسر نمی‌تواند صفر باشد.');
+ const op=$('fOp').value,one=fractionNormalize(n1,d1),two=fractionNormalize(n2,d2);let n,d,lines=[];
+ const show=(f)=>f.d===1n?f.n.toString():f.n.toString()+'/'+f.d.toString();
+ lines.push('می‌خواهیم این دو کسر را '+({'+' :'جمع','-':'از هم کم','*':'در هم ضرب','/':'بر هم تقسیم'})[op]+' کنیم.');
+ lines.push('کسر اول: '+show(one)+' ؛ کسر دوم: '+show(two)+'.');
+ if(op==='+'||op==='-'){
+  const g=fractionGcd(one.d,two.d),left=two.d/g,right=one.d/g,common=one.d*left;
+  n=op==='+'?one.n*left+two.n*right:one.n*left-two.n*right;d=common;
+  lines.push('برای هم‌مخرج کردن، کوچک‌ترین مخرج مشترک را می‌سازیم: '+one.d+' × '+left+' = '+common+'.');
+  lines.push('صورت جدید: '+one.n+' × '+left+(op==='+'?' + ':' − ')+two.n+' × '+right+' = '+n+'.');
+ }else if(op==='*'){
+  const g1=fractionGcd(one.n,two.d),g2=fractionGcd(two.n,one.d);
+  const a=one.n/g1,b=two.n/g2,c=one.d/g2,e=two.d/g1;
+  lines.push('پیش از ضرب، عامل‌های مشترک صورت و مخرج را حذف می‌کنیم تا عددهای میانی کوچک‌تر بمانند.');
+  if(g1!==1n||g2!==1n)lines.push('عامل‌های حذف‌شده: '+g1+' و '+g2+'.');
+  n=a*b;d=c*e;lines.push('حاصل ضرب: ('+a+' × '+b+') / ('+c+' × '+e+') = '+n+'/'+d+'.');
+ }else{
+  if(two.n===0n)throw Error('تقسیم بر کسر صفر ممکن نیست؛ صورت کسر دوم نباید صفر باشد.');
+  const g1=fractionGcd(one.n,two.n),g2=fractionGcd(two.d,one.d);
+  const a=one.n/g1,b=two.d/g2,c=one.d/g2,e=two.n/g1;
+  lines.push('تقسیم بر یک کسر یعنی ضرب در همان کسر با جابه‌جایی صورت و مخرج.');
+  lines.push(show(one)+' × '+two.d+'/'+two.n+'.');
+  n=a*b;d=c*e;lines.push('عامل‌های مشترک حذف می‌شوند و حاصل دقیق برابر است با '+n+'/'+d+'.');
+ }
+ const rawN=n,rawD=d,result=fractionNormalize(n,d);n=result.n;d=result.d;
+ if(rawN!==n||rawD!==d)lines.push('برای ساده‌سازی، صورت و مخرج را بر بزرگ‌ترین مقسوم‌علیه مشترک تقسیم می‌کنیم.');
+ lines.push('به زبان ساده: '+(n===0n?'حاصل برابر صفر است.':d===1n?'حاصل یک عدد صحیح است.':'این کسر دیگر صورت و مخرجِ عامل مشترک بزرگ‌تر از ۱ ندارد.'));
+ lines.push('نتیجهٔ نهایی: '+show(result));
+ lines.push('تقریب اعشاری: '+fractionDecimal(n,d)+'.');
+ showOut('fractionOut',lines.join('\n'));
+ }catch(e){const english=document.documentElement.lang==='en';const msg=String(e?.message||e);const zeroDenominator=/denominator.*zero|مخرج.*صفر/i.test(msg);showOut('fractionOut',english?(zeroDenominator?'Error: The denominator cannot be zero.':'Error: '+msg):'خطا: '+(zeroDenominator?'مخرج کسر نمی‌تواند صفر باشد.':msg));}};
+$('solveIneq').onclick=()=>{try{
+ let a=num('ineqA'),b=num('ineqB'),c=num('ineqC'),op=$('ineqOp').value;
+ const rhs=c-b,symbol=({'<':'<','<=':'≤','=':'=','>':'>','>=':'≥'})[op];
+ const relation=op==='='?'معادله':'نامعادله';
+ const lhs=fmt(a)+'x '+(b<0?'− '+fmtSafe(Math.abs(b)):'+ '+fmt(b));
+ let lines=[relation+'ٔ ورودی: '+lhs+' '+symbol+' '+fmt(c),'گام ۱ — عدد b را از هر دو طرف کم می‌کنیم؛ توازن رابطه حفظ می‌شود. نتیجه: '+fmt(a)+'x '+symbol+' '+fmtSafe(rhs)+'.'];
+ let result;
+ if(op==='='){
+  if(a===0){
+   const trueStatement=b===c;
+   lines.push('گام ۲ — ضریب x صفر است؛ پس معادله به بررسی برابری دو عدد ثابت تبدیل می‌شود.');
+   result=trueStatement?'تمام اعداد حقیقی جواب‌اند.':'معادله جواب حقیقی ندارد.';
+  }else{
+   const x=rhs/a;
+   if(!Number.isFinite(x))throw Error('جواب معادله خارج از محدودهٔ عددی قابل نمایش است.');
+   lines.push('گام ۲ — دو طرف را بر ضریب ناصفر x تقسیم می‌کنیم: x = ('+fmtSafe(rhs)+' / '+fmt(a)+').');
+   result='مجموعهٔ جواب: x = '+fmtSafe(x);
+  }
+ }else if(a===0){
+  const truth=op==='<'?b<c:op==='<='?b<=c:op==='>'?b>c:b>=c;
+  lines.push('گام ۲ — ضریب x صفر است؛ بنابراین فقط درست یا نادرست بودن گزاره بررسی می‌شود.');
+  result=truth?'برای تمام xهای حقیقی برقرار است.':'هیچ جواب حقیقی ندارد.';
+ }else{
+  let sign=op;
+  if(a<0){sign=({'<':'>','<=':'>=','>':'<','>=':'<='})[op];lines.push('گام ۲ — چون بر عدد منفی ('+fmt(a)+') تقسیم می‌کنیم، علامت نامعادله حتماً برعکس می‌شود: '+({'<':'>','<=':'≥','>':'<','>=':'≤'})[op]+'.');}
+  else lines.push('گام ۲ — چون ضریب x مثبت است، با تقسیم بر آن جهت علامت تغییر نمی‌کند.');
+  const x=rhs/a;if(!Number.isFinite(x))throw Error('مرز نامعادله خارج از محدودهٔ عددی قابل نمایش است.');
+  const finalSym=({'<':'<','<=':'≤','>':'>','>=':'≥'})[sign];
+  lines.push('گام ۳ — مقدار مرزی را با تقسیم دو طرف بر ضریب x به‌دست می‌آوریم: x '+finalSym+' ('+fmtSafe(rhs)+' / '+fmt(a)+').');
+  result='مجموعهٔ جواب: x '+finalSym+' '+fmtSafe(x);
+ }
+ lines.push('نتیجهٔ نهایی: '+result);showOut('ineqOut',lines.join('\n'));
+ }catch(e){showOut('ineqOut','خطا: '+e.message);}};
+$('solveSystem').onclick=()=>{try{
+ const a=num('sysA1'),b=num('sysB1'),c=num('sysC1'),d=num('sysA2'),e=num('sysB2'),f=num('sysC2');
+ const solved=solveSystem2x2(a,b,c,d,e,f);
+ let lines=['دستگاه: '+fmt(a)+'x + ('+fmt(b)+')y = '+fmt(c),'          '+fmt(d)+'x + ('+fmt(e)+')y = '+fmt(f)];
+ let result;
+ if(solved.kind==='out-of-range')throw Error('حل دستگاه از محدودهٔ عددی قابل نمایش خارج است؛ ضرایب و مقادیر سمت راست را بررسی کن.');
+ lines.push('گام ۱: هر سطر بر بیشینهٔ قدرمطلق ضرایب x و y همان سطر مقیاس‌بندی می‌شود.');
+ if(solved.kind==='unique'){
+  lines.push('گام ۲: دترمینان نرمال‌شده Δ = '+fmtSafe(solved.det)+'.');
+  lines.push('گام ۳: نسبت دترمینان‌های نرمال‌شده برای محاسبهٔ x و y به کار رفت.');
+  lines.push('گام ۴ (قاعدهٔ کرامر): x = Δₓ/Δ = '+fmtSafe(solved.x)+' و y = Δᵧ/Δ = '+fmtSafe(solved.y)+'.');
+  result='جواب یکتا: x = '+fmtSafe(solved.x)+' ، y = '+fmtSafe(solved.y);
+ }else if(solved.kind==='infinite'){
+  lines.push('گام ۲: دترمینان اصلی صفر یا در حد خطای ممیزشناور است و دترمینان‌های جایگزین نیز سازگاری را نشان می‌دهند.');
+  result='بی‌نهایت جواب (معادله‌ها وابسته یا هم‌ارزند).';
+ }else if(solved.reason==='zero-row'){
+  lines.push('گام ۲: دست‌کم یک سطر ضرایب صفر ولی مقدار سمت راست ناصفر است.');
+  result='دستگاه ناسازگار است و جواب مشترک ندارد؛ یک معادله به 0 = عدد ناصفر تبدیل شده است.';
+ }else{
+  lines.push('گام ۲: دترمینان اصلی صفر یا در حد خطای ممیزشناور است، اما دترمینان جایگزین دست‌کم یکی صفر نیست.');
+  result='دستگاه ناسازگار است و جواب مشترک ندارد.';
+ }
+ lines.push('نتیجهٔ نهایی: '+result);showOut('systemOut',lines.join('\n'));
+ }catch(e){showOut('systemOut','خطا: '+e.message);}};
+const matrixOpEl=$('matrixOp'),matrixBWrapEl=$('matrixBWrap'),matrixScalarWrapEl=$('matrixScalarWrap');
+const matrixARowsEl=$('matrixARows'),matrixAColsEl=$('matrixACols'),matrixBRowsEl=$('matrixBRows'),matrixBColsEl=$('matrixBCols');
+const matrixAInputsEl=$('matrixAInputs'),matrixBInputsEl=$('matrixBInputs');
+const matrixValues={A:new Map(),B:new Map()};
+const matrixLastFocused795={A:null,B:null};
+function matrixLang509(){return document.documentElement.lang==='en';}
+function matrixText509(key){
+ const en={operation:'Operation',scalar:'Scalar',dimsA:'Matrix A dimensions',dimsB:'Matrix B dimensions',rows:'Rows',cols:'Columns',a:'Matrix A',b:'Matrix B',hintAdd:'For addition and subtraction, both matrices must have the same dimensions.',hintMul:'For multiplication, columns of A must equal rows of B.',hintGeneral:'Choose each matrix dimension from 1 to 4. Square-only operations require a square matrix.',title:'Matrix calculations up to 4×4',intro:'Choose an operation, set the row and column counts, and enter numbers or fractions such as 3/4.',calculate:'Calculate matrix',copy:'Copy steps',aAria:'Matrix A entries',bAria:'Matrix B entries',cell:(name,r,c)=>`${name}, row ${r}, column ${c}`};
+ const fa={operation:'عملیات',scalar:'اسکالر',dimsA:'ابعاد ماتریس A',dimsB:'ابعاد ماتریس B',rows:'سطرها',cols:'ستون‌ها',a:'ماتریس A',b:'ماتریس B',hintAdd:'برای جمع و تفریق، ابعاد دو ماتریس باید یکسان باشد.',hintMul:'برای ضرب، تعداد ستون‌های A باید با تعداد سطرهای B برابر باشد.',hintGeneral:'ابعاد هر ماتریس را از ۱ تا ۴ انتخاب کن. عملیات دترمینان، وارون و رد به ماتریس مربعی نیاز دارند.',title:'محاسبات ماتریس تا ۴×۴',intro:'عملیات را انتخاب کن، تعداد سطر و ستون را مشخص کن و عدد یا کسرهایی مانند ۳/۴ را وارد کن.',calculate:'محاسبه ماتریس',copy:'کپی مراحل',aAria:'درایه‌های ماتریس A',bAria:'درایه‌های ماتریس B',cell:(name,r,c)=>`${name}، سطر ${r}، ستون ${c}`};
+ return (matrixLang509()?en:fa)[key];
+}
+function matrixRemember509(which){
+ const wrap=which==='A'?matrixAInputsEl:matrixBInputsEl;
+ wrap.querySelectorAll('input[data-matrix-r][data-matrix-c]').forEach(input=>matrixValues[which].set(`${input.dataset.matrixR},${input.dataset.matrixC}`,input.value));
+}
+function matrixMakeDimensionOptions509(select,value){
+ select.replaceChildren();
+ for(let n=1;n<=4;n++){const option=document.createElement('option');option.value=String(n);option.textContent=String(n);select.append(option);}
+ select.value=String(value);
+}
+function matrixReadDimension509(select){const n=Number(select.value);return Number.isInteger(n)&&n>=1&&n<=4?n:2;}
+const matrixDimensionPickers510=[
+ {select:matrixARowsEl,holder:$('matrixARowsPicker'),key:'rows',matrix:'A'},
+ {select:matrixAColsEl,holder:$('matrixAColsPicker'),key:'cols',matrix:'A'},
+ {select:matrixBRowsEl,holder:$('matrixBRowsPicker'),key:'rows',matrix:'B'},
+ {select:matrixBColsEl,holder:$('matrixBColsPicker'),key:'cols',matrix:'B'}
+];
+function matrixBuildDimensionPicker510(item){
+ item.holder.replaceChildren();item.holder.dataset.matrixSelect=item.select.id;
+ for(let n=1;n<=4;n++){
+  const button=document.createElement('button');button.type='button';button.className='matrix-dimension-choice';button.textContent=String(n);button.dataset.value=String(n);button.setAttribute('aria-pressed','false');
+  button.addEventListener('click',()=>{
+   if(item.select.disabled||item.select.value===button.dataset.value)return;
+   item.select.value=button.dataset.value;
+   item.select.dispatchEvent(new Event('change',{bubbles:true}));
+   item.holder.querySelectorAll('.matrix-dimension-choice').forEach(b=>b.classList.toggle('is-active',b===button));
+  });
+  item.holder.append(button);
+ }
+}
+function matrixSyncDimensionPickers510(){
+ matrixDimensionPickers510.forEach(item=>{
+  item.holder.querySelectorAll('.matrix-dimension-choice').forEach(button=>{
+   const active=button.dataset.value===item.select.value;
+   button.classList.toggle('is-active',active);button.setAttribute('aria-pressed',String(active));
+   button.disabled=item.select.disabled;
+  });
+  item.holder.setAttribute('aria-label',matrixText509(item.key)+' — '+matrixText509(item.matrix==='A'?'a':'b'));
+  item.holder.classList.toggle('is-locked',item.select.disabled);
+ });
+}
+function matrixSyncNegativeToggle790(input,button){
+ if(!input||!button)return;
+ const negative=/^\s*[-−﹣－]/.test(String(input.value??''));
+ const en=matrixLang509();
+ button.textContent=negative?'+':'−';
+ button.setAttribute('aria-pressed',String(negative));
+ const label=negative?(en?'Make this entry positive':'مثبت کردن این درایه'):(en?'Make this entry negative':'منفی کردن این درایه');
+ button.setAttribute('aria-label',label);button.title=label;
+ button.dataset.negative=String(negative);
+}
+function matrixFractionKeyLabel795(which){
+ const key=document.querySelector(`#mathPanel .matrix-entry-card-${which.toLowerCase()} .matrix-fraction-key-v795`);
+ if(!key)return;
+ const en=matrixLang509();
+ const label=en?`Insert fraction slash in Matrix ${which}`:`درج خط کسر در ماتریس ${which}`;
+ key.setAttribute('aria-label',label);key.title=label;
+}
+const matrixFractionLanguageObserver795=new MutationObserver(()=>{
+ const sync=()=>{matrixFractionKeyLabel795('A');matrixFractionKeyLabel795('B');};
+ sync();
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(sync);
+ setTimeout(sync,120);
+});
+matrixFractionLanguageObserver795.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+document.addEventListener('orbitx:languagechange',()=>{
+ matrixFractionKeyLabel795('A');matrixFractionKeyLabel795('B');
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>{matrixFractionKeyLabel795('A');matrixFractionKeyLabel795('B');});
+});
+function matrixInsertFractionSlash795(which){
+ const wrap=which==='A'?matrixAInputsEl:matrixBInputsEl;
+ let input=document.activeElement;
+ if(!(input instanceof HTMLInputElement)||!wrap.contains(input)||!input.matches('input[data-matrix-r][data-matrix-c]'))input=matrixLastFocused795[which];
+ if(!input||!input.isConnected||!wrap.contains(input))input=wrap.querySelector('input[data-matrix-r][data-matrix-c]');
+ if(!input)return;
+ matrixLastFocused795[which]=input;
+ if(document.activeElement!==input){try{input.focus({preventScroll:true});}catch(_){input.focus();}}
+ const raw=String(input.value??'');
+ const normalized=normalizeSolverNumber(raw).replace(/\s+/g,'').replace(/[⁄∕／]/g,'/');
+ const end=raw.length;
+ const moveCaret=()=>{try{input.setSelectionRange(input.value.length,input.value.length,'none');}catch(_){}};
+ if(normalized.includes('/')){moveCaret();return;}
+ const numerator=normalized.replace(/^[+-]/,'');
+ if(!/^(?:(?:\d+(?:\.\d*)?)|(?:\.\d+))(?:[eE][+-]?\d+)?$/.test(numerator)){moveCaret();return;}
+ const base=raw.replace(/\s+$/,'');
+ input.value=base+'/';
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+ moveCaret();
+}
+function matrixEnsureFractionKey795(which){
+ const card=document.querySelector(`#mathPanel .matrix-entry-card-${which.toLowerCase()}`);
+ const title=card?.querySelector('.matrix-entry-title');
+ if(!title)return;
+ let key=title.querySelector('.matrix-fraction-key-v795');
+ if(!key){
+  key=document.createElement('button');key.type='button';key.className='matrix-fraction-key-v795';key.dataset.matrixFractionKey=which;key.textContent='/';
+  const activate=event=>{event.preventDefault();event.stopPropagation();matrixInsertFractionSlash795(which);};
+  const keyboardClick=event=>{event.preventDefault();event.stopPropagation();if(event.detail===0)matrixInsertFractionSlash795(which);};
+  if(typeof window.PointerEvent==='function'){
+   key.addEventListener('pointerdown',event=>{
+    if(event.isPrimary===false||(event.pointerType==='mouse'&&event.button!==0))return;
+    activate(event);
+   },{passive:false});
+   key.addEventListener('click',keyboardClick);
+  }else{
+   key.addEventListener('touchstart',event=>{if(event.touches&&event.touches.length!==1)return;activate(event);},{passive:false});
+   key.addEventListener('mousedown',event=>{if(event.button!==0)return;activate(event);});
+   key.addEventListener('click',keyboardClick);
+  }
+  const size=title.querySelector('.matrix-size-pill');
+  if(size)title.insertBefore(key,size);else title.append(key);
+ }
+ matrixFractionKeyLabel795(which);
+}
+function matrixBuildInputs509(which,rows,cols,animate=true){
+ const wrap=which==='A'?matrixAInputsEl:matrixBInputsEl;
+ matrixEnsureFractionKey795(which);
+ matrixRemember509(which);
+ const defaults=which==='A'?[['1','2','3','4'],['5','6','7','8'],['9','10','11','12'],['13','14','15','16']]:[['5','6','7','8'],['9','10','11','12'],['13','14','15','16'],['17','18','19','20']];
+ wrap.replaceChildren();wrap.style.setProperty('--matrix-cols',String(cols));
+ wrap.setAttribute('aria-label',matrixText509(which==='A'?'aAria':'bAria'));wrap.setAttribute('dir','ltr');
+ const fragment=document.createDocumentFragment();
+ for(let r=1;r<=rows;r++)for(let c=1;c<=cols;c++){
+  const cell=document.createElement('div');cell.className='matrix-cell-v790';cell.dataset.matrixCell='true';
+  const input=document.createElement('input');input.type='text';input.inputMode='decimal';input.autocomplete='off';input.spellcheck=false;
+  input.id=(which==='A'?'m':'mb')+r+c;input.dataset.matrixR=String(r);input.dataset.matrixC=String(c);
+  input.value=matrixValues[which].get(`${r},${c}`)??defaults[r-1][c-1];
+  input.setAttribute('aria-label',matrixText509('cell')(which,r,c));input.setAttribute('dir','ltr');
+  const matrixCaretAtEnd=()=>{
+   if(!input.isConnected)return;
+   const end=String(input.value??'').length;
+   try{input.setSelectionRange(end,end,'none');}catch(_){ }
+  };
+  const matrixScheduleCaretAtEnd=()=>{
+   const apply=()=>{if(document.activeElement===input)matrixCaretAtEnd();};
+   if(typeof requestAnimationFrame==='function')requestAnimationFrame(apply);else Promise.resolve().then(apply);
+  };
+  input.addEventListener('focus',()=>{matrixLastFocused795[which]=input;matrixScheduleCaretAtEnd();});
+  input.addEventListener('pointerdown',()=>{matrixLastFocused795[which]=input;},{passive:true});
+  input.addEventListener('click',matrixScheduleCaretAtEnd);
+  input.addEventListener('pointerup',matrixScheduleCaretAtEnd,{passive:true});
+  input.addEventListener('mouseup',matrixScheduleCaretAtEnd,{passive:true});
+  const sign=document.createElement('button');sign.type='button';sign.className='matrix-sign-toggle-v790';sign.dataset.matrixSignToggle='true';
+  const applyMatrixSign790=()=>{
+   const raw=String(input.value??''),leading=(raw.match(/^\s*/)||[''])[0];
+   let body=raw.slice(leading.length);
+   const hasMinus=/^[-−﹣－]/.test(body),hasPlus=body.startsWith('+');
+   if(hasMinus)body=body.slice(1);
+   else if(hasPlus)body='-'+body.slice(1);
+   else body='-'+body;
+   input.value=leading+body;
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+   if(document.activeElement!==input){
+    try{input.focus({preventScroll:true});}catch(_){input.focus();}
+   }
+   matrixCaretAtEnd();
+  };
+  const handleSignKeyboardClick790=event=>{
+   event.preventDefault();event.stopPropagation();
+   if(event.detail===0)applyMatrixSign790();
+  };
+  if(typeof window.PointerEvent==='function'){
+   sign.addEventListener('pointerdown',event=>{
+    if(event.isPrimary===false)return;
+    if(event.pointerType==='mouse'&&event.button!==0)return;
+    event.preventDefault();event.stopPropagation();
+    applyMatrixSign790();
+   },{passive:false});
+   sign.addEventListener('click',handleSignKeyboardClick790);
+  }else{
+   sign.addEventListener('touchstart',event=>{
+    if(event.touches&&event.touches.length!==1)return;
+    event.preventDefault();event.stopPropagation();
+    applyMatrixSign790();
+   },{passive:false});
+   sign.addEventListener('mousedown',event=>{
+    if(event.button!==0)return;
+    event.preventDefault();event.stopPropagation();
+    applyMatrixSign790();
+   });
+   sign.addEventListener('click',handleSignKeyboardClick790);
+  }
+  input.addEventListener('input',()=>{
+   matrixValues[which].set(`${r},${c}`,input.value);
+   matrixSyncNegativeToggle790(input,sign);
+  });
+  matrixSyncNegativeToggle790(input,sign);
+  cell.append(input,sign);fragment.append(cell);
+ }
+ wrap.append(fragment);
+ if(animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+  wrap.classList.remove('matrix-entry-reflow-v509');
+ }
+}
+function matrixUpdateSizeBadges509(){
+ const ar=matrixReadDimension509(matrixARowsEl),ac=matrixReadDimension509(matrixAColsEl),br=matrixReadDimension509(matrixBRowsEl),bc=matrixReadDimension509(matrixBColsEl);
+ const setDimensionBadge=(id,rows,cols,matrix)=>{
+  const badge=$(id);badge.textContent=`${rows} × ${cols}`;badge.setAttribute('dir','ltr');badge.setAttribute('data-dimension-order','rows-by-columns');
+  badge.setAttribute('aria-label',matrixLang509()?`Matrix ${matrix}: ${rows} rows by ${cols} columns`:`ماتریس ${matrix}: ${rows} سطر و ${cols} ستون`);
+ };
+ setDimensionBadge('matrixASize',ar,ac,'A');setDimensionBadge('matrixAEntrySize',ar,ac,'A');
+ setDimensionBadge('matrixBSize',br,bc,'B');setDimensionBadge('matrixBEntrySize',br,bc,'B');
+ if(typeof matrixSyncDimensionPickers510==='function')matrixSyncDimensionPickers510();
+}
+const matrixBDimensionsWrap513=document.createElement('div');
+matrixBDimensionsWrap513.id='matrixBDimensionsWrap513';matrixBDimensionsWrap513.className='matrix-b-visibility-panel';
+const matrixBDimensionsInner513=document.createElement('div');matrixBDimensionsInner513.className='matrix-b-visibility-inner';
+const matrixBDimensionHeading513=$('matrixBDimensionHeading'),matrixBDimensionGrid513=$('matrixBDimensionGrid');
+const matrixDimensionPanel513=$('matrixDimensionPanel');
+matrixDimensionPanel513.insertBefore(matrixBDimensionsWrap513,matrixBDimensionHeading513);
+matrixBDimensionsWrap513.append(matrixBDimensionsInner513);
+matrixBDimensionsInner513.append(matrixBDimensionHeading513,matrixBDimensionGrid513);
+matrixBDimensionHeading513.hidden=false;matrixBDimensionGrid513.hidden=false;matrixBWrapEl.hidden=false;
+function matrixSetPanelVisibility513(el,show,animate=true){
+ el.hidden=false;
+ el.classList.toggle('is-visible',show);
+ el.setAttribute('aria-hidden',String(!show));
+ if('inert' in el)el.inert=!show;
+ el.style.removeProperty('transition');
+}
+function syncMatrixOperation(animate=true,rebuildB=true){
+ const op=matrixOpEl.value,needsB=['add','subtract','multiply'].includes(op),needsScalar=op==='scale';
+ matrixSetPanelVisibility513(matrixBWrapEl,needsB,animate);
+ matrixSetPanelVisibility513(matrixBDimensionsWrap513,needsB,animate);
+ const wasScalarHidden=matrixScalarWrapEl.hidden;matrixScalarWrapEl.hidden=!needsScalar;
+ if(needsScalar&&animate){matrixScalarWrapEl.classList.remove('matrix-enter');if(matrixScalarWrapEl._orbitEnterFrame)cancelAnimationFrame(matrixScalarWrapEl._orbitEnterFrame);matrixScalarWrapEl._orbitEnterFrame=requestAnimationFrame(()=>{matrixScalarWrapEl._orbitEnterFrame=0;if(!matrixScalarWrapEl.hidden&&matrixOpEl.value==='scale')matrixScalarWrapEl.classList.add('matrix-enter');});}
+ if(!needsScalar){if(matrixScalarWrapEl._orbitEnterFrame){cancelAnimationFrame(matrixScalarWrapEl._orbitEnterFrame);matrixScalarWrapEl._orbitEnterFrame=0;}matrixScalarWrapEl.classList.remove('matrix-enter');}
+ if(needsB&&animate)matrixBWrapEl.setAttribute('aria-live','polite');else matrixBWrapEl.removeAttribute('aria-live');
+ const addSub=['add','subtract'].includes(op),multiply=op==='multiply';
+ if(addSub){matrixBRowsEl.value=matrixARowsEl.value;matrixBColsEl.value=matrixAColsEl.value;matrixBRowsEl.disabled=true;matrixBColsEl.disabled=true;}
+ else if(multiply){matrixBRowsEl.value=matrixAColsEl.value;matrixBRowsEl.disabled=true;matrixBColsEl.disabled=false;}
+ else{matrixBRowsEl.disabled=false;matrixBColsEl.disabled=false;}
+ matrixUpdateSizeBadges509();
+ $('matrixDimensionHint').textContent=addSub?matrixText509('hintAdd'):multiply?matrixText509('hintMul'):matrixText509('hintGeneral');
+ if(rebuildB)matrixBuildInputs509('B',matrixReadDimension509(matrixBRowsEl),matrixReadDimension509(matrixBColsEl),animate);
+}
+function matrixDimsChanged509(which,animate=true){
+ if(which==='A'){
+  const op=matrixOpEl.value;
+  if(['add','subtract'].includes(op)){matrixBRowsEl.value=matrixARowsEl.value;matrixBColsEl.value=matrixAColsEl.value;}
+  if(op==='multiply')matrixBRowsEl.value=matrixAColsEl.value;
+  matrixBuildInputs509('A',matrixReadDimension509(matrixARowsEl),matrixReadDimension509(matrixAColsEl),animate);
+  if(['add','subtract','multiply'].includes(op))matrixBuildInputs509('B',matrixReadDimension509(matrixBRowsEl),matrixReadDimension509(matrixBColsEl),animate);
+ }else{
+  matrixBuildInputs509('B',matrixReadDimension509(matrixBRowsEl),matrixReadDimension509(matrixBColsEl),animate);
+ }
+ matrixUpdateSizeBadges509();
+}
+function matrixLocalizeUi509(){
+ const en=matrixLang509();
+ document.querySelectorAll('#mathPanel .matrix-dimension-grid').forEach(grid=>grid.setAttribute('dir',en?'ltr':'rtl'));
+ document.querySelector('#mathPanel [data-matrix-title]').textContent=matrixText509('title');
+ document.querySelector('#mathPanel [data-matrix-intro]').textContent=matrixText509('intro');
+ document.querySelector('#mathPanel [data-matrix-label="operation"]').textContent=matrixText509('operation');
+ document.querySelector('#mathPanel [data-matrix-label="scalar"]').textContent=matrixText509('scalar');
+ document.querySelector('#mathPanel [data-matrix-label="dimsA"]').textContent=matrixText509('dimsA');
+ document.querySelector('#mathPanel [data-matrix-label="dimsB"]').textContent=matrixText509('dimsB');
+ document.querySelectorAll('#mathPanel .matrix-dimension-grid label span[data-matrix-label]').forEach(span=>span.textContent=matrixText509(span.dataset.matrixLabel));
+ matrixDimensionPickers510.forEach(item=>item.holder.setAttribute('aria-label',matrixText509(item.key)+' — '+matrixText509(item.matrix==='A'?'a':'b')));
+ document.querySelector('#mathPanel #matrixAInputs').setAttribute('aria-label',matrixText509('aAria'));
+ document.querySelector('#mathPanel #matrixBInputs').setAttribute('aria-label',matrixText509('bAria'));
+ document.querySelector('#mathPanel [data-matrix-entry-label="A"]').textContent=matrixLang509()?'Matrix':'ماتریس';
+ document.querySelector('#mathPanel [data-matrix-entry-label="B"]').textContent=matrixLang509()?'Matrix':'ماتریس';
+ matrixFractionKeyLabel795('A');matrixFractionKeyLabel795('B');
+ $('solveMatrix').textContent=matrixText509('calculate');
+ const copy=document.querySelector('#mathPanel [data-copy-output="matrixOut"]');if(copy)copy.textContent=matrixText509('copy');
+ matrixAInputsEl.querySelectorAll('input[data-matrix-r][data-matrix-c]').forEach(input=>{
+  input.setAttribute('aria-label',matrixText509('cell')(matrixText509('a'),Number(input.dataset.matrixR),Number(input.dataset.matrixC)));
+  matrixSyncNegativeToggle790(input,input.parentElement?.querySelector('.matrix-sign-toggle-v790'));
+ });
+ matrixBInputsEl.querySelectorAll('input[data-matrix-r][data-matrix-c]').forEach(input=>{
+  input.setAttribute('aria-label',matrixText509('cell')(matrixText509('b'),Number(input.dataset.matrixR),Number(input.dataset.matrixC)));
+  matrixSyncNegativeToggle790(input,input.parentElement?.querySelector('.matrix-sign-toggle-v790'));
+ });
+ matrixUpdateSizeBadges509();syncMatrixOperation(false,false);
+}
+matrixMakeDimensionOptions509(matrixARowsEl,2);matrixMakeDimensionOptions509(matrixAColsEl,2);matrixMakeDimensionOptions509(matrixBRowsEl,2);matrixMakeDimensionOptions509(matrixBColsEl,2);
+matrixDimensionPickers510.forEach(matrixBuildDimensionPicker510);
+matrixARowsEl.addEventListener('change',()=>matrixDimsChanged509('A',true));
+matrixAColsEl.addEventListener('change',()=>matrixDimsChanged509('A',true));
+matrixBRowsEl.addEventListener('change',()=>{if(!matrixBRowsEl.disabled)matrixDimsChanged509('B',true);});
+matrixBColsEl.addEventListener('change',()=>{if(!matrixBColsEl.disabled)matrixDimsChanged509('B',true);});
+matrixOpEl.addEventListener('change',()=>{syncMatrixOperation(true);$('matrixOut').textContent=matrixLang509()?'New operation selected; enter the values and press “Calculate matrix”.':'عملیات جدید انتخاب شد؛ درایه‌ها را وارد کن و «محاسبه ماتریس» را بزن.';});
+matrixBuildInputs509('A',matrixReadDimension509(matrixARowsEl),matrixReadDimension509(matrixAColsEl),false);
+matrixBuildInputs509('B',matrixReadDimension509(matrixBRowsEl),matrixReadDimension509(matrixBColsEl),false);
+matrixLocalizeUi509();
+document.addEventListener('click',event=>{if(event.target.closest('#languageToggle'))setTimeout(matrixLocalizeUi509,0);});
+function mxGcd(a,b){a=a<0n?-a:a;b=b<0n?-b:b;while(b){const t=a%b;a=b;b=t;}return a||1n;}
+function mxRat(n,d=1n){if(d===0n)throw Error('تقسیم بر صفر تعریف نشده است.');if(d<0n){n=-n;d=-d;}const g=mxGcd(n,d);return{n:n/g,d:d/g};}
+function mxParseDecimalToken(token,id,raw){
+ const m=String(token).match(/^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d+))?$/);
+ if(!m)throw Error('درایهٔ '+id+' عدد یا کسر معتبر نیست: «'+raw+'». نمونهٔ مجاز: 12، -3.5، 3/4 یا 2e-4.');
+ const whole=m[2]||'0',frac=m[3]!==undefined?m[3]:(m[4]||''),exp=Number(m[5]||0);
+ if(!Number.isSafeInteger(exp)||Math.abs(exp)>1000||whole.length+frac.length>5000)throw Error('عدد '+id+' بیش از ظرفیت موتور دقیق ماتریس است.');
+ let n=BigInt((whole+frac)||'0'),d=10n**BigInt(frac.length);if(exp>0)n*=10n**BigInt(exp);else if(exp<0)d*=10n**BigInt(-exp);if(m[1]==='-')n=-n;
+ if(n.toString().length>10000||d.toString().length>10000)throw Error('عدد واردشده بیش از ظرفیت موتور دقیق ماتریس است.');
+ return mxRat(n,d);
+}
+function mxParse(raw,id){
+ const text=normalizeSolverNumber(raw).replace(/\s+/g,'').replace(/[⁄∕／]/g,'/');
+ if(!text)throw Error('درایهٔ '+id+' خالی است؛ یک عدد یا کسر مانند 3/4 وارد کن.');
+ const slash=text.indexOf('/');
+ if(slash>=0){
+  if(slash!==text.lastIndexOf('/'))throw Error('درایهٔ '+id+' فقط می‌تواند یک خط کسر داشته باشد.');
+  const numerator=text.slice(0,slash),denominator=text.slice(slash+1);
+  if(!numerator||!denominator)throw Error('کسر درایهٔ '+id+' کامل نیست؛ صورت و مخرج را وارد کن.');
+  return mxDiv(mxParseDecimalToken(numerator,id,raw),mxParseDecimalToken(denominator,id,raw));
+ }
+ return mxParseDecimalToken(text,id,raw);
+}
+function mxAdd(a,b){return mxRat(a.n*b.d+b.n*a.d,a.d*b.d);}
+function mxSub(a,b){return mxRat(a.n*b.d-b.n*a.d,a.d*b.d);}
+function mxMul(a,b){return mxRat(a.n*b.n,a.d*b.d);}
+function mxDiv(a,b){if(b.n===0n)throw Error('تقسیم بر صفر تعریف نشده است.');return mxRat(a.n*b.d,a.d*b.n);}
+function mxIsZero(a){return a.n===0n;}
+function mxFormat(a){
+ if(a.n===0n)return'0';
+ let d=a.d,two=0,five=0;while(d%2n===0n){d/=2n;two++;}while(d%5n===0n){d/=5n;five++;}
+ if(d===1n){const places=Math.max(two,five);let scaled=a.n*(10n**BigInt(places))/a.d;const neg=scaled<0n;if(neg)scaled=-scaled;let digits=scaled.toString();if(places){digits=digits.padStart(places+1,'0');digits=digits.slice(0,-places)+'.'+digits.slice(-places);digits=digits.replace(/\.0+$|(?<=\.[0-9]*?)0+$/,'').replace(/\.$/,'');}return(neg?'-':'')+digits;}
+ const fraction=a.n.toString()+'/'+a.d.toString();
+ const approx=Number(a.n)/Number(a.d);
+ return Number.isFinite(approx)?fraction+' (≈ '+approx.toPrecision(16).replace(/(?:\.0+|(?:(\.\d*?)0+))$/,'$1')+')':fraction;
+}
+function mxRead(prefix){
+ const which=prefix==='m'?'A':'B',wrap=which==='A'?matrixAInputsEl:matrixBInputsEl;
+ const rows=which==='A'?matrixReadDimension509(matrixARowsEl):matrixReadDimension509(matrixBRowsEl);
+ const cols=which==='A'?matrixReadDimension509(matrixAColsEl):matrixReadDimension509(matrixBColsEl);
+ const M=[];
+ for(let r=1;r<=rows;r++){const row=[];for(let c=1;c<=cols;c++){const input=wrap.querySelector(`input[data-matrix-r="${r}"][data-matrix-c="${c}"]`);if(!input)throw Error('یک یا چند درایهٔ ماتریس در دسترس نیست.');row.push(mxParse(input.value,`${which}${r}${c}`));}M.push(row);}
+ return M;
+}
+function mxMatrixFmt(M){return M.map(row=>'[ '+row.map(mxFormat).join('   ')+' ]').join('\n');}
+function mxZero(){return mxRat(0n);}
+function mxOne(){return mxRat(1n);}
+function mxSameShape(A,B){return A.length===B.length&&A[0].length===B[0].length;}
+function mxAddMatrices(A,B){if(!mxSameShape(A,B))throw Error('برای جمع، ابعاد دو ماتریس باید یکسان باشند.');return A.map((row,i)=>row.map((v,j)=>mxAdd(v,B[i][j])));}
+function mxSubtractMatrices(A,B){if(!mxSameShape(A,B))throw Error('برای تفریق، ابعاد دو ماتریس باید یکسان باشند.');return A.map((row,i)=>row.map((v,j)=>mxSub(v,B[i][j])));}
+function mxMultiplyMatrices(A,B){
+ if(A[0].length!==B.length)throw Error('برای ضرب ماتریس‌ها، تعداد ستون‌های A باید با تعداد سطرهای B برابر باشد.');
+ return A.map(row=>Array.from({length:B[0].length},(_,j)=>row.reduce((sum,v,k)=>mxAdd(sum,mxMul(v,B[k][j])),mxZero())));
+}
+function mxTranspose(A){return Array.from({length:A[0].length},(_,j)=>A.map(row=>row[j]));}
+function mxDetGeneral(A){
+ if(A.length!==A[0].length)throw Error('دترمینان فقط برای ماتریس مربعی تعریف شده است.');
+ const n=A.length,M=A.map(row=>row.slice());let det=mxOne(),sign=1;
+ for(let col=0;col<n;col++){
+  let pivot=col;while(pivot<n&&mxIsZero(M[pivot][col]))pivot++;
+  if(pivot===n)return mxZero();
+  if(pivot!==col){[M[pivot],M[col]]=[M[col],M[pivot]];sign=-sign;}
+  const p=M[col][col];det=mxMul(det,p);
+  for(let r=col+1;r<n;r++){
+   if(mxIsZero(M[r][col]))continue;
+   const factor=mxDiv(M[r][col],p);
+   for(let c=col+1;c<n;c++)M[r][c]=mxSub(M[r][c],mxMul(factor,M[col][c]));
+   M[r][col]=mxZero();
+  }
+ }
+ return sign<0?mxRat(-det.n,det.d):det;
+}
+function mxInverseGeneral(A){
+ if(A.length!==A[0].length)throw Error('وارون فقط برای ماتریس مربعی تعریف شده است.');
+ const n=A.length,M=A.map((row,i)=>row.concat(Array.from({length:n},(_,j)=>i===j?mxOne():mxZero())));
+ for(let col=0;col<n;col++){
+  let pivot=col;while(pivot<n&&mxIsZero(M[pivot][col]))pivot++;
+  if(pivot===n)throw Error('ماتریس تکین است؛ وارون وجود ندارد.');
+  if(pivot!==col)[M[pivot],M[col]]=[M[col],M[pivot]];
+  const divisor=M[col][col];M[col]=M[col].map(v=>mxDiv(v,divisor));
+  for(let r=0;r<n;r++){if(r===col||mxIsZero(M[r][col]))continue;const factor=M[r][col];M[r]=M[r].map((v,c)=>mxSub(v,mxMul(factor,M[col][c])));}
+ }
+ return M.map(row=>row.slice(n));
+}
+$('solveMatrix').onclick=()=>{try{
+ const A=mxRead('m'),op=$('matrixOp').value;
+ if(!['inverse','det','transpose','trace','add','subtract','multiply','scale'].includes(op))throw Error('نوع عملیات ماتریس معتبر نیست.');
+ const square=A.length===A[0].length;
+ if(['inverse','det','trace'].includes(op)&&!square)throw Error('این عملیات فقط روی ماتریس مربعی انجام می‌شود؛ تعداد سطر و ستون A را برابر انتخاب کن.');
+ const en=matrixLang509();
+ let lines=[(en?'Matrix A (':'ماتریس A (')+A.length+' × '+A[0].length+') =\n'+mxMatrixFmt(A)],result='';
+ if(op==='det'){
+  result='det(A) = '+mxFormat(mxDetGeneral(A));lines.push(en?'Step 1: The determinant was calculated using Gaussian elimination and exact rational arithmetic.':'گام ۱: دترمینان با حذف گاوسی و محاسبات کسری دقیق محاسبه شد.');
+ }else if(op==='trace'){
+  result='tr(A) = '+mxFormat(A.reduce((sum,row,i)=>mxAdd(sum,row[i]),mxZero()));lines.push(en?'Step 1: The diagonal entries were added exactly.':'گام ۱: مجموع دقیق درایه‌های قطر اصلی.');
+ }else if(op==='transpose'){
+  result='Aᵀ =\n'+mxMatrixFmt(mxTranspose(A));lines.push(en?'Step 1: The transpose is formed by swapping rows and columns. Every entry is preserved exactly, with no rounding.':'گام ۱: سطرها و ستون‌ها جابه‌جا می‌شوند؛ هر درایه بدون گردکردن و به‌صورت دقیق حفظ می‌شود.');
+ }else if(op==='inverse'){
+  const det=mxDetGeneral(A);lines.push((en?'Step 1: Calculate det(A) = ':'گام ۱: det(A) = ')+mxFormat(det)+'.');
+  if(mxIsZero(det))result=en?'The matrix is singular. Since its determinant is exactly zero, the inverse does not exist.':'ماتریس تکین است؛ چون دترمینان دقیقاً صفر است، وارون وجود ندارد.';
+  else{result='A⁻¹ =\n'+mxMatrixFmt(mxInverseGeneral(A));lines.push(en?'Step 2: Apply Gauss–Jordan elimination to [A | I] until the left side becomes I. The right side is A⁻¹; all calculations use exact fractions.':'گام ۲: حذف گاوسی–ژوردن را روی [A | I] انجام می‌دهیم تا سمت چپ به I تبدیل شود؛ سمت راست وارون A است و همهٔ محاسبات با کسرهای دقیق انجام می‌شوند.');}
+ }else if(op==='scale'){
+  const k=mxParse($('matrixScalar').value,'اسکالر');result=mxFormat(k)+'A =\n'+mxMatrixFmt(A.map(row=>row.map(x=>mxMul(x,k))));lines.push(en?'Step 1: Multiply each matrix entry by the exact scalar k = '+mxFormat(k)+'.':'گام ۱: هر درایه در اسکالر دقیق k = '+mxFormat(k)+' ضرب می‌شود.');
+ }else{
+  const B=mxRead('mb');lines.push((en?'Matrix B (':'ماتریس B (')+B.length+' × '+B[0].length+') =\n'+mxMatrixFmt(B));let C;
+  if(op==='add'){C=mxAddMatrices(A,B);result='A + B =\n'+mxMatrixFmt(C);lines.push(en?'Step 1: Add corresponding entries exactly.':'گام ۱: جمع دقیق درایه‌های هم‌مکان.');}
+  else if(op==='subtract'){C=mxSubtractMatrices(A,B);result='A − B =\n'+mxMatrixFmt(C);lines.push(en?'Step 1: Subtract corresponding entries exactly.':'گام ۱: تفاضل دقیق درایه‌های هم‌مکان.');}
+  else{C=mxMultiplyMatrices(A,B);result='A × B =\n'+mxMatrixFmt(C);lines.push(en?'Step 1: Multiply rows by columns, using exact fraction multiplication and addition.':'گام ۱: ضرب سطر در ستون با جمع و ضرب کسرهای دقیق.');}
+ }
+ lines.push((en?'Final result:\n':'نتیجهٔ نهایی:\n')+result);showOut('matrixOut',lines.join('\n\n'));
+ }catch(e){showOut('matrixOut',(matrixLang509()?'Error: ':'خطا: ')+e.message);}};
+const workspace=$('toolWorkspace'),workspaceFields=$('workspaceFields'),workspaceTitle=$('workspaceTitle'),workspaceResult=$('workspaceResult'),workspaceNote=$('workspaceNote');
+let lengthRulerModeState='auto';
+const toolConfigs={
+ percent:{title:'محاسبه درصد',fields:[['base','عدد اصلی','number','100'],['percent','درصد','number','15']],note:'عدد اصلی و درصد را وارد کن؛ نتیجه خودکار محاسبه می‌شود.'},
+ mean:{title:'میانگین اعداد',fields:[['values','فهرست اعداد','text','12, 18, 25']],note:'تعداد عددها را مشخص کن و مقدارها را وارد کن؛ میانگین خودکار به دست می‌آید.'},
+ quadratic:{title:'حل‌گر معادلهٔ درجه‌دو',fields:[['qa','ضریب a (x²)','number','1'],['qb','ضریب b (x)','number','-3'],['qc','ضریب c (ثابت)','number','2']],note:'ضرایب a و b و c را وارد کن؛ جواب و مراحل سادهٔ حل نمایش داده می‌شوند.'},
+ convert:{title:'تبدیل سرعت',fields:[['speedValue','سرعت','number','100'],['speedMode','تبدیل از / به','select','kmh-mph']],note:'سرعت و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ stats:{title:'آمار توصیفی',fields:[],note:'تعداد داده‌ها را مشخص کن و مقدارها را وارد کن؛ آمار و نمودار ساخته می‌شوند.'},
+ circle:{title:'محاسبات دایره',fields:[['radius','شعاع (r)','number','5']],note:'شعاع را وارد کن تا محیط، مساحت و قطر دایره محاسبه شوند.'},
+ temperature:{title:'تبدیل دما',fields:[['tempValue','مقدار دما','number','25'],['tempMode','تبدیل از / به','select','c-f']],note:'مقدار دما و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ time:{title:'استودیو تبدیل زمان',fields:[['timeValue','مقدار زمان','number','1'],['timeFrom','واحد مبدأ','select','h'],['timeTo','واحد مقصد','select','min']],note:'مقدار زمان و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ date:{title:'استودیو تبدیل تاریخ',fields:[],note:'یک تاریخ وارد کن تا معادل آن در تقویم‌های شمسی، قمری و میلادی نمایش داده شود.'},
+ length:{title:'تبدیل طول',fields:[['lengthValue','مقدار طول','number','1'],['lengthFrom','واحد مبدأ','select','m'],['lengthTo','واحد مقصد','select','cm']],note:'مقدار طول و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ area:{title:'تبدیل مساحت',fields:[['areaValue','مقدار مساحت','number','1'],['areaFrom','واحد مبدأ','select','m2'],['areaTo','واحد مقصد','select','cm2']],note:'مقدار مساحت و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ pressure:{title:'تبدیل فشار',fields:[['pressureValue','مقدار فشار','number','1'],['pressureFrom','واحد مبدأ','select','bar'],['pressureTo','واحد مقصد','select','kPa']],note:'مقدار فشار و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ volume:{title:'تبدیل حجم',fields:[['volumeValue','مقدار حجم','number','1'],['volumeFrom','واحد مبدأ','select','L'],['volumeTo','واحد مقصد','select','mL']],note:'مقدار حجم و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ energy:{title:'تبدیل انرژی',fields:[['energyValue','مقدار انرژی','number','1'],['energyFrom','واحد مبدأ','select','kWh'],['energyTo','واحد مقصد','select','J']],note:'مقدار انرژی و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ force:{title:'تبدیل نیرو',fields:[['forceValue','مقدار نیرو','number','1'],['forceFrom','واحد مبدأ','select','N'],['forceTo','واحد مقصد','select','kgf']],note:'مقدار نیرو و واحدهای مبدأ و مقصد را انتخاب کن.'},
+ density:{title:'تبدیل چگالی',fields:[['densityValue','مقدار چگالی','number','1'],['densityFrom','واحد مبدأ','select','g/cm³'],['densityTo','واحد مقصد','select','kg/m³']],note:'مقدار چگالی و واحدهای مبدأ و مقصد را انتخاب کن. تبدیل با محاسبهٔ دقیق گویا (بدون خطای اعشاری) انجام می‌شود.'},
+ power:{title:'تبدیل توان',fields:[['powerValue','مقدار توان','number','1'],['powerFrom','واحد مبدأ','select','kW'],['powerTo','واحد مقصد','select','hp']],note:'مقدار توان و واحدهای مبدأ و مقصد را انتخاب کن. تبدیل با محاسبهٔ دقیق گویا (مرجع وات) انجام می‌شود؛ واحدهای دسی‌بل (dBW و dBm) نیز پشتیبانی می‌شوند. تعریف‌ها: hp = ۵۵۰ ft·lbf/s، PS = ۷۵ kgf·m/s، hp(el) = ۷۴۶ W، TR = ۱۲٬۰۰۰ BTU/h (BTU بین‌المللی)، cal = ۴٫۱۸۴ J.'}
+};
+function makeField([id,label,type,value]){
+ const isLengthUnit=['lengthFrom','lengthTo'].includes(id);
+ const isAreaUnit=['areaFrom','areaTo'].includes(id);
+ const isPressureUnit=['pressureFrom','pressureTo'].includes(id);
+ const isVolumeUnit=['volumeFrom','volumeTo'].includes(id);
+ const isEnergyUnit=['energyFrom','energyTo'].includes(id);
+ const isForceUnit=['forceFrom','forceTo'].includes(id);
+ const isDensityUnit=['densityFrom','densityTo'].includes(id);
+  const isPowerUnit=['powerFrom','powerTo'].includes(id);
+ const isTimeUnit=['timeFrom','timeTo'].includes(id);
+ const wrap=document.createElement(isLengthUnit||isAreaUnit||isPressureUnit||isVolumeUnit||isEnergyUnit||isForceUnit||isDensityUnit||isPowerUnit||isTimeUnit?'div':'label');
+ if(isLengthUnit||isAreaUnit||isPressureUnit||isVolumeUnit||isEnergyUnit||isForceUnit||isDensityUnit||isPowerUnit||isTimeUnit){
+  wrap.className='workspace-unit-field';
+  const title=document.createElement('span');title.className='workspace-unit-label';title.textContent=label;wrap.append(title);
+  const select=document.createElement('select');select.id=id;select.className='length-unit-native';select.setAttribute('aria-hidden','true');select.tabIndex=-1;
+  const units=isVolumeUnit
+   ?[['nL','نانو‌لیتر','nanoliter'],['µL','میکرولیتر','microliter'],['mL','میلی‌لیتر','milliliter'],['cL','سانتی‌لیتر','centiliter'],['dL','دسی‌لیتر','deciliter'],['L','لیتر','liter'],['kL','کیلو‌لیتر','kiloliter'],['mm3','میلی‌متر مکعب','cubic millimeter'],['cm3','سانتی‌متر مکعب','cubic centimeter'],['dm3','دسی‌متر مکعب','cubic decimeter'],['m3','متر مکعب','cubic meter'],['km3','کیلومتر مکعب','cubic kilometer'],['in3','اینچ مکعب','cubic inch'],['ft3','فوت مکعب','cubic foot'],['yd3','یارد مکعب','cubic yard'],['us_tsp','قاشق چای‌خوری آمریکا','US teaspoon'],['us_tbsp','قاشق غذاخوری آمریکا','US tablespoon'],['us_floz','اونس سیال آمریکا','US fluid ounce'],['us_cup','پیمانه آمریکا','US cup'],['us_pt','پینت آمریکا','US pint'],['us_qt','کوارت آمریکا','US quart'],['us_gal','گالن آمریکا','US gallon'],['imp_floz','اونس سیال بریتانیایی','Imperial fluid ounce'],['imp_pt','پینت بریتانیایی','Imperial pint'],['imp_qt','کوارت بریتانیایی','Imperial quart'],['imp_gal','گالن بریتانیایی','Imperial gallon']]
+   :isAreaUnit
+   ?[['mm2','میلی‌متر مربع','square millimeter'],['cm2','سانتی‌متر مربع','square centimeter'],['dm2','دسی‌متر مربع','square decimeter'],['m2','متر مربع','square meter'],['km2','کیلومتر مربع','square kilometer'],['ha','هکتار','hectare'],['a','آر','are'],['in2','اینچ مربع','square inch'],['ft2','فوت مربع','square foot'],['yd2','یارد مربع','square yard'],['acre','ایکر','acre'],['mi2','مایل مربع','square mile']]
+   :isPressureUnit
+    ?[['µPa','میکروپاسکال','micropascal'],['Pa','پاسکال','pascal'],['hPa','هکتوپاسکال','hectopascal'],['kPa','کیلوپاسکال','kilopascal'],['MPa','مگاپاسکال','megapascal'],['GPa','گیگاپاسکال','gigapascal'],['bar','بار','bar'],['mbar','میلی‌بار','millibar'],['kbar','کیلوبار','kilobar'],['atm','اتمسفر استاندارد','standard atmosphere'],['at','اتمسفر فنی','technical atmosphere'],['psi','پوند بر اینچ مربع','pound per square inch'],['torr','تور','torr'],['mmHg','میلی‌متر جیوه','millimeter of mercury'],['inHg','اینچ جیوه','inch of mercury'],['mmH2O','میلی‌متر ستون آب','millimeter of water column'],['cmH2O','سانتی‌متر ستون آب','centimeter of water column'],['mH2O','متر ستون آب','meter of water column'],['inH2O','اینچ ستون آب','inch of water column'],['dyn/cm2','دایِن بر سانتی‌متر مربع','dyne per square centimeter'],['kgf/cm2','کیلوگرم‌نیرو بر سانتی‌متر مربع','kilogram-force per square centimeter']]
+    :isEnergyUnit
+    ?[['J','ژول','joule'],['kJ','کیلوژول','kilojoule'],['MJ','مگاژول','megajoule'],['GJ','گیگاژول','gigajoule'],['Wh','وات‌ساعت','watt-hour'],['kWh','کیلووات‌ساعت','kilowatt-hour'],['MWh','مگاوات‌ساعت','megawatt-hour'],['cal','کالری','calorie'],['kcal','کیلوکالری','kilocalorie'],['eV','الکترون‌ولت','electronvolt'],['keV','کیلوالکترون‌ولت','kiloelectronvolt'],['MeV','مگاالکترون‌ولت','megaelectronvolt'],['GeV','گیگاالکترون‌ولت','gigaelectronvolt'],['erg','ارگ','erg'],['BTU','واحد حرارتی بریتانیا','British thermal unit'],['ft·lbf','فوت‌پوند نیرو','foot-pound force'],['therm','ترم','therm']]
+    :isTimeUnit
+    ?[['ps','پیکوثانیه','picosecond'],['ns','نانوثانیه','nanosecond'],['µs','میکروثانیه','microsecond'],['ms','میلی‌ثانیه','millisecond'],['s','ثانیه','second'],['min','دقیقه','minute'],['h','ساعت','hour'],['d','روز','day'],['wk','هفته','week'],['fortnight','دوهفته','fortnight'],['yr','سال ژولیوسی','Julian year'],['dec','دهه','decade'],['century','سده','century'],['millennium','هزاره','millennium']]
+    :isDensityUnit
+    ?DENSITY_UNIT_LIST
+    :isPowerUnit
+    ?POWER_UNIT_LIST
+    :isForceUnit
+    ?[['µN','میکرونیوتن','micronewton'],['mN','میلی‌نیوتن','millinewton'],['N','نیوتن','newton'],['kN','کیلونیوتن','kilonewton'],['MN','مگانیوتن','meganewton'],['GN','گیگانیوتن','giganewton'],['dyn','دین','dyne'],['gf','گرم‌نیرو','gram-force'],['kgf','کیلوگرم‌نیرو','kilogram-force'],['tf','تن‌نیرو','tonne-force'],['lbf','پوند‌نیرو','pound-force'],['kip','کیپ (۱۰۰۰ پوند‌نیرو)','kip (1000 pound-force)'],['pdl','پوندال','poundal']]
+   :[['nm','نانومتر','nanometer'],['µm','میکرومتر','micrometer'],['mm','میلی‌متر','millimeter'],['cm','سانتی‌متر','centimeter'],['m','متر','meter'],['km','کیلومتر','kilometer'],['in','اینچ','inch'],['ft','فوت','foot'],['yd','یارد','yard'],['mi','مایل','mile'],['nmi','مایل دریایی','nautical mile']];
+  const en=()=>document.documentElement.lang==='en';
+  const labelEn=id.endsWith('From')?'From unit':id.endsWith('To')?'To unit':'Unit';
+  const unitName=u=>en()?u[2]:u[1];
+  units.forEach(([v,fa,english])=>{const option=document.createElement('option');option.value=v;option.textContent=v+' · '+(en()?english:fa);select.append(option);});
+  select.value=value;
+  const picker=document.createElement('div');picker.className='length-unit-picker unit-picker-v452'+(isAreaUnit?' area-unit-picker-v450':'');
+  const trigger=document.createElement('button');trigger.type='button';trigger.className='length-unit-trigger';trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label',label);
+  const selected=document.createElement('span');selected.className='length-unit-current';
+  const chevron=document.createElement('span');chevron.className='length-unit-chevron';chevron.setAttribute('aria-hidden','true');chevron.textContent='⌄';trigger.append(selected,chevron);
+  const menu=document.createElement('div');menu.className='length-unit-options';menu.setAttribute('role','listbox');menu.hidden=true;
+  const options=[];
+  let areaMenuMotionToken=0;
+  const setMenuOpen=open=>{
+   const reducedMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+   const expanded=trigger.getAttribute('aria-expanded')==='true';
+   if(open===expanded&&(!menu.hidden||!open))return;
+   const token=++areaMenuMotionToken;
+   const running=typeof menu.getAnimations==='function'?menu.getAnimations():[];
+   const wasVisible=!menu.hidden;
+   const computed=wasVisible&&running.length?window.getComputedStyle(menu):null;
+   const currentFrame=computed?{opacity:computed.opacity,transform:computed.transform==='none'?'translate3d(0,0,0) scale(1)':computed.transform}:null;
+   running.forEach(animation=>{try{animation.cancel();}catch(_){}});
+   menu.style.removeProperty('opacity');menu.style.removeProperty('transform');menu.style.removeProperty('will-change');
+   if(document.body.classList.contains('orbitx-fullscreen-converter-stable')||reducedMotion||typeof menu.animate!=='function'){
+    menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));return;
+   }
+   if(open){
+    menu.hidden=false;trigger.setAttribute('aria-expanded','true');menu.style.willChange='opacity, transform';
+    const from=currentFrame||{opacity:0,transform:'translate3d(0,-3px,0) scale(.998)'};
+    const duration=currentFrame?Math.max(90,Math.round(190*(1-Number(currentFrame.opacity||0)))):190;
+    const animation=menu.animate([from,{opacity:1,transform:'translate3d(0,0,0) scale(1)'}],{duration:Math.round(duration*1.2),easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
+    animation.onfinish=()=>{if(token!==areaMenuMotionToken)return;try{animation.cancel();}catch(_){}menu.style.removeProperty('will-change');};
+   }else{
+    if(menu.hidden){trigger.setAttribute('aria-expanded','false');return;}
+    trigger.setAttribute('aria-expanded','false');menu.style.willChange='opacity, transform';
+    const from=currentFrame||{opacity:1,transform:'translate3d(0,0,0) scale(1)'};
+    const duration=currentFrame?Math.max(75,Math.round(145*Number(currentFrame.opacity||1))):145;
+    const animation=menu.animate([from,{opacity:0,transform:'translate3d(0,-2px,0) scale(.998)'}],{duration:Math.round(duration*1.15),easing:'cubic-bezier(.33,0,.2,1)',fill:'both'});
+    animation.onfinish=()=>{if(token!==areaMenuMotionToken)return;menu.hidden=true;try{animation.cancel();}catch(_){}menu.style.removeProperty('will-change');};
+   }
+  };
+  function sync(){
+   const english=en(),chosen=units.find(u=>u[0]===select.value)||units[0];
+   title.textContent=english?labelEn:label;
+   wrap.setAttribute('dir',english?'ltr':'rtl');
+   picker.setAttribute('dir',english?'ltr':'rtl');
+   menu.setAttribute('dir',english?'ltr':'rtl');
+   trigger.setAttribute('aria-label',english?labelEn:label);
+   menu.setAttribute('aria-label',english?'Available units':'واحدهای قابل انتخاب');
+   [...select.options].forEach(option=>{const unit=units.find(u=>u[0]===option.value);if(unit)option.textContent=unit[0]+' · '+unitName(unit);});
+   selected.replaceChildren();
+   const symbol=document.createElement('strong');symbol.textContent=chosen[0];
+   const name=document.createElement('small');name.textContent=unitName(chosen);
+   selected.append(symbol,name);
+   options.forEach(({button,unit})=>{
+    const active=unit[0]===select.value;
+    button.classList.toggle('is-selected',active);
+    button.setAttribute('aria-selected',String(active));
+    button.innerHTML='';
+    const sym=document.createElement('strong');sym.textContent=unit[0];
+    const nm=document.createElement('small');nm.textContent=unitName(unit);
+    button.append(sym,nm);
+    button.setAttribute('aria-label',unit[0]+' · '+unitName(unit));
+   });
+  }
+  picker._orbitSyncLanguage=sync;
+  units.forEach(unit=>{const button=document.createElement('button');button.type='button';button.className='length-unit-option';button.setAttribute('role','option');button.addEventListener('click',()=>{select.value=unit[0];select.dispatchEvent(new Event('change',{bubbles:true}));setMenuOpen(false);trigger.focus({preventScroll:true});sync();});menu.append(button);options.push({button,unit});});
+  trigger.addEventListener('click',()=>{const open=isAreaUnit?trigger.getAttribute('aria-expanded')!=='true':menu.hidden;setMenuOpen(open);if(open){const active=options.find(o=>o.unit[0]===select.value);(active?.button||options[0]?.button)?.focus({preventScroll:true});}});
+  trigger.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){setMenuOpen(false);trigger.focus({preventScroll:true});}});
+  menu.addEventListener('keydown',event=>{const idx=options.findIndex(o=>o.button===document.activeElement);if(event.key==='Escape'){setMenuOpen(false);trigger.focus({preventScroll:true});}else if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();const delta=event.key==='ArrowDown'?1:-1;options[(idx+delta+options.length)%options.length]?.button.focus({preventScroll:true});}});
+  picker.append(trigger,menu);wrap.append(select,picker);
+  select.addEventListener('change',sync);
+  select.addEventListener('change',updateWorkspace);
+  sync();return wrap;
+ }
+ wrap.textContent=label;
+ let input;
+ if(type==='select'){
+  input=document.createElement('select');
+  (id==='tempMode'?[['c-f','°C → °F'],['f-c','°F → °C'],['c-k','°C → K'],['k-c','K → °C'],['f-k','°F → K'],['k-f','K → °F']]:[['kmh-mph','km/h → mph'],['mph-kmh','mph → km/h'],['kmh-ms','km/h → m/s'],['ms-kmh','m/s → km/h'],['mph-ms','mph → m/s'],['ms-mph','m/s → mph']]).forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;input.append(o);});
+ }else{input=document.createElement('input');input.type=type==='number'?'text':type;input.inputMode=type==='number'?'decimal':'text';input.autocomplete='off';input.spellcheck=false;input.value=value;}
+ input.id=id;if(type==='select')input.value=value;
+ input.addEventListener(type==='select'?'change':'input',updateWorkspace);
+ if(['qa','qb','qc'].includes(id)||id==='tempValue'||id==='forceValue'||id==='powerValue'){
+   const entry=document.createElement('span');entry.className='coefficient-entry'+(id==='forceValue'||id==='powerValue'?' force-sign-entry':'');
+  const sign=document.createElement('button');sign.type='button';sign.className='coefficient-sign-toggle'+(id==='forceValue'||id==='powerValue'?' force-sign-toggle':'');sign.dataset.signTarget=id;sign.textContent=id==='forceValue'?'−':'±';
+  const en=document.documentElement.lang==='en';
+  sign.title=id==='tempValue'?(en?'Toggle temperature sign':'مثبت/منفی کردن دما'):id==='forceValue'?(en?'Toggle negative force':'افزودن یا حذف علامت منفی نیرو'):(en?'Toggle sign':'تغییر علامت');
+  sign.setAttribute('aria-label',id==='tempValue'?(en?'Make temperature positive or negative':'مثبت یا منفی کردن دما'):id==='forceValue'?(en?'Make force negative or positive':'منفی یا مثبت کردن مقدار نیرو'):(en?'Toggle sign '+label:'تغییر علامت '+label));
+  sign.setAttribute('aria-pressed',normalizeSolverNumber(value).startsWith('-')?'true':'false');
+  entry.append(input,sign);wrap.append(entry);
+ }else wrap.append(input);
