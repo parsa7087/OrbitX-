@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 import {
   geminiTtsCooldownDurationMs,
   parseTtsRetryAfterMs,
-  sanitizeCillaProviderError
+  sanitizeCillaProviderError,
+  parseCillaModelIds,
+  rankCillaTtsModelIds
 } from '../tts-fallback.js';
 
 const minuteLimit = 'Rate limit exceeded (limit: 3 requests per minute on Free Tier). Please retry in 30s.';
@@ -37,6 +39,23 @@ const credentialDiagnostic = sanitizeCillaProviderError(JSON.stringify({
 }));
 assert.equal(credentialDiagnostic.messageClass, 'authentication');
 assert.ok(!JSON.stringify(credentialDiagnostic).includes('sk_live_super_secret_credential_123456'), 'provider credentials must never be logged');
+
+assert.deepEqual(
+  parseCillaModelIds({ data: [{ id: 'cilla-mini-v2' }, { id: 'cilla-lite-v2' }, { id: 'unrelated-model' }] }),
+  ['cilla-mini-v2', 'cilla-lite-v2']
+);
+assert.deepEqual(
+  parseCillaModelIds({ models: { mini: { id: 'cilla-mini' }, lite: { name: 'cilla-lite-v2' } } }),
+  ['cilla-mini', 'cilla-lite-v2']
+);
+assert.deepEqual(
+  rankCillaTtsModelIds(['cilla-lite-v2', 'cilla-mini-v2'], 'cilla-mini-v2'),
+  ['cilla-mini-v2', 'cilla-lite-v2']
+);
+assert.deepEqual(
+  rankCillaTtsModelIds([], 'cilla-mini-v2').slice(0, 2),
+  ['cilla-mini-v2', 'cilla-mini']
+);
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const ttsRoute = server.slice(server.indexOf("app.post('/api/tts/persian'"), server.indexOf("app.post('/api/chat', chatLimiter"));
