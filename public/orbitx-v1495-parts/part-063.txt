@@ -66,7 +66,7 @@ async function bulkDelete(){
  selBusy=true;
  const deleteRemote=window.ORBITAI_CHAT_MEMORY?.deleteConversation;
  if(typeof deleteRemote!=='function'){selBusy=false;toast(L('اتصال پایدار گفتگوها در دسترس نیست.','Persistent chat service is unavailable.'));return;}
- const results=await Promise.all(items.map(c=>deleteRemote(c.id)));
+ const results=await Promise.all(items.map(c=>deleteRemote(c.id,c)));
  if(results.some(ok=>!ok)){selBusy=false;toast(L('حذف کامل نشد؛ دوباره تلاش کن.','Some chats could not be deleted; please retry.'));return;}
  const was=snap(),fx=!still(),hadCur=items.some(c=>c.id===id),first=items[0];
  trash.push({c:first,at:store.indexOf(first),cur:hadCur,cc:items.find(c=>c.id===id),more:items.slice(1).map(c=>({c,at:store.indexOf(c)}))});
@@ -128,7 +128,7 @@ function scatterMsgs(){
 async function remove(c,r){
  if(!c||c._deletePending)return;c._deletePending=true;
  const deleteRemote=window.ORBITAI_CHAT_MEMORY?.deleteConversation;
- if(typeof deleteRemote!=='function'||!(await deleteRemote(c.id))){c._deletePending=false;toast(L('حذف در سرور انجام نشد؛ دوباره تلاش کن.','Server deletion failed; please try again.'));return;}
+ if(typeof deleteRemote!=='function'||!(await deleteRemote(c.id,c))){c._deletePending=false;toast(L('حذف در سرور انجام نشد؛ دوباره تلاش کن.','Server deletion failed; please try again.'));return;}
  const at=store.indexOf(c),was=snap(),cur=c.id===id,fx=!still()&&r&&r.isConnected;
  trash.push({c,at,cur});if(trash.length>6)trash.shift();
  try{navigator.vibrate&&navigator.vibrate(14);}catch(_){}
