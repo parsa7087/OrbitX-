@@ -195,7 +195,7 @@
    const payload=await response.json().catch(()=>({}));
    if(chat&&payload.conversation){
     if(!chat.title&&payload.conversation.title)chat.title=String(payload.conversation.title);
-    if(Array.isArray(payload.conversation.messages))chat.msgs=payload.conversation.messages.map(item=>({r:item.role==='user'?'me':'bot',t:String(item.content||'')})).filter(item=>item.t);
+    if(Array.isArray(payload.conversation.messages)&&payload.conversation.messages.length)chat.msgs=payload.conversation.messages.map(item=>({r:item.role==='user'?'me':'bot',t:String(item.content||'')})).filter(item=>item.t);
    }
    if(String(appId)===appChatId){restoreSequence++;cancelPending();memory=[];try{localStorage.removeItem(PREFIX+target);}catch(_){}}
    return true;
