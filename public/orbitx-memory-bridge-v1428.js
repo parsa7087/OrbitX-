@@ -186,12 +186,17 @@
   }
   return nativeFetch(input,init);
  };
- const deleteConversation=async appId=>{
+ const deleteConversation=async (appId,chat)=>{
   const target=uuidFor(appId),next=new Set(deletedIds);next.add(target);deletedIds=next;writeDeleted(deletedIds);
   try{
    await identityReady;
    const response=await nativeFetch('/api/memory/conversation/'+encodeURIComponent(target),{method:'DELETE',credentials:'same-origin',cache:'no-store'});
    if(!response.ok)throw new Error('Conversation deletion request failed: '+response.status);
+   const payload=await response.json().catch(()=>({}));
+   if(chat&&payload.conversation){
+    if(!chat.title&&payload.conversation.title)chat.title=String(payload.conversation.title);
+    if(Array.isArray(payload.conversation.messages))chat.msgs=payload.conversation.messages.map(item=>({r:item.role==='user'?'me':'bot',t:String(item.content||'')})).filter(item=>item.t);
+   }
    if(String(appId)===appChatId){restoreSequence++;cancelPending();memory=[];try{localStorage.removeItem(PREFIX+target);}catch(_){}}
    return true;
   }catch(error){deletedIds.delete(target);writeDeleted(deletedIds);console.warn('[ORBIT X] persistent conversation deletion failed:',String(error?.name||'Error'));return false;}
