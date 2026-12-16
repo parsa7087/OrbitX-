@@ -59,6 +59,15 @@ selbar.addEventListener('click',e=>{
   vis.forEach(r=>{sel.add(r.dataset.id);r.classList.add('sel');});buzz(10);selUI(true);return;}
  if(k==='del')bulkDelete();
 });
+async function settleDeleteResults(items,deleteRemote){
+ const outcomes=await Promise.allSettled(items.map(chat=>deleteRemote(chat.id,chat)));
+ const deleted=[],failed=[];
+ outcomes.forEach((outcome,index)=>{
+  if(outcome.status==='fulfilled'&&outcome.value===true)deleted.push(items[index]);
+  else failed.push(items[index]);
+ });
+ return {deleted,failed};
+}
 async function bulkDelete(){
  if(!sel||!sel.size||selBusy)return;
  const ids=new Set(sel),items=store.filter(c=>ids.has(c.id));
@@ -66,21 +75,23 @@ async function bulkDelete(){
  selBusy=true;
  const deleteRemote=window.ORBITAI_CHAT_MEMORY?.deleteConversation;
  if(typeof deleteRemote!=='function'){selBusy=false;toast(L('اتصال پایدار گفتگوها در دسترس نیست.','Persistent chat service is unavailable.'));return;}
- const results=await Promise.all(items.map(c=>deleteRemote(c.id,c)));
- if(results.some(ok=>!ok)){selBusy=false;toast(L('حذف کامل نشد؛ دوباره تلاش کن.','Some chats could not be deleted; please retry.'));return;}
- const was=snap(),fx=!still(),hadCur=items.some(c=>c.id===id),first=items[0];
- trash.push({c:first,at:store.indexOf(first),cur:hadCur,cc:items.find(c=>c.id===id),more:items.slice(1).map(c=>({c,at:store.indexOf(c)}))});
+ const {deleted:deletedItems,failed:failedItems}=await settleDeleteResults(items,deleteRemote);
+ if(!deletedItems.length){selBusy=false;toast(L('هیچ گفتگویی حذف نشد؛ اتصال را بررسی و دوباره تلاش کن.','No chats were deleted; check the connection and retry.'));return;}
+ const deletedIds=new Set(deletedItems.map(c=>c.id));
+ const was=snap(),fx=!still(),hadCur=deletedItems.some(c=>c.id===id),first=deletedItems[0];
+ trash.push({c:first,at:store.indexOf(first),cur:hadCur,cc:deletedItems.find(c=>c.id===id),more:deletedItems.slice(1).map(c=>({c,at:store.indexOf(c)}))});
  if(trash.length>6)trash.shift();
  buzz([12,30,12]);
  let end=0;
  if(fx){const lr=list.getBoundingClientRect(),s=en()?-1:1;let j=0;
-  items.forEach(c=>{const r=rowOf(c.id);if(!r)return;const b=r.getBoundingClientRect();if(b.bottom<lr.top||b.top>lr.bottom)return;
+  deletedItems.forEach(c=>{const r=rowOf(c.id);if(!r)return;const b=r.getBoundingClientRect();if(b.bottom<lr.top||b.top>lr.bottom)return;
    const d=Math.min(j++,9)*34;end=Math.max(end,d+300);
    r.animate([{transform:'none',opacity:1},{transform:'translateX('+(s*56)+'px) scale(.92)',opacity:0}],{duration:300,delay:d,easing:'cubic-bezier(.5,0,.85,.45)',fill:'both'});});}
  setTimeout(()=>{
-  selEnd();store=store.filter(c=>!ids.has(c.id));persist();
+  selEnd();store=store.filter(c=>!deletedIds.has(c.id));persist();
   if(hadCur){scatterMsgs();id=fresh();swap(()=>{announceChat([]);hello();welcome();});}
   render();glide(was,'','cubic-bezier(.22,1,.36,1)',480);showUndo();selBusy=false;
+  if(failedItems.length)toast(L(fnum(failedItems.length)+' گفتگو حذف نشد؛ موارد ناموفق در فهرست باقی ماندند.','Some chats could not be deleted; failed items remain in the list.'));
  },fx?end+40:0);
 }
 let timerU=0,nfT=0;
