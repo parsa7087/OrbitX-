@@ -2287,7 +2287,7 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
         '<script defer src="/vendor/katex/katex.min.js?v=0.19.1"></script>',
         '<script defer src="/orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env"></script>',
         '<script defer src="/orbitx-message-renderer.js?v=2.0.0-advanced-math-persistence"></script>',
-        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.4.0-persistent-conversation-delete"></script>'
+        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>'
       ];
       for (const asset of rendererAssets) {
         if (countOccurrences(orbitV1428Html, asset) !== 1) {
@@ -2339,7 +2339,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       }
 
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
-      const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.4.0-persistent-conversation-delete"></script>';
+      const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-memory-bridge-v1428.js') !== 0) {
         throw new Error('ORBIT X v1495 memory bridge must be injected exactly once by the server.');
       }
