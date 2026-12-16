@@ -242,9 +242,11 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
   }
   async function deleteConversation(userId, conversationId) {
     return withConversationLock(userId, conversationId, async client => {
+      const conversation = await client.query('SELECT title FROM orbitx_memory_conversations WHERE user_id=$1 AND id=$2', [userId, conversationId]);
+      const messages = await client.query('SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 120', [userId, conversationId]);
       await client.query('INSERT INTO orbitx_memory_deleted_conversations(user_id,conversation_id) VALUES($1,$2) ON CONFLICT(user_id,conversation_id) DO UPDATE SET deleted_at=now()', [userId, conversationId]);
       await client.query('DELETE FROM orbitx_memory_conversations WHERE user_id=$1 AND id=$2', [userId, conversationId]);
-      return true;
+      return { title: conversation.rows[0]?.title || '', messages: messages.rows.reverse() };
     });
   }
   async function restoreDeletedConversation(userId, conversationId, title, history) {
