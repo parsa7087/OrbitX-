@@ -143,16 +143,31 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     res.setHeader('Set-Cookie', COOKIE + '=' + value + '; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax');
     return id;
   }
+  async function isConversationDeleted(userId, conversationId) {
+    if (!pool) return false;
+    const result = await queryReadOnly(
+      'SELECT 1 FROM orbitx_memory_deleted_conversations WHERE user_id=$1 AND conversation_id=$2',
+      [userId, conversationId]
+    );
+    return result.rowCount > 0;
+  }
   async function bootstrap(req, res) {
     const userId = identity(req, res);
+    let conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId)
+      ? req.body.conversationId : randomUUID();
+    let conversationReplaced = false;
     if (pool) {
       await init();
       await pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+      // Never reuse an ID that has a durable deletion tombstone. A delayed
+      // browser write must not revive a deleted chat; give the active session
+      // a new ID instead and leave the tombstone intact.
+      conversationReplaced = await isConversationDeleted(userId, conversationId);
+      if (conversationReplaced) conversationId = randomUUID();
       const history = Array.isArray(req.body?.history) ? req.body.history.slice(-120) : [];
-      const conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId) ? req.body.conversationId : randomUUID();
-      if (history.length) await importHistory(userId, conversationId, history);
+      if (history.length && !conversationReplaced) await importHistory(userId, conversationId, history);
     }
-    return { enabled: !!pool, scope: 'this-browser' };
+    return { enabled: !!pool, scope: 'this-browser', conversationId, conversationReplaced };
   }
   async function importHistory(userId, conversationId, history) {
     const done = await queryReadOnly('SELECT 1 FROM orbitx_memory_imports WHERE user_id=$1', [userId]);
@@ -196,7 +211,7 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     );
     const [current, oldResult, factsResult] = await Promise.all([recentTask, oldTask, factsTask]);
     let recent = current.rows.reverse();
-    if (!recent.length && history.length) {
+    if (!recent.length && history.length && !(await isConversationDeleted(userId, conversationId))) {
       await pool.query(
         'INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
         [conversationId, userId, (history.find(x => x.role === 'user')?.content || 'گفت‌وگو').slice(0,120)]
@@ -323,5 +338,5 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     } catch (error) { try { await client.query('ROLLBACK'); } catch (_) {} throw error; }
     finally { client.release(); }
   }
-  return { pool, init, identity, bootstrap, loadContext, loadConversation, listConversations, saveMessage, deleteConversation, restoreDeletedConversation, maybeCompact, exportData, erase, get enabled() { return !!pool; }, get usesPooledEndpoint() { return isNeonPooledConnectionString(pooledDatabaseUrl); }, get ready() { return initialized; } };
+  return { pool, init, identity, bootstrap, isConversationDeleted, loadContext, loadConversation, listConversations, saveMessage, deleteConversation, restoreDeletedConversation, maybeCompact, exportData, erase, get enabled() { return !!pool; }, get usesPooledEndpoint() { return isNeonPooledConnectionString(pooledDatabaseUrl); }, get ready() { return initialized; } };
 }
