@@ -178,7 +178,7 @@ await firstIdentityStore.bootstrap(
   { headers: { cookie: '' }, body: { conversationId: '00000000-0000-4000-8000-000000000010', history: [] } },
   { setHeader(name, value) { if (name === 'Set-Cookie') setCookieHeader = value; } }
 );
-assert.ok(setCookieHeader.includes('orbitx_memory_uid='), 'first bootstrap must issue the signed persistent user cookie');
+assert.ok(setCookieHeader.includes('orbitx_memory='), 'first bootstrap must issue the signed persistent user cookie');
 const cookiePair = setCookieHeader.split(';')[0];
 const firstUserInsert = firstIdentityPool.queries.find(sql => sql.startsWith('INSERT INTO orbitx_memory_users(id)'));
 const firstUserId = JSON.parse(firstUserInsert.slice(firstUserInsert.indexOf('[')))[0];
