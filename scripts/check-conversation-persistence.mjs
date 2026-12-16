@@ -35,7 +35,7 @@ assert.equal(bulkOutcome.failed[1].id, 'rejected');
 const allFailed = await settleDeleteResults(bulkFixtures, async () => false);
 assert.equal(allFailed.deleted.length, 0, 'when all remote deletes fail, nothing may be removed locally');
 assert.equal(allFailed.failed.length, bulkFixtures.length);
-assert.ok(historyUi.includes('items.map(c=>deleteRemote(c.id,c))'), 'bulk deletion must delete every selected conversation on the server');
+assert.ok(historyUi.includes('settleDeleteResults(items,deleteRemote)'), 'bulk deletion must await every selected server deletion');
 assert.ok(historyUi.includes('restoreRemote(chat.id,chat)'), 'undo must restore each deleted conversation on the server');
 assert.ok(server.includes("res.set('Cache-Control', 'no-store');\n  try { res.json(await memory.bootstrap(req, res)); }"),
   'bootstrap must establish an uncached identity handshake');
