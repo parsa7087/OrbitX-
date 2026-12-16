@@ -221,9 +221,9 @@ app.delete('/api/memory/conversation/:conversationId', async (req, res) => {
     await memory.init();
     const userId = memory.identity(req, res);
     await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
-    await memory.deleteConversation(userId, conversationId);
+    const deleted = await memory.deleteConversation(userId, conversationId);
     res.set('Cache-Control', 'no-store');
-    return res.json({ ok: true, deleted: true });
+    return res.json({ ok: true, deleted: true, conversation: deleted });
   } catch (error) { console.error('[ORBIT X] conversation deletion failed:', errorDetails(error)); return res.status(500).json({ error: 'حذف گفتگو انجام نشد.' }); }
 });
 app.post('/api/memory/conversation/:conversationId/restore', async (req, res) => {
