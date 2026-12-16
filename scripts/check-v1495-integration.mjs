@@ -42,4 +42,36 @@ assert.ok(server.includes('fetch(`http://127.0.0.1:${port}/ORBIT_X_v1495.html`)'
 assert.ok(server.includes("app.get('/ORBIT_X_v1428.html'"), 'the existing v1428 route must remain available');
 assert.ok(index.includes('/ORBIT_X_v1495.html'), 'root page must open v1495');
 
+
+const ttsButtonRuntime = parts[60];
+const ttsPlaybackRuntime = parts[61];
+assert.ok(ttsButtonRuntime.includes("ORDER.filter(a=>a!=='speak'||('fetch' in window&&'AbortController' in window))"),
+  'the v1495 speaker button must not depend on browser-native speech synthesis');
+for (const marker of [
+  "fetch('/api/tts/persian'",
+  "'X-TTS-Session':ttsSessionId",
+  "JSON.stringify({text:t,stream:false})",
+  "response.arrayBuffer()",
+  "URL.revokeObjectURL",
+  "ttsController.abort()",
+  "window.AudioContext||window.webkitAudioContext"
+]) {
+  assert.ok(ttsPlaybackRuntime.includes(marker), 'server-backed TTS playback/cancellation marker missing: ' + marker);
+}
+assert.ok(!ttsPlaybackRuntime.includes('new SpeechSynthesisUtterance'),
+  'v1495 must not use browser-native speech in place of Gemini/Cilla');
+assert.ok(!ttsPlaybackRuntime.includes('speechSynthesis.speak('),
+  'the speaker action must call the server-side Gemini/Cilla route');
+assert.ok(!ttsPlaybackRuntime.includes('speechSynthesis.cancel'),
+  'the server-backed playback controller must own playback cancellation');
+assert.ok(server.includes("app.post('/api/tts/persian'"), 'Persian TTS server route must be registered');
+assert.ok(server.includes('https://generativelanguage.googleapis.com/v1beta/interactions'),
+  'Gemini Interactions API must remain the primary TTS provider');
+assert.ok(server.includes('geminiTtsCooldownUntil > Date.now()'),
+  'Gemini quota cooldown must route directly to the configured fallback');
+assert.ok(server.includes('if (upstreamStatus === 429)'),
+  'Gemini 429 must activate cooldown without retries');
+assert.ok(server.includes('https://api.oncillaai.com/v1/audio/speech'),
+  'Cilla OpenAI-compatible TTS fallback must remain configured');
+
 console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, and v1428 preservation.');
