@@ -22,9 +22,9 @@ class FakePool {
     instance = this;
   }
   on(event, callback) { this.listeners[event] = callback; }
-  async query(sql) {
+  async query(sql, values = []) {
     this.queryCount++;
-    this.queries.push(String(sql || ''));
+    this.queries.push(String(sql || '') + ' ' + JSON.stringify(values));
     if (this.failuresRemaining > 0) {
       this.failuresRemaining--;
       const error = new Error('Connection terminated due to connection timeout');
@@ -164,4 +164,37 @@ await recoveringStore.init();
 assert.equal(failedInstance.queryCount, 4, 'a later call must retry after the previous init promise rejects');
 assert.equal(recoveringStore.ready, true);
 
-console.log('Neon resilience checks passed: pooled URL, bounded pool, transient retry, concurrent init, and recovery after failed init.');
+// A signed browser identity cookie must resolve to the same user UUID after a
+// server/MemoryStore restart, provided MEMORY_SECRET remains stable.
+const firstIdentityStore = createMemoryStore({
+  databaseUrl: direct,
+  secret: 'stable-cookie-test-secret',
+  poolFactory: FakePool
+});
+const firstIdentityPool = instance;
+await firstIdentityStore.init();
+let setCookieHeader = '';
+await firstIdentityStore.bootstrap(
+  { headers: { cookie: '' }, body: { conversationId: '00000000-0000-4000-8000-000000000010', history: [] } },
+  { setHeader(name, value) { if (name === 'Set-Cookie') setCookieHeader = value; } }
+);
+assert.ok(setCookieHeader.includes('orbitx_memory_uid='), 'first bootstrap must issue the signed persistent user cookie');
+const cookiePair = setCookieHeader.split(';')[0];
+const firstUserInsert = firstIdentityPool.queries.find(sql => sql.startsWith('INSERT INTO orbitx_memory_users(id)'));
+const firstUserId = JSON.parse(firstUserInsert.slice(firstUserInsert.indexOf('[')))[0];
+const restartedIdentityStore = createMemoryStore({
+  databaseUrl: direct,
+  secret: 'stable-cookie-test-secret',
+  poolFactory: FakePool
+});
+const restartedIdentityPool = instance;
+await restartedIdentityStore.init();
+await restartedIdentityStore.bootstrap(
+  { headers: { cookie: cookiePair }, body: { conversationId: '00000000-0000-4000-8000-000000000011', history: [] } },
+  { setHeader() { throw new Error('valid cookie must not be replaced after restart'); } }
+);
+const restartedUserInsert = restartedIdentityPool.queries.find(sql => sql.startsWith('INSERT INTO orbitx_memory_users(id)'));
+const restartedUserId = JSON.parse(restartedUserInsert.slice(restartedUserInsert.indexOf('[')))[0];
+assert.equal(restartedUserId, firstUserId, 'signed user identity must remain stable across server restarts');
+
+console.log('Neon resilience checks passed: pooled URL, tombstone rebinding, locked history import/context, stable identity across restart, transient retry, and recovery after failed init.');
