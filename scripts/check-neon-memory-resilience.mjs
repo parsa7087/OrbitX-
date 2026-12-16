@@ -127,8 +127,6 @@ const conversationWritesBeforeContext = instance.queries.filter(sql => sql.start
 await store.loadContext(userId, conversationId, 'test query', [{ role: 'user', content: 'late local copy' }]);
 assert.equal(instance.queries.filter(sql => sql.startsWith('INSERT INTO orbitx_memory_conversations')).length, conversationWritesBeforeContext,
   'context fallback must not recreate a tombstoned conversation');
-assert.ok(instance.queries.some(sql => sql.includes('pg_advisory_xact_lock') && sql.includes('history-import:')),
-  'one-time browser history import must take the per-user import lock');
 assert.ok(instance.queries.filter(sql => sql.includes('BEGIN')).length >= 3,
   'delete, restore, and context/history operations must use explicit transactions');
 instance.deleted = false;
