@@ -322,10 +322,10 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
   // Gemini is the primary Persian TTS provider. On quota, rate-limit, timeout,
   // network, or invalid-audio failures, continue to the configured Cilla fallback.
   const geminiKey = String(process.env.GEMINI_TTS_API_KEY || '').trim();
-  const input = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-  const modelId = String(process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts').trim();
-  const voiceName = String(process.env.GEMINI_TTS_VOICE || 'Kore').trim();
-  if (!input || input.length > 5000) {
+  const geminiInput = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  const geminiModelId = String(process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts').trim();
+  const geminiVoiceName = String(process.env.GEMINI_TTS_VOICE || 'Kore').trim();
+  if (!geminiInput || geminiInput.length > 5000) {
     return res.status(400).json({ error: 'Invalid Persian speech text.', code: 'TTS_BAD_REQUEST' });
   }
   if (geminiTtsCooldownUntil && geminiTtsCooldownUntil <= Date.now()) {
@@ -339,7 +339,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
     });
   } else if (!geminiKey) {
     console.info('[ORBIT X] Gemini TTS key is not configured; routing to Cilla.');
-  } else if (!/^gemini-[a-zA-Z0-9.-]+$/.test(modelId) || !/^[A-Za-z0-9_-]{2,40}$/.test(voiceName)) {
+  } else if (!/^gemini-[a-zA-Z0-9.-]+$/.test(geminiModelId) || !/^[A-Za-z0-9_-]{2,40}$/.test(geminiVoiceName)) {
     console.warn('[ORBIT X] Gemini TTS model or voice configuration is invalid; routing to Cilla.');
   } else {
     // Official Gemini 3.8 TTS uses the v1beta Interactions API and x-goog-api-key.
@@ -359,12 +359,12 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
           method: 'POST',
           headers: { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: modelId,
+            model: geminiModelId,
             input: [{
               type: 'user_input',
               content: [{
                 type: 'text',
-                text: input,
+                text: geminiInput,
                 annotations: [{
                   type: 'speech_metadata',
                   style: 'Speak in natural, clear Iranian Persian (fa-IR). Read the transcript exactly as written. Do not translate, summarize, or add words.'
@@ -372,7 +372,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
               }]
             }],
             response_format: { type: 'audio' },
-            generation_config: { speech_config: [{ voice: voiceName }] }
+            generation_config: { speech_config: [{ voice: geminiVoiceName }] }
           }),
           signal: controller.signal
         });
