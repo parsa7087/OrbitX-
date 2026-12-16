@@ -15,6 +15,47 @@ assert.ok(server.includes('memory.deleteConversation(userId, conversationId)'), 
 assert.ok(server.includes('memory.restoreDeletedConversation(userId, conversationId'), 'undo endpoint must restore in the authenticated user scope');
 assert.ok(memoryStore.includes('orbitx_memory_deleted_conversations'), 'deleted conversation tombstones must block delayed writes');
 assert.ok(memoryStore.includes('pg_advisory_xact_lock'), 'delete and message writes must serialize per conversation');
+const importStart=memoryStore.indexOf('async function importHistory(');
+const importEnd=memoryStore.indexOf('function queryTerms(',importStart);
+const importBlock=memoryStore.slice(importStart,importEnd);
+assert.ok(importBlock.includes('withConversationLock(userId, conversationId'), 'one-time browser history import must share the conversation transaction lock');
+assert.ok(importBlock.includes('orbitx-history-import-lock'), 'browser history imports must serialize across tabs for the same identity');
+assert.ok(importBlock.includes('orbitx_memory_deleted_conversations'), 'history import must recheck tombstones inside its transaction');
+const contextStart=memoryStore.indexOf('async function loadContext(');
+const contextEnd=memoryStore.indexOf('async function withConversationLock(',contextStart);
+const contextBlock=memoryStore.slice(contextStart,contextEnd);
+assert.ok(contextBlock.includes('withConversationLock(userId, conversationId'), 'context fallback must use the same transaction lock as deletion');
+assert.ok(contextBlock.includes('if (deleted.rowCount) return { rows: [], skippedDeleted: true }'), 'context fallback must not recreate a deleted chat');
+assert.ok(contextBlock.includes('SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 10'), 'context fallback must recheck for a concurrent message save after locking');
+assert.equal((server.match(/conversationWasReplaced \? \[\] : history/g)||[]).length,3,
+  'all three AI provider routes must discard stale local history when the server rebinds a deleted ID');
+assert.equal((server.match(/if \(await memory\.isConversationDeleted\(userId, conversationId\)\)/g)||[]).length,3,
+  'all three AI provider routes must check tombstones before context reads and writes');
+assert.ok(memoryStore.includes('conversationReplaced'), 'bootstrap must provide a fresh server conversation ID after a tombstone');
+assert.ok(memoryStore.includes('isConversationDeleted'), 'the server must be able to detect tombstoned conversation IDs');
+assert.ok(server.includes('memory.isConversationDeleted(userId, conversationId)'), 'conversation restore and chat routes must verify tombstone state');
+assert.ok(server.includes('X-ORBITX-Conversation-ID'), 'chat routes must return a replacement ID when a stale client sends a deleted ID');
+assert.ok(bridge.indexOf('let deletedIds=readDeleted()') < bridge.indexOf('let conversationId=uuidFor(appChatId)'), 'deleted IDs must be loaded before the initial conversation ID is resolved');
+assert.ok(bridge.includes('const resolveConversationId='), 'bridge must use the testable deleted-ID-safe resolver');
+assert.ok(bridge.includes('const target=uuidFor(appId,true)'), 'delete and undo must be allowed to address the original tombstoned ID');
+assert.ok(bridge.includes('payload.conversationReplaced'), 'browser bootstrap must consume the server replacement ID');
+assert.ok(bridge.includes('if(payload?.deleted)'), 'restoring a server-deleted chat must rebind rather than reuse its ID');
+const resolverStart=bridge.indexOf('const resolveConversationId=');
+const resolverEnd=bridge.indexOf(' const uuidFor=',resolverStart);
+assert.ok(resolverStart>=0&&resolverEnd>resolverStart, 'conversation ID resolver source must be extractable');
+const resolverExpression=bridge.slice(resolverStart+'const resolveConversationId='.length,resolverEnd).trim().replace(/;$/,'');
+const resolveConversationId=vm.runInNewContext('('+resolverExpression+')',{validUUID:value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)});
+const deletedId='00000000-0000-4000-8000-000000000001';
+const replacementId='00000000-0000-4000-8000-000000000002';
+const mapping={'active-tab':deletedId},tombstones=new Set([deletedId]);
+const rebound=resolveConversationId('active-tab',mapping,tombstones,()=>replacementId);
+assert.equal(rebound.id,replacementId, 'a deleted active ID must be replaced with a fresh UUID');
+assert.equal(mapping['active-tab'],replacementId, 'the replacement must be persisted under the same app chat key');
+assert.equal(resolveConversationId('active-tab',mapping,tombstones,()=>{throw new Error('must reuse stable mapped ID');}).id,replacementId, 'a rebound ID must remain stable across reloads');
+const uuidMapping={};
+assert.equal(resolveConversationId(deletedId,uuidMapping,tombstones,()=>replacementId).id,replacementId, 'a UUID-shaped app ID must also be rebound when tombstoned');
+assert.equal(uuidMapping[deletedId],replacementId);
+assert.equal(resolveConversationId('active-tab',{'active-tab':deletedId},tombstones,()=>replacementId,true).id,deletedId, 'delete and undo operations must retain access to the original tombstoned ID');
 assert.ok(historyUi.includes('await deleteRemote(c.id,c)'), 'single chat deletion must await persistent server deletion');
 assert.ok(historyUi.includes('Promise.allSettled(items.map(chat=>deleteRemote(chat.id,chat)))'), 'bulk deletion must account for each remote result independently');
 assert.ok(historyUi.includes('const deletedIds=new Set(deletedItems.map(c=>c.id))'), 'bulk deletion must remove only chats actually deleted on the server');
@@ -71,4 +112,4 @@ assert.equal((server.match(/const memoryReadyTask = \(async \(\) => \{/g)||[]).l
   'all three providers must use the durable bootstrap pattern');
 assert.ok(packageJson.scripts.check.includes('scripts/check-conversation-persistence.mjs'),
   'durability regression check must run in the standard check pipeline');
-console.log('Conversation persistence checks passed: identity handshake, stale-restore guard, and durable writes across all chat providers.');
+console.log('Conversation persistence checks passed: identity handshake, tombstone-safe ID rebinding, delete/undo, stale-restore guard, and durable writes across all chat providers.');

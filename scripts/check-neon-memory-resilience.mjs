@@ -22,25 +22,34 @@ class FakePool {
     instance = this;
   }
   on(event, callback) { this.listeners[event] = callback; }
-  async query(sql) {
+  async query(sql, values = []) {
     this.queryCount++;
-    this.queries.push(String(sql || ''));
+    this.queries.push(String(sql || '') + ' ' + JSON.stringify(values));
     if (this.failuresRemaining > 0) {
       this.failuresRemaining--;
       const error = new Error('Connection terminated due to connection timeout');
       error.code = 'ETIMEDOUT';
       throw error;
     }
+    if (String(sql || '').includes('SELECT 1 FROM orbitx_memory_deleted_conversations')) {
+      return { rows: this.deleted ? [{}] : [], rowCount: this.deleted ? 1 : 0 };
+    }
     return { rows: [], rowCount: 0 };
   }
   async connect() {
     const pool = this;
     return {
-      async query(sql) {
+      async query(sql, values = []) {
         const statement = String(sql || '');
-        pool.queries.push(statement);
+        pool.queries.push(statement + ' ' + JSON.stringify(values));
         if (statement.includes('SELECT 1 FROM orbitx_memory_deleted_conversations')) {
           return { rows: pool.deleted ? [{}] : [], rowCount: pool.deleted ? 1 : 0 };
+        }
+        if (statement.includes('SELECT 1 FROM orbitx_memory_imports')) {
+          return { rows: pool.imported ? [{}] : [], rowCount: pool.imported ? 1 : 0 };
+        }
+        if (statement.startsWith('INSERT INTO orbitx_memory_imports')) {
+          pool.imported = true; return { rows: [], rowCount: 1 };
         }
         if (statement.startsWith('INSERT INTO orbitx_memory_deleted_conversations')) {
           pool.deleted = true; return { rows: [], rowCount: 1 };
@@ -102,6 +111,35 @@ assert.equal(await store.restoreDeletedConversation(userId, conversationId, 'Sav
 assert.equal(instance.deleted, false, 'Undo must clear the deletion tombstone');
 assert.equal(await store.saveMessage(userId, conversationId, 'user', 'after undo'), 42, 'a restored conversation must accept new messages');
 assert.ok(instance.queries.some(sql => sql.includes('pg_advisory_xact_lock')), 'conversation writes and deletes must share a transaction lock');
+instance.deleted = true;
+assert.equal(await store.isConversationDeleted(userId, conversationId), true, 'server must read the durable deletion tombstone');
+const writesBeforeBootstrap = instance.queries.filter(sql => sql.includes('INSERT INTO orbitx_memory_messages')).length;
+const bootstrapResult = await store.bootstrap(
+  { headers: { cookie: '' }, body: { conversationId, history: [{ role: 'user', content: 'must not be resurrected' }] } },
+  { setHeader() {} }
+);
+assert.equal(bootstrapResult.conversationReplaced, true, 'bootstrap must detect a tombstoned active ID');
+assert.match(bootstrapResult.conversationId, /^[0-9a-f-]{36}$/i);
+assert.notEqual(bootstrapResult.conversationId, conversationId, 'bootstrap must issue a new UUID for the active session');
+assert.equal(instance.queries.filter(sql => sql.includes('INSERT INTO orbitx_memory_messages')).length, writesBeforeBootstrap,
+  'bootstrap must never import stale local history into a deleted conversation');
+const conversationWritesBeforeContext = instance.queries.filter(sql => sql.startsWith('INSERT INTO orbitx_memory_conversations')).length;
+await store.loadContext(userId, conversationId, 'test query', [{ role: 'user', content: 'late local copy' }]);
+assert.equal(instance.queries.filter(sql => sql.startsWith('INSERT INTO orbitx_memory_conversations')).length, conversationWritesBeforeContext,
+  'context fallback must not recreate a tombstoned conversation');
+assert.ok(instance.queries.filter(sql => sql.includes('BEGIN')).length >= 3,
+  'delete, restore, and context/history operations must use explicit transactions');
+instance.deleted = false;
+instance.imported = false;
+const importedConversationId = '00000000-0000-4000-8000-000000000003';
+const importResult = await store.bootstrap(
+  { headers: { cookie: '' }, body: { conversationId: importedConversationId, history: [{ role: 'user', content: 'safe import test' }] } },
+  { setHeader() {} }
+);
+assert.equal(importResult.conversationReplaced, false, 'a non-deleted conversation may retain its ID during bootstrap');
+assert.equal(instance.imported, true, 'initial history import must complete its one-time marker in the same transaction');
+assert.ok(instance.queries.some(sql => sql.includes('orbitx-history-import-lock')),
+  'history import must coordinate concurrent browser tabs');
 const serverSource = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 assert.ok(serverSource.includes("app.get('/api/memory/conversations'"), 'authenticated conversation-list endpoint is missing');
 assert.ok(serverSource.includes('memory.listConversations(userId, 120)'), 'conversation-list route must use the signed-in identity');
@@ -126,4 +164,37 @@ await recoveringStore.init();
 assert.equal(failedInstance.queryCount, 4, 'a later call must retry after the previous init promise rejects');
 assert.equal(recoveringStore.ready, true);
 
-console.log('Neon resilience checks passed: pooled URL, bounded pool, transient retry, concurrent init, and recovery after failed init.');
+// A signed browser identity cookie must resolve to the same user UUID after a
+// server/MemoryStore restart, provided MEMORY_SECRET remains stable.
+const firstIdentityStore = createMemoryStore({
+  databaseUrl: direct,
+  secret: 'stable-cookie-test-secret',
+  poolFactory: FakePool
+});
+const firstIdentityPool = instance;
+await firstIdentityStore.init();
+let setCookieHeader = '';
+await firstIdentityStore.bootstrap(
+  { headers: { cookie: '' }, body: { conversationId: '00000000-0000-4000-8000-000000000010', history: [] } },
+  { setHeader(name, value) { if (name === 'Set-Cookie') setCookieHeader = value; } }
+);
+assert.ok(setCookieHeader.includes('orbitx_memory='), 'first bootstrap must issue the signed persistent user cookie');
+const cookiePair = setCookieHeader.split(';')[0];
+const firstUserInsert = firstIdentityPool.queries.find(sql => sql.startsWith('INSERT INTO orbitx_memory_users(id)'));
+const firstUserId = JSON.parse(firstUserInsert.slice(firstUserInsert.indexOf('[')))[0];
+const restartedIdentityStore = createMemoryStore({
+  databaseUrl: direct,
+  secret: 'stable-cookie-test-secret',
+  poolFactory: FakePool
+});
+const restartedIdentityPool = instance;
+await restartedIdentityStore.init();
+await restartedIdentityStore.bootstrap(
+  { headers: { cookie: cookiePair }, body: { conversationId: '00000000-0000-4000-8000-000000000011', history: [] } },
+  { setHeader() { throw new Error('valid cookie must not be replaced after restart'); } }
+);
+const restartedUserInsert = restartedIdentityPool.queries.find(sql => sql.startsWith('INSERT INTO orbitx_memory_users(id)'));
+const restartedUserId = JSON.parse(restartedUserInsert.slice(restartedUserInsert.indexOf('[')))[0];
+assert.equal(restartedUserId, firstUserId, 'signed user identity must remain stable across server restarts');
+
+console.log('Neon resilience checks passed: pooled URL, tombstone rebinding, locked history import/context, stable identity across restart, transient retry, and recovery after failed init.');

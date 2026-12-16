@@ -204,9 +204,10 @@ app.get('/api/memory/conversation', async (req, res) => {
     await memory.init();
     const userId = memory.identity(req, res);
     await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
-    const messages = await memory.loadConversation(userId, conversationId, 120);
+    const deleted = await memory.isConversationDeleted(userId, conversationId);
+    const messages = deleted ? [] : await memory.loadConversation(userId, conversationId, 120);
     res.set('Cache-Control', 'no-store');
-    return res.json({ messages });
+    return res.json({ messages, deleted });
   } catch (error) {
     console.error('[ORBIT X] conversation restore failed:', errorDetails(error));
     return res.status(503).json({ messages: [] });
@@ -924,14 +925,24 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   let userId = null, chatHistory = history, memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
   let memoryPersisted = false;
+  let conversationWasReplaced = false;
   try {
     if (memory.enabled) {
       userId = memory.identity(req, res);
       const memoryReadyTask = (async () => {
         await memory.init();
         await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+        // Rebind a stale client before any chat writes use a deleted ID.
+        if (await memory.isConversationDeleted(userId, conversationId)) {
+          conversationWasReplaced = true;
+          conversationId = randomUUID();
+          if (!res.headersSent) {
+            res.setHeader('X-ORBITX-Conversation-ID', conversationId);
+            res.setHeader('X-ORBITX-Conversation-Replaced', '1');
+          }
+        }
       })();
-      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, history));
+      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, conversationWasReplaced ? [] : history));
       const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
       let setupTimer = 0;
       const setupResult = await Promise.race([
@@ -1364,14 +1375,23 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
   let memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
   let memoryPersisted = false;
+  let conversationWasReplaced = false;
   try {
     if (memory.enabled) {
       userId = memory.identity(req, res);
       const memoryReadyTask = (async () => {
         await memory.init();
         await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+        if (await memory.isConversationDeleted(userId, conversationId)) {
+          conversationWasReplaced = true;
+          conversationId = randomUUID();
+          if (!res.headersSent) {
+            res.setHeader('X-ORBITX-Conversation-ID', conversationId);
+            res.setHeader('X-ORBITX-Conversation-Replaced', '1');
+          }
+        }
       })();
-      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, history));
+      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, conversationWasReplaced ? [] : history));
       const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
       let setupTimer = 0;
       const setupResult = await Promise.race([
@@ -1696,6 +1716,7 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
   let memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
   let memoryPersisted = false;
+  let conversationWasReplaced = false;
   let answer = '';
   let completionId = null;
 
@@ -1705,8 +1726,16 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
       const memoryReadyTask = (async () => {
         await memory.init();
         await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+        if (await memory.isConversationDeleted(userId, conversationId)) {
+          conversationWasReplaced = true;
+          conversationId = randomUUID();
+          if (!res.headersSent) {
+            res.setHeader('X-ORBITX-Conversation-ID', conversationId);
+            res.setHeader('X-ORBITX-Conversation-Replaced', '1');
+          }
+        }
       })();
-      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, history));
+      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, conversationWasReplaced ? [] : history));
       const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
       let setupTimer = 0;
       const setupResult = await Promise.race([
@@ -2278,7 +2307,7 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
         '<script defer src="/vendor/katex/katex.min.js?v=0.19.1"></script>',
         '<script defer src="/orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env"></script>',
         '<script defer src="/orbitx-message-renderer.js?v=2.0.0-advanced-math-persistence"></script>',
-        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.4.0-persistent-conversation-delete"></script>'
+        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>'
       ];
       for (const asset of rendererAssets) {
         if (countOccurrences(orbitV1428Html, asset) !== 1) {
@@ -2330,7 +2359,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       }
 
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
-      const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.4.0-persistent-conversation-delete"></script>';
+      const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-memory-bridge-v1428.js') !== 0) {
         throw new Error('ORBIT X v1495 memory bridge must be injected exactly once by the server.');
       }
