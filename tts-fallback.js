@@ -81,3 +81,56 @@ export function sanitizeCillaProviderError(rawBody) {
     messageClass: classifyCillaErrorMessage(rawMessage)
   };
 }
+
+function modelIdFromEntry(entry) {
+  if (typeof entry === 'string') return safeField(entry)?.toLowerCase() || '';
+  if (!entry || typeof entry !== 'object') return '';
+  return safeField(entry.id || entry.model || entry.name)?.toLowerCase() || '';
+}
+
+// Cilla's OpenAI-compatible models response may expose data, models, or items.
+// Keep only Cilla TTS identifiers; never surface arbitrary API data.
+export function parseCillaModelIds(payload) {
+  const groups = [payload?.data, payload?.models, payload?.items];
+  const ids = [];
+  for (const group of groups) {
+    if (Array.isArray(group)) {
+      for (const entry of group) {
+        const id = modelIdFromEntry(entry);
+        if (/^cilla-(?:mini|lite)(?:-v[0-9]+)?$/.test(id)) ids.push(id);
+      }
+    } else if (group && typeof group === 'object') {
+      for (const [key, value] of Object.entries(group)) {
+        const id = modelIdFromEntry(value) || modelIdFromEntry(key);
+        if (/^cilla-(?:mini|lite)(?:-v[0-9]+)?$/.test(id)) ids.push(id);
+      }
+    }
+  }
+  return [...new Set(ids)];
+}
+
+export function rankCillaTtsModelIds(discoveredIds, preferredModel) {
+  const preferred = safeField(preferredModel)?.toLowerCase() || 'cilla-mini-v2';
+  const discovered = [...new Set((Array.isArray(discoveredIds) ? discoveredIds : [])
+    .map(value => safeField(value)?.toLowerCase() || '')
+    .filter(id => /^cilla-(?:mini|lite)(?:-v[0-9]+)?$/.test(id)))];
+  if (discovered.length) {
+    return discovered.sort((a, b) => {
+      if (a === preferred) return -1;
+      if (b === preferred) return 1;
+      const rank = id => id.includes('mini') ? 0 : id.includes('lite') ? 1 : 2;
+      return rank(a) - rank(b) || a.localeCompare(b);
+    }).slice(0, 4);
+  }
+  const family = preferred.includes('lite') ? 'lite' : 'mini';
+  const other = family === 'mini' ? 'lite' : 'mini';
+  const candidates = [
+    preferred,
+    preferred.replace(/-v[0-9]+$/, ''),
+    'cilla-' + family + '-v2',
+    'cilla-' + family,
+    'cilla-' + other + '-v2',
+    'cilla-' + other
+  ];
+  return [...new Set(candidates.filter(id => /^cilla-(?:mini|lite)(?:-v[0-9]+)?$/.test(id)))].slice(0, 4);
+}
