@@ -33,6 +33,38 @@ class FakePool {
     }
     return { rows: [], rowCount: 0 };
   }
+  async connect() {
+    const pool = this;
+    return {
+      async query(sql) {
+        const statement = String(sql || '');
+        pool.queries.push(statement);
+        if (statement.includes('SELECT 1 FROM orbitx_memory_deleted_conversations')) {
+          return { rows: pool.deleted ? [{}] : [], rowCount: pool.deleted ? 1 : 0 };
+        }
+        if (statement.startsWith('INSERT INTO orbitx_memory_deleted_conversations')) {
+          pool.deleted = true; return { rows: [], rowCount: 1 };
+        }
+        if (statement.startsWith('DELETE FROM orbitx_memory_deleted_conversations')) {
+          pool.deleted = false; return { rows: [], rowCount: 1 };
+        }
+        if (statement.startsWith('SELECT title FROM orbitx_memory_conversations')) {
+          return { rows: [{ title: 'Saved test chat' }], rowCount: 1 };
+        }
+        if (statement.startsWith('SELECT role,content FROM orbitx_memory_messages')) {
+          return { rows: [{ role: 'user', content: 'Test message' }], rowCount: 1 };
+        }
+        if (statement.startsWith('SELECT 1 FROM orbitx_memory_conversations WHERE id=$1')) {
+          return { rows: [{}], rowCount: 1 };
+        }
+        if (statement.includes('INSERT INTO orbitx_memory_messages') && statement.includes('RETURNING id')) {
+          return { rows: [{ id: '42' }], rowCount: 1 };
+        }
+        return { rows: [], rowCount: 0 };
+      },
+      release() {}
+    };
+  }
 }
 
 const store = createMemoryStore({
@@ -55,6 +87,21 @@ await store.init();
 assert.equal(instance.queryCount, 2, 'successful schema initialization must be cached');
 assert.deepEqual(await store.listConversations('00000000-0000-4000-8000-000000000001'), [], 'conversation listing should return an empty collection when no rows exist');
 assert.ok(instance.queries.some(sql => sql.includes('GROUP BY c.id') && sql.includes('orbitx_memory_messages')), 'conversation listing must be scoped through stored messages');
+instance.deleted = false;
+const userId = '00000000-0000-4000-8000-000000000001';
+const conversationId = '00000000-0000-4000-8000-000000000002';
+const snapshot = await store.deleteConversation(userId, conversationId);
+assert.equal(snapshot.title, 'Saved test chat', 'delete must return a snapshot for the Undo action');
+assert.equal(snapshot.messages[0].content, 'Test message', 'delete must preserve the message snapshot for Undo');
+await assert.rejects(
+  store.saveMessage(userId, conversationId, 'user', 'late write'),
+  error => error.code === 'ORBITX_CONVERSATION_DELETED',
+  'a delayed write must not recreate a deleted conversation'
+);
+assert.equal(await store.restoreDeletedConversation(userId, conversationId, 'Saved test chat', [{ role: 'user', content: 'Test message' }]), true);
+assert.equal(instance.deleted, false, 'Undo must clear the deletion tombstone');
+assert.equal(await store.saveMessage(userId, conversationId, 'user', 'after undo'), 42, 'a restored conversation must accept new messages');
+assert.ok(instance.queries.some(sql => sql.includes('pg_advisory_xact_lock')), 'conversation writes and deletes must share a transaction lock');
 const serverSource = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 assert.ok(serverSource.includes("app.get('/api/memory/conversations'"), 'authenticated conversation-list endpoint is missing');
 assert.ok(serverSource.includes('memory.listConversations(userId, 120)'), 'conversation-list route must use the signed-in identity');
