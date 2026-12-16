@@ -61,7 +61,7 @@ const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const ttsRoute = server.slice(server.indexOf("app.post('/api/tts/persian'"), server.indexOf("app.post('/api/chat', chatLimiter"));
 assert.ok(ttsRoute.includes('geminiTtsCooldownUntil > Date.now()'), 'Gemini cooldown gate is missing');
 assert.ok(ttsRoute.includes('if (upstreamStatus === 429)'), 'Gemini 429 must activate cooldown');
-assert.ok(ttsRoute.includes('const retryable = [500, 502, 503, 504].includes(upstreamStatus)'), 'Gemini retries must be limited to transient 5xx failures');
+assert.ok(ttsRoute.includes("if (![500, 502, 503, 504].includes(upstreamStatus) || attempt === 2) break;"), 'Gemini retries must be limited to transient 5xx failures');
 assert.ok(!ttsRoute.includes('upstreamStatus === 429 &&'), 'Gemini 429 must never be retried');
 assert.ok(ttsRoute.includes('sanitizeCillaProviderError'), 'Cilla provider diagnostics are missing');
 assert.ok(ttsRoute.includes("protocol: 'openai-compatible'"), 'Active Cilla protocol diagnostic is missing');
@@ -70,7 +70,7 @@ assert.ok(ttsRoute.includes("https://api.oncillaai.com/v1/audio/speech"), 'Cilla
 
 assert.ok(server.includes("https://generativelanguage.googleapis.com/v1beta/interactions"), 'Gemini TTS must use the official Interactions endpoint');
 assert.ok(server.includes("'x-goog-api-key': geminiKey"), 'Gemini Developer API key must be sent in the documented header');
-assert.ok(server.includes('generation_config: { speech_config: [{ voice: voiceName }] }'), 'Gemini TTS voice configuration is missing');
+assert.ok(ttsRoute.includes('generation_config: { speech_config: [{ voice: geminiVoiceName }] }'), 'Gemini TTS voice configuration is missing');
 assert.ok(server.includes('upstreamGoogleStatus'), 'Gemini authentication diagnostics must include safe Google status details');
 assert.ok(server.includes('https://api.oncillaai.com/v1/models'), 'Cilla available-model discovery is missing');
 assert.ok(server.includes('rankCillaTtsModelIds(discoveredCillaModels, preferredCillaModel)'), 'Cilla model IDs must be selected from discovered provider models');
