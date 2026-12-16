@@ -37,7 +37,7 @@ assert.equal(count(html, '<script'), count(html, '</script>'), 'inline script ta
 assert.ok(server.includes("app.get('/ORBIT_X_v1495.html'"), 'v1495 route must be registered');
 assert.ok(server.includes('const ORBIT_V1495_PART_COUNT = 70;'), 'server must assemble all 70 parts');
 assert.ok(server.includes("'orbitx-v1495-parts'"), 'server must read v1495 parts from the dedicated directory');
-assert.ok(server.includes('orbitx-memory-bridge-v1428.js?v=1.2.0-conversation-isolation'), 'Neon conversation bridge must be injected once from the server');
+assert.ok(server.includes('orbitx-memory-bridge-v1428.js?v=1.3.0-durable-history-handshake'), 'Neon conversation bridge must be injected once from the server');
 assert.ok(server.includes('fetch(`http://127.0.0.1:${port}/ORBIT_X_v1495.html`)'), 'server startup must warm up the new page');
 assert.ok(server.includes("app.get('/ORBIT_X_v1428.html'"), 'the existing v1428 route must remain available');
 assert.ok(index.includes('/ORBIT_X_v1495.html'), 'root page must open v1495');
