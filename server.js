@@ -213,6 +213,37 @@ app.get('/api/memory/conversation', async (req, res) => {
   }
 });
 
+app.delete('/api/memory/conversation/:conversationId', async (req, res) => {
+  if (!memory.enabled) return res.status(503).json({ error: 'ذخیره‌سازی دائمی هنوز فعال نشده است.' });
+  const conversationId = String(req.params?.conversationId || '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)) return res.status(400).json({ error: 'شناسهٔ گفتگو معتبر نیست.' });
+  try {
+    await memory.init();
+    const userId = memory.identity(req, res);
+    await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+    const deleted = await memory.deleteConversation(userId, conversationId);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ ok: true, deleted: true, conversation: deleted });
+  } catch (error) { console.error('[ORBIT X] conversation deletion failed:', errorDetails(error)); return res.status(500).json({ error: 'حذف گفتگو انجام نشد.' }); }
+});
+app.post('/api/memory/conversation/:conversationId/restore', async (req, res) => {
+  if (!memory.enabled) return res.status(503).json({ error: 'ذخیره‌سازی دائمی هنوز فعال نشده است.' });
+  const conversationId = String(req.params?.conversationId || '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i.test(conversationId)) return res.status(400).json({ error: 'شناسهٔ گفتگو معتبر نیست.' });
+  const messages = Array.isArray(req.body?.messages) ? req.body.messages.slice(-120) : [];
+  const history = messages.filter(item => item && ['user','assistant'].includes(item.role) && typeof item.content === 'string' && item.content.trim().length)
+    .map(item => ({ role: item.role, content: item.content.trim().slice(0,12000) }));
+  if (!history.length) return res.status(400).json({ error: 'متن گفتگو برای بازگردانی موجود نیست.' });
+  try {
+    await memory.init();
+    const userId = memory.identity(req, res);
+    await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+    const restored = await memory.restoreDeletedConversation(userId, conversationId, req.body?.title, history);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ ok: !!restored, restored: !!restored });
+  } catch (error) { console.error('[ORBIT X] conversation restore failed:', errorDetails(error)); return res.status(500).json({ error: 'بازگردانی گفتگو انجام نشد.' }); }
+});
+
 app.get('/api/memory/conversations', async (req, res) => {
   if (!memory.enabled) return res.status(503).json({ conversations: [] });
   try {
@@ -2247,7 +2278,7 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
         '<script defer src="/vendor/katex/katex.min.js?v=0.19.1"></script>',
         '<script defer src="/orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env"></script>',
         '<script defer src="/orbitx-message-renderer.js?v=2.0.0-advanced-math-persistence"></script>',
-        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.3.0-durable-history-handshake"></script>'
+        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.4.0-persistent-conversation-delete"></script>'
       ];
       for (const asset of rendererAssets) {
         if (countOccurrences(orbitV1428Html, asset) !== 1) {
@@ -2299,7 +2330,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       }
 
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
-      const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.3.0-durable-history-handshake"></script>';
+      const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.4.0-persistent-conversation-delete"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-memory-bridge-v1428.js') !== 0) {
         throw new Error('ORBIT X v1495 memory bridge must be injected exactly once by the server.');
       }
