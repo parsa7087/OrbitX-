@@ -1,0 +1,1000 @@
+.tsx-svg .tsx-nd line{stroke:var(--text);stroke-width:2;stroke-linecap:round}
+.tsx-svg .tsx-nd .tip{fill:var(--text)}
+.tsx-svg .tsx-nd[data-state="zero"],.tsx-svg .tsx-nd[data-state="clamp"]{opacity:.6}
+.tsx-svg .tsx-hub{fill:color-mix(in srgb,var(--a) 10%,var(--panel));stroke:color-mix(in srgb,var(--a) 45%,var(--line));stroke-width:1.2}
+.tsx-svg .tsx-hk{font-size:8.5px;font-weight:700;fill:var(--muted);text-anchor:middle}
+.tsx-svg .tsx-hv{font-size:15px;font-weight:850;fill:var(--a);text-anchor:middle;direction:ltr;unicode-bidi:plaintext}
+.tsx-svg .tsx-hv[data-len="lg"]{font-size:12px}
+.tsx-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-top:4px;padding-inline:4px}
+.tsx-legend span{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:750;color:var(--text)}
+.tsx-legend i{width:9px;height:9px;border-radius:50%;flex:none}
+.tsx-legend .a i{background:var(--a)}.tsx-legend .b i{background:var(--b)}
+.tsx-legend .n i{width:8px;height:8px;border-radius:2px;background:var(--text);transform:rotate(45deg)}
+.tsx-legend em{font-style:normal}
+.tsx-scale-note{margin:5px 6px 0;text-align:center;font-size:10px;line-height:1.7;color:var(--muted)}
+.tsx-vis .tsx-plain{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;padding:10px 12px;border-radius:15px;border:1px solid color-mix(in srgb,var(--a) 22%,var(--line));background:color-mix(in srgb,var(--a) 7%,transparent)}
+.tsx-vis .tsx-plain[hidden]{display:none}
+.tsx-vis .tsx-plain>span{font-size:10.5px;font-weight:800;color:var(--muted)}
+.tsx-vis .tsx-plain>b{font-size:13.5px;font-weight:850;line-height:1.7;color:var(--text);overflow-wrap:break-word;min-width:0}
+.tsx-vis .time-visual-rate{padding-top:9px!important;font-size:11.5px!important;font-weight:750;color:var(--text)!important;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)!important;direction:ltr;text-align:start;overflow-wrap:anywhere}
+html:not([lang="en"]) .tsx-vis .time-visual-rate{text-align:right}
+.tsx-vis .time-visual-calculation{padding:0!important;border:0!important;font-size:10px!important;line-height:1.8;color:var(--muted)!important;opacity:.95;white-space:normal!important}
+html.orbitx-reduce-motion #toolsPanel .tsx-svg *,html.orbitx-reduce-motion #toolsPanel .tsx-seg,html.orbitx-reduce-motion #toolsPanel .tsx-swap{transition:none!important;animation:none!important}
+html.orbitx-reduce-motion #toolsPanel .tsx-in,html.orbitx-reduce-motion #toolsPanel .tsx-uico svg,html.orbitx-reduce-motion #toolsPanel .tsx-arrow{animation:none!important}
+@media(max-width:380px){
+ #toolsPanel #toolWorkspace .time-unit-pair.time-unit-pair{grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr)!important;column-gap:4px!important}
+ #toolsPanel .time-swap-button.time-swap-button{width:34px!important;height:34px!important}
+ #toolsPanel .time-unit-pair .length-unit-trigger{padding:9px 8px 10px;min-height:66px}
+ #toolsPanel .time-unit-pair .length-unit-current>strong{font-size:13px;padding:3px 7px}
+ #toolsPanel .time-unit-pair .length-unit-current>small{font-size:12.5px}
+ .tsx-vis .time-visual-equation{grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr)!important}
+ #toolsPanel .tsx-codes{font-size:12px}
+}
+@media(max-width:330px){
+ #toolsPanel .time-unit-pair .length-unit-picker .length-unit-options{grid-template-columns:minmax(0,1fr)!important}
+ #toolsPanel #toolWorkspace .time-preset-grid.time-preset-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+.header .brand .logo.orbx-logo>.orbx2-halo,
+.header .brand .logo.orbx-logo>.orbx2-ring,
+.header .brand .logo.orbx-logo>.orbx2-glint{display:block;position:absolute;inset:1px;border-radius:50%;overflow:hidden;pointer-events:none;margin:0;padding:0;border:0}
+.header .brand .logo.orbx-logo>.orbx2-halo{z-index:0;opacity:.5;
+  background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--a,#5AD9FF) 40%,transparent) 0,color-mix(in srgb,var(--b,#8985FF) 16%,transparent) 34%,transparent 62%);
+  animation:orbx2-breathe 5.6s cubic-bezier(.45,.05,.35,.95) infinite}
+@keyframes orbx2-breathe{0%,100%{opacity:.3;scale:.86}50%{opacity:.85;scale:1.08}}
+.header .brand .logo.orbx-logo>.orbx2-glint{z-index:3}
+.header .brand .logo.orbx-logo>.orbx2-glint::before{
+  content:"";position:absolute;top:-35%;bottom:-35%;left:0;width:34%;opacity:0;
+  background:linear-gradient(100deg,transparent 0,rgba(236,254,255,0) 18%,rgba(236,254,255,.30) 50%,rgba(236,254,255,0) 82%,transparent 100%);
+  translate:-170% 0;rotate:20deg;
+  animation:orbx2-glint 9.5s cubic-bezier(.5,.05,.25,1) 2.4s infinite}
+@keyframes orbx2-glint{0%{translate:-170% 0;opacity:0}5%{opacity:1}24%{translate:380% 0;opacity:1}28%,100%{translate:380% 0;opacity:0}}
+.header .brand .logo.orbx-logo svg.orbx-svg{translate:calc(var(--orbx2-px,0)*1.1px) calc(var(--orbx2-py,0)*1.1px)}
+.header .brand .logo.orbx-logo>.orbx2-ring{z-index:2}
+.header .brand .logo.orbx-logo>.orbx2-ring::before,.header .brand .logo.orbx-logo>.orbx2-ring::after{content:"";position:absolute;inset:0;border-radius:50%;opacity:0;
+  box-shadow:inset 0 0 0 1.4px color-mix(in srgb,var(--a,#5AD9FF) 85%,#fff),inset 0 0 12px color-mix(in srgb,var(--a,#5AD9FF) 50%,transparent)}
+.header .brand .logo.orbx-logo>.orbx2-ring::after{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--b,#8985FF) 80%,#fff)}
+.header .brand .logo.orbx-logo.orbx2-burst>.orbx2-ring::before{animation:orbx2-ring .95s cubic-bezier(.2,.75,.25,1) both}
+.header .brand .logo.orbx-logo.orbx2-burst>.orbx2-ring::after{animation:orbx2-ring 1.1s cubic-bezier(.2,.75,.25,1) .16s both}
+.header .brand .logo.orbx-logo.orbx2-soft>.orbx2-ring::before{animation:orbx2-ring-soft .8s cubic-bezier(.2,.8,.25,1) both}
+@keyframes orbx2-ring{0%{opacity:0;scale:.12}18%{opacity:.9}100%{opacity:0;scale:1.04}}
+@keyframes orbx2-ring-soft{0%{opacity:0;scale:.14}22%{opacity:.4}100%{opacity:0;scale:1.02}}
+.header .brand .logo.orbx-logo svg.orbx-svg .orbx-wave,.header .brand .logo.orbx-logo svg.orbx-svg .orbx-sparks{display:none!important}
+.header .brand .logo.orbx-logo.orbx-charging>.orbx2-halo{opacity:1;scale:1.1;animation-duration:1.2s}
+html:not(.orbx3-go) .header .brand .logo.orbx-logo,
+html:not(.orbx3-go) .orbitx-v462-wordmark,
+html:not(.orbx3-go) .orbitx-v462-wordmark-wrap .subtitle,
+html:not(.orbx3-go) .header-actions>.round-btn,
+html:not(.orbx3-go) main.app>.display,
+html:not(.orbx3-go) main.app>.quick-symbols,
+html:not(.orbx3-go) main.app>.controls,
+html:not(.orbx3-go) main.app>.footer,
+html:not(.orbx3-go) #calcPanel .keypad .key{opacity:0;animation:orbx3-failsafe 0s linear 10s both}
+@keyframes orbx3-failsafe{to{opacity:1}}
+.header .brand .logo.orbx-logo.orbx-paused>.orbx2-halo,.header .brand .logo.orbx-logo.orbx-paused>.orbx2-glint::before,
+.header .brand .logo.orbx-logo.orbx-ks-rest>.orbx2-halo,.header .brand .logo.orbx-logo.orbx-ks-rest>.orbx2-glint::before{animation-play-state:paused!important}
+html.orbitx-reduce-motion .header .brand .logo.orbx-logo>.orbx2-glint,
+html.orbitx-reduce-motion .header .brand .logo.orbx-logo>.orbx2-ring,
+html.orbitx-low-performance .header .brand .logo.orbx-logo>.orbx2-glint,
+html.orbitx-low-performance .header .brand .logo.orbx-logo>.orbx2-ring{display:none!important}
+html.orbitx-reduce-motion .header .brand .logo.orbx-logo>.orbx2-halo,html.orbitx-low-performance .header .brand .logo.orbx-logo>.orbx2-halo{animation:none!important;opacity:.4}
+html.orbitx-reduce-motion .header .brand .logo.orbx-logo svg.orbx-svg,html.orbitx-low-performance .header .brand .logo.orbx-logo svg.orbx-svg{translate:none!important}
+html.orbitx-reduce-motion .header .brand .logo.orbx-logo>.orbx2-halo,html.orbitx-reduce-motion .header .brand .logo.orbx-logo>.orbx2-glint::before{animation:none!important}html.orbitx-reduce-motion .header .brand .logo.orbx-logo>.orbx2-ring{display:none!important}
+html body #toolsPanel .tool-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(78px,1fr))!important;gap:14px 6px!important;padding:10px 2px 6px!important;transform:none!important;align-items:start!important;justify-items:center}
+html body #toolsPanel .tool-grid>button.tool:not([hidden]){
+ position:relative!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+ width:100%!important;max-width:96px;min-height:0!important;height:auto!important;padding:2px 0 0!important;margin:0!important;
+ background:none!important;border:0!important;border-radius:18px!important;box-shadow:none!important;overflow:visible!important;isolation:auto!important;
+ text-align:center!important;cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none;
+ transition:transform .38s cubic-bezier(.34,1.56,.64,1)!important;animation:oxIcPop .5s cubic-bezier(.2,.9,.25,1.1) both;animation-delay:calc(var(--oxi,0)*32ms)}
+html body #toolsPanel .tool-grid>button.tool::before,html body #toolsPanel .tool-grid>button.tool::after{display:none!important}
+html body #toolsPanel .tool-grid>button.tool>strong{display:flex!important;flex-direction:column!important;align-items:center!important;gap:8px!important;width:100%!important;margin:0!important;padding:0!important;flex-wrap:nowrap!important}
+html body #toolsPanel .tool-grid>button.tool .tool-icon{
+ position:relative;display:grid!important;place-items:center;width:62px!important;height:62px!important;min-width:62px!important;flex:0 0 62px!important;margin:0!important;padding:0!important;
+ border:0!important;border-radius:22.5%!important;color:var(--ic-ink,#fff)!important;
+ background:radial-gradient(120% 80% at 26% 4%,rgba(255,255,255,.4),rgba(255,255,255,0) 52%),radial-gradient(90% 70% at 85% 105%,color-mix(in srgb,var(--ic1) 55%,transparent),transparent 70%),linear-gradient(152deg,var(--ic1),var(--ic2))!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -9px 14px -9px rgba(0,0,0,.4),0 1px 2px color-mix(in srgb,var(--ic2) 55%,#000),0 10px 18px -8px color-mix(in srgb,var(--ic2) 80%,transparent)!important;
+ transition:transform .38s cubic-bezier(.34,1.56,.64,1),box-shadow .3s ease,filter .3s ease!important}
+html body #toolsPanel .tool-grid>button.tool .tool-icon::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:var(--ic-ink,#fff);opacity:.17;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cellipse cx='32' cy='32' rx='29' ry='11.5' transform='rotate(-28 32 32)' fill='none' stroke='%23000' stroke-width='1.3'/%3E%3Ccircle cx='55.5' cy='19.5' r='2.1'/%3E%3C/svg%3E") center/100% 100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cellipse cx='32' cy='32' rx='29' ry='11.5' transform='rotate(-28 32 32)' fill='none' stroke='%23000' stroke-width='1.3'/%3E%3Ccircle cx='55.5' cy='19.5' r='2.1'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+html body #toolsPanel .tool-grid>button.tool .tool-icon::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+html body #toolsPanel .tool-grid>button.tool .tool-icon svg{position:relative;z-index:1;width:35px!important;height:35px!important;stroke:currentColor!important;stroke-width:2!important;fill:none;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1.5px 1.5px var(--ic-sh,rgba(0,0,0,.3)))}
+html body #toolsPanel .tool-grid>button.tool .tool-icon svg [fill="currentColor"]{fill:currentColor!important}
+html body #toolsPanel .tool-grid>button.tool .tool-title{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-width:100%;font-size:12px!important;font-weight:700!important;line-height:1.35!important;color:var(--text)!important;text-align:center;letter-spacing:0;position:static!important;min-height:2.6em;padding:0 2px;overflow-wrap:anywhere}
+html body #toolsPanel .tool-grid>button.tool>small{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+html body #toolsPanel .tool-grid>button.tool .tool-graph-badge{position:absolute!important;top:-3px;inset-inline-end:calc(50% - 38px);width:19px;height:19px;min-width:0;padding:0!important;gap:0!important;border-radius:50%!important;font-size:0!important;line-height:0;display:grid!important;place-items:center;background:#fff!important;border:0!important;color:#0b1d2a!important;box-shadow:0 2px 6px rgba(0,0,0,.4);z-index:2}
+html body #toolsPanel .tool-grid>button.tool .tool-graph-badge::before{content:"";width:9px;height:9px;display:block;background:linear-gradient(135deg,var(--ic1),var(--ic2));border-radius:50%;font-size:0}
+html body #toolsPanel .tool-grid>button.tool .tool-graph-badge *{display:none!important}
+html body #toolsPanel .tool-grid>button.tool.os-best::after{display:block!important;content:attr(data-os-badge);position:absolute;top:-6px;inset-inline-end:2px;font-size:9px;padding:1px 6px;border-radius:99px}
+html body #toolsPanel .tool-grid>button.tool.os-best .tool-icon{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 3px color-mix(in srgb,var(--ic1) 45%,transparent),0 12px 22px -8px color-mix(in srgb,var(--ic2) 90%,transparent)!important}
+@media(hover:hover){html body #toolsPanel .tool-grid>button.tool:hover{transform:translateY(-4px)!important}
+ html body #toolsPanel .tool-grid>button.tool:hover .tool-icon{filter:saturate(1.12) brightness(1.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px -8px rgba(0,0,0,.3),0 1px 2px rgba(0,0,0,.35),0 16px 24px -8px color-mix(in srgb,var(--ic2) 95%,transparent)!important}}
+html body #toolsPanel .tool-grid>button.tool:active{transform:scale(.9)!important;transition-duration:.12s!important}
+html body #toolsPanel .tool-grid>button.tool:focus-visible .tool-icon{outline:2px solid var(--text);outline-offset:3px}
+html body #toolsPanel .tool-grid>button.tool.selected .tool-icon{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 3px var(--bg,#0b1220),0 0 0 5px var(--ic1),0 12px 22px -8px color-mix(in srgb,var(--ic2) 90%,transparent)!important}
+@keyframes oxIcPop{from{opacity:0;transform:translateY(14px) scale(.72)}to{opacity:1;transform:none}}
+#toolsPanel .tool{--ic1:#5fe3dc;--ic2:#3a7bd5;--icg:95,227,220;--ic-ink:#fff;--ic-sh:rgba(0,0,0,.3)}
+#toolsPanel .tool[data-tool="percent"]{--ic1:#ff9a5a;--ic2:#ef4f6a;--icg:239,98,92}
+#toolsPanel .tool[data-tool="quadratic"]{--ic1:#7c8cff;--ic2:#5b3fd6;--icg:110,100,240}
+#toolsPanel .tool[data-tool="mean"]{--ic1:#38d6c4;--ic2:#14919b;--icg:30,180,175}
+#toolsPanel .tool[data-tool="convert"]{--ic1:#4fc3ff;--ic2:#2563eb;--icg:56,150,250}
+#toolsPanel .tool[data-tool="stats"]{--ic1:#b17cff;--ic2:#7a3ddb;--icg:150,100,240}
+#toolsPanel .tool[data-tool="circle"]{--ic1:#ffc857;--ic2:#f08a24;--icg:245,170,60}
+#toolsPanel .tool[data-tool="temperature"]{--ic1:#ff7a7a;--ic2:#d6336c;--icg:235,80,110}
+#toolsPanel .tool[data-tool="time"]{--ic1:#4de0a4;--ic2:#119c74;--icg:40,200,150}
+#toolsPanel .tool[data-tool="date"]{--ic1:#ff8fb8;--ic2:#c63c8a;--icg:230,100,160}
+#toolsPanel .tool[data-tool="length"]{--ic1:#7fd45a;--ic2:#3a9a2f;--icg:100,190,70}
+#toolsPanel .tool[data-tool="area"]{--ic1:#5fa8ff;--ic2:#3a49d8;--icg:80,130,245}
+#toolsPanel .tool[data-tool="pressure"]{--ic1:#ffb25c;--ic2:#d9542b;--icg:240,130,70}
+#toolsPanel .tool[data-tool="volume"]{--ic1:#46d3e8;--ic2:#1c78c9;--icg:50,170,230}
+#toolsPanel .tool[data-tool="energy"]{--ic1:#ffe14d;--ic2:#f2a30c;--icg:250,200,40}
+#toolsPanel .tool[data-tool="force"]{--ic1:#a78bfa;--ic2:#e0508f;--icg:200,100,200}
+#toolsPanel .tool[data-tool="density"]{--ic1:#38bdf8;--ic2:#34d399;--icg:60,190,200}
+html:not([data-theme="dark"]) body.light #toolsPanel .tool-grid>button.tool .tool-title{color:var(--text)!important}
+html.orbitx-reduce-motion body #toolsPanel .tool-grid>button.tool{animation:oxIcPop .5s cubic-bezier(.2,.9,.25,1.1) both!important;transition:transform .38s cubic-bezier(.34,1.56,.64,1)!important}
+html body #toolsPanel .tool-grid>button.tool.os-best::after{
+ display:grid!important;place-items:center;
+ content:"\2726";content:"\2726" / attr(data-os-badge);
+ position:absolute!important;top:-5px!important;left:calc(50% + 15px)!important;right:auto!important;bottom:auto!important;inset-inline-start:auto!important;inset-inline-end:auto!important;
+ width:22px;height:22px;min-width:0;padding:0!important;margin:0;box-sizing:border-box;border-radius:50%!important;
+ font:700 12px/1 system-ui,sans-serif!important;letter-spacing:0!important;text-indent:0;white-space:nowrap;overflow:hidden;
+ color:color-mix(in srgb,var(--ic2) 72%,#000)!important;background:#fff!important;
+ box-shadow:0 0 0 2px var(--bg,#0b1220),0 3px 9px color-mix(in srgb,var(--ic2) 60%,transparent)!important;
+ z-index:3;pointer-events:none;transform-origin:50% 50%;
+ animation:osBestBadge .55s cubic-bezier(.34,1.56,.64,1) .12s both}
+html body #toolsPanel .tool-grid>button.tool.os-best::before{
+ display:block!important;content:"";position:absolute;top:2px;left:50%;width:62px;height:62px;margin-left:-31px;
+ border-radius:22.5%;border:2px solid var(--ic1);box-sizing:border-box;pointer-events:none;opacity:0;z-index:0;
+ animation:osBestRipple 1.5s cubic-bezier(.2,.7,.3,1) .25s 2 both}
+@keyframes osBestBadge{from{opacity:0;transform:scale(.3) rotate(-70deg)}to{opacity:1;transform:none}}
+@keyframes osBestRipple{0%{opacity:.75;transform:scale(1)}100%{opacity:0;transform:scale(1.32)}}
+html.orbitx-reduce-motion body #toolsPanel .tool-grid>button.tool.os-best::after,html.orbitx-reduce-motion body #toolsPanel .tool-grid>button.tool.os-best::before{animation:none!important}
+html.orbitx-reduce-motion body #toolsPanel .tool-grid>button.tool.os-best::after{animation:none!important}html.orbitx-reduce-motion body #toolsPanel .tool-grid>button.tool.os-best::before{display:none!important}
+html body #mathPanel .solver-section-nav-v338{grid-template-columns:repeat(4,minmax(0,68px))!important;justify-content:center!important;gap:12px!important;padding:14px 12px!important}
+html body #mathPanel .solver-section-nav-v338>button{display:grid!important;place-items:center!important;width:100%!important;height:auto!important;aspect-ratio:1/1;min-height:0!important;padding:6px!important;gap:0!important;border-radius:28%!important;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html body #mathPanel .solver-section-nav-v338>button .solver-nav-copy{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important}
+html body #mathPanel .solver-section-nav-v338>button .solver-nav-mark{flex:none!important;width:100%!important;height:100%!important;border-radius:24%!important;font-size:25px!important;line-height:1!important;letter-spacing:0;pointer-events:none;font-variant-ligatures:none;direction:ltr;unicode-bidi:isolate}
+html body #mathPanel .solver-section-nav-v338>button .solver-nav-mark[data-g="2"]{font-size:21px!important}
+html body #mathPanel .solver-section-nav-v338>button .solver-nav-mark[data-g="3"]{font-size:16px!important;letter-spacing:-.02em}
+html body #mathPanel .solver-section-nav-v338>button:active{transform:scale(.93)!important;transition-duration:.12s!important}
+html body #mathPanel .solver-section-nav-v338>button:not([aria-selected="true"]):hover{transform:translateY(-2px)}
+html body #mathPanel .solver-nav-glider-v884{border-radius:28%!important}
+@media(max-width:360px){html body #mathPanel .solver-section-nav-v338{grid-template-columns:repeat(4,minmax(0,60px))!important;gap:8px!important;padding:10px 8px!important}html body #mathPanel .solver-section-nav-v338>button .solver-nav-mark{font-size:22px!important}html body #mathPanel .solver-section-nav-v338>button .solver-nav-mark[data-g="2"]{font-size:18px!important}html body #mathPanel .solver-section-nav-v338>button .solver-nav-mark[data-g="3"]{font-size:14px!important}}
+@media(min-width:900px){html body #mathPanel .solver-section-nav-v338{grid-template-columns:repeat(8,minmax(0,68px))!important}}
+html.orbitx-reduce-motion #mathPanel .solver-section-nav-v338>button:active{transform:none!important}
+.tsx-emblem{display:block;overflow:visible}
+.tsx-emblem .tsx-body{fill:color-mix(in srgb,var(--a) 13%,var(--panel));stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+.tsx-emblem .tsx-w1{fill:var(--a)}
+.tsx-emblem .tsx-w2{fill:var(--b)}
+.tsx-emblem .tsx-w3{fill:color-mix(in srgb,var(--b) 55%,#fff)}
+.tsx-emblem .tsx-w4{fill:color-mix(in srgb,var(--a) 45%,#fff)}
+.tsx-emblem :is(.tsx-w1,.tsx-w2,.tsx-w3,.tsx-w4){stroke:color-mix(in srgb,#000 22%,transparent);stroke-width:.5}
+.tsx-emblem .tsx-hole{fill:color-mix(in srgb,var(--a) 9%,var(--panel));stroke:currentColor;stroke-width:1.2;opacity:.95}
+.tsx-emblem .tsx-brush-h{stroke:currentColor;stroke-width:2.3;stroke-linecap:round}
+.tsx-emblem .tsx-brush-t{stroke:var(--b);stroke-width:3.3;stroke-linecap:round}
+.tsx-emblem .tsx-spark{fill:var(--b);stroke:var(--panel);stroke-width:.5;stroke-linejoin:round}
+.tsx-emblem :is(.tsx-pal,.tsx-brush,.tsx-spark){transform-box:fill-box;transform-origin:center;transition:transform .5s var(--om-ease-out,cubic-bezier(.22,1,.36,1))}
+html body #themesPanel .orbitx-theme-studio .orbitx-theme-studio-icon{background:radial-gradient(120% 90% at 18% 0%,color-mix(in srgb,var(--a) 26%,transparent),transparent 62%),linear-gradient(150deg,color-mix(in srgb,var(--a) 17%,var(--panel)),color-mix(in srgb,var(--b) 12%,var(--bg2)))!important;border-color:color-mix(in srgb,var(--a) 36%,var(--line))!important;box-shadow:inset 0 1px 0 #ffffff24,0 6px 14px -7px color-mix(in srgb,var(--a) 65%,transparent)!important}
+html body #themesPanel .orbitx-theme-studio .orbitx-theme-studio-icon .cts-theme-studio-glyph{width:29px;height:29px}
+@media(max-width:380px){html body #themesPanel .orbitx-theme-studio .orbitx-theme-studio-icon .cts-theme-studio-glyph{width:26px;height:26px}}
+html body #orbitSettingsPanel .orbit-settings-theme-entry{grid-template-columns:40px minmax(0,1fr) auto}
+html body #orbitSettingsPanel .orbit-settings-theme-entry .orbit-settings-theme-icon{width:40px;height:40px;border-radius:13px;border-color:color-mix(in srgb,var(--a) 36%,var(--line));background:radial-gradient(120% 90% at 18% 0%,color-mix(in srgb,var(--a) 26%,transparent),transparent 62%),linear-gradient(150deg,color-mix(in srgb,var(--a) 17%,var(--panel)),color-mix(in srgb,var(--b) 12%,var(--bg2)));box-shadow:inset 0 1px 0 #ffffff24,0 6px 14px -7px color-mix(in srgb,var(--a) 65%,transparent)}
+html body #orbitSettingsPanel .orbit-settings-theme-entry .orbit-settings-theme-icon svg{width:29px;height:29px}
+@media(max-width:360px){html body #orbitSettingsPanel .orbit-settings-theme-entry{grid-template-columns:36px minmax(0,1fr) auto}html body #orbitSettingsPanel .orbit-settings-theme-entry .orbit-settings-theme-icon{width:36px;height:36px}html body #orbitSettingsPanel .orbit-settings-theme-entry .orbit-settings-theme-icon svg{width:26px;height:26px}}
+@media(hover:hover){
+ #themesPanel .orbitx-theme-studio:hover .tsx-pal,.orbit-settings-theme-entry:hover .tsx-pal{transform:rotate(-7deg)}
+ #themesPanel .orbitx-theme-studio:hover .tsx-brush,.orbit-settings-theme-entry:hover .tsx-brush{transform:translate(-.8px,-.8px) rotate(-6deg)}
+ #themesPanel .orbitx-theme-studio:hover .tsx-spark,.orbit-settings-theme-entry:hover .tsx-spark{transform:scale(1.3) rotate(18deg)}
+}
+.orbit-settings-theme-entry:active .tsx-pal{transform:rotate(-10deg) scale(.96)}
+html.orbitx-reduce-motion .tsx-emblem :is(.tsx-pal,.tsx-brush,.tsx-spark){transition:none!important;transform:none!important}
+@property --tsx-ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+.tsx-host{position:relative;--tsx-ease:var(--om-ease-expo,cubic-bezier(.16,1,.3,1));--tsx-spring:var(--om-ease-overshoot,cubic-bezier(.34,1.56,.64,1))}
+html body #orbitSettingsPanel .orbit-settings-theme-entry .orbit-settings-theme-icon.tsx-host{transition:scale .35s var(--tsx-spring),box-shadow .35s ease,border-color .25s ease}
+html body #themesPanel .orbitx-theme-studio-icon.tsx-host{transition:transform .24s var(--om-ease-out),border-color .24s ease,scale .35s var(--tsx-spring)!important}
+.tsx-host.tsx-hot{scale:1.06}
+html body #orbitSettingsPanel .orbit-settings-theme-entry .orbit-settings-theme-icon.tsx-host.tsx-hot{border-color:color-mix(in srgb,var(--a) 70%,var(--line));box-shadow:inset 0 1px 0 #ffffff30,0 9px 22px -7px color-mix(in srgb,var(--a) 85%,transparent),0 0 0 1px color-mix(in srgb,var(--a) 22%,transparent)}
+.tsx-emblem{--k0:var(--a);--k1:var(--b);--k2:color-mix(in srgb,var(--b) 55%,#fff);--k3:color-mix(in srgb,var(--a) 45%,#fff)}
+.tsx-emblem .tsx-w1{--i:0}.tsx-emblem .tsx-w2{--i:1}.tsx-emblem .tsx-w3{--i:2}.tsx-emblem .tsx-w4{--i:3}
+.tsx-emblem :is(.tsx-w1,.tsx-w2,.tsx-w3,.tsx-w4){transform-box:fill-box;transform-origin:center}
+.tsx-emblem .tsx-body{transition:fill .5s ease}
+.tsx-emblem .tsx-trail{fill:none;stroke:var(--k1);stroke-width:2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0}
+.tsx-emblem :is(.tsx-s2,.tsx-s3){fill:var(--k3);stroke:none;opacity:0;transform-box:fill-box;transform-origin:center}
+.tsx-emblem .tsx-s3{fill:var(--k0)}
+.tsx-emblem .tsx-brush-t{transition:stroke .4s ease}
+.tsx-fx{position:absolute;inset:0;pointer-events:none;z-index:2;border-radius:inherit;text-decoration:none}
+.tsx-fx u{display:block;text-decoration:none}
+.tsx-flash{position:absolute;inset:-7px;border-radius:50%;opacity:0;transform:scale(.35);background:radial-gradient(circle,color-mix(in srgb,var(--a) 60%,transparent),color-mix(in srgb,var(--b) 28%,transparent) 42%,transparent 70%)}
+.tsx-ring{position:absolute;inset:-2px;padding:2px;border-radius:inherit;opacity:0;transition:opacity .3s ease;
+ background:conic-gradient(from var(--tsx-ang),var(--a),var(--b),color-mix(in srgb,var(--b) 55%,#fff),color-mix(in srgb,var(--a) 45%,#fff),var(--a));
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.tsx-fx i{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;opacity:0;background:var(--c,var(--a));box-shadow:0 0 6px var(--c,var(--a))}
+.tsx-fx i:nth-of-type(1){--dx:-26px;--dy:-18px;--c:var(--a)}
+.tsx-fx i:nth-of-type(2){--dx:22px;--dy:-24px;--c:var(--b);width:4px;height:4px}
+.tsx-fx i:nth-of-type(3){--dx:30px;--dy:4px;--c:color-mix(in srgb,var(--b) 55%,#fff)}
+.tsx-fx i:nth-of-type(4){--dx:20px;--dy:26px;--c:var(--a);width:4px;height:4px}
+.tsx-fx i:nth-of-type(5){--dx:-20px;--dy:24px;--c:var(--b)}
+.tsx-fx i:nth-of-type(6){--dx:-32px;--dy:2px;--c:color-mix(in srgb,var(--a) 45%,#fff);width:4px;height:4px}
+@media(prefers-reduced-motion:no-preference){
+ .tsx-host .tsx-emblem{animation:tsxFloat 6.5s ease-in-out infinite}
+ .tsx-host .tsx-emblem :is(.tsx-w1,.tsx-w2,.tsx-w3,.tsx-w4){animation:tsxFlow 8s ease-in-out calc(var(--i)*-2s) infinite,tsxBreathe 4.8s ease-in-out calc(var(--i)*-.4s) infinite}
+ .tsx-host .tsx-emblem .tsx-spark{animation:tsxSparkIdle 3.6s ease-in-out infinite}
+ .tsx-host .tsx-emblem .tsx-brush-t{animation:tsxTip 8s ease-in-out infinite}
+ .tsx-host .tsx-emblem .tsx-s2{animation:tsxTwIdle 6s ease-in-out infinite}
+ .tsx-host .tsx-emblem .tsx-s3{animation:tsxTwIdle 6s ease-in-out -3s infinite}
+}
+.tsx-host.tsx-hot .tsx-emblem :is(.tsx-w1,.tsx-w2,.tsx-w3,.tsx-w4){animation:tsxFlow 8s ease-in-out calc(var(--i)*-2s) infinite,tsxHop 1.3s var(--tsx-ease) calc(var(--i)*.09s) infinite}
+.tsx-host.tsx-hot .tsx-emblem .tsx-pal{transform:rotate(-7deg)}
+.tsx-host.tsx-hot .tsx-emblem .tsx-brush{transform:translate(-.8px,-.8px) rotate(-6deg)}
+.tsx-host.tsx-hot .tsx-emblem .tsx-spark{animation:tsxSparkIn .5s ease-out both,tsxSparkLoop 1.6s linear .5s infinite}
+.tsx-host.tsx-hot .tsx-emblem .tsx-trail{animation:tsxTrail 1.5s ease-in-out infinite}
+.tsx-host.tsx-hot .tsx-emblem .tsx-s2{animation:tsxTw 1.1s ease-out infinite}
+.tsx-host.tsx-hot .tsx-emblem .tsx-s3{animation:tsxTw 1.1s ease-out .45s infinite}
+.tsx-host.tsx-hot .tsx-ring{opacity:1;animation:tsxSpin 2.6s linear infinite}
+.tsx-host.tsx-hot .tsx-fx i{--t:.55;animation:tsxPart .8s var(--tsx-ease) both}
+.tsx-host.tsx-hot .tsx-fx i:nth-of-type(2){animation-delay:.04s}.tsx-host.tsx-hot .tsx-fx i:nth-of-type(3){animation-delay:.08s}
+.tsx-host.tsx-hot .tsx-fx i:nth-of-type(4){animation-delay:.12s}.tsx-host.tsx-hot .tsx-fx i:nth-of-type(5){animation-delay:.16s}.tsx-host.tsx-hot .tsx-fx i:nth-of-type(6){animation-delay:.2s}
+.orbit-settings-theme-entry:active .tsx-host.tsx-hot .tsx-emblem .tsx-pal{transform:rotate(-10deg) scale(.96)}
+.tsx-host.tsx-burst .tsx-emblem .tsx-pal{animation:tsxKick .7s var(--tsx-spring) both}
+.tsx-host.tsx-burst .tsx-flash{animation:tsxFlash .8s var(--tsx-ease) both}
+.tsx-host.tsx-burst .tsx-ring{opacity:1;animation:tsxSpin .9s linear infinite}
+.tsx-host.tsx-burst .tsx-fx i{--t:1.15;animation:tsxPartBig .9s var(--tsx-ease) both}
+.tsx-host.tsx-burst .tsx-fx i:nth-of-type(2){animation-delay:.03s}.tsx-host.tsx-burst .tsx-fx i:nth-of-type(3){animation-delay:.06s}
+.tsx-host.tsx-burst .tsx-fx i:nth-of-type(4){animation-delay:.09s}.tsx-host.tsx-burst .tsx-fx i:nth-of-type(5){animation-delay:.12s}.tsx-host.tsx-burst .tsx-fx i:nth-of-type(6){animation-delay:.15s}
+.tsx-host.tsx-repaint .tsx-emblem :is(.tsx-w1,.tsx-w2,.tsx-w3,.tsx-w4){animation:tsxFlow 8s ease-in-out calc(var(--i)*-2s) infinite,tsxRepWell 1s var(--tsx-spring) calc(var(--i)*.07s) 1 both}
+.tsx-host.tsx-repaint .tsx-emblem .tsx-pal{animation:tsxTwirl 1s var(--tsx-ease) both}
+.tsx-host.tsx-repaint .tsx-emblem .tsx-body{animation:tsxBodyRing .9s ease-out both}
+.tsx-host.tsx-repaint .tsx-flash{animation:tsxFlash .9s var(--tsx-ease) .1s both}
+.tsx-host.tsx-repaint .tsx-ring{opacity:1;animation:tsxSpin .8s linear infinite}
+.tsx-host.tsx-repaint .tsx-fx i{--t:.95;animation:tsxPartRep .95s var(--tsx-ease) .15s both}
+.orbit-settings-theme-swatches i{--n:0}
+.orbit-settings-theme-swatches i:nth-child(2){--n:1}.orbit-settings-theme-swatches i:nth-child(3){--n:2}.orbit-settings-theme-swatches i:nth-child(4){--n:3}.orbit-settings-theme-swatches i:nth-child(5){--n:4}
+.orbit-settings-theme-entry:has(.tsx-hot,.tsx-repaint) .orbit-settings-theme-swatches i{animation:tsxDot .7s var(--tsx-spring) calc(var(--n)*55ms) both}
+@keyframes tsxFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-.7px) rotate(1.6deg)}}
+@keyframes tsxFlow{0%,100%{fill:var(--k0)}25%{fill:var(--k1)}50%{fill:var(--k2)}75%{fill:var(--k3)}}
+@keyframes tsxBreathe{0%,55%,100%{transform:scale(1)}28%{transform:scale(1.09)}}
+@keyframes tsxSparkIdle{0%,100%{opacity:.72}50%{opacity:1}}
+@keyframes tsxTip{0%,100%{stroke:var(--k1);stroke-width:3.3}25%{stroke:var(--k2);stroke-width:3.9}50%{stroke:var(--k3);stroke-width:3.3}75%{stroke:var(--k0);stroke-width:3.9}}
+@keyframes tsxTwIdle{0%,70%{opacity:0;transform:scale(.2) rotate(0)}82%{opacity:.95;transform:scale(1) rotate(45deg)}100%{opacity:0;transform:scale(.3) rotate(90deg)}}
+@keyframes tsxTw{0%{opacity:0;transform:scale(.2) rotate(0)}40%{opacity:1;transform:scale(1.15) rotate(45deg)}100%{opacity:0;transform:scale(.3) rotate(90deg)}}
+@keyframes tsxHop{0%,100%{transform:scale(1)}30%{transform:scale(1.32)}55%{transform:scale(.9)}}
+@keyframes tsxSparkIn{from{transform:scale(1) rotate(0)}to{transform:scale(1.3) rotate(18deg)}}
+@keyframes tsxSparkLoop{0%{transform:scale(1.3) rotate(18deg)}50%{transform:scale(1.6) rotate(63deg)}100%{transform:scale(1.3) rotate(108deg)}}
+@keyframes tsxTrail{0%{stroke-dashoffset:1;opacity:1}55%{stroke-dashoffset:0;opacity:1}85%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:-1;opacity:0}}
+@keyframes tsxSpin{to{--tsx-ang:360deg}}
+@keyframes tsxPart{0%{opacity:0;transform:translate(0,0) scale(.3)}22%{opacity:1}100%{opacity:0;transform:translate(calc(var(--dx)*var(--t)),calc(var(--dy)*var(--t))) scale(1)}}
+@keyframes tsxPartBig{0%{opacity:0;transform:translate(0,0) scale(.3)}22%{opacity:1}100%{opacity:0;transform:translate(calc(var(--dx)*var(--t)),calc(var(--dy)*var(--t))) scale(1.1)}}
+@keyframes tsxPartRep{0%{opacity:0;transform:translate(0,0) scale(.3)}22%{opacity:1}100%{opacity:0;transform:translate(calc(var(--dx)*var(--t)),calc(var(--dy)*var(--t))) scale(.9)}}
+@keyframes tsxFlash{0%{opacity:.95;transform:scale(.35)}100%{opacity:0;transform:scale(1.9)}}
+@keyframes tsxKick{0%{transform:rotate(-7deg) scale(1)}30%{transform:rotate(-17deg) scale(.88)}65%{transform:rotate(5deg) scale(1.1)}100%{transform:rotate(-7deg) scale(1)}}
+@keyframes tsxRepWell{0%{transform:scale(1)}30%{transform:scale(.1)}68%{transform:scale(1.45)}100%{transform:scale(1)}}
+@keyframes tsxTwirl{from{transform:rotate(0)}to{transform:rotate(-360deg)}}
+@keyframes tsxBodyRing{0%{stroke-width:1.5}35%{stroke-width:2.8}100%{stroke-width:1.5}}
+@keyframes tsxDot{0%{transform:translateY(0) scale(1)}40%{transform:translateY(-4px) scale(1.4)}100%{transform:translateY(0) scale(1)}}
+.panel:not(.active) .tsx-host,.panel:not(.active) .tsx-host *{animation-play-state:paused!important}
+html:is(.orbitx-low-performance,.orbitx-adaptive-low-end) .tsx-host:not(.tsx-hot):not(.tsx-burst):not(.tsx-repaint) :is(.tsx-emblem,.tsx-emblem *){animation:none!important}
+html.orbitx-reduce-motion .tsx-host,html.orbitx-reduce-motion .tsx-host *{animation:none!important;transition:none!important}
+html.orbitx-reduce-motion .tsx-fx{display:none}
+html.orbitx-reduce-motion .tsx-host.tsx-hot{scale:1}
+@media(prefers-reduced-motion:reduce){.tsx-host,.tsx-host *{animation:none!important}.tsx-fx{display:none}}
+@media(hover:none){.tsx-host.tsx-hot{scale:1.04}}
+html body #orbitKeySettingsPanel.orbit-key-settings-panel .orbit-key-settings-panel-content .orbit-key-studio-control input[type=range]{--oks-fill:calc(12px + (100% - 24px) * var(--oks-t,.5))}
+html body #orbitKeySettingsPanel.orbit-key-settings-panel .orbit-key-settings-panel-content .orbit-key-studio-control input[type=range][data-oks-fluid]::-webkit-slider-runnable-track{
+ background:
+  linear-gradient(90deg,var(--oks-tick) 0 2px,transparent 2px) 11px 0/calc((100% - 24px)/var(--oks-n,4)) 100% repeat-x,
+  linear-gradient(var(--orbit-key-range-direction,to right),var(--a) 0%,var(--b) var(--oks-fill),color-mix(in srgb,var(--line) 70%,var(--bg)) var(--oks-fill),color-mix(in srgb,var(--line) 70%,var(--bg)) 100%)}
+html body #orbitKeySettingsPanel.orbit-key-settings-panel .orbit-key-settings-panel-content .orbit-key-studio-control input[type=range][data-oks-fluid]::-moz-range-track{
+ background:
+  linear-gradient(90deg,var(--oks-tick) 0 2px,transparent 2px) 11px 0/calc((100% - 24px)/var(--oks-n,4)) 100% repeat-x,
+  linear-gradient(var(--orbit-key-range-direction,to right),var(--a) 0%,var(--b) var(--oks-fill),color-mix(in srgb,var(--line) 70%,var(--bg)) var(--oks-fill),color-mix(in srgb,var(--line) 70%,var(--bg)) 100%)}
+html body #orbitKeySettingsPanel.orbit-key-settings-panel .orbit-key-settings-panel-content .orbit-key-studio-control input[type=range][data-oks-fluid]::-webkit-slider-thumb{
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;opacity:0;transition:none!important}
+html body #orbitKeySettingsPanel.orbit-key-settings-panel .orbit-key-settings-panel-content .orbit-key-studio-control input[type=range][data-oks-fluid]::-moz-range-thumb{
+ background:transparent!important;border-color:transparent!important;box-shadow:none!important;opacity:0;transition:none!important}
+html body #orbitKeySettingsPanel.orbit-key-settings-panel .orbit-key-settings-panel-content .orbit-key-studio-control input[type=range][data-oks-fluid]:active::-webkit-slider-thumb,
+html body #orbitKeySettingsPanel.orbit-key-settings-panel .orbit-key-settings-panel-content .orbit-key-studio-control input[type=range][data-oks-fluid]:active::-moz-range-thumb{transform:none}
+.oks-thumb{grid-area:slider;align-self:start;justify-self:stretch;position:relative;width:100%;height:44px;margin:-4px 0 0;pointer-events:none;z-index:1}
+.oks-knob{position:absolute;left:0;top:50%;width:24px;height:24px;margin-top:-12px;will-change:transform;contain:layout style}
+.oks-thumb[data-dir="rtl"] .oks-knob{left:auto;right:0}
+.oks-knob-i{position:absolute;inset:0;box-sizing:border-box;border-radius:50%;
+ border:3px solid color-mix(in srgb,var(--panel) 90%,#fff 10%);
+ background:linear-gradient(145deg,var(--a),var(--b));
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--a) 52%,var(--line)),0 3px 9px #00000045,inset 0 1px 0 #ffffff70;
+ transition:scale .32s var(--oks-pop,cubic-bezier(.34,1.56,.64,1)),box-shadow .26s ease}
+.oks-thumb[data-press] .oks-knob-i{scale:1.16;box-shadow:0 0 0 6px color-mix(in srgb,var(--a) 17%,transparent),0 4px 12px #0000004d,inset 0 1px 0 #ffffff70}
+@media(hover:hover){.orbit-key-studio-control input[type=range][data-oks-fluid]:hover+.oks-thumb:not([data-press]) .oks-knob-i{scale:1.07}}
+.orbit-key-studio-control input[type=range][data-oks-fluid]:focus-visible+.oks-thumb .oks-knob-i{box-shadow:0 0 0 4px color-mix(in srgb,var(--a) 28%,transparent),0 3px 9px #00000045,inset 0 1px 0 #ffffff70}
+html.orbitx-reduce-motion .oks-knob-i{transition:none!important}
+html body #toolsPanel .tool-grid>button.tool{contain:layout style;transform:translateZ(0)}
+html body #toolsPanel .tool-grid>button.tool:not(.ox-drag):not(#oxz) .tool-icon{transform-style:flat}
+html body #toolsPanel .tool-grid>button.tool.ox-drag:not(#oxz) .tool-icon{transform-style:preserve-3d}
+html body #toolsPanel .tool-grid>button.tool:not(#oxz) .tool-icon{will-change:rotate,translate}
+html body #toolsPanel.ox-calm .tool-grid>button.tool .tool-icon svg,
+html body #toolsPanel.ox-calm .tool-grid>button.tool .tool-icon::after{animation-play-state:paused!important}
+html body #toolsPanel .tool-workspace{contain:layout style}
+html body #toolsPanel .tool-workspace .workspace-fields input,html body #toolsPanel .tool-workspace .workspace-fields select{contain:layout style}
+html body #toolsPanel .workspace-result{contain:layout style}
+html body #toolsPanel .tool-category{contain:layout style}
+#mathPanel .solver-output .solver-details.v987-anim.ox-prog{pointer-events:auto!important}
+#mathPanel .solver-output .solver-details.ox-prog{will-change:height,opacity}
+#toolWorkspace:not([data-kind="density"]) .ox-lab-density{display:none!important}
+.ox-lab-density .oxd-row{transition:opacity .3s}
+.ox-lab-density .oxd-rn{font-size:9px;font-weight:800;opacity:.85}
+.ox-lab-density .oxd-rv{font-size:8.5px;font-weight:800;opacity:.6;font-variant-numeric:tabular-nums}
+.ox-lab-density .oxd-track{fill:color-mix(in srgb,var(--muted) 16%,transparent)}
+.ox-lab-density .oxd-bar{fill:#8da8ff;fill-opacity:.7;transform-box:fill-box;transform-origin:0 50%;transition:transform .6s var(--om-ease-expo,cubic-bezier(.22,1,.36,1))}
+.ox-lab-density .oxd-row.is-sample .oxd-bar{fill:var(--oxl-tone);fill-opacity:1;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--oxl-tone) 65%,transparent))}
+.ox-lab-density .oxd-row.is-sample .oxd-rn{fill:var(--oxl-tone);opacity:1;font-weight:900}
+.ox-lab-density .oxl-mark.is-near{opacity:1;filter:none;transform:translateX(-50%) scale(1.25)}
+@media(prefers-reduced-motion:reduce){.ox-lab-density .oxd-wave,.ox-lab-density .oxd-bub,.ox-lab-density .oxd-bob{animation:none!important}.ox-lab-density .oxd-ball,.ox-lab-density .oxd-bar{transition:none!important}}
+.ox-lab-density .oxd-tank{position:relative;margin:2px 0 0;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 50% 0,color-mix(in srgb,var(--oxl-tone) 10%,transparent),transparent 70%),color-mix(in srgb,var(--bg) 55%,transparent);border:1px solid color-mix(in srgb,var(--oxl-tone) 18%,var(--line))}
+.ox-lab-density .oxd-cv{display:block;width:100%;height:auto;aspect-ratio:310/196;cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.ox-lab-density.oxd-3d .oxd-cv{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;outline:none}
+.ox-lab-density.oxd-3d .oxd-cv:active{cursor:grabbing}
+.ox-lab-density.oxd-3d .oxd-cv:focus-visible{box-shadow:inset 0 0 0 2px var(--oxl-tone);border-radius:16px}
+.ox-lab-density .oxd-hud{position:absolute;top:7px;inset-inline-start:10px;max-width:72%;font-size:8px;font-weight:700;line-height:1.55;color:var(--muted);white-space:pre-line;pointer-events:none;font-variant-numeric:tabular-nums}
+.ox-lab-density .oxd-vt{position:absolute;bottom:7px;inset-inline-end:7px;display:none;gap:5px;direction:ltr}
+.ox-lab-density.oxd-3d .oxd-vt{display:flex}
+.ox-lab-density .oxd-vb{width:26px;height:26px;padding:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--oxl-tone);background:color-mix(in srgb,var(--bg) 62%,transparent);border:1px solid color-mix(in srgb,var(--oxl-tone) 34%,var(--line));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-tap-highlight-color:transparent;transition:transform .2s,background .2s}
+.ox-lab-density .oxd-vb:active{transform:scale(.88)}
+.ox-lab-density .oxd-vb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ox-lab-density .oxd-vb[aria-pressed="true"]{background:color-mix(in srgb,var(--oxl-tone) 26%,transparent);border-color:var(--oxl-tone)}
+.ox-lab-density .oxd-vl{position:absolute;bottom:11px;inset-inline-start:10px;max-width:60%;font-size:9px;font-weight:800;line-height:1.4;color:var(--muted);pointer-events:none;opacity:0;transition:opacity .4s}
+.ox-lab-density .oxd-vl.on{opacity:1}
+.ox-lab-density .oxd-probe3{position:absolute}
+.ox-lab-density .oxd-probe,.ox-lab-density .oxd-probe2{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.ox-lab-density .oxd-cap{margin:6px 0 0;text-align:center;font-size:9px;font-weight:800;color:var(--muted);direction:rtl;font-variant-numeric:tabular-nums}
+.ox-lab-density .oxd-liqs{display:flex;gap:6px;overflow-x:auto;padding:8px 1px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.ox-lab-density .oxd-liqs::-webkit-scrollbar{display:none}
+.ox-lab-density .oxd-lq[aria-pressed="true"]{background:color-mix(in srgb,var(--oxl-tone) 20%,transparent);border-color:var(--oxl-tone);color:var(--oxl-tone)}
+.ox-lab-density .oxd-bars{display:block;width:100%;height:auto;aspect-ratio:340/134;max-height:none;margin:6px 0 4px}
+.ox-lab-density .oxl-tools{gap:6px}
+.ox-lab-density .oxd-replay{width:34px}
+#toolWorkspace.orbitx-tool-workspace-closing .ox-lab-density *{animation-play-state:paused!important}
+.ox-lab-density .oxl-eq .ic{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;font-size:0;color:var(--oxl-tone);background:linear-gradient(145deg,color-mix(in srgb,var(--oxl-tone) 20%,transparent),color-mix(in srgb,var(--oxl-tone) 7%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--oxl-tone) 22%,transparent)}
+.ox-lab-density .oxl-eq .ic svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:380px){.ox-lab-density .oxl-eq .ic{width:26px;height:26px;border-radius:9px}.ox-lab-density .oxl-eq .ic svg{width:17px;height:17px}}
+.ox-lab-density .oxl-mark{font-size:0;filter:none;transition:transform .45s var(--om-ease-expo,cubic-bezier(.22,1,.36,1)),color .3s}
+.ox-lab-density .oxl-mark svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ox-lab-density .oxl-mark svg [fill-opacity]{transition:fill-opacity .3s}
+.ox-lab-density .oxl-mark.is-near{color:var(--oxl-tone)}
+.ox-lab-density .oxl-mark.is-near svg [fill-opacity]:not([fill="currentColor"][stroke="none"]){fill-opacity:.42}
+.ox-lab-density .oxl-chips .oxl-chip{display:inline-flex;align-items:center;gap:5px}
+.ox-lab-density .oxl-chip svg{width:13px;height:13px;flex:none;display:block;fill:none;stroke:var(--oxl-tone);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ox-lab-density .oxl-swap{transition:transform .18s,background .18s,border-color .18s}
+@media(hover:hover){.ox-lab-density .oxl-swap:hover{background:color-mix(in srgb,var(--oxl-tone) 20%,var(--bg2));border-color:var(--oxl-tone)}}
+.ox-lab-density .oxl-swap svg{width:18px;height:18px;display:block;stroke-width:1.9}
+.ox-lab-density .oxl-live{animation:none;box-shadow:none;position:relative}
+.ox-lab-density .oxl-live::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--oxl-tone);opacity:.55;animation:oxdLive 2.2s ease-out infinite;will-change:transform,opacity;pointer-events:none}
+@keyframes oxdLive{0%{transform:scale(1);opacity:.55}70%,100%{transform:scale(3.4);opacity:0}}
+.ox-lab-density .oxd-vb{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--bg) 80%,transparent);transition:transform .2s,background .2s,border-color .2s,color .2s}
+.ox-lab-density .oxd-vb[aria-pressed="true"]{background:color-mix(in srgb,var(--oxl-tone) 26%,var(--bg))}
+.ox-lab-density .oxd-vb svg{stroke-width:1.9}
+.ox-lab-density .oxd-vb[aria-pressed="true"] svg [fill-opacity]{fill-opacity:.34}
+.ox-lab-density .oxd-vb[data-a="auto"] .o{transform-box:view-box;transform-origin:12px 12px}
+.ox-lab-density .oxd-vb[data-a="auto"][aria-pressed="true"] .o{animation:oxdOrbit 3.2s linear infinite}
+@keyframes oxdOrbit{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ox-lab-density .oxl-live::after,.ox-lab-density .oxd-vb .o{animation:none!important}}
+html.orbitx-reduce-motion .ox-lab-density .oxl-live::after,html.orbitx-reduce-motion .ox-lab-density .oxd-vb .o{animation:none!important}
+#oxfx{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147483000;display:none}
+html .app>.controls>.tabs>.vtab-pill{opacity:0!important;visibility:hidden!important}
+.app>.controls>.tabs>.oxtab{position:absolute;left:0;top:0;margin:0;z-index:0;pointer-events:none;
+ background:linear-gradient(0deg,var(--a) 0 2.5px,transparent 2.5px),linear-gradient(115deg,color-mix(in srgb,var(--a) 38%,transparent),color-mix(in srgb,var(--b) 24%,transparent));}
+.oxtab::after{content:"";position:absolute;inset:0;opacity:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.38) 50%,transparent 65%) no-repeat;background-size:45% 100%}
+html:not(.orbitx-reduce-motion) .app>.controls>.tabs>.tab.ox-pop{animation:oxlift .62s cubic-bezier(.25,1,.35,1)}
+html:not(.orbitx-reduce-motion) .app>.controls>.tabs>.tab.ox-pop::before{animation:oxicon .72s cubic-bezier(.25,1,.35,1)}
+@keyframes oxlift{0%{scale:1}25%{scale:.92}58%{scale:1.07}80%{scale:.99}100%{scale:1}}
+@keyframes oxicon{0%{translate:0 0;scale:1;rotate:0deg}22%{translate:0 2px;scale:.8;rotate:-12deg}52%{translate:0 -5px;scale:1.34;rotate:10deg}76%{translate:0 1px;scale:.96;rotate:-3deg}100%{translate:0 0;scale:1;rotate:0deg}}
+html.ox-vt{touch-action:none;overscroll-behavior:none}
+html.ox-vt body{-webkit-user-select:none;user-select:none}
+html.ox-vt::view-transition{pointer-events:none;background:#03040a}
+html.ox-vt body,html.ox-vt body *,html.ox-vt body *::before,html.ox-vt body *::after{transition:none!important}
+html.ox-vt body *:not(#oxportal){view-transition-name:none!important}
+html.ox-vt::view-transition-group(*),html.ox-vt::view-transition-image-pair(*),html.ox-vt::view-transition-old(*),html.ox-vt::view-transition-new(*){animation:none!important;mix-blend-mode:normal!important}
+html.ox-vt::view-transition-old(root){z-index:1!important;opacity:1!important}
+html.ox-vt::view-transition-new(root){z-index:2!important;opacity:1!important}
+html.ox-vt::view-transition-group(oxportal){z-index:3!important}
+#oxportal{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483001;view-transition-name:oxportal}
+html body #mathPanel .solver-section-nav-v338 .ox-fx{position:absolute;pointer-events:none;z-index:0}
+html body #mathPanel .solver-section-nav-v338 .ox-comet{height:8px;border-radius:99px;background:linear-gradient(90deg,transparent 0,color-mix(in srgb,var(--a) 65%,transparent) 30%,var(--a) 65%,var(--b) 100%);box-shadow:0 0 12px 1px color-mix(in srgb,var(--a) 55%,transparent);opacity:0}
+html body #mathPanel .solver-section-nav-v338 .ox-spark{width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--a)}
+html body #mathPanel .solver-section-nav-v338 .ox-spark:nth-child(even){background:var(--b)}
+html body #mathPanel .solver-section-nav-v338 .ox-ring{border:2px solid var(--a);border-radius:28%;box-sizing:border-box;opacity:0}
+html body #mathPanel .solver-section-nav-v338>button{z-index:1}
+#mathPanel .solver-grid-v338>.solver-card>.ox-sheen{position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;background:linear-gradient(105deg,transparent 38%,color-mix(in srgb,var(--a) 16%,transparent) 50%,transparent 62%)}
+#mathPanel .solve-btn{position:relative;overflow:hidden;isolation:isolate;-webkit-tap-highlight-color:transparent}
+#mathPanel .solve-btn>.ox-ripple{position:absolute;z-index:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.55) 0,rgba(255,255,255,.15) 45%,transparent 68%)}
+#mathPanel .solver-output>.ox-scan{position:absolute;left:0;right:0;top:0;height:2px;z-index:3;pointer-events:none;background:linear-gradient(90deg,transparent,var(--a) 30%,var(--b) 70%,transparent)}
+html.orbitx-reduce-motion #mathPanel .ox-fx,html.orbitx-reduce-motion #mathPanel .ox-sheen,html.orbitx-reduce-motion #mathPanel .ox-scan,html.orbitx-reduce-motion #mathPanel .ox-ripple{display:none!important}
+#toolsPanel .ox-t-rwrap{position:absolute;inset:0;z-index:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+#toolsPanel .ox-t-ripple{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--a) 46%,transparent) 0,color-mix(in srgb,var(--a) 16%,transparent) 46%,transparent 70%)}
+#toolsPanel .ox-t-spark{position:absolute;z-index:4;pointer-events:none;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:var(--a)}
+#toolsPanel .ox-t-spark:nth-of-type(even){background:var(--b)}
+#toolsPanel .ox-t-ring{position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;border:2px solid var(--a);box-sizing:border-box;opacity:0}
+#toolsPanel #toolCategoryFilters>.tool-category{z-index:1}
+#toolsPanel #toolCategoryFilters>.ox-t-comet{position:absolute;z-index:0;height:8px;border-radius:99px;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent 0,color-mix(in srgb,var(--a) 65%,transparent) 30%,var(--a) 65%,var(--b) 100%);box-shadow:0 0 12px 1px color-mix(in srgb,var(--a) 55%,transparent)}
+html.orbitx-reduce-motion #toolsPanel .ox-t-rwrap,html.orbitx-reduce-motion #toolsPanel .ox-t-spark,html.orbitx-reduce-motion #toolsPanel .ox-t-ring,html.orbitx-reduce-motion #toolsPanel .ox-t-comet{display:none!important}
+html .app>.controls>.tabs>.oxtab,html .app>.controls>.tabs>.vtab-pill{display:none!important}
+.app>.controls>.tabs>.oxsilk-pill{position:absolute;left:0;top:0;z-index:0;margin:0;width:0;height:0;border-radius:13px;pointer-events:none;opacity:0;
+ contain:layout paint style;transform-origin:0 100%;will-change:transform;backface-visibility:hidden;
+ background:linear-gradient(0deg,var(--a) 0 2.5px,transparent 2.5px),linear-gradient(115deg,color-mix(in srgb,var(--a) 38%,transparent),color-mix(in srgb,var(--b) 24%,transparent));}
+.app>.controls>.tabs>.oxsilk-pill.on{opacity:1}
+.oxsilk-pill::after{content:"";position:absolute;top:0;bottom:0;left:0;width:55%;opacity:0;background:linear-gradient(105deg,transparent,rgba(255,255,255,.42) 50%,transparent);transform:translate3d(-110%,0,0)}
+html .app>.controls>.tabs>.tab{transition:color .16s ease,transform .22s cubic-bezier(.22,1,.36,1)!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+html .app>.controls>.tabs>.tab::after{opacity:0!important;transition:none!important}
+html .app>.controls>.tabs>.tab[data-oxp="in"]{color:var(--a)!important}
+html .app>.controls>.tabs>.tab[data-oxp="out"]{color:var(--muted)!important}
+.app.ox-morph{overflow:clip!important;overflow-anchor:none}
+.app.ox-morph>*{flex-shrink:0!important}
+.panel.ox-in,#calcPanel.ox-in{transform-origin:50% 0}
+.ox-ghost{pointer-events:none!important;transform-origin:50% 0}
+.oxs-stage .ox-warp-canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2}
+@media (prefers-reduced-motion:no-preference){
+html:not(.orbitx-reduce-motion){--fx-spring:cubic-bezier(.2,1.15,.3,1);--fx-exit:cubic-bezier(.4,0,.2,1)}
+@supports (transition-timing-function:linear(0,1)){html:not(.orbitx-reduce-motion){--fx-spring:linear(0,.12 4%,.42 11%,.73 19%,.94 27%,1.035 36%,1.045 44%,1.015 58%,.996 74%,1)}}
+html:not(.orbitx-reduce-motion) body .op-back{transition:opacity .4s var(--fx-exit),visibility 0s .4s}
+html:not(.orbitx-reduce-motion) body .op-back .op-sheet{transform:translateY(70px) scale(.86);opacity:0;transition:transform .4s var(--fx-exit),opacity .3s .06s}
+html:not(.orbitx-reduce-motion) body .op-back.show{transition:opacity .35s}
+html:not(.orbitx-reduce-motion) body .op-back.show .op-sheet{transform:none;opacity:1;transition:transform .72s var(--fx-spring),opacity .2s}
+html:not(.orbitx-reduce-motion) body .ocx-layer{transition:visibility 0s .45s}
+html:not(.orbitx-reduce-motion) body .ocx-layer .ocx-shade{transition:opacity .4s var(--fx-exit)}
+html:not(.orbitx-reduce-motion) body .ocx-layer .ocx-sheet{transform:translateY(105%) scale(.94);transition:transform .42s var(--fx-exit)}
+html:not(.orbitx-reduce-motion) body .ocx-layer.open{transition:none}
+html:not(.orbitx-reduce-motion) body .ocx-layer.open .ocx-sheet{transform:none;transition:transform .75s var(--fx-spring)}
+}
+.fx-beam{position:absolute;top:0;left:8%;right:8%;height:2px;border-radius:2px;pointer-events:none;z-index:5;background:linear-gradient(90deg,#0000,var(--a,#5ab0ff),#fff,var(--b,#a78bfa),#0000);box-shadow:0 0 18px 2px var(--a,#5ab0ff)}
+#botPanel .obot-compose:has(.op-chip[data-k=web_search]){--tk:#38bdf8}
+#botPanel .obot-compose:has(.op-chip[data-k=deep_think]){--tk:#a78bfa}
+#botPanel .obot-compose:has(.op-chip[data-k=image]){--tk:#f472b6}
+#botPanel .obot-compose:has(.op-chip[data-k=web_search]):has(.op-chip[data-k=deep_think]){--tk:#7c9cff}
+html body #botPanel .obot-compose:has(.op-chips){animation:none;border-color:color-mix(in srgb,var(--tk) 45%,var(--line));box-shadow:0 0 0 3px color-mix(in srgb,var(--tk) 10%,transparent),0 14px 34px -18px var(--tk);transition:box-shadow .5s,border-color .5s}
+html body #botPanel .obot-compose.op-has{border-radius:24px}
+#botPanel .obot-compose .op-tray{padding:0 0 2px;gap:6px}
+#botPanel .obot-compose .op-tray .op-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;padding:1px 2px;margin-inline:-2px;-webkit-mask:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 10px),transparent);mask:linear-gradient(90deg,transparent,#000 10px,#000 calc(100% - 10px),transparent)}
+#botPanel .obot-compose .op-tray .op-chips::-webkit-scrollbar{display:none}
+html body #botPanel .obot-compose .op-tray .op-chip{--c:var(--a);position:relative;flex:none;overflow:hidden;isolation:isolate;height:30px;padding:0 5px 0 10px;gap:6px;border-radius:99px;font-size:12px;font-weight:650;letter-spacing:.1px;white-space:nowrap;cursor:pointer;
+ color:color-mix(in srgb,var(--c) 62%,var(--text));
+ background:linear-gradient(135deg,color-mix(in srgb,var(--c) 22%,transparent),color-mix(in srgb,var(--c) 7%,transparent)),color-mix(in srgb,var(--panel) 80%,transparent);
+ border:1px solid color-mix(in srgb,var(--c) 38%,transparent);box-shadow:0 6px 16px -10px var(--c),inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent);
+ animation:opPill .55s cubic-bezier(.34,1.5,.5,1) backwards;transition:transform .2s,box-shadow .25s,background .25s}
+html body #botPanel .obot-compose .op-tray .op-chip[data-k=web_search]{--c:#38bdf8}
+html body #botPanel .obot-compose .op-tray .op-chip[data-k=deep_think]{--c:#a78bfa}
+html body #botPanel .obot-compose .op-tray .op-chip[data-k=image]{--c:#f472b6}
+html body #botPanel .obot-compose .op-tray .op-chip:active{transform:scale(.94)}
+#botPanel .op-tray .op-chip::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,#fff 38%,transparent) 50%,transparent 70%);translate:-120% 0;animation:opShine 1.1s .25s ease-out 1 forwards}
+#botPanel .op-tray .op-chip svg:first-child{width:16px;height:16px;stroke:var(--c);stroke-width:2}
+#botPanel .op-tray .op-chip[data-k=web_search] svg:first-child{animation:opSpin 1.1s cubic-bezier(.3,.8,.3,1) .1s 1}
+#botPanel .op-tray .op-chip[data-k=deep_think] svg:first-child{animation:opBulb 2.6s ease-in-out infinite;filter:drop-shadow(0 0 3px var(--c))}
+#botPanel .op-tray .op-chip[data-k=image] svg:first-child{animation:opWig .8s ease .1s 1}
+#botPanel .op-tray .op-chip svg:last-child{flex:none;box-sizing:content-box;width:9px;height:9px;padding:4px;border-radius:50%;stroke:currentColor;stroke-width:3;background:color-mix(in srgb,var(--c) 20%,transparent);transition:background .2s,transform .25s}
+#botPanel .op-tray .op-chip:hover svg:last-child{background:color-mix(in srgb,var(--c) 38%,transparent);transform:rotate(90deg)}
+@keyframes opPill{from{opacity:0;transform:translateY(8px) scale(.7)}}
+@keyframes opShine{to{translate:120% 0}}
+@keyframes opSpin{from{rotate:-200deg;scale:.5}}
+@keyframes opWig{30%{rotate:-14deg}60%{rotate:10deg}}
+@keyframes opBulb{50%{filter:drop-shadow(0 0 6px var(--c));opacity:.8}}
+html body #botPanel .obot-compose:has(.op-chip) .ob8-tool{position:relative;color:var(--tk)}
+html body #botPanel .obot-compose:has(.op-chip) .ob8-tool::after{content:"";position:absolute;top:2px;inset-inline-end:2px;width:9px;height:9px;border-radius:50%;background:var(--tk);box-shadow:0 0 0 2px var(--panel),0 0 8px var(--tk);animation:opDot 2s ease-in-out infinite}
+@keyframes opDot{50%{scale:1.25}}
+#botPanel .op-sent .op-badge{--c:var(--a);gap:5px;padding:3px 9px 3px 8px;font-size:11px;font-weight:650;color:color-mix(in srgb,var(--c) 62%,var(--text));background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 32%,transparent)}
+#botPanel .op-sent .op-badge[data-k=web_search]{--c:#38bdf8}#botPanel .op-sent .op-badge[data-k=deep_think]{--c:#a78bfa}#botPanel .op-sent .op-badge[data-k=image]{--c:#f472b6}
+#botPanel .op-sent .op-badge svg{stroke:var(--c);width:13px;height:13px}
+html.orbitx-reduce-motion #botPanel .op-tray .op-chip::after{display:none}
+@media(prefers-reduced-motion:reduce){#botPanel .op-tray .op-chip,#botPanel .op-tray .op-chip *,#botPanel .op-tray .op-chip::after{animation:none!important}}
+@property --ox-ang{syntax:'<angle>';inherits:false;initial-value:0deg}
+#botPanel .obot-compose{--tk:var(--a)}
+html body #botPanel .obot-compose:has(.op-chips){border-color:color-mix(in srgb,var(--tk) 30%,var(--line));box-shadow:0 10px 28px -20px var(--tk),0 0 0 1px color-mix(in srgb,var(--tk) 8%,transparent)}
+#botPanel .obot-compose .op-tray{padding:0 0 1px;gap:4px}
+#botPanel .obot-compose .op-tray .op-chips{gap:5px;padding:2px;margin-inline:-2px}
+html body #botPanel .obot-compose .op-tray .op-chip{
+ --c:var(--a);--bg:color-mix(in srgb,var(--c) 10%,var(--panel));
+ height:27px;padding:0 3px 0 8px;gap:5px;border-radius:99px;font-size:11.5px;font-weight:700;letter-spacing:0;
+ color:color-mix(in srgb,var(--c) 78%,var(--text));
+ border:1.5px solid transparent;
+ background:linear-gradient(var(--bg),var(--bg)) padding-box,
+  conic-gradient(from var(--ox-ang),color-mix(in srgb,var(--c) 22%,transparent) 0 40%,var(--c) 72%,color-mix(in srgb,var(--c) 22%,transparent) 100%) border-box;
+ box-shadow:0 5px 14px -9px var(--c);
+ animation:opPill .5s cubic-bezier(.34,1.5,.5,1) backwards,oxOrbit 3.4s linear infinite;
+ transition:transform .18s,box-shadow .25s,filter .2s}
+html body #botPanel .obot-compose .op-tray .op-chip:hover{filter:brightness(1.08);box-shadow:0 7px 18px -8px var(--c)}
+html body #botPanel .obot-compose .op-tray .op-chip:active{transform:scale(.93)}
+#botPanel .op-tray .op-chip::after{display:none}
+#botPanel .op-tray .op-chip svg:first-child{width:15px;height:15px;stroke:var(--c);stroke-width:2.1;filter:none}
+#botPanel .op-tray .op-chip[data-k=deep_think] svg:first-child{animation:oxGlow 2.4s ease-in-out infinite}
+#botPanel .op-tray .op-chip[data-k=web_search] svg:first-child{animation:opSpin .9s cubic-bezier(.3,.8,.3,1) .05s 1}
+#botPanel .op-tray .op-chip svg:last-child{width:7px;height:7px;padding:3.5px;background:color-mix(in srgb,var(--c) 16%,transparent);opacity:.75}
+#botPanel .op-tray .op-chip:hover svg:last-child{opacity:1;background:color-mix(in srgb,var(--c) 34%,transparent);transform:rotate(90deg)}
+@keyframes oxOrbit{to{--ox-ang:360deg}}
+@keyframes oxGlow{50%{filter:drop-shadow(0 0 5px var(--c));scale:1.12}}
+html body #botPanel .obot-compose:has(.op-chip) .ob8-tool::after{width:7px;height:7px;top:3px;inset-inline-end:3px}
+#botPanel .op-sent .op-badge{padding:2px 8px 2px 7px;font-size:10.5px;gap:4px;border-radius:99px}
+#botPanel .op-sent .op-badge svg{width:12px;height:12px}
+.op-sheet .ox-mode.ox-web_search{--c:#38bdf8}.op-sheet .ox-mode.ox-deep_think{--c:#a78bfa}.op-sheet .ox-mode.ox-image{--c:#f472b6}
+.op-sheet .ox-mode[aria-pressed=true]{color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 65%,transparent),0 8px 20px -12px var(--c)}
+.op-sheet .ox-mode[aria-pressed=true] svg{stroke:var(--c)}
+html.orbitx-reduce-motion #botPanel .op-tray .op-chip,html.orbitx-reduce-motion #botPanel .op-tray .op-chip *{animation:none!important}
+@media(prefers-reduced-motion:reduce){#botPanel .op-tray .op-chip,#botPanel .op-tray .op-chip *{animation:none!important}}
+@media(max-width:380px){html body #botPanel .obot-compose .op-tray .op-chip{height:25px;font-size:11px;padding-inline-start:7px}}
+#botPanel .obot-compose .op-tray,#botPanel .obot-compose .op-tray .op-chips{overflow:visible!important;-webkit-mask:none!important;mask:none!important}
+#botPanel .obot-compose .op-tray .op-chips{flex-wrap:wrap;padding:2px;margin:0}
+html body #botPanel .obot-compose .op-tray .op-chip{
+ overflow:visible!important;box-shadow:none!important;filter:none!important;
+ --bg:color-mix(in srgb,var(--c) 8%,var(--panel));
+ background:linear-gradient(var(--bg),var(--bg)) padding-box,
+  conic-gradient(from var(--ox-ang),color-mix(in srgb,var(--c) 14%,transparent) 0 45%,color-mix(in srgb,var(--c) 55%,transparent) 75%,color-mix(in srgb,var(--c) 14%,transparent) 100%) border-box}
+html body #botPanel .obot-compose .op-tray .op-chip:hover{filter:none!important;box-shadow:none!important}
+#botPanel .op-tray .op-chip[data-k=deep_think] svg:first-child{animation:none!important;filter:none!important}
+html body #botPanel .obot-compose:has(.op-chips){box-shadow:none!important;border-color:color-mix(in srgb,var(--tk) 16%,var(--line))!important}
+html body #botPanel .obot-compose:has(.op-chip) .ob8-tool::after{box-shadow:0 0 0 2px var(--panel)!important;animation:none!important}
+.op-sheet .ox-mode[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 45%,transparent)!important}
+.oh-layer .oh-row{transition-property:background,border-color,opacity,translate,scale;transition-duration:.25s,.25s,.28s,.28s,.35s}
+.oh-row.pressing{scale:.97;background:color-mix(in srgb,var(--a) 9%,transparent)}
+.oh-chk{flex:none;box-sizing:border-box;width:0;height:22px;margin-inline-start:0;opacity:0;scale:.4;border-radius:50%;border:1.8px solid color-mix(in srgb,var(--muted) 70%,transparent);display:grid;place-items:center;overflow:hidden;pointer-events:none;transition:width .34s var(--e),margin .34s var(--e),opacity .25s,scale .4s var(--e),background .2s,border-color .2s}
+.oh-layer .oh-chk svg{width:14px;height:14px;stroke:var(--bg2);stroke-width:3;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .3s .05s var(--e)}
+.oh-layer.selecting .oh-chk{width:22px;margin-inline-start:10px;opacity:1;scale:1}
+.oh-row.sel{background:color-mix(in srgb,var(--a) 13%,transparent);border-color:color-mix(in srgb,var(--a) 38%,transparent)}
+.oh-row.sel .oh-chk{background:var(--a);border-color:var(--a)}
+.oh-layer .oh-row.sel .oh-chk svg{stroke-dashoffset:0}
+.oh-layer .oh-more{transition:opacity .2s,width .3s var(--e),margin .3s var(--e)}
+.oh-layer.selecting .oh-more{opacity:0;pointer-events:none;width:0!important;margin:0;overflow:hidden}
+.oh-layer.selecting .oh-acts,.oh-layer.selecting .oh-undo{display:none}
+.oh-layer.selecting .oh-open{-webkit-user-select:none;user-select:none}
+.oh-selbar{display:grid;grid-template-rows:0fr;margin-top:-10px;opacity:0;visibility:hidden;transition:grid-template-rows .4s var(--e),margin .4s var(--e),opacity .22s,visibility 0s .4s}
+.oh-layer.selecting .oh-selbar{grid-template-rows:1fr;margin-top:0;opacity:1;visibility:visible;transition:grid-template-rows .4s var(--e),margin .4s var(--e),opacity .3s .05s,visibility 0s}
+.oh-selbar>div{min-height:0;overflow:hidden}
+.oh-sp{display:flex;align-items:center;gap:6px;padding:6px;border-radius:22px;background:var(--key);border:1px solid var(--line)}
+.oh-sp button{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;height:38px;border-radius:99px;font-size:12.5px;font-weight:700;transition:scale .2s,background .2s}
+.oh-sp button:active{scale:.94}
+.oh-sp .oh-sx{width:38px;color:var(--muted)}
+.oh-sp .oh-sc{flex:1;min-width:0;font-size:13px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oh-sp .oh-sa{padding:0 12px;color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent)}
+.oh-sp .oh-sd{padding:0 14px;color:var(--bad,#e5484d);background:color-mix(in srgb,var(--bad,#e5484d) 15%,transparent)}
+.oh-sp svg{width:18px;height:18px}
+html.orbitx-reduce-motion .oh-chk,html.orbitx-reduce-motion .oh-selbar{transition:none!important}
+.oh-layer .oh-tabs{padding:3px;overflow-x:auto;overflow-y:hidden;scroll-padding-inline:12px;overscroll-behavior-x:contain}
+.oh-layer .oh-tabs .oh-ind{top:3px;bottom:3px;box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 22%,transparent),inset 0 -1px 0 color-mix(in srgb,#000 14%,transparent)!important;background:linear-gradient(120deg,var(--a),var(--b,var(--a)))}
+.oh-layer .oh-tabs button{box-sizing:border-box;height:32px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;border:1px solid var(--line);border-radius:99px;line-height:1;filter:none!important;box-shadow:none!important}
+.oh-layer .oh-tabs button[aria-pressed=true]{border-color:transparent;background:transparent}
+.oh-tabs button[aria-pressed=true]{animation:ohTab2 .4s cubic-bezier(.22,1.4,.36,1)}
+@keyframes ohTab2{40%{scale:1.04}}
+.oh-tabs .oh-tic{margin-inline-end:6px;vertical-align:0;filter:none!important}
+.oh-tabs .oh-tic svg{filter:none!important;animation:none!important}
+html body #botPanel .obot-compose{min-height:var(--ox-vh,0px)}
+html body #botPanel .obot-compose.os-dict>.os-dict-pill{padding-block:8px;box-sizing:border-box}
+html body #botPanel .obot-compose.op-has.os-dict>.os-dict-pill{top:auto;bottom:7px;height:auto;min-height:42px}
+html body #botPanel .os-dict-pill .od-txt{display:block;height:auto;min-height:22px;align-self:center;max-height:132px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;scroll-behavior:smooth;text-align:start;-webkit-mask-image:none!important;mask-image:none!important}
+html body #botPanel .os-dict-pill .od-txt::-webkit-scrollbar{display:none}
+html body #botPanel .os-dict-pill .od-run{display:block;white-space:normal;overflow-wrap:anywhere;word-break:normal;font-size:15px;line-height:22px;transform:none!important;transition:none;will-change:auto}
+html body #botPanel .os-dict-pill .od-w{display:inline-block;margin-inline-end:.3em}
+html body #botPanel .os-dict-pill .od-run::after{display:inline-block;vertical-align:text-bottom;margin-inline-start:0}
+html.orbitx-reduce-motion #botPanel .od-txt{scroll-behavior:auto}
+#toolsPanel .tool-grid>button.tool.ox-drag{will-change:translate,scale,rotate;backface-visibility:hidden}
+</style>
+<main class="app">
+<header class="header">
+<div class="brand"><div class="logo orbx-logo" data-orbx="v865" aria-label="ORBIT X Quantum Core" role="img">
+<span class="orbx-rim" aria-hidden="true"></span><span class="orbx-sheen" aria-hidden="true"></span>
+<svg class="orbitx-v462-logo-svg orbx-svg" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="orbx-g-x" gradientUnits="userSpaceOnUse" x1="16" y1="14" x2="48" y2="50">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset=".24" stop-color="#C6F8FF"/><stop offset=".5" style="stop-color:var(--a,#5AD9FF)"/><stop offset="1" style="stop-color:var(--b,#8985FF)"/>
+    </linearGradient>
+    <linearGradient id="orbx-g-orbit" gradientUnits="userSpaceOnUse" x1="4" y1="0" x2="60" y2="0">
+      <stop offset="0" style="stop-color:var(--b,#8985FF)"/><stop offset=".5" style="stop-color:var(--a,#5AD9FF)"/><stop offset="1" style="stop-color:#EAFDFF"/>
+    </linearGradient>
+    <radialGradient id="orbx-g-core" cx=".34" cy=".3" r=".8">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#BDF7FF"/><stop offset="1" style="stop-color:var(--a,#5AD9FF)"/>
+    </radialGradient>
+    <radialGradient id="orbx-g-aura" cx=".5" cy=".5" r=".5">
+      <stop offset="0" style="stop-color:var(--a,#5AD9FF);stop-opacity:.5"/><stop offset=".55" style="stop-color:var(--b,#8985FF);stop-opacity:.16"/><stop offset="1" style="stop-color:var(--b,#8985FF);stop-opacity:0"/>
+    </radialGradient>
+    <radialGradient id="orbx-g-flash" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".95"/><stop offset=".4" style="stop-color:var(--a,#5AD9FF);stop-opacity:.45"/><stop offset="1" style="stop-color:var(--a,#5AD9FF);stop-opacity:0"/>
+    </radialGradient>
+    <linearGradient id="orbx-g-fh" gradientUnits="userSpaceOnUse" x1="23" y1="0" x2="41" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="orbx-g-fv" gradientUnits="userSpaceOnUse" x1="0" y1="23" x2="0" y2="41">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="orbx-g-sweep" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="orbx-c-back"><rect x="-10" y="-10" width="84" height="42"/></clipPath>
+    <clipPath id="orbx-c-front"><rect x="-10" y="32" width="84" height="42"/></clipPath>
+    <clipPath id="orbx-c-x"><polygon points="18.4,16.5 24.6,16.5 45.6,47.5 39.4,47.5"/><polygon points="45.6,16.5 39.4,16.5 18.4,47.5 24.6,47.5"/></clipPath>
+    <mask id="orbx-m-x" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><circle cx="32" cy="32" r="7.3" fill="#000"/></mask>
+  </defs>
+  <circle class="orbx-aura" cx="32" cy="32" r="26" fill="url(#orbx-g-aura)"/>
+  <g class="orbx-stars">
+    <circle class="orbx-star" cx="11.5" cy="30.5" r="0.5" fill="#EAFDFF" style="--d:0s;--t:3.4s"/>
+    <circle class="orbx-star" cx="52.5" cy="33.5" r="0.45" fill="#EAFDFF" style="--d:1.1s;--t:4.6s"/>
+    <circle class="orbx-star" cx="32.5" cy="11.2" r="0.4" fill="#EAFDFF" style="--d:2.0s;--t:3.9s"/>
+    <circle class="orbx-star" cx="31" cy="52.8" r="0.45" fill="#EAFDFF" style="--d:.6s;--t:5.2s"/>
+    <circle class="orbx-star" cx="50" cy="46.5" r="0.35" fill="#EAFDFF" style="--d:2.6s;--t:4.1s"/>
+  </g>
+  <g class="orbx-bezel">
+    <g class="orbx-dial orbx-dial-a"><circle cx="32" cy="32" r="22.8" fill="none" class="sa" stroke-width="1.05" stroke-linecap="round" stroke-dasharray="0.01 3.969" opacity=".55"/></g>
+    <g class="orbx-dial orbx-dial-b"><circle cx="32" cy="32" r="22.8" fill="none" stroke="#E8FCFF" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="0.01 23.866" opacity=".6"/></g>
+  </g>
+  <g class="orbx-tilt-b"><g class="orbx-spin-rev">
+    <ellipse class="sb" cx="32" cy="32" rx="24" ry="8" fill="none" stroke-width=".7" stroke-dasharray="1.5 4.127" opacity=".4"/>
+    <ellipse class="orbx-sat orbx-l-s1 sb" cx="32" cy="32" rx="24" ry="8" fill="none" stroke-width="0.9" stroke-linecap="round" stroke-dasharray="9 97.919" stroke-dashoffset="-57.29" opacity="0.55"/>
+        <ellipse class="orbx-sat orbx-l-sg sa" cx="32" cy="32" rx="24" ry="8" fill="none" stroke-width="4.0" stroke-linecap="round" stroke-dasharray="0.01 106.909" stroke-dashoffset="-66.28" opacity="0.3"/>
+        <ellipse class="orbx-sat orbx-l-sh" stroke="#F5FFFF" cx="32" cy="32" rx="24" ry="8" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="0.01 106.909" stroke-dashoffset="-66.28" opacity="1.0"/>
+  </g></g>
+  <g class="orbitx-v462-orbit orbx-plane-back"><g class="orbx-tilt-a"><g clip-path="url(#orbx-c-back)">
+        <ellipse class="orbx-track" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke="url(#orbx-g-orbit)" stroke-width=".9" opacity=".42"/>
+        <ellipse class="orbx-lap orbx-l-t1 sa" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="26 99.432" stroke-dashoffset="-11.63" opacity="0.32"/>
+        <ellipse class="orbx-lap orbx-l-t2" stroke="#A9F5FF" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="15 110.432" stroke-dashoffset="-22.63" opacity="0.55"/>
+        <ellipse class="orbx-lap orbx-l-t3" stroke="#EEFFFF" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="7 118.432" stroke-dashoffset="-30.63" opacity="0.85"/>
+        <ellipse class="orbx-lap orbx-l-gl sa" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="8.0" stroke-linecap="round" stroke-dasharray="0.01 125.422" stroke-dashoffset="-37.62" opacity="0.2"/>
+        <ellipse class="orbx-lap orbx-l-ha" stroke="#C4F9FF" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="5.0" stroke-linecap="round" stroke-dasharray="0.01 125.422" stroke-dashoffset="-37.62" opacity="0.5"/>
+        <ellipse class="orbx-lap orbx-l-hd" stroke="#FFFFFF" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="2.9" stroke-linecap="round" stroke-dasharray="0.01 125.422" stroke-dashoffset="-37.62" opacity="1.0"/>
+  </g></g></g>
+  <g class="orbx-x" mask="url(#orbx-m-x)">
+    <polygon points="18.4,16.5 24.6,16.5 45.6,47.5 39.4,47.5" fill="url(#orbx-g-x)"/><polygon points="45.6,16.5 39.4,16.5 18.4,47.5 24.6,47.5" fill="url(#orbx-g-x)"/>
+    <polygon points="18.4,16.5 21.5,16.5 42.5,47.5 39.4,47.5" fill="#fff" opacity=".34"/><polygon points="39.4,16.5 42.5,16.5 21.5,47.5 18.4,47.5" fill="#fff" opacity=".34"/>
+    <polygon points="21.5,16.5 24.6,16.5 45.6,47.5 42.5,47.5" fill="#041022" opacity=".14"/><polygon points="42.5,16.5 45.6,16.5 24.6,47.5 21.5,47.5" fill="#041022" opacity=".14"/>
+    <path d="M18.5 16.8L39.5 47.2M39.5 16.8L18.5 47.2" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".55" stroke-linecap="round"/>
+    <g class="orbx-heat-g"><polygon class="orbx-heat" points="18.4,16.5 24.6,16.5 45.6,47.5 39.4,47.5" fill="#fff"/><polygon class="orbx-heat" points="45.6,16.5 39.4,16.5 18.4,47.5 24.6,47.5" fill="#fff"/></g>
+    <g clip-path="url(#orbx-c-x)"><rect class="orbx-sweep" x="0" y="6" width="13" height="52" fill="url(#orbx-g-sweep)"/></g>
+  </g>
+  <g class="orbx-pop-flare"><g class="orbx-flare"><path d="M23 32H41" stroke="url(#orbx-g-fh)" stroke-width=".9" stroke-linecap="round" fill="none"/><path d="M32 23V41" stroke="url(#orbx-g-fv)" stroke-width=".9" stroke-linecap="round" fill="none"/></g></g>
+  <circle class="orbx-nring" cx="32" cy="32" r="5.3" fill="none" stroke="url(#orbx-g-x)" stroke-width="1"/>
+  <g class="orbx-pop-core"><g class="orbx-core"><circle cx="32" cy="32" r="3.1" fill="url(#orbx-g-core)"/><circle cx="31.2" cy="31.1" r="1.05" fill="#fff"/></g></g>
+  <g class="orbx-plane-front"><g class="orbx-tilt-a"><g clip-path="url(#orbx-c-front)">
+        <ellipse class="orbx-track" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke="url(#orbx-g-orbit)" stroke-width=".9" opacity=".9"/>
+        <ellipse class="orbx-lap orbx-l-t1 sa" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="26 99.432" stroke-dashoffset="-11.63" opacity="0.32"/>
+        <ellipse class="orbx-lap orbx-l-t2" stroke="#A9F5FF" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="15 110.432" stroke-dashoffset="-22.63" opacity="0.55"/>
+        <ellipse class="orbx-lap orbx-l-t3" stroke="#EEFFFF" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-dasharray="7 118.432" stroke-dashoffset="-30.63" opacity="0.85"/>
+        <ellipse class="orbx-lap orbx-l-gl sa" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="8.0" stroke-linecap="round" stroke-dasharray="0.01 125.422" stroke-dashoffset="-37.62" opacity="0.2"/>
+        <ellipse class="orbx-lap orbx-l-ha" stroke="#C4F9FF" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="5.0" stroke-linecap="round" stroke-dasharray="0.01 125.422" stroke-dashoffset="-37.62" opacity="0.5"/>
+        <ellipse class="orbx-lap orbx-l-hd" stroke="#FFFFFF" cx="32" cy="32" rx="27.5" ry="10.5" fill="none" stroke-width="2.9" stroke-linecap="round" stroke-dasharray="0.01 125.422" stroke-dashoffset="-37.62" opacity="1.0"/>
+  </g></g></g>
+  <g class="orbx-fx" fill="none">
+    <circle class="orbx-flash" cx="32" cy="32" r="26" fill="url(#orbx-g-flash)"/>
+    <circle class="orbx-wave orbx-w1 sa" cx="32" cy="32" r="24" stroke-width="1.8"/>
+    <circle class="orbx-wave orbx-w2" cx="32" cy="32" r="24" stroke="#EAFDFF" stroke-width="1"/>
+    <g class="orbx-sparks"><g style="--r:22deg"><path class="orbx-spark" d="M32 5.2V9.6" fill="none" stroke="#F4FFFF" stroke-width="1.5" stroke-linecap="round"/></g><g style="--r:67deg"><path class="orbx-spark" d="M32 5.2V9.6" fill="none" stroke="var(--a,#5AD9FF)" stroke-width="1.5" stroke-linecap="round"/></g><g style="--r:112deg"><path class="orbx-spark" d="M32 5.2V9.6" fill="none" stroke="#F4FFFF" stroke-width="1.5" stroke-linecap="round"/></g><g style="--r:157deg"><path class="orbx-spark" d="M32 5.2V9.6" fill="none" stroke="var(--a,#5AD9FF)" stroke-width="1.5" stroke-linecap="round"/></g><g style="--r:202deg"><path class="orbx-spark" d="M32 5.2V9.6" fill="none" stroke="#F4FFFF" stroke-width="1.5" stroke-linecap="round"/></g><g style="--r:247deg"><path class="orbx-spark" d="M32 5.2V9.6" fill="none" stroke="var(--a,#5AD9FF)" stroke-width="1.5" stroke-linecap="round"/></g><g style="--r:292deg"><path class="orbx-spark" d="M32 5.2V9.6" fill="none" stroke="#F4FFFF" stroke-width="1.5" stroke-linecap="round"/></g><g style="--r:337deg"><path class="orbx-spark" d="M32 5.2V9.6" fill="none" stroke="var(--a,#5AD9FF)" stroke-width="1.5" stroke-linecap="round"/></g></g>
+  </g>
+</svg>
+</div><div class="orbitx-v462-wordmark-wrap"><div class="orbitx-v462-wordmark">ORBIT X</div><div class="subtitle">PRECISION ENGINE • SOLVER LAB</div></div></div>
+<div class="header-actions"><button aria-label="تنظیمات" aria-controls="orbitSettingsPanel" aria-expanded="false" class="round-btn settings-toggle" id="settingsToggle" type="button" title="تنظیمات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12.22 2h-.44a2 2 0 0 0-2 1.72l-.11.85a2 2 0 0 1-1.11 1.4l-.83.46a2 2 0 0 1-1.79-.08l-.66-.38a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.66.38a2 2 0 0 1 .89 1.56v.92a2 2 0 0 1-.89 1.56l-.66.38a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.66-.38a2 2 0 0 1 1.79-.08l.83.46a2 2 0 0 1 1.11 1.4l.11.85A2 2 0 0 0 11.78 22h.44a2 2 0 0 0 2-1.72l.11-.85a2 2 0 0 1 1.11-1.4l.83-.46a2 2 0 0 1 1.79.08l.66.38a2 2 0 0 0 2.73-.73l.22-.38a2 2 0 0 0-.73-2.73l-.66-.38a2 2 0 0 1-.89-1.56v-.92a2 2 0 0 1 .89-1.56l.66-.38a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.66.38a2 2 0 0 1-1.79.08l-.83-.46a2 2 0 0 1-1.11-1.4l-.11-.85A2 2 0 0 0 12.22 2Z"/><circle cx="12" cy="12" r="3"/></svg></button><button aria-label="تمام‌صفحه ماشین‌حساب" class="round-btn fullscreen-toggle" id="fullscreenToggle" type="button" title="تمام‌صفحه" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3M21 16v3a2 2 0 0 1-2 2h-3"/></svg></button><button aria-label="تم‌ها" class="round-btn orbit-header-theme" id="themeShortcut" title="تم‌ها" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.2a8.8 8.8 0 1 0 0 17.6h1.15a1.85 1.85 0 0 0 1.35-3.1 1.55 1.55 0 0 1 1.13-2.6H17a3.8 3.8 0 0 0 3.8-3.8A8.1 8.1 0 0 0 12 3.2Z"/><circle cx="7.6" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="11.2" cy="7.2" r=".9" fill="currentColor" stroke="none"/><circle cx="15.4" cy="8.3" r=".9" fill="currentColor" stroke="none"/></svg></button><button aria-label="تاریخچه" class="round-btn orbit-header-history" id="historyShortcut" title="تاریخچه" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.7 11a8.4 8.4 0 1 1 .9 5.1"/><path d="M3 4.8v5.8h5.8"/><path d="M12 7.5v4.8l3.1 1.8"/></svg></button></div>
+</header>
+<section id="orbitSettingsPanel" class="orbit-settings-panel" role="dialog" aria-modal="true" aria-labelledby="orbitSettingsTitle" hidden>
+ <div class="orbit-settings-heading"><div><strong id="orbitSettingsTitle">تنظیمات</strong><small>تنظیمات فعلی و گزینه‌های آینده</small></div><button type="button" class="orbit-settings-close" id="settingsClose" aria-label="بستن تنظیمات">×</button></div>
+ <div class="orbit-settings-row"><span><strong>زبان برنامه</strong><small>تغییر زبان رابط کاربری</small></span><button aria-label="تغییر زبان به انگلیسی" class="language-toggle" id="languageToggle" type="button" title="English" aria-pressed="false">EN</button></div>
+ <div class="orbit-settings-row orbit-motion-row" id="orbitMotionRow">
+  <span><strong id="orbitMotionTitle" data-fa="کاهش حرکت" data-en="Reduce motion">کاهش حرکت</strong><small id="orbitMotionHint" aria-live="polite"></small></span>
+  <div class="orbit-motion-seg" role="radiogroup" aria-labelledby="orbitMotionTitle">
+   <button type="button" role="radio" aria-checked="true" data-motion-mode="auto"><span data-fa="خودکار" data-en="Auto">خودکار</span></button>
+   <button type="button" role="radio" aria-checked="false" data-motion-mode="reduce" tabindex="-1"><span data-fa="روشن" data-en="On">روشن</span></button>
+   <button type="button" role="radio" aria-checked="false" data-motion-mode="full" tabindex="-1"><span data-fa="خاموش" data-en="Off">خاموش</span></button>
+  </div>
+ </div>
+  <div class="snd-quick snd-scope" id="soundQuick" data-snd-on="false" data-snd-muted="false">
+  <button type="button" class="snd-power" id="soundQuickPower" aria-pressed="false" aria-label="روشن یا خاموش کردن صدای کلیدها" data-snd-aria-fa="روشن یا خاموش کردن صدای کلیدها" data-snd-aria-en="Toggle key sound"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" stroke="none"/><g class="snd-waves"><path d="M15.4 9.6a3.5 3.5 0 0 1 0 4.8"/><path d="M18.2 7a7 7 0 0 1 0 10"/></g><path class="snd-slash" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+  <div class="snd-quick-body">
+   <div class="snd-head"><span class="snd-title" data-snd-fa="صدای کلیدها" data-snd-en="Key sound">صدای کلیدها</span><output class="snd-value" id="soundQuickValue" for="soundVolumeQuick">۷۰٪</output></div>
+   <input type="range" id="soundVolumeQuick" class="snd-range" min="0" max="100" step="1" value="70" aria-label="بلندی صدای کلیدها" data-snd-aria-fa="بلندی صدای کلیدها" data-snd-aria-en="Key sound volume">
+   <div class="snd-meta"><span class="snd-meter" data-lit="4" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><small data-snd-level>—</small></div>
+  </div>
+ </div>
+ <button type="button" id="orbitSettingsThemeStudio" class="orbit-settings-theme-entry" aria-label="ورود به استودیوی شخصی‌سازی تم">
+  <span class="orbit-settings-theme-icon" aria-hidden="true">
+   <svg class="tsx-settings-glyph tsx-emblem" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><g class="cts-theme-icon-orbit tsx-pal"><path class="tsx-body" d="M16 3.6C8.9 3.6 3.4 8.9 3.4 15.6c0 6.3 4.9 11 10.9 11h1.7c1.9 0 3-1.9 2.2-3.5-.8-1.6.3-3.4 2-3.4h2.3c3.6 0 6.1-2.4 6.1-6C28.6 8.1 23.1 3.6 16 3.6Z"/><circle class="tsx-w1" cx="9.4" cy="14.2" r="2.35"/><circle class="tsx-w2" cx="13.4" cy="8.9" r="2.35"/><circle class="tsx-w3" cx="19.9" cy="8.6" r="2.35"/><circle class="tsx-w4" cx="24.1" cy="13.6" r="2.15"/><ellipse class="tsx-hole" cx="11.6" cy="21.4" rx="2.5" ry="2"/></g><g class="tsx-brush"><path class="tsx-brush-h" d="M24 24.6 29 19.6"/><path class="tsx-brush-t" d="M21.4 27.2 23.4 25.2"/></g><path class="tsx-spark" d="M27.2 1.6l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9Z"/><path class="tsx-trail" pathLength="1" d="M21.2 27.7c-2.2 1.8-5.4 2.2-8.4 1"/><path class="tsx-s2" d="M4.4 3.2l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z"/><path class="tsx-s3" d="M28.2 26.4l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6Z"/></svg><span class="tsx-fx" aria-hidden="true"><u class="tsx-flash"></u><u class="tsx-ring"></u><i></i><i></i><i></i><i></i><i></i><i></i></span>
+  </span>
+  <span class="orbit-settings-theme-copy">
+   <strong data-fa="استودیوی شخصی‌سازی تم" data-en="Personal Theme Studio">استودیوی شخصی‌سازی تم</strong>
+   <small data-fa="رنگ‌ها و تم‌های دلخواهت را مدیریت کن." data-en="Create and manage your own color themes.">رنگ‌ها و تم‌های دلخواهت را مدیریت کن.</small>
+   <span class="orbit-settings-theme-meta"><span class="orbit-settings-theme-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span data-fa="۵ نقش رنگی · چند تم ذخیره‌شده" data-en="5 color roles · saved themes">۵ نقش رنگی · چند تم ذخیره‌شده</span></span>
+  </span>
+  <span class="orbit-settings-theme-go"><span data-fa="ورود" data-en="Open">ورود</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+ </button>
+ <button type="button" id="orbitSettingsKeyStudio" class="orbit-settings-key-entry" aria-label="ورود به استودیوی شخصی‌سازی دکمه‌ها و کلیدها" aria-controls="orbitKeySettingsPanel" aria-expanded="false">
+  <span class="orbit-settings-key-icon" aria-hidden="true"><svg class="oks-emblem" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><defs><clipPath id="oksRingFrontEntry"><rect x="-4" y="16" width="40" height="20"/></clipPath></defs><g transform="rotate(-24 16 16)"><ellipse class="oks-ring-back" cx="16" cy="16" rx="13.4" ry="5.4"/></g><rect class="oks-cap" x="8.6" y="8" width="14.8" height="14.8" rx="4.4"/><path class="oks-legend" d="M12.4 13.4h7.2M12.4 17.2h4.2"/><g transform="rotate(-24 16 16)" clip-path="url(#oksRingFrontEntry)"><ellipse class="oks-ring-front" cx="16" cy="16" rx="13.4" ry="5.4"/></g><circle class="oks-sat" cx="28.2" cy="10.6" r="1.9"/></svg></span>
+  <span class="orbit-settings-key-copy">
+   <strong data-fa="استودیوی دکمه‌ها و کلیدها" data-en="Button & Key Studio">استودیوی دکمه‌ها و کلیدها</strong>
+   <small data-fa="شکل، اندازه، فاصله و رفتار کلیدها را تنظیم کن." data-en="Tune key shape, size, spacing and feel.">شکل، اندازه، فاصله و رفتار کلیدها را تنظیم کن.</small>
+   <span class="orbit-settings-key-meta"><span class="orbit-settings-keycaps" aria-hidden="true"><i>7</i><i>8</i><i>9</i><i>+</i></span><span data-fa="۴ فرم · ۴ کنترل · پیش‌نمایش زنده" data-en="4 styles · 4 controls · live preview">۴ فرم · ۴ کنترل · پیش‌نمایش زنده</span></span>
+  </span>
+  <span class="orbit-settings-key-go"><span data-fa="بازکردن" data-en="Open">بازکردن</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+ </button>
+ <div id="orbitKeySettingsPanel" class="orbit-key-settings-panel" hidden aria-hidden="true" inert>
+  <div class="orbit-key-settings-panel-inner">
+    <div class="orbit-key-settings-panel-head">
+     <span class="orbit-key-settings-panel-head-icon" aria-hidden="true"><svg class="oks-emblem" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><defs><clipPath id="oksRingFrontHead"><rect x="-4" y="16" width="40" height="20"/></clipPath></defs><g transform="rotate(-24 16 16)"><ellipse class="oks-ring-back" cx="16" cy="16" rx="13.4" ry="5.4"/></g><rect class="oks-cap" x="8.6" y="8" width="14.8" height="14.8" rx="4.4"/><path class="oks-legend" d="M12.4 13.4h7.2M12.4 17.2h4.2"/><g transform="rotate(-24 16 16)" clip-path="url(#oksRingFrontHead)"><ellipse class="oks-ring-front" cx="16" cy="16" rx="13.4" ry="5.4"/></g><circle class="oks-sat" cx="28.2" cy="10.6" r="1.9"/></svg></span>
+     <span class="orbit-key-settings-panel-head-copy"><strong id="orbitKeyStudioTitle" data-fa="استودیوی شخصی‌سازی" data-en="Personalization Studio">استودیوی شخصی‌سازی</strong><small id="orbitKeyStudioSubtitle" data-fa="تغییرات را زنده ببین؛ فقط با اعمال، ذخیره می‌شوند." data-en="Preview changes live; they are saved only when you apply them.">تغییرات را زنده ببین؛ فقط با اعمال، ذخیره می‌شوند.</small></span>
+     <span class="orbit-key-studio-live"><i></i><span id="orbitKeyStudioLiveLabel" data-fa="زنده" data-en="LIVE">زنده</span></span>
+    <button type="button" id="orbitKeySettingsClose" class="orbit-key-settings-panel-close" aria-label="بستن پنل شخصی‌سازی کلیدها" title="بستن">×</button>
+    </div>
+    <div class="orbit-key-settings-panel-content">
+  <section class="orbit-key-studio" id="orbitKeyStudio" aria-labelledby="orbitKeyStudioTitle">
+   <div class="orbit-key-preview-card">
+    <div class="orbit-key-preview-caption"><div><strong id="orbitKeyPreviewTitle" data-fa="پیش‌نمایش زنده" data-en="Live preview">پیش‌نمایش زنده</strong><small id="orbitKeyPreviewDescription" data-fa="تغییرات را قبل از ذخیره ببین." data-en="See your changes before saving.">تغییرات را قبل از ذخیره ببین.</small></div><span id="orbitKeyPreviewShapeName">مربع گوشه‌گرد</span></div>
+    <div id="orbitKeyPreviewGrid" class="orbit-key-preview-grid" data-key-shape="rounded" role="group" aria-label="پیش‌نمایش قابل جابه‌جایی همهٔ کلیدهای ماشین‌حساب" aria-describedby="orbitKeyOrderHint">
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="clear">C</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="delete">⌫</button>
+     <button type="button" class="orbit-key-preview-key orbit-key-preview-op" data-preview-fallback="percent">%</button>
+     <button type="button" class="orbit-key-preview-key orbit-key-preview-op" data-preview-fallback="divide">÷</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="digit-0">7</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="digit-1">8</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="digit-2">9</button>
+     <button type="button" class="orbit-key-preview-key orbit-key-preview-op" data-preview-fallback="plus">+</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="digit-3">4</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="digit-4">5</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="digit-5">6</button>
+     <button type="button" class="orbit-key-preview-key orbit-key-preview-op" data-preview-fallback="minus">−</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="digit-6">1</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="digit-7">2</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="digit-8">3</button>
+     <button type="button" class="orbit-key-preview-key orbit-key-preview-op" data-preview-fallback="multiply">×</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="digit-9">0</button>
+     <button type="button" class="orbit-key-preview-key" data-preview-fallback="decimal">.</button>
+     <button type="button" class="orbit-key-preview-key orbit-key-preview-fn" data-preview-fallback="parentheses">( )</button>
+     <button type="button" class="orbit-key-preview-key orbit-key-preview-equal" data-preview-fallback="equals">=</button>
+    </div>
+    <div class="orbit-key-preview-tools">
+     <p id="orbitKeyOrderHint" data-fa="برای جابه‌جایی، دکمه را بکش و رها کن؛ یا دو دکمه را یکی‌یکی لمس کن تا جای هم عوض شوند. ترتیب اصلی فقط پس از «اعمال تغییرات» ذخیره می‌شود." data-en="Drag a key to reposition it, or tap two keys to swap them. The real keypad changes only after Apply.">برای جابه‌جایی، دکمه را بکش و رها کن؛ یا دو دکمه را یکی‌یکی لمس کن تا جای هم عوض شوند. ترتیب اصلی فقط پس از «اعمال تغییرات» ذخیره می‌شود.</p>
+     <button type="button" id="orbitKeyOrderReset" data-fa="بازنشانی جایگاه‌ها" data-en="Reset positions">بازنشانی جایگاه‌ها</button>
+    </div>
+    <p id="orbitKeyOrderStatus" class="orbit-key-order-status" role="status" aria-live="polite" data-fa="چیدمان را از پیش‌نمایش تغییر بده." data-en="Rearrange the keys in the preview.">چیدمان را از پیش‌نمایش تغییر بده.</p>
+   </div>
+   <div class="orbit-settings-row key-shape-setting-row oks-group">
+    <div class="oks-group-head"><strong id="keyShapeTitle" data-fa="شکل دکمه‌های ماشین‌حساب" data-en="Calculator button shape">شکل دکمه‌های ماشین‌حساب</strong><small id="keyShapeDescription" data-fa="ظاهر کلیدها را بدون تغییر اندازه و چینش انتخاب کن." data-en="Choose a key style without changing its size or layout.">ظاهر کلیدها را بدون تغییر اندازه و چینش انتخاب کن.</small></div>
+    <div class="key-shape-options" id="keyShapeOptions" role="group" aria-label="انتخاب شکل دکمه‌ها">
+    <button type="button" class="key-shape-option" data-key-shape="circle" aria-pressed="false"><span class="key-shape-preview" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="key-shape-copy"><strong data-fa="دایره‌ای" data-en="Circular">دایره‌ای</strong><small data-fa="فرم گرد" data-en="Circular style">فرم گرد</small></span><span class="key-shape-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="key-shape-option" data-key-shape="rounded" aria-pressed="true"><span class="key-shape-preview" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="key-shape-copy"><strong data-fa="مربع گوشه‌گرد" data-en="Rounded square">مربع گوشه‌گرد</strong><small data-fa="حالت متعادل" data-en="Balanced style">حالت متعادل</small></span><span class="key-shape-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="key-shape-option" data-key-shape="square" aria-pressed="false"><span class="key-shape-preview" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="key-shape-copy"><strong data-fa="مستطیلی" data-en="Rectangular">مستطیلی</strong><small data-fa="گوشه‌های کم‌گرد" data-en="Sharper corners">گوشه‌های کم‌گرد</small></span><span class="key-shape-check" aria-hidden="true">✓</span></button>
+    <button type="button" class="key-shape-option" data-key-shape="oval" aria-pressed="false"><span class="key-shape-preview" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="key-shape-copy"><strong data-fa="بیضی / کپسولی" data-en="Oval / pill">بیضی / کپسولی</strong><small data-fa="لبه‌های کاملاً نرم" data-en="Fully rounded ends">لبه‌های کاملاً نرم</small></span><span class="key-shape-check" aria-hidden="true">✓</span></button>
+    </div>
+   </div>
+   <div class="oks-group oks-presets">
+    <div class="oks-group-head"><strong id="orbitKeyPresetsTitle" data-fa="سبک‌های آماده" data-en="Quick looks">سبک‌های آماده</strong></div>
+    <div class="oks-preset-row" id="orbitKeyPresets" role="group" aria-labelledby="orbitKeyPresetsTitle">
+     <button type="button" class="oks-preset" data-preset="default" data-p-shape="rounded" style="--pd:.55" aria-pressed="false"><span class="oks-preset-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="oks-preset-name" data-fa="پیش‌فرض" data-en="Default">پیش‌فرض</span></button>
+     <button type="button" class="oks-preset" data-preset="orbs" data-p-shape="circle" style="--pd:.4" aria-pressed="false"><span class="oks-preset-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="oks-preset-name" data-fa="کروی نرم" data-en="Soft orbs">کروی نرم</span></button>
+     <button type="button" class="oks-preset" data-preset="mech" data-p-shape="square" style="--pd:1" aria-pressed="false"><span class="oks-preset-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="oks-preset-name" data-fa="مکانیکی" data-en="Mechanical">مکانیکی</span></button>
+     <button type="button" class="oks-preset" data-preset="flat" data-p-shape="rounded" style="--pd:0" aria-pressed="false"><span class="oks-preset-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="oks-preset-name" data-fa="تخت" data-en="Flat">تخت</span></button>
+     <button type="button" class="oks-preset" data-preset="big" data-p-shape="rounded" style="--pd:.75" aria-pressed="false"><span class="oks-preset-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="oks-preset-name" data-fa="درشت و راحت" data-en="Big & easy">درشت و راحت</span></button>
+     <button type="button" class="oks-preset" data-preset="capsule" data-p-shape="oval" style="--pd:.45" aria-pressed="false"><span class="oks-preset-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="oks-preset-name" data-fa="کپسولی" data-en="Capsule">کپسولی</span></button>
+    </div>
+   </div>
+   <div class="orbit-key-studio-controls">
+    <div class="oks-group-head"><strong data-fa="ظاهر" data-en="Appearance">ظاهر</strong></div>
+    <div class="oks-list">
+     <label class="orbit-key-studio-control" for="orbitKeySize" data-oks="size">
+      <span class="oks-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="3"/><path d="M3 9V5.5A2.5 2.5 0 0 1 5.5 3H9M15 3h3.5A2.5 2.5 0 0 1 21 5.5V9M21 15v3.5a2.5 2.5 0 0 1-2.5 2.5H15M9 21H5.5A2.5 2.5 0 0 1 3 18.5V15"/></svg></span>
+      <span class="orbit-key-studio-label"><span data-fa="اندازه دکمه‌ها" data-en="Button size">اندازه دکمه‌ها</span><output id="orbitKeySizeValue" for="orbitKeySize">100%</output></span>
+      <input id="orbitKeySize" type="range" min="85" max="115" step="5" value="100" aria-describedby="orbitKeySizeHint">
+      <span class="oks-scale" aria-hidden="true"><span data-fa="کوچک" data-en="Small">کوچک</span><span data-fa="بزرگ" data-en="Large">بزرگ</span></span>
+      <small id="orbitKeySizeHint" data-fa="کوچک‌تر برای فضای بیشتر؛ بزرگ‌تر برای لمس راحت‌تر." data-en="Smaller for more room; larger for easier tapping.">کوچک‌تر برای فضای بیشتر؛ بزرگ‌تر برای لمس راحت‌تر.</small>
+     </label>
+     <label class="orbit-key-studio-control" for="orbitKeyGap" data-oks="gap">
+      <span class="oks-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="7.5" width="6.5" height="9" rx="2.2"/><rect x="15" y="7.5" width="6.5" height="9" rx="2.2"/><path d="M10.6 12h2.8M11.6 10.8 10.4 12l1.2 1.2M12.4 10.8 13.6 12l-1.2 1.2"/></svg></span>
+      <span class="orbit-key-studio-label"><span data-fa="فاصله بین دکمه‌ها" data-en="Button spacing">فاصله بین دکمه‌ها</span><output id="orbitKeyGapValue" for="orbitKeyGap">8 px</output></span>
+      <input id="orbitKeyGap" type="range" min="4" max="14" step="1" value="8" aria-describedby="orbitKeyGapHint">
+      <span class="oks-scale" aria-hidden="true"><span data-fa="فشرده" data-en="Tight">فشرده</span><span data-fa="باز" data-en="Airy">باز</span></span>
+      <small id="orbitKeyGapHint" data-fa="فاصله یکنواخت افقی و عمودی." data-en="Adjusts horizontal and vertical spacing together.">فاصله یکنواخت افقی و عمودی.</small>
+     </label>
+     <label class="orbit-key-studio-control" for="orbitKeyDepth" data-oks="depth">
+      <span class="oks-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="11" rx="3.4"/><path d="M7 19.5h10M9.5 22h5"/></svg></span>
+      <span class="orbit-key-studio-label"><span data-fa="شدت افکت سه‌بعدی" data-en="3D effect strength">شدت افکت سه‌بعدی</span><output id="orbitKeyDepthValue" for="orbitKeyDepth">55%</output></span>
+      <input id="orbitKeyDepth" type="range" min="0" max="100" step="5" value="55" aria-describedby="orbitKeyDepthHint">
+      <span class="oks-scale" aria-hidden="true"><span data-fa="تخت" data-en="Flat">تخت</span><span data-fa="برجسته" data-en="Raised">برجسته</span></span>
+      <small id="orbitKeyDepthHint" data-fa="سایه و عمق دکمه‌ها، بدون تغییر عملکرد آن‌ها." data-en="Controls key depth and shadows without changing behavior.">سایه و عمق دکمه‌ها، بدون تغییر عملکرد آن‌ها.</small>
+     </label>
+    </div>
+    <div class="oks-group-head"><strong data-fa="حس لمس" data-en="Touch feel">حس لمس</strong></div>
+    <div class="oks-list">
+     <label class="orbit-key-studio-control" for="orbitKeyTouch" data-oks="touch">
+      <span class="oks-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg></span>
+      <span class="orbit-key-studio-label"><span data-fa="حساسیت تعامل لمسی" data-en="Touch interaction sensitivity">حساسیت تعامل لمسی</span><output id="orbitKeyTouchValue" for="orbitKeyTouch">100%</output></span>
+      <input id="orbitKeyTouch" type="range" min="0" max="100" step="5" value="100" aria-describedby="orbitKeyTouchHint">
+      <span class="oks-scale" aria-hidden="true"><span data-fa="کم" data-en="Low">کم</span><span data-fa="زیاد" data-en="High">زیاد</span></span>
+      <small id="orbitKeyTouchHint" data-fa="۱۰۰٪ = حساس‌ترین؛ هرچه کمتر، فشار باید طولانی‌تر و دقیق‌تر وسط دکمه باشد و ضربه‌های پشت‌سرهم نادیده گرفته می‌شوند. ۰٪ = دکمه‌ها به لمس پاسخ نمی‌دهند." data-en="100% = most sensitive. Lower values need a longer, more centred press and ignore rapid repeat taps. 0% = keys ignore touch.">۱۰۰٪ = حساس‌ترین؛ هرچه کمتر، فشار باید طولانی‌تر و دقیق‌تر وسط دکمه باشد و ضربه‌های پشت‌سرهم نادیده گرفته می‌شوند. ۰٪ = دکمه‌ها به لمس پاسخ نمی‌دهند.</small>
+     </label>
+    </div>
+   </div>
+   <div class="orbit-key-studio-actions"><p id="orbitKeyStudioStatus" role="status" aria-live="polite" data-fa="برای دیدن تغییرات، گزینه‌ها را تنظیم کن." data-en="Adjust the controls to preview your changes.">برای دیدن تغییرات، گزینه‌ها را تنظیم کن.</p><div><button id="orbitKeyStudioCancel" class="orbit-key-studio-cancel" type="button" data-fa="لغو" data-en="Cancel">لغو</button><button id="orbitKeyStudioApply" class="orbit-key-studio-apply" type="button" data-fa="اعمال تغییرات" data-en="Apply changes" disabled>اعمال تغییرات</button></div></div>
+  </section>
+  <div class="orbit-key-extras">
+ <div class="orbit-settings-tools-title"><strong data-fa="چینش اعداد و بازخورد کلیدها" data-en="Number layout & key feedback">چینش اعداد و بازخورد کلیدها</strong><small data-fa="گزینه‌های کم‌استفاده برای آزاد ماندن فضای ماشین‌حساب به اینجا منتقل شده‌اند." data-en="Less-used options are grouped here to keep the calculator area clear.">گزینه‌های کم‌استفاده برای آزاد ماندن فضای ماشین‌حساب به اینجا منتقل شده‌اند.</small></div>
+ <div class="key-layout-bar" id="keyLayoutBar">
+<button aria-controls="keyLayoutMenu" aria-expanded="false" aria-haspopup="dialog" class="key-layout-trigger" id="keyLayoutTrigger" title="تغییر چینش اعداد" type="button">
+<span aria-hidden="true" class="layout-trigger-preview"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+<span class="layout-trigger-text"><strong data-fa="چینش اعداد" data-en="Number layout">چینش اعداد</strong><small id="keyLayoutCurrent">از پایین به بالا</small></span><span aria-hidden="true" class="layout-caret"><svg viewBox="0 0 16 16" focusable="false"><path d="m3.5 5.5 4.5 4.5 4.5-4.5"/></svg></span>
+</button>
+<div aria-label="انتخاب چینش اعداد" class="key-layout-menu" hidden="" id="keyLayoutMenu" role="dialog">
+<div class="key-layout-menu-head"><strong>چینش صفحه‌کلید</strong><span>پیش‌نمایش را انتخاب کن</span></div>
+<button aria-pressed="true" class="key-layout-option active" data-key-layout="bottom-up" type="button">
+<span class="layout-preview layout-preview-bottom"><i>7</i><i>8</i><i>9</i><i>4</i><i>5</i><i>6</i><i>1</i><i>2</i><i>3</i><i>0</i></span><span><strong>از پایین به بالا</strong><small>۰ در پایین؛ اعداد رو به بالا</small></span><span class="layout-check">✓</span>
+</button>
+<button aria-pressed="false" class="key-layout-option" data-key-layout="top-down" type="button">
+<span class="layout-preview"><i>0</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i><i>8</i><i>9</i></span><span><strong>از بالا به پایین</strong><small>شروع از صفر در ردیف بالا</small></span><span class="layout-check">✓</span>
+</button>
+<button aria-pressed="false" class="key-layout-option" data-key-layout="phone" type="button">
+<span class="layout-preview"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i><i>8</i><i>9</i><i>0</i></span><span><strong>تلفنی</strong><small>۱ تا ۹ و صفر در پایین</small></span><span class="layout-check">✓</span>
+</button>
+<button aria-pressed="false" class="key-layout-option" data-key-layout="columns" type="button">
+<span class="layout-preview"><i>1</i><i>4</i><i>7</i><i>2</i><i>5</i><i>8</i><i>3</i><i>6</i><i>9</i><i>0</i></span><span><strong>ستونی</strong><small>ترتیب اعداد در ستون‌ها</small></span><span class="layout-check">✓</span>
+</button>
+</div>
+<button type="button" id="feedbackTrigger" class="feedback-trigger fbx-trigger" aria-expanded="false" aria-controls="feedbackPopover" aria-label="تنظیم صدای کلیدها و ویبره" title="بازخورد صدا و ویبره" data-snd="off" data-vib="on"><span class="fbx-ico fbx-ico-trigger" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><rect class="fbx-cap" x="3.6" y="4.4" width="16.8" height="15.2" rx="5"/><path class="fbx-bar" d="M8.4 10.6v2.8"/><path class="fbx-bar" d="M10.8 8.4v7.2"/><path class="fbx-bar" d="M13.2 9.6v4.8"/><path class="fbx-bar" d="M15.6 11.2v1.6"/></svg></span><span class="layout-trigger-text"><strong data-fa="بازخورد کلیدها" data-en="Key feedback">بازخورد کلیدها</strong><small class="fbx-summary"><span data-on="false">صدا خاموش</span><span data-on="true">ویبره روشن</span></small></span><span aria-hidden="true" class="layout-caret"><svg viewBox="0 0 16 16" focusable="false"><path d="m3.5 5.5 4.5 4.5 4.5-4.5"/></svg></span></button>
+<div class="feedback-popover" id="feedbackPopover" role="dialog" aria-label="تنظیم بازخورد کلیدها" hidden>
+ <div class="feedback-popover-head"><strong>بازخورد کلیدها</strong><button type="button" id="feedbackClose" class="feedback-close" aria-label="بستن تنظیمات"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+ <div class="feedback-options">
+  <button type="button" id="vibrationToggle" class="feedback-toggle" aria-pressed="true" title="روشن یا خاموش کردن ویبره"><span aria-hidden="true">⌁</span><span>ویبره روشن</span></button>
+  <button type="button" id="soundToggle" class="feedback-toggle" aria-pressed="false" title="روشن یا خاموش کردن صدای کلیدها"><span aria-hidden="true">♫</span><span>صدا خاموش</span></button>
+ </div>
+ <div class="snd-panel snd-scope" id="soundPanel" data-snd-on="false" data-snd-muted="false">
+  <div class="snd-head"><span class="snd-title" data-snd-fa="بلندی صدا" data-snd-en="Volume">بلندی صدا</span><output class="snd-value" id="soundVolumeValue" for="soundVolume">۷۰٪</output></div>
+  <div class="snd-slider-row"><span class="snd-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" stroke="none"/><path d="M15.4 9.6a3.5 3.5 0 0 1 0 4.8"/></svg></span><input type="range" id="soundVolume" class="snd-range" min="0" max="100" step="1" value="70" aria-label="بلندی صدای کلیدها" data-snd-aria-fa="بلندی صدای کلیدها" data-snd-aria-en="Key sound volume"><span class="snd-glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" stroke="none"/><path d="M15.4 9.6a3.5 3.5 0 0 1 0 4.8"/><path d="M18.2 7a7 7 0 0 1 0 10"/></svg></span></div>
+  <div class="snd-meta"><span class="snd-meter" data-lit="4" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><small data-snd-level>—</small></div>
+  <div class="snd-head"><span class="snd-title" data-snd-fa="سبک صدا" data-snd-en="Sound style">سبک صدا</span></div>
+  <div class="snd-styles" id="soundStyleOptions" role="group" aria-label="سبک صدای کلیدها" data-snd-aria-fa="سبک صدای کلیدها" data-snd-aria-en="Key sound style">
+   <button type="button" class="snd-style" data-snd-style="soft" aria-pressed="true"><strong data-snd-fa="نرم" data-snd-en="Soft">نرم</strong><small data-snd-fa="زنگ ملایم" data-snd-en="Gentle tone">زنگ ملایم</small></button>
+   <button type="button" class="snd-style" data-snd-style="click" aria-pressed="false"><strong data-snd-fa="کلیک" data-snd-en="Click">کلیک</strong><small data-snd-fa="تیک مکانیکی" data-snd-en="Mechanical tick">تیک مکانیکی</small></button>
+   <button type="button" class="snd-style" data-snd-style="crystal" aria-pressed="false"><strong data-snd-fa="بلور" data-snd-en="Crystal">بلور</strong><small data-snd-fa="زنگ شفاف" data-snd-en="Clear chime">زنگ شفاف</small></button>
+   <button type="button" class="snd-style" data-snd-style="wood" aria-pressed="false"><strong data-snd-fa="چوبی" data-snd-en="Wood">چوبی</strong><small data-snd-fa="ضربهٔ گرم" data-snd-en="Warm knock">ضربهٔ گرم</small></button>
+  </div>
+  <button type="button" id="soundTest" class="snd-test"><span class="fbx-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="M9 6.3v11.4a.9.9 0 0 0 1.4.75l8.6-5.7a.9.9 0 0 0 0-1.5l-8.6-5.7A.9.9 0 0 0 9 6.3z"/></svg></span><span data-snd-fa="آزمایش صدا" data-snd-en="Test sound">آزمایش صدا</span></button>
+ </div>
+ <div class="feedback-popover-foot"><span id="vibrationStatus" role="status" aria-live="polite">آمادهٔ بررسی ویبره</span><button type="button" id="vibrationTest" class="feedback-test">آزمایش ویبره</button></div>
+</div>
+</div>
+  </div>
+   </div>
+  </div>
+ </div>
+</section>
+<section class="display">
+<div class="display-top"><span id="modeLabel">ماشین‌حساب علمی</span><span class="status"><i class="dot"></i><span aria-live="polite" id="status">آماده</span></span></div>
+<div class="expression-line" id="expressionLine"><div class="expression" id="expression" role="button" tabindex="0" aria-keyshortcuts="Enter Space" aria-label="عبارت فعلی؛ برای ویرایش روی نماد مداد بزن" title="برای ویرایش عبارت لمس کن"></div><input id="expressionEditor" type="text" inputmode="none" enterkeyhint="done" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="ویرایش عبارت ریاضی؛ مکان‌نما را جابه‌جا کن و با دکمه‌های ماشین‌حساب عبارت را اصلاح کن" placeholder="محل را انتخاب کن و با دکمه‌های ماشین‌حساب اصلاح کن" hidden><div class="expression-actions"><span class="expression-caret-group" id="expressionCaretGroup" role="group" aria-label="جابه‌جایی مکان‌نما"><button type="button" id="expressionCaretLeft" class="expression-caret-btn" aria-label="مکان‌نما به چپ" title="مکان‌نما به چپ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button><button type="button" id="expressionCaretRight" class="expression-caret-btn" aria-label="مکان‌نما به راست" title="مکان‌نما به راست"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button></span><button type="button" id="editExpressionToggle" class="expression-icon-btn expression-edit-btn" aria-label="ویرایش عبارت" title="ویرایش عبارت" aria-expanded="false" aria-controls="expressionEditor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="m16.5 3.5 4 4L9 19l-5 1 1-5Z"/></svg></button><button type="button" id="applyExpressionEdit" class="expression-icon-btn expression-apply-btn" aria-label="اعمال و محاسبه" title="اعمال و محاسبه" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button><button type="button" id="cancelExpressionEdit" class="expression-icon-btn expression-cancel-btn" aria-label="لغو ویرایش" title="لغو ویرایش" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div></div>
+<div class="answer-row"><div class="answer" id="answer">0</div><button type="button" aria-label="کپی نتیجه" class="copy" id="copy" title="کپی نتیجه"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="7" width="11" height="13" rx="2.2"></rect><path d="M15.5 7V5.8A1.8 1.8 0 0 0 13.7 4H6.8A1.8 1.8 0 0 0 5 5.8v9.1a1.8 1.8 0 0 0 1.8 1.8H8"></path></svg></button></div>
+<section class="memory-hub" aria-label="حافظه و شیوه نمایش عدد">
+<button type="button" class="memory-hub-trigger" id="memoryHubToggle" aria-controls="memoryHubPanel" aria-expanded="false">
+<span class="memory-hub-icon" aria-hidden="true">▤</span><span class="memory-hub-label"><strong>حافظه و نمایش</strong><small id="memoryState">حافظه خالی</small></span><span class="memory-hub-mode" id="memoryModeBadge">DEC</span><span class="memory-hub-caret" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="m3.5 5.5 4.5 4.5 4.5-4.5"/></svg></span>
+</button>
+<div class="memory-hub-panel" id="memoryHubPanel" hidden>
+<div class="memory-hub-heading"><strong>حافظهٔ محاسباتی</strong><small>ذخیره و استفادهٔ دوباره از نتیجه</small></div>
+<div class="memory-actions" role="group" aria-label="عملیات حافظه">
+<button type="button" data-memory="mc" title="پاک کردن حافظه"><strong>MC</strong><small>پاک‌کردن</small></button>
+<button type="button" data-memory="mr" title="فراخوانی حافظه"><strong>MR</strong><small>فراخوانی</small></button>
+<button type="button" data-memory="ms" title="ذخیره جواب فعلی در حافظه"><strong>MS</strong><small>ذخیره</small></button>
+<button type="button" data-memory="mminus" title="کم کردن جواب از حافظه"><strong>M−</strong><small>کسر</small></button>
+<button type="button" data-memory="mplus" title="افزودن جواب به حافظه"><strong>M+</strong><small>افزودن</small></button>
+</div>
+<div class="memory-hub-divider"></div>
+<div class="memory-display-row"><span><strong>نمایش عدد</strong><small>فقط ظاهر نتیجه را تغییر می‌دهد</small></span><button type="button" id="sciToggle" aria-pressed="false" title="تغییر نمایش جواب به نماد علمی"><span aria-hidden="true">x·10ⁿ</span><strong>SCI</strong></button></div>
+</div></section>
+</section>
+<div class="quick-symbols" role="group" aria-label="نمادهای پرکاربرد ریاضی">
+  <span class="quick-symbols-label">سریع</span>
+  <button type="button" class="quick-symbol" data-value="sqrt(" aria-label="جذر" title="جذر">√x</button>
+  <button type="button" class="quick-symbol" data-value="^2" aria-label="توان دوم" title="توان دوم">x²</button>
+  <button type="button" class="quick-symbol" data-value="^" aria-label="توان دلخواه" title="توان دلخواه">xʸ</button>
+  <button type="button" class="quick-symbol" data-value="pi" aria-label="عدد پی" title="عدد پی">π</button>
+  <button type="button" class="quick-symbol" data-value="sin(" aria-label="سینوس" title="سینوس">sin</button>
+  <button type="button" class="quick-symbol" data-value="cos(" aria-label="کسینوس" title="کسینوس">cos</button>
+  <button type="button" class="quick-symbol" data-value="ln(" aria-label="لگاریتم طبیعی" title="لگاریتم طبیعی">ln</button>
+  <button type="button" class="quick-symbol" data-value="Ans" aria-label="پاسخ قبلی" title="پاسخ قبلی">Ans</button>
+</div>
+<div class="controls">
+<nav aria-label="بخش‌های برنامه" class="tabs" role="tablist"><button aria-selected="true" class="tab active" data-panel="calc" role="tab">حساب</button><button aria-selected="false" class="tab" data-panel="history" role="tab">تاریخچه</button><button aria-selected="false" class="tab" data-panel="tools" role="tab">ابزارها</button><button aria-selected="false" class="tab" data-panel="math" role="tab">حل‌گر</button><button aria-selected="false" class="tab" data-panel="themes" role="tab">تم</button><button aria-selected="false" class="tab" data-panel="bot" role="tab">بات</button></nav>
+<div class="angle"><button type="button" class="active" id="deg" aria-pressed="true">DEG</button><button type="button" id="rad" aria-pressed="false">RAD</button></div>
+</div>
+<section id="calcPanel">
+<div aria-label="صفحه‌کلید ماشین‌حساب" class="keypad">
+<button aria-label="پاک کردن همه" class="key clear" data-action="clear">C</button>
+<button aria-label="حذف آخرین نویسه" class="key fn" data-action="del">⌫</button>
+<button class="key op" data-value="%">%</button>
+<button aria-label="تقسیم" class="key op" data-value="÷">÷</button>
+<button class="key digit" data-value="7">7</button><button class="key digit" data-value="8">8</button><button class="key digit" data-value="9">9</button><button aria-label="جمع" class="key op" data-value="+">+</button>
+<button class="key digit" data-value="4">4</button><button class="key digit" data-value="5">5</button><button class="key digit" data-value="6">6</button><button aria-label="تفریق" class="key op" data-value="−">−</button>
+<button class="key digit" data-value="1">1</button><button class="key digit" data-value="2">2</button><button class="key digit" data-value="3">3</button><button aria-label="ضرب" class="key op" data-value="×">×</button>
+<button class="key digit" data-value="0">0</button><button class="key digit" data-value=".">.</button><button class="key fn" data-value="(">( )</button><button aria-label="محاسبه" class="key equal" data-action="equals">=</button>
+</div>
+<button aria-controls="morePanel" aria-expanded="false" class="more-toggle" id="moreToggle"><span>＋</span><span>نمادها و ابزارهای بیشتر</span><svg class="chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.25 5.75 4.75 4.5 4.75-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<section aria-hidden="true" class="more-panel closed" id="morePanel">
+<div class="more-head"><span>پنل نمادهای ریاضی</span><span>برای افزودن، لمس کن</span></div>
+<div class="symbol-grid">
+<button class="symbol" data-value="asin(">sin⁻¹<small>معکوس</small></button>
+<button class="symbol" data-value="acos(">cos⁻¹<small>معکوس</small></button>
+<button class="symbol" data-value="atan(">tan⁻¹<small>معکوس</small></button>
+<button class="symbol" data-value="^2">x²<small>مربع</small></button>
+<button class="symbol" data-value="sqrt("><bdi dir="ltr">√x</bdi><small>جذر</small></button>
+<button class="symbol" data-value="cbrt("><bdi dir="ltr">∛x</bdi><small>ریشه سوم</small></button>
+<button class="symbol" data-value="10^(">10ˣ<small>توان ۱۰</small></button>
+<button class="symbol" data-value="exp(">eˣ<small>نمایی</small></button>
+<button class="symbol" data-value="e">E<small>نمای علمی؛ پس از عدد، توان ۱۰</small></button>
+<button class="symbol" data-value="floor(">⌊x⌋<small>کف</small></button>
+<button class="symbol" data-value="ceil(">⌈x⌉<small>سقف</small></button>
+<button class="symbol" data-value="round(">round<small>گرد کردن</small></button>
+<button class="symbol" data-value=" mod ">mod<small>باقی‌مانده</small></button>
+<button class="symbol" data-value="pi">π<small>پی</small></button>
+<button class="symbol" data-value="e">e<small>اویلر</small></button>
+<button class="symbol" data-value="Ans">Ans<small>جواب قبلی</small></button>
+<button class="symbol" data-value="("><bdi dir="ltr">(</bdi><small>پرانتز باز</small></button>
+<button class="symbol" data-value=")"><bdi dir="ltr">)</bdi><small>پرانتز بسته</small></button>
+<button class="symbol" data-value="!">!<small>فاکتوریل</small></button>
+<button class="symbol" data-value="^">xʸ<small>توان</small></button>
+<button class="symbol" data-value="%">%<small>درصد</small></button>
+<button class="symbol" data-value="1/(">1/x<small>معکوس</small></button>
+<button class="symbol" data-value="abs("> |x| <small>قدر مطلق</small></button>
+<button class="symbol" data-value="log(">log<small>پایه ۱۰</small></button>
+<button class="symbol" data-value="ln(">ln<small>طبیعی</small></button>
+<button class="symbol" data-value="sin(">sin<small>سینوس</small></button>
+<button class="symbol" data-value="cos(">cos<small>کسینوس</small></button>
+<button class="symbol" data-value="tan(">tan<small>تانژانت</small></button>
+<button aria-label="تغییر علامت" class="symbol" data-value="−">±<small>تغییر علامت</small></button></div>
+</section>
+</section>
+<section class="panels">
+<div class="panel history-panel" id="historyPanel">
+ <section class="history-hero" aria-labelledby="historyHeading">
+  <div class="history-hero-orbit" aria-hidden="true"><span class="history-arrow-mark"><svg class="history-arrow-svg" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><circle class="history-arrow-track" cx="20" cy="20" r="14.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="76 16" transform="rotate(-42 20 20)"/><g class="history-arrow-head"><path class="history-arrowhead-shape" d="M 12.8 3.4 L 22.2 4.1 L 17.1 12.1 Z" fill="currentColor" stroke="currentColor" stroke-width=".65" stroke-linejoin="round"/></g></svg></span><i></i><b></b></div>
+  <div class="history-hero-copy"><div class="history-eyebrow"><span class="history-live-dot"></span> ORBIT X · ARCHIVE</div><h2 id="historyHeading">ردّ محاسبات تو</h2><p id="historyHeroTagline" data-fa="هر نتیجه، آماده برای مرور و استفادهٔ دوباره." data-en="Every result, ready to review and reuse.">هر نتیجه، آماده برای مرور و استفادهٔ دوباره.</p></div>
+  <div class="history-total"><strong id="historyTotal">۰</strong><span>ذخیره‌شده</span></div>
+ </section>
+ <div class="history-stats" aria-label="آمار تاریخچه"><div class="history-stat"><span class="history-stat-icon">∑</span><div><strong id="historyShown">۰</strong><small>نمایش داده‌شده</small></div></div><div class="history-stat"><span class="history-stat-icon exact">✓</span><div><strong id="historyExact">۰</strong><small>نتیجهٔ دقیق</small></div></div><div class="history-stat"><span class="history-stat-icon approx">≈</span><div><strong id="historyApprox">۰</strong><small>نتیجهٔ تقریبی</small></div></div></div>
+ <div class="history-toolbar"><label class="history-search-wrap"><span aria-hidden="true">⌕</span><input id="historySearch" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" dir="auto" placeholder="جست‌وجوی عبارت یا جواب…" aria-label="جست‌وجو در تاریخچه"/><span class="history-found" id="historyFound" hidden aria-hidden="true"></span><button type="button" class="history-search-btn history-search-clear" id="historySearchClear" hidden aria-label="پاک‌کردن جست‌وجو" title="پاک‌کردن جست‌وجو"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="history-search-btn history-mic" id="historyMic" aria-label="جست‌وجوی صوتی" aria-pressed="false" title="جست‌وجوی صوتی"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button></label><button id="clearHistory" class="history-clear" type="button"><span aria-hidden="true">⌫</span> پاک‌کردن همه</button></div>
+ <div class="history-voice-note" id="historyVoiceNote" role="status" aria-live="polite"></div>
+ <div class="history-confirm" id="historyClearConfirm" role="alertdialog" aria-labelledby="historyClearTitle" aria-describedby="historyClearDescription" hidden>
+  <div class="history-confirm-icon" aria-hidden="true">!</div>
+  <div class="history-confirm-copy"><strong id="historyClearTitle">از پاک‌کردن تاریخچه مطمئنی؟</strong><span id="historyClearDescription">همهٔ محاسبات ذخیره‌شده حذف می‌شوند؛ این کار قابل بازگشت نیست.</span></div>
+  <div class="history-confirm-actions"><button class="history-cancel-btn" id="cancelClearHistory" type="button">انصراف</button><button class="history-confirm-btn" id="confirmClearHistory" type="button">بله، پاک کن</button></div>
+ </div>
+ <div class="history-filters" role="group" aria-label="فیلتر تاریخچه"><button class="history-filter active" data-history-filter="all" type="button" aria-pressed="true">همهٔ موارد</button><button class="history-filter" data-history-filter="exact" type="button" aria-pressed="false">✓ دقیق</button><button class="history-filter" data-history-filter="approx" type="button" aria-pressed="false">≈ تقریبی</button></div>
+ <div class="history-list" id="historyList" aria-live="polite"><div class="empty">هنوز محاسبه‌ای ثبت نشده.</div></div>
+ <div class="history-footnote"><span>↗</span> روی یک محاسبه بزن تا عبارت دوباره وارد ماشین‌حساب شود.</div>
+</div>
+<div class="panel" id="toolsPanel"><div class="panel-title"><span>مرکز ابزارهای محاسباتی</span><span class="count" id="toolCount">۱۶ ابزار</span></div>
+<input aria-label="جست‌وجوی ابزارها" autocomplete="off" class="tool-search" id="toolSearch" placeholder="جست‌وجوی ابزار؛ مثل طول، مساحت، آمار، دما، هندسه…" type="search"/>
+<div class="tool-category-heading"><span class="tool-category-heading-title" data-tool-i18n="categoryHeading">دسته‌بندی هوشمند</span><span class="tool-category-heading-note" data-tool-i18n="categoryHint">برای دسترسی سریع‌تر، یک گروه را انتخاب کن</span></div>
+<div aria-label="دسته‌بندی ابزارها" class="tool-categories" id="toolCategoryFilters" role="group">
+<button class="tool-category active" data-category="all" aria-pressed="true" title="همه ابزارها"><span class="tool-category-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></svg></span><span class="tool-category-label" data-tool-i18n="all">همه ابزارها</span><span class="tool-category-count">۱۵</span></button>
+<button class="tool-category" data-category="quick" aria-pressed="false" title="دسترسی سریع"><span class="tool-category-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m12 2.8 2.15 6.05L20.2 11l-6.05 2.15L12 19.2l-2.15-6.05L3.8 11l6.05-2.15L12 2.8Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/></svg></span><span class="tool-category-label" data-tool-i18n="quick">پرتکرار</span><span class="tool-category-count">۵</span></button>
+<button class="tool-category" data-category="math" aria-pressed="false" title="ریاضی و معادلات"><span class="tool-category-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 19.5h16M6 21V4.5h4.5"/><path d="M8 16c2.1-7.5 4.2-7.5 6.3 0s4.2 7.5 6.2 0"/></svg></span><span class="tool-category-label" data-tool-i18n="math">ریاضی</span><span class="tool-category-count">۳</span></button>
+<button class="tool-category" data-category="data" aria-pressed="false" title="آمار و داده"><span class="tool-category-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 4h14l-8.7 8L19 20H5"/><path d="M3.5 4h2M3.5 20h2"/></svg></span><span class="tool-category-label" data-tool-i18n="data">آمار</span><span class="tool-category-count">۲</span></button>
+<button class="tool-category" data-category="geometry" aria-pressed="false" title="هندسه"><span class="tool-category-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3.6v2M20.4 12h-2"/></svg></span><span class="tool-category-label" data-tool-i18n="geometry">هندسه</span><span class="tool-category-count">۱</span></button>
+<button class="tool-category" data-category="convert" aria-pressed="false" title="همهٔ تبدیل‌ها"><span class="tool-category-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4 4-4-4 4-4"/></svg></span><span class="tool-category-label" data-tool-i18n="convert">تبدیل‌ها</span><span class="tool-category-count">۱۰</span></button>
+</div>
+<div class="tool-filter-status" id="toolFilterStatus" aria-live="polite">۱۶ ابزار نمایش داده می‌شود</div><div class="tool-grid">
+<button class="tool" data-category="basic" data-search="درصد درصدگیری درصد یک عدد" data-tool="percent" data-groups="quick math"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="4.6" fill="currentColor" fill-opacity=".3"/><circle cx="22" cy="22" r="4.6" fill="currentColor" fill-opacity=".3"/><path d="M25 7 7 25"/></svg></span><span class="tool-title">درصد</span></strong><small>محاسبه درصد یک عدد</small></button>
+<button class="tool" data-category="science" data-search="معادله درجه دو ریشه دلتا" data-tool="quadratic" data-groups="math"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h24M16 4v24" opacity=".5" stroke-width="1.6"/><path d="M8 5c1.8 11 4.4 19 8 19s6.2-8 8-19Z" fill="currentColor" fill-opacity=".22" stroke="none"/><path d="M8 5c1.8 11 4.4 19 8 19s6.2-8 8-19" stroke-width="2.2"/><circle cx="9.8" cy="14" r="1.9" fill="currentColor" stroke="none"/><circle cx="22.2" cy="14" r="1.9" fill="currentColor" stroke="none"/></svg></span><span class="tool-title">معادله درجه‌دو <span class="tool-graph-badge" aria-label="همراه با نمودار">نمودار</span></span></strong><small>ریشه‌ها، دلتا و نمودار سهمی</small></button>
+<button class="tool" data-category="science" data-search="میانگین متوسط جمع اعداد" data-tool="mean" data-groups="math data"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="17" r="11" fill="currentColor" fill-opacity=".2" stroke="none"/><path d="M10 8h12"/><path d="m11 14 10 12M21 14 11 26"/></svg></span><span class="tool-title">میانگین</span></strong><small>میانگین چند عدد</small></button>
+<button class="tool" data-category="convert" data-search="سرعت تبدیل واحد kmh mph ms" data-tool="convert" data-groups="quick convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 23a11 11 0 0 1 22 0Z" fill="currentColor" fill-opacity=".22" stroke="none"/><path d="M5 23a11 11 0 0 1 22 0"/><path d="M8.3 15.4l1.5 1.3M16 10.2v2M23.7 15.4l-1.5 1.3" stroke-width="1.7" opacity=".8"/><path d="M16 23l5.9-8.3" stroke-width="2.4"/><circle cx="16" cy="23" r="2.4" fill="currentColor" stroke="none"/><path d="M8 27.5h16" opacity=".5" stroke-width="1.8"/></svg></span><span class="tool-title">تبدیل سرعت</span></strong><small>km/h، mph و m/s</small></button>
+<button class="tool" data-category="science" data-search="آمار میانه میانه انحراف معیار کمینه بیشینه" data-tool="stats" data-groups="data"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="16" width="5" height="11" rx="1.4" fill="currentColor" fill-opacity=".3"/><rect x="13.5" y="7.5" width="5" height="19.5" rx="1.4" fill="currentColor" fill-opacity=".3"/><rect x="21.5" y="12.5" width="5" height="14.5" rx="1.4" fill="currentColor" fill-opacity=".3"/><path d="M3.5 15.5h25" stroke-width="1.6" stroke-dasharray="1.6 3.2" opacity=".85"/></svg></span><span class="tool-title">آمار توصیفی</span></strong><small>میانه، دامنه و انحراف معیار</small></button>
+<button class="tool" data-category="science" data-search="هندسه دایره شعاع محیط مساحت" data-tool="circle" data-groups="geometry"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="16" cy="16" rx="14.6" ry="5.4" transform="rotate(-24 16 16)" opacity=".5" stroke-width="1.5"/><circle cx="16" cy="16" r="10.5" fill="currentColor" fill-opacity=".24"/><path d="M16 16l7.4-7.4"/><circle cx="16" cy="16" r="2" fill="currentColor" stroke="none"/><circle cx="23.4" cy="8.6" r="1.9" fill="currentColor" stroke="none"/></svg></span><span class="tool-title">هندسهٔ دایره</span></strong><small>محیط و مساحت از روی شعاع</small></button>
+<button class="tool" data-category="convert" data-search="دما سلسیوس سانتیگراد فارنهایت کلوین تبدیل" data-tool="temperature" data-groups="quick convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 17.2V7a3 3 0 0 1 6 0v10.2a6 6 0 1 1-6 0Z" fill="currentColor" fill-opacity=".22"/><path d="M16 12.5v10" stroke-width="2.6"/><circle cx="16" cy="22.4" r="3.1" fill="currentColor" stroke="none"/><path d="M23 8h3.5M23 12.5h2.4M23 17h3.5" stroke-width="1.8" opacity=".8"/></svg></span><span class="tool-title">تبدیل دما</span></strong><small>°C، °F و K</small></button>
+<button class="tool" data-category="convert" data-search="تبدیل زمان مدت ثانیه دقیقه ساعت روز هفته سال میلی ثانیه میکروثانیه نانوثانیه تبدیل مدت زمان" data-tool="time" data-groups="quick convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="17.5" r="10.5" fill="currentColor" fill-opacity=".22"/><path d="M13 3.6h6M25.2 7.6l1.9-1.9"/><path d="M16 11v6.6l4.5 2.7"/><circle cx="16" cy="17.5" r="1.6" fill="currentColor" stroke="none"/></svg></span><span class="tool-title">تبدیل زمان</span></strong><small>ps، ns، µs، ms، s، min، h و بیشتر</small></button>
+<button class="tool date-tool-card" data-category="convert" data-search="تبدیل تاریخ شمسی خورشیدی قمری هجری میلادی تاریخ روز ماه سال تقویم calendar date converter persian jalali hijri islamic gregorian" data-tool="date" data-groups="quick convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="7" width="23" height="20.5" rx="4.2" fill="currentColor" fill-opacity=".22"/><path d="M4.5 13.5h23"/><path d="M11 3.8v5.4M21 3.8v5.4"/><circle cx="10.5" cy="19" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="19" r="1.3" fill="currentColor" stroke="none"/><circle cx="21.5" cy="19" r="1.3" fill="currentColor" stroke="none"/><circle cx="10.5" cy="23.2" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="23.2" r="1.3" fill="currentColor" stroke="none"/><circle cx="21.5" cy="23.2" r="2.5" fill="currentColor" stroke="none"/></svg></span><span class="tool-title">تبدیل تاریخ</span></strong><small>شمسی، قمری و میلادی · تبدیل سه‌گانه</small></button>
+<button class="tool" data-category="convert" data-search="تبدیل طول مسافت فاصله میلیمتر سانتی متر متر کیلومتر اینچ فوت یارد مایل مایل دریایی میکرومتر نانومتر" data-tool="length" data-groups="convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(-45 16 16)"><rect x="2" y="10.5" width="28" height="11" rx="2.6" fill="currentColor" fill-opacity=".25"/><path d="M7 21.5V17M11.5 21.5v-3M16 21.5V17M20.5 21.5v-3M25 21.5V17" stroke-width="1.8"/></g></svg></span><span class="tool-title">تبدیل طول</span></strong><small>mm، cm، m، km، in، ft، mi و بیشتر</small></button>
+<button class="tool" data-category="convert" data-search="تبدیل مساحت سطح متر مربع سانتی متر مربع میلی متر مربع کیلومتر مربع هکتار جریب فوت مربع اینچ مربع یارد مربع مایل مربع" data-tool="area" data-groups="convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7.5" y="7.5" width="17" height="17" rx="2.6" fill="currentColor" fill-opacity=".3"/><path d="M16 7.5v17M7.5 16h17" stroke-width="1.5" opacity=".55"/><path d="M7.5 3.6h17M7.5 2v3.2M24.5 2v3.2M3.6 7.5v17M2 7.5h3.2M2 24.5h3.2" stroke-width="1.8"/></svg></span><span class="tool-title">تبدیل مساحت</span></strong><small>mm²، cm²، m²، km²، ha، acre و بیشتر</small></button>
+<button class="tool" data-category="convert" data-search="فشار تبدیل واحد پاسکال کیلوپاسکال مگاپاسکال بار میلی بار اتمسفر psi پوند بر اینچ مربع تور میلیمتر جیوه کیلوگرم نیرو بر سانتی متر مربع" data-tool="pressure" data-groups="convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 17h17v8a2.5 2.5 0 0 1-2.5 2.5H10A2.5 2.5 0 0 1 7.5 25Z" fill="currentColor" fill-opacity=".24" stroke="none"/><path d="M7.5 14v11a2.5 2.5 0 0 0 2.5 2.5h12a2.5 2.5 0 0 0 2.5-2.5V14"/><rect x="9" y="12.2" width="14" height="3.4" rx="1.7" fill="currentColor" fill-opacity=".9" stroke="none"/><path d="M16 3.4v7.4M12.6 7.4 16 10.8l3.4-3.4"/><circle cx="12.6" cy="21" r="1.2" fill="currentColor" stroke="none"/><circle cx="19.6" cy="20.4" r="1.2" fill="currentColor" stroke="none"/><circle cx="16" cy="24.2" r="1.2" fill="currentColor" stroke="none"/></svg></span><span class="tool-title">تبدیل فشار</span></strong><small>Pa، kPa، MPa، bar، atm، psi و بیشتر</small></button>
+<button class="tool" data-category="convert" data-search="تبدیل حجم گنجایش لیتر میلی لیتر میکرولیتر متر مکعب سانتی متر مکعب گالن آمریکایی گالن بریتانیایی پیمانه فنجان قاشق چای خوری قاشق غذاخوری فوت مکعب اینچ مکعب" data-tool="volume" data-groups="convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9.5 16 15.5v13l-11-6Z" fill="currentColor" fill-opacity=".42" stroke="none"/><path d="M27 9.5 16 15.5v13l11-6Z" fill="currentColor" fill-opacity=".18" stroke="none"/><path d="M16 3.5 27 9.5 16 15.5 5 9.5Z" fill="currentColor" fill-opacity=".32" stroke="none"/><path d="M16 3.5 27 9.5v13l-11 6-11-6v-13Z"/><path d="m5 9.5 11 6 11-6M16 15.5v13"/></svg></span><span class="tool-title">تبدیل حجم</span></strong><small>mL، L، m³، gal، cup، ft³ و بیشتر</small></button>
+<button class="tool" data-category="convert" data-search="تبدیل انرژی ژول کیلوژول مگاژول گیگاژول وات ساعت کیلووات ساعت مگاوات ساعت کالری کیلوکالری الکترون ولت ارگ بی تی یو فوت پوند" data-tool="energy" data-groups="convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 2.8 7 18h8l-1.8 11.2L25 13h-8Z" fill="currentColor" fill-opacity=".3"/><path d="M26 3.8l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9Z" fill="currentColor" stroke="none"/><path d="M5.6 23.8l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z" fill="currentColor" stroke="none"/></svg></span><span class="tool-title">تبدیل انرژی</span></strong><small>J، kJ، cal، kWh، eV، BTU و بیشتر</small></button>
+<button class="tool" data-category="convert" data-search="تبدیل نیرو نیوتن کیلونیوتن مگانیوتن میلی نیوتن میکرونیوتن دین کیلوگرم نیرو گرم نیرو پوند نیرو kip پوندال" data-tool="force" data-groups="convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 28h26" stroke-width="1.8" opacity=".55"/><rect x="4" y="15.5" width="10" height="10.5" rx="2.6" fill="currentColor" fill-opacity=".3"/><path d="M16.8 20.8H28M23.6 16l4.8 4.8-4.8 4.8"/></svg></span><span class="tool-title">تبدیل نیرو</span></strong><small>N، kN، kgf، lbf، dyn و بیشتر</small></button>
+<button class="tool" data-category="convert" data-search="تبدیل چگالی دانسیته جرم حجمی کیلوگرم بر متر مکعب گرم بر سانتی متر مکعب گرم بر میلی لیتر گرم بر لیتر پوند بر فوت مکعب density specific mass kg/m3 g/cm3 g/ml lb/ft3 chegali daneseyte" data-tool="density" data-groups="convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14.5c2.2-1.6 4.2-1.6 6.3 0s4.1 1.6 6.3 0c1.4-1 2.6-1.3 3.4-1.1V23a4 4 0 0 1-4 4h-8a4 4 0 0 1-4-4Z" fill="currentColor" fill-opacity=".26" stroke="none"/><path d="M5.8 5H8v18a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4V5h2.2"/><path d="M8 14.5c2.2-1.6 4.2-1.6 6.3 0s4.1 1.6 6.3 0c1.4-1 2.6-1.3 3.4-1.1" stroke-width="1.4" opacity=".6"/><path d="M24 19.2h-2.6M24 23h-1.6" stroke-width="1.5" opacity=".5"/><circle cx="12.6" cy="22.2" r="1.1" fill="currentColor" fill-opacity=".5" stroke="none"/><circle cx="18.2" cy="20.6" r=".9" fill="currentColor" fill-opacity=".5" stroke="none"/><circle cx="16" cy="10.6" r="3.5" fill="currentColor" fill-opacity=".9" stroke="none"/><path d="M14.5 9.4a2.2 2.2 0 0 1 1.5-1" stroke="#fff" stroke-opacity=".6" stroke-width="1.3"/></svg></span><span class="tool-title">تبدیل چگالی</span></strong><small>kg/m³، g/cm³، lb/ft³، g/mL و بیشتر</small></button>
+<button class="tool" data-category="convert" data-search="تبدیل توان وات کیلووات مگاوات میلی وات گیگاوات اسب بخار hp پی اس btu ساعت تن تبرید دسی بل dBm dBW power watt kilowatt megawatt horsepower btu/h tabdil tavan vat asb bokhar" data-tool="power" data-groups="convert"><strong><span class="tool-icon" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4v6.4M20 3.4v6.4" stroke-width="2.4"/><path d="M7 10h18v6.2a9 9 0 0 1-18 0Z" fill="currentColor" fill-opacity=".26"/><path d="M16 25.2v3.4" stroke-width="2.4"/><path d="M17.4 12.6 12.4 18.6h3.6l-.9 4.6 5-6.3h-3.6Z" fill="currentColor" stroke="none"/></svg></span><span class="tool-title">تبدیل توان</span></strong><small>W، kW، hp، BTU/h، dBm و بیشتر</small></button>
+</div>
+<section aria-live="polite" class="tool-workspace" hidden="" id="toolWorkspace">
+<div class="workspace-head"><strong id="workspaceTitle">ابزار انتخاب‌شده</strong><button aria-label="بستن ابزار" id="closeTool" title="بستن" type="button">×</button></div>
+<div class="workspace-fields" id="workspaceFields"></div>
+<div class="workspace-result"><small>نتیجه <span class="temperature-state-badge" id="temperatureStateBadge" hidden aria-live="polite"></span></small><strong aria-live="polite" id="workspaceResult">—</strong></div>
+<div class="workspace-note" id="workspaceNote">با تغییر ورودی‌ها، نتیجه به‌صورت خودکار به‌روز می‌شود.</div>
+</section>
+</div>
+<div class="panel" id="mathPanel">
+<div class="panel-title"><span>حل‌گر ریاضی</span><span>معادله • کسر • نامعادله • ماتریس • حد • مشتق و انتگرال</span></div>
+<div class="solver-grid">
+<section class="solver-card">
+<h3>معادله خطی یا درجه‌دو</h3>
+<p>ضرایب معادله ax² + bx + c = 0 را وارد کن. برای خطی، a را صفر بگذار.</p>
+<div class="field-row signed-coefficient-row"><label>a<span class="coefficient-entry"><input id="eqA" inputmode="decimal" value="1"/><button type="button" class="coefficient-sign-toggle" data-sign-target="eqA" aria-label="تغییر علامت ضریب a" aria-pressed="false" title="تغییر علامت">±</button></span></label><label>b<span class="coefficient-entry"><input id="eqB" inputmode="decimal" value="-3"/><button type="button" class="coefficient-sign-toggle" data-sign-target="eqB" aria-label="تغییر علامت ضریب b" aria-pressed="true" title="تغییر علامت">±</button></span></label><label>c<span class="coefficient-entry"><input id="eqC" inputmode="decimal" value="2"/><button type="button" class="coefficient-sign-toggle" data-sign-target="eqC" aria-label="تغییر علامت ضریب c" aria-pressed="false" title="تغییر علامت">±</button></span></label></div>
+<button class="solve-btn" id="solveEq">حل معادله</button><output aria-live="polite" class="solver-output" id="eqOut">پاسخ اینجا نمایش داده می‌شود.</output><button class="copy-steps" data-copy-output="eqOut" type="button">کپی مراحل</button>
+</section>
+<section class="solver-card">
+<h3>محاسبات کسرها</h3>
+<p>صورت و مخرج دو کسر را وارد کن و عمل موردنظر را انتخاب کن.</p>
+<div class="fraction-inputs" aria-label="ورودی دو کسر">

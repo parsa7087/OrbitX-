@@ -1,0 +1,1000 @@
+  let numeratorClose=slash-1;
+  while(numeratorClose>open&&/\s/.test(value[numeratorClose]||''))numeratorClose--;
+  let denominatorOpen=slash+1;
+  while(/\s/.test(value[denominatorOpen]||''))denominatorOpen++;
+  if(value[numeratorClose]!==')'||value[denominatorOpen]!=='(')return null;
+  let denominatorClose=Number.isInteger(slot.denominatorCloseIndex)?slot.denominatorCloseIndex:-1;
+  if(denominatorClose<=denominatorOpen||value[denominatorClose]!==')'){
+   denominatorClose=getMatchingClose(value,denominatorOpen);
+   if(denominatorClose<denominatorOpen+1)return null;
+   slot.denominatorCloseIndex=denominatorClose;
+  }
+  return {
+   open,numeratorStart:open+1,numeratorEnd:numeratorClose,
+   denominatorStart:denominatorOpen+1,denominatorEnd:denominatorClose,
+   numerator:value.slice(open+1,numeratorClose),
+   denominator:value.slice(denominatorOpen+1,denominatorClose)
+  };
+ };
+ const controls=document.createElement('div');
+ controls.className='limit-fraction-slots-v739';
+ controls.hidden=true;
+ controls.setAttribute('role','group');
+ controls.setAttribute('aria-label',english()?'Choose fraction part to edit':'انتخاب بخش کسر برای ورود عدد');
+ const makePartButton=(part,fa,en,faHelp,enHelp)=>{
+  const control=document.createElement('button');
+  control.type='button';
+  control.className='limit-fraction-part-v739';
+  control.dataset.fractionPart=part;
+  control.setAttribute('aria-pressed','false');
+  const name=document.createElement('span');name.className='limit-fraction-part-name-v739';name.textContent=english()?en:fa;
+  const help=document.createElement('small');help.className='limit-fraction-part-help-v739';help.textContent=english()?enHelp:faHelp;
+  control.append(name,help);
+  control.addEventListener('click',()=>selectPart(part));
+  return control;
+ };
+ const numeratorButton=makePartButton('numerator','صورت','Numerator','انتخاب برای ورود','Select to enter');
+ const denominatorButton=makePartButton('denominator','مخرج','Denominator','انتخاب برای ورود','Select to enter');
+ const state=document.createElement('div');
+ state.className='limit-fraction-state-v739';
+ state.setAttribute('role','status');state.setAttribute('aria-live','polite');
+ controls.append(numeratorButton,denominatorButton,state);
+ hint.insertAdjacentElement('afterend',controls);
+ const denominatorKey=document.createElement('button');
+ denominatorKey.type='button';
+ denominatorKey.className='limit-fraction-denominator-key-v740';
+ denominatorKey.hidden=true;
+ denominatorKey.setAttribute('aria-pressed','false');
+ const denominatorArrow=document.createElement('span');
+ denominatorArrow.className='limit-fraction-denominator-arrow-v740';
+ denominatorArrow.setAttribute('aria-hidden','true');
+ const denominatorLabel=document.createElement('strong');
+ denominatorLabel.className='limit-fraction-denominator-label-v740';
+ denominatorKey.append(denominatorArrow,denominatorLabel);
+ denominatorKey.addEventListener('click',()=>selectPart(keyTarget()));
+ keypad.appendChild(denominatorKey);
+ let keyLeaveTimer=0;
+ const setKeyVisible=(show)=>{
+  if(show){
+   clearTimeout(keyLeaveTimer);
+   denominatorKey.classList.remove('is-leaving');
+   if(denominatorKey.hidden)denominatorKey.hidden=false;
+   return;
+  }
+  if(denominatorKey.hidden||denominatorKey.classList.contains('is-leaving'))return;
+  if(document.documentElement.classList.contains('orbitx-reduce-motion')){denominatorKey.hidden=true;return;}
+  denominatorKey.classList.add('is-leaving');
+  clearTimeout(keyLeaveTimer);
+  keyLeaveTimer=setTimeout(()=>{denominatorKey.hidden=true;denominatorKey.classList.remove('is-leaving');},170);
+ };
+ const popPart=(el)=>{
+  if(!el||typeof el.animate!=='function'||document.documentElement.classList.contains('orbitx-reduce-motion'))return;
+  try{el.animate([{transform:'scale(.95)'},{transform:'scale(1.035)',offset:.55},{transform:'scale(1)'}],{duration:340,easing:'cubic-bezier(.2,.8,.2,1)'});}catch{}
+ };
+ const keyTarget=()=>(slot&&slot.stage==='denominator')?'numerator':'denominator';
+ let keyShown='',labelToken=0;
+ const keyText=(t)=>t==='numerator'?(english()?'Numerator':'رفتن به صورت'):(english()?'Denominator':'رفتن به مخرج');
+ const applyKey=(instant)=>{
+  const t=keyTarget();
+  denominatorKey.dataset.target=t;
+  denominatorKey.setAttribute('aria-label',t==='numerator'?(english()?'Move the input cursor to the fraction numerator':'انتقال نشانگر ورودی به صورت کسر'):(english()?'Move the input cursor to the fraction denominator':'انتقال نشانگر ورودی به مخرج کسر'));
+  denominatorKey.title=t==='numerator'?(english()?'Move cursor to numerator':'رفتن به صورت کسر'):(english()?'Move cursor to denominator':'رفتن به مخرج کسر');
+  const text=keyText(t);
+  if(instant||!keyShown||typeof denominatorLabel.animate!=='function'||document.documentElement.classList.contains('orbitx-reduce-motion')||denominatorKey.hidden){
+   denominatorLabel.textContent=text;keyShown=t;return;
+  }
+  if(keyShown===t&&denominatorLabel.textContent===text)return;
+  keyShown=t;const token=++labelToken;
+  const out=denominatorLabel.animate([{opacity:1,transform:'translate3d(0,0,0)'},{opacity:0,transform:'translate3d(0,-5px,0)'}],{duration:110,easing:'ease-in',fill:'forwards'});
+  out.onfinish=()=>{
+   if(token!==labelToken)return;
+   denominatorLabel.textContent=text;
+   const inn=denominatorLabel.animate([{opacity:0,transform:'translate3d(0,6px,0)'},{opacity:1,transform:'translate3d(0,0,0)'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'});
+   out.cancel();
+   inn.onfinish=()=>inn.cancel();
+  };
+ };
+ const localize=()=>{
+  const label=english()?'Insert a fraction. Enter the numerator, then choose Numerator or Denominator below to move between parts.':'درج کسر؛ صورت را وارد کن و برای جابه‌جایی، دکمهٔ «صورت» یا «مخرج» را بزن.';
+  button.setAttribute('aria-label',label);button.title=label;
+  controls.setAttribute('aria-label',english()?'Choose fraction part to edit':'انتخاب بخش کسر برای ورود عدد');
+  numeratorButton.querySelector('.limit-fraction-part-name-v739').textContent=english()?'Numerator':'صورت';
+  denominatorButton.querySelector('.limit-fraction-part-name-v739').textContent=english()?'Denominator':'مخرج';
+  denominatorArrow.textContent='↓';
+  applyKey(true);
+  const a=readFraction();
+  if(a)syncControls();
+ };
+ const announce=(fa,en)=>{hint.textContent=english()?en:fa;};
+ function syncControls(){
+  const parts=readFraction();
+  if(!parts){controls.hidden=true;setKeyVisible(false);denominatorKey.classList.remove('is-current');denominatorKey.setAttribute('aria-pressed','false');return;}
+  controls.hidden=false;
+  const active=slot.stage||'numerator';
+  setKeyVisible(expressionTargetActive());
+  applyKey(false);
+  [[numeratorButton,'numerator',parts.numerator],[denominatorButton,'denominator',parts.denominator]].forEach(([control,part,value])=>{
+   const selected=active===part;
+   control.classList.toggle('is-active',selected);
+   control.classList.toggle('is-complete',!blank(value));
+   control.setAttribute('aria-pressed',String(selected));
+   control.querySelector('.limit-fraction-part-help-v739').textContent=english()?
+    (blank(value)?(selected?'Entering now':'Not entered'):'Entered'):
+    (blank(value)?(selected?'در حال ورود':'وارد نشده'):'وارد شده');
+  });
+  const n=blank(parts.numerator)?(english()?'numerator not entered':'صورت وارد نشده'):(english()?'numerator entered':'صورت وارد شده');
+  const d=blank(parts.denominator)?(english()?'denominator not entered':'مخرج وارد نشده'):(english()?'denominator entered':'مخرج وارد شده');
+  state.textContent=english()?`${n} · ${d}`:`${n} · ${d}`;
+ }
+ function selectPart(part){
+  const parts=readFraction();
+  if(!parts){slot=null;controls.hidden=true;setKeyVisible(false);return;}
+  const start=part==='denominator'?parts.denominatorStart:parts.numeratorStart;
+  const end=part==='denominator'?parts.denominatorEnd:parts.numeratorEnd;
+  slot.stage=part;
+  popPart(part==='denominator'?denominatorButton:numeratorButton);
+  if(part==='denominator')popPart(denominatorKey);
+  input.focus({preventScroll:true});
+  try{input.setSelectionRange(start,end);}catch{}
+  syncControls();
+  if(part==='denominator')announce('مخرج کسر انتخاب شد؛ عدد مخرج را وارد کن. برای بازگشت، «صورت» را بزن.','Denominator selected. Enter its value, or choose Numerator to return.');
+  else announce('صورت کسر انتخاب شد؛ عدد صورت را وارد کن. برای رفتن به مخرج، «مخرج» را بزن.','Numerator selected. Enter its value, or choose Denominator to move on.');
+ }
+ const expressionTargetActive=()=>{
+  const targetButton=root.querySelector('[data-limit-pad-target="expression"]');
+  return targetButton?targetButton.classList.contains('is-active')||targetButton.getAttribute('aria-pressed')==='true':document.activeElement===input;
+ };
+ button.addEventListener('click',()=>{
+  if(!expressionTargetActive())return;
+  input.focus({preventScroll:true});
+  const value=input.value;
+  const caret=Number.isInteger(input.selectionStart)?input.selectionStart:value.length;
+  const end=Number.isInteger(input.selectionEnd)?input.selectionEnd:caret;
+  if(slot&&slot.input===input){
+   const parts=readFraction();
+   if(parts){
+    if(blank(parts.numerator)){selectPart('numerator');return;}
+    if(blank(parts.denominator)){selectPart('denominator');return;}
+   }
+   slot=null;controls.hidden=true;
+  }
+  const start=caret;
+  const scaffold='(□)/(□)';
+  if(typeof input.setRangeText==='function')input.setRangeText(scaffold,start,end,'end');
+  else input.value=value.slice(0,start)+scaffold+value.slice(end);
+  slot={input,start,stage:'numerator',separatorIndex:start+3,denominatorCloseIndex:start+6,lastValue:input.value};
+  input.focus({preventScroll:true});
+  try{input.setSelectionRange(start+1,start+2);}catch{}
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+  syncControls();
+  announce('صورت کسر انتخاب شده است؛ عدد را وارد کن. سپس «مخرج» را بزن تا محل ورود عوض شود.','Numerator selected. Enter its value, then choose Denominator to move to the lower part.');
+ });
+ root.querySelectorAll('[data-limit-pad-target]').forEach(targetButton=>{
+  targetButton.addEventListener('click',()=>requestAnimationFrame(syncControls));
+ });
+ const pointInput=document.getElementById('limitPoint');
+ pointInput?.addEventListener('focus',()=>requestAnimationFrame(syncControls));
+ input.addEventListener('focus',()=>requestAnimationFrame(syncControls));
+ input.addEventListener('input',()=>{
+  if(!slot)return;
+  trackSlotEdit();
+  const parts=readFraction();
+  if(!parts){slot=null;controls.hidden=true;setKeyVisible(false);return;}
+  if(!blank(parts.numerator)&&!blank(parts.denominator)){
+   slot=null;controls.hidden=true;setKeyVisible(false);denominatorKey.classList.remove('is-current');denominatorKey.setAttribute('aria-pressed','false');
+   announce('کسر تکمیل شد؛ برای درج کسر بعدی، کلید کسر را دوباره بزن.','Fraction complete. Tap the fraction key again to insert another fraction.');
+   return;
+  }
+  syncControls();
+  if(!blank(parts.numerator)&&blank(parts.denominator)){
+   announce('صورت وارد شد؛ اکنون دکمهٔ «مخرج» را بزن یا دوباره کلید کسر را لمس کن.','Numerator entered. Choose Denominator below, or tap the fraction key again.');
+  }else if(blank(parts.numerator)){
+   announce('صورت کسر را وارد کن؛ می‌توانی با دکمه‌های پایین بین صورت و مخرج جابه‌جا شوی.','Enter the numerator. Use the controls below to switch between numerator and denominator.');
+  }
+ });
+ const observer=new MutationObserver(localize);
+ observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ localize();
+ root.dataset.limitFractionEntryV739='ready';
+})();
+</script>
+<script id="orbit-x-v726-limit-answer-explanation-integration">/*━━ [CALC-012] Calculus & limits │ v726 │ v726-limit-answer-explanation-integration │ JS 1.9KB ━━*/
+
+(()=>{
+ 'use strict';
+ const root=document.getElementById('limitCalculatorCard');
+ if(!root||root.dataset.limitAnswerIntegrationV726==='ready')return;
+ const answer=root.querySelector('#limitAnswerCard');
+ const details=root.querySelector('#limitDetails');
+ if(!answer||!details)return;
+ root.dataset.limitAnswerIntegrationV726='ready';
+ const summary=details.querySelector(':scope > summary');
+ const heading=summary?.querySelector('.limit-accordion-copy-v725 strong');
+ const hint=summary?.querySelector('.limit-accordion-copy-v725 small');
+ const icon=summary?.querySelector('.limit-accordion-icon-v725');
+ root.querySelectorAll('.solver-explain-toggle').forEach(button=>button.remove());
+ if(answer.nextElementSibling!==details)answer.insertAdjacentElement('afterend',details);
+ answer.classList.add('limit-answer-accordion-host-v726');
+ details.classList.add('limit-details-integrated-v726');
+ if(heading){
+  heading.dataset.fa='روش رسیدن به جواب';
+  heading.dataset.en='How we reached the answer';
+ }
+ if(hint){
+  hint.dataset.fa='مراحل حل و بررسی حد چپ و راست';
+  hint.dataset.en='Step-by-step reasoning and both sides';
+ }
+ if(icon)icon.textContent='✧';
+ const updateAccessibility=()=>{
+  const english=document.documentElement.lang==='en';
+  if(heading)heading.textContent=english?heading.dataset.en:heading.dataset.fa;
+  if(hint)hint.textContent=english?hint.dataset.en:hint.dataset.fa;
+  if(summary){
+   summary.setAttribute('aria-label',english?'Show or hide the solution steps':'نمایش یا بستن مراحل حل حد');
+   summary.setAttribute('aria-expanded',String(details.open&&!details.classList.contains('limit-closing-v1001')));
+  }
+ };
+ details.addEventListener('toggle',updateAccessibility);
+ new MutationObserver(updateAccessibility).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ updateAccessibility();
+})();
+</script>
+<script id="orbitx-v1001-glide-engine">/*━━ [ENGINE-014] Core engine / motion / performance │ v1001 │ v1001-glide-engine │ JS 3.6KB ━━*/
+
+(()=>{
+'use strict';
+if(window.OrbitXGlide)return;
+const reduced=()=>{let m=false;try{m=matchMedia('(prefers-reduced-motion: reduce)').matches}catch(_){}return m||document.documentElement.classList.contains('orbitx-reduce-motion');};
+const SPRING={open:{w1:13,w2:30},close:{w1:17,w2:38}};
+const sstep=x=>{x=x<0?0:x>1?1:x;return x*x*(3-2*x);};
+const fade=p=>sstep((p-.05)/.55);
+let anchors=0,anchorPrev='';
+function lockAnchor(on){const s=document.documentElement.style;if(on){if(!anchors++)anchorPrev=s.overflowAnchor;s.overflowAnchor='none';}else if(anchors>0&&!--anchors)s.overflowAnchor=anchorPrev;}
+const barLimit=()=>{const v=window.visualViewport;return v?v.offsetTop+v.height:innerHeight;};
+const state=el=>el.__oxg||(el.__oxg={p:0,q:0,v:0,raf:0,id:0,locked:false,off:null});
+function release(st){if(st.off){st.off();st.off=null;}if(st.locked){st.locked=false;lockAnchor(false);}}
+function reset(el,p){const st=state(el);cancelAnimationFrame(st.raf);st.id++;st.p=st.q=p||0;st.v=0;el.__oxDyn=false;release(st);}
+function run(el,open,o){
+ const st=state(el);
+ cancelAnimationFrame(st.raf);const id=++st.id;release(st);
+ return new Promise(done=>{
+  const to=open?1:0;
+  if(reduced()){st.p=st.q=to;st.v=0;o.measure(el);o.finish&&o.finish(el,open,true);done(true);return;}
+  const full=o.measure(el),H=Math.max(1,full.h||1);
+  if(Math.abs(st.p-to)<.002&&Math.abs(st.v)<.05){st.p=st.q=to;st.v=0;o.finish&&o.finish(el,open,true);done(true);return;}
+  st.locked=true;lockAnchor(true);
+  let user=false;const stop=()=>{user=true;};
+  addEventListener('wheel',stop,{passive:true,once:true});addEventListener('touchstart',stop,{passive:true,once:true});
+  st.off=()=>{removeEventListener('wheel',stop);removeEventListener('touchstart',stop);};
+  const K=open?SPRING.open:SPRING.close;
+  const clampP=p=>p<0?0:p>1?1:p;
+  const p0=clampP(st.p);
+  o.begin&&o.begin(el,open);
+  o.paint(el,p0,full);
+  let S=0,applied=0;
+  if(open&&(1-p0)>.001){
+   const lim=barLimit(),topEl=o.topEl||el,bottomEl=o.bottomEl||el;
+   const tr=topEl.getBoundingClientRect(),br=bottomEl.getBoundingClientRect();
+   const bottomFinal=br.bottom+(1-p0)*(H+(full.mt||0));   
+   const over=bottomFinal-(lim-14),room=tr.top-10;        
+   S=over>0&&room>0?Math.min(over,room):0;
+  }
+  const scrollStep=(p,final)=>{
+   if(!S||user)return;
+   const target=final?S:S*((p-p0)/(1-p0)),d=Math.round(target-applied);
+   if(d>=1||d<=-1){applied+=d;scrollBy({top:d,left:0,behavior:'instant'});}
+  };
+  let last=0,t0=0;
+  const dyn=open&&typeof o.target==='function';let dynDone=!dyn;if(dyn)el.__oxDyn=true;
+  const end=()=>{el.__oxDyn=false;st.p=st.q=to;st.v=0;o.paint(el,to,full);scrollStep(to,true);release(st);o.finish&&o.finish(el,open,false);done(true);};
+  const frame=now=>{
+   if(st.id!==id)return;
+   let goal=to;if(dyn&&!dynDone){const v=o.target(el,full);if(v==null||v>=1){dynDone=true;t0=now;}else goal=v;}
+   if(!last)last=t0=now;
+   else{
+    let dt=(now-last)/1000;last=now;if(dt>.034)dt=.034;       
+    const n=Math.max(1,Math.ceil(dt/.005)),h=dt/n;
+    for(let i=0;i<n;i++){
+     st.q+=(goal-st.q)*(1-Math.exp(-K.w2*h));
+     const x=st.p-st.q,e=Math.exp(-K.w1*h),b=st.v+K.w1*x;
+     st.p=st.q+(x+b*h)*e;st.v=(st.v-K.w1*b*h)*e;
+    }
+   }
+   const p=clampP(st.p);
+   o.paint(el,p,full);                                     
+   scrollStep(p,false);                                    
+   if(dyn&&!dynDone){if(now-t0>14000){dynDone=true;t0=now;}else{st.raf=requestAnimationFrame(frame);return;}}
+   if((Math.abs(to-st.p)*H<.8&&Math.abs(st.v)*H<30&&Math.abs(to-st.q)<.004)||now-t0>1800){end();return;}
+   st.raf=requestAnimationFrame(frame);
+  };
+  st.raf=requestAnimationFrame(frame);
+ });
+}
+window.OrbitXGlide={run,reset,state,fade,sstep,reduced};
+})();
+</script>
+<script id="orbit-x-v727-limit-accordion-stability">/*━━ [CALC-013] Calculus & limits │ v727 │ v727-limit-accordion-stability │ JS 5.1KB ━━*/
+
+(()=>{
+ 'use strict';
+ const root=document.getElementById('limitCalculatorCard');
+ const details=root?.querySelector('#limitDetails');
+ const summary=details?.querySelector(':scope > summary');
+ const body=details?.querySelector('.limit-details-body-v725');
+ if(!root||!details||!summary||!body||details.dataset.limitAccordionManagedV727==='true')return;
+ details.dataset.limitAccordionManagedV727='true';
+ const MOTION='height .42s cubic-bezier(.2,.78,.25,1), opacity .24s ease';
+ const FALLBACK_MS=580;
+ let closing=false,sequence=0,finishTimer=0,anchorPrevious='',anchorLocked=false;
+ const reduceMotion=()=>!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const setExpanded=value=>summary.setAttribute('aria-expanded',String(!!value));
+ const suppressAnchoring=value=>{
+  const scrollingRoot=document.documentElement;
+  if(value){
+   if(!anchorLocked){anchorPrevious=scrollingRoot.style.overflowAnchor;anchorLocked=true;}
+   scrollingRoot.style.overflowAnchor='none';
+  }else if(anchorLocked){
+   scrollingRoot.style.overflowAnchor=anchorPrevious;anchorLocked=false;
+  }
+ };
+ const cancelPending=()=>{
+  sequence++;
+  if(finishTimer){clearTimeout(finishTimer);finishTimer=0;}
+ };
+ const restoreAnchoring=()=>suppressAnchoring(false);
+ const endOpen=token=>{
+  if(token!==sequence||!details.open||closing)return;
+  if(finishTimer){clearTimeout(finishTimer);finishTimer=0;}
+  body.style.height='auto';
+  body.style.opacity='1';
+  restoreAnchoring();
+ };
+ const endClose=token=>{
+  if(token!==sequence||!closing)return;
+  if(finishTimer){clearTimeout(finishTimer);finishTimer=0;}
+  closing=false;
+  details.classList.remove('limit-closing-v1001');
+  details.open=false;
+  body.style.height='0px';
+  body.style.opacity='0';
+  body.style.transform='none';
+  setExpanded(false);
+  restoreAnchoring();
+ };
+ const G=()=>window.OrbitXGlide;
+ const glideOpts={
+  measure(){
+   body.style.setProperty('transition','none','important');body.style.transform='none';
+   const ph=body.style.height,po=body.style.opacity;body.style.height='auto';body.style.opacity='1';
+   const h=body.getBoundingClientRect().height;body.style.height=ph;body.style.opacity=po;return {h};
+  },
+  paint(el,p,f){el.style.height=(f.h*p).toFixed(2)+'px';el.style.opacity=G().fade(el.__oxDyn?Math.min(1,p*6):p).toFixed(3);},
+  target(el,full){const lo=document.getElementById('limitOut'),TT=window.OrbitXTyping;if(!lo||!TT||!TT.supported||!TT.progress||lo.dataset.state!=='success')return null;return TT.progress(lo,full);},
+  bottomEl:body,topEl:summary,pin:summary
+ };
+ const animateOpen=()=>{
+  cancelPending();
+  const token=sequence;
+  closing=false;details.classList.remove('limit-closing-v1001');
+  if(G()&&!reduceMotion()){
+   if(!details.open)details.open=true;
+   setExpanded(true);
+   {const lo=document.getElementById('limitOut');if(lo)lo.__oxPT0=performance.now();}
+   G().run(body,true,glideOpts).then(ok=>{if(ok&&token===sequence)endOpen(token);});
+   return;
+  }
+  const wasOpen=details.open;
+  const currentHeight=wasOpen?body.getBoundingClientRect().height:0;
+  const currentOpacity=wasOpen?(Number.parseFloat(getComputedStyle(body).opacity)||0):0;
+  suppressAnchoring(true);
+  body.style.setProperty('transition','none','important');
+  body.style.transform='none';
+  body.style.height=currentHeight+'px';
+  body.style.opacity=String(currentOpacity);
+  if(!wasOpen)details.open=true;
+  setExpanded(true);
+  if(reduceMotion()){
+   body.style.height='auto';body.style.opacity='1';restoreAnchoring();return;
+  }
+  const targetHeight=body.scrollHeight;
+  body.style.setProperty('transition',MOTION,'important');
+  body.style.height=targetHeight+'px';
+  body.style.opacity='1';
+  finishTimer=window.setTimeout(()=>endOpen(token),FALLBACK_MS);
+ };
+ const animateClose=()=>{
+  cancelPending();
+  const token=sequence;
+  closing=true;
+  details.classList.add('limit-closing-v1001');
+  setExpanded(false);
+  try{window.OrbitXTyping&&window.OrbitXTyping.stop&&window.OrbitXTyping.stop(document.getElementById('limitOut'));}catch(_){}
+  if(G()&&!reduceMotion()){
+   G().run(body,false,glideOpts).then(ok=>{if(ok&&token===sequence)endClose(token);});
+   return;
+  }
+  suppressAnchoring(true);
+  if(reduceMotion()){
+   endClose(token);return;
+  }
+  const currentHeight=body.getBoundingClientRect().height;
+  body.style.setProperty('transition','none','important');
+  body.style.height=currentHeight+'px';
+  body.style.opacity='1';
+  body.style.transform='none';
+  void body.offsetHeight;
+  body.style.setProperty('transition',MOTION,'important');
+  body.style.height='0px';
+  body.style.opacity='0';
+  finishTimer=window.setTimeout(()=>endClose(token),FALLBACK_MS);
+ };
+ summary.addEventListener('click',event=>{
+  event.preventDefault();
+  event.stopPropagation();
+  if(details.open&&!closing)animateClose();
+  else animateOpen();
+ });
+ body.addEventListener('transitionend',event=>{
+  if(event.target!==body||event.propertyName!=='height'||(window.OrbitXGlide&&body.__oxg&&body.__oxg.locked))return;
+  if(closing)endClose(sequence);
+  else endOpen(sequence);
+ });
+ if(!details.open){
+  body.style.setProperty('transition','none','important');
+  body.style.height='0px';body.style.opacity='0';body.style.transform='none';setExpanded(false);
+ }
+})();
+</script>
+<script id="orbit-x-v730-limit-math-symbol-editor">/*━━ [CALC-014] Calculus & limits │ v730 │ v730-limit-math-symbol-editor │ JS 5.0KB ━━*/
+
+(()=>{
+ 'use strict';
+ const root=document.getElementById('limitCalculatorCard');
+ const field=document.getElementById('limitExpression');
+ const wrapper=field?.parentElement;
+ const mirror=wrapper?.querySelector('.limit-expression-math-mirror-v714');
+ if(!root||!field||!wrapper||!mirror||wrapper.dataset.orbitxGlyphEditorV730==='ready')return;
+ wrapper.dataset.orbitxGlyphEditorV730='ready';
+ wrapper.classList.add('orbitx-limit-glyph-editor-v730');
+ const caret=document.createElement('span');
+ caret.className='orbitx-limit-input-caret-v730';
+ caret.setAttribute('aria-hidden','true');
+ let frame=0,canvas=null,ctx=null;
+ const superscript={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','+':'⁺','-':'⁻'};
+ function visualPrefix(source){
+  source=String(source??'');let out='',i=0;const stack=[];
+  while(i<source.length){
+   const rest=source.slice(i),before=i?source[i-1]:'';
+   const boundary=!/[A-Za-z_]/.test(before);
+   let m;
+   if(boundary&&(m=rest.match(/^sqrt\s*\(/i))){out+='√';stack.push('sqrt');i+=m[0].length;continue;}
+   if(boundary&&(m=rest.match(/^abs\s*\(/i))){out+='|';stack.push('abs');i+=m[0].length;continue;}
+   if(boundary&&(m=rest.match(/^pi(?![A-Za-z_])/i))){out+='π';i+=m[0].length;continue;}
+   if(source[i]==='('){out+='(';stack.push('group');i++;continue;}
+   if(source[i]===')'){
+    const kind=stack.pop();
+    if(kind==='abs')out+='|';else if(kind==='sqrt'){}else out+=')';
+    i++;continue;
+   }
+   if(source[i]==='^'){
+    const exponent=rest.match(/^\^\(?([+\-]?\d+)\)?/);
+    if(exponent){out+=[...exponent[1]].map(ch=>superscript[ch]||ch).join('');i+=exponent[0].length;continue;}
+    out+='^';i++;continue;
+   }
+   const ch=source[i++];
+   out+=ch==='*'?'×':ch==='/'?'÷':ch==='-'?'−':ch;
+  }
+  return out;
+ }
+ function getContext(){
+  if(!canvas){canvas=document.createElement('canvas');ctx=canvas.getContext('2d');}
+  if(!ctx)return null;
+  const style=getComputedStyle(mirror);
+  ctx.font=style.font||`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  return {ctx,letterSpacing:parseFloat(style.letterSpacing)||0};
+ }
+ function measurePrefix(source){
+  const metrics=getContext();if(!metrics)return 0;
+  const text=visualPrefix(source);
+  return metrics.ctx.measureText(text).width+Math.max(0,text.length-1)*metrics.letterSpacing;
+ }
+ function renderedEnd(){
+  const box=mirror.getBoundingClientRect();let right=box.left;
+  for(const node of mirror.childNodes){
+   if(node===caret)continue;
+   let rect=null;
+   if(node.nodeType===Node.ELEMENT_NODE)rect=node.getBoundingClientRect();
+   else if(node.nodeType===Node.TEXT_NODE&&node.textContent){
+    const range=document.createRange();range.selectNodeContents(node);rect=range.getBoundingClientRect();
+   }
+   if(rect&&rect.width)right=Math.max(right,rect.right);
+  }
+  return Math.max(0,right-box.left+(mirror.scrollLeft||0));
+ }
+ function sync(){
+  if(frame)return;
+  frame=requestAnimationFrame(()=>{
+   frame=0;
+   const focused=document.activeElement===field;
+   const start=Number.isInteger(field.selectionStart)?field.selectionStart:field.value.length;
+   const end=Number.isInteger(field.selectionEnd)?field.selectionEnd:start;
+   const hasSelection=focused&&start!==end;
+   wrapper.classList.toggle('orbitx-limit-native-selection-v730',hasSelection);
+   mirror.scrollLeft=field.scrollLeft||0;
+   if(!focused||hasSelection){caret.remove();return;}
+   if(!caret.isConnected)mirror.appendChild(caret);
+   const position=Math.max(0,Math.min(field.value.length,start));
+   const x=field.value&&position>=field.value.length?renderedEnd():measurePrefix(field.value.slice(0,position));
+   const visibleWidth=mirror.clientWidth||wrapper.clientWidth;
+   if(x>mirror.scrollLeft+visibleWidth-8)mirror.scrollLeft=Math.max(0,x-visibleWidth+8);
+   else if(x<mirror.scrollLeft+4)mirror.scrollLeft=Math.max(0,x-4);
+   caret.style.left=`${Math.max(0,x)}px`;
+  });
+ }
+ function nearestSourcePosition(clientX){
+  const box=mirror.getBoundingClientRect();
+  const target=Math.max(0,clientX-box.left+(mirror.scrollLeft||0));
+  let best=0,distance=Infinity;
+  for(let i=0;i<=field.value.length;i++){
+   const width=i===field.value.length?renderedEnd():measurePrefix(field.value.slice(0,i));
+   const delta=Math.abs(width-target);
+   if(delta<distance){distance=delta;best=i;}
+  }
+  return best;
+ }
+ ['input','keyup','keydown','focus','blur','select','scroll'].forEach(type=>field.addEventListener(type,sync,{passive:true}));
+ document.addEventListener('selectionchange',()=>{if(document.activeElement===field)sync();},{passive:true});
+ field.addEventListener('click',event=>{
+  if(document.activeElement!==field)return;
+  requestAnimationFrame(()=>{
+   if(document.activeElement!==field||field.selectionStart!==field.selectionEnd)return;
+   const position=nearestSourcePosition(event.clientX);
+   try{field.setSelectionRange(position,position);}catch{}
+   sync();
+  });
+ });
+ field.addEventListener('input',sync);
+ field.addEventListener('focus',sync);
+ field.addEventListener('blur',()=>{wrapper.classList.remove('orbitx-limit-native-selection-v730');sync();});
+ sync();
+})();
+</script>
+<script id="orbit-x-v759-limit-fraction-caret-dom">/*━━ [CALC-015] Calculus & limits │ v759 │ v759-limit-fraction-caret-dom │ JS 11.0KB ━━*/
+
+(()=>{
+ 'use strict';
+ const root=document.getElementById('limitCalculatorCard');
+ const field=document.getElementById('limitExpression');
+ const wrapper=field?.parentElement;
+ const mirror=wrapper?.querySelector('.limit-expression-math-mirror-v714');
+ if(!root||!field||!wrapper||!mirror||root.dataset.limitFractionCaretV759==='ready')return;
+ root.dataset.limitFractionCaretV759='ready';
+ let frame=0,fallbackTimer=0,caret=null;
+ const normalize=value=>String(value??'').replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٫]/g,'.').replace(/[٬،]/g,'').replace(/[×✕]/g,'*').replace(/[÷]/g,'/').replace(/[−–﹣－]/g,'-').replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+)/g,sup=>'^'+[...sup].map(ch=>({'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'-','⁺':'+'}[ch]||ch)).join('')).replace(/π/g,'pi').trim();
+ const normalizedSource=()=>normalize(field.value).replace(/\s+/g,'');
+ const normalizedPosition=rawPosition=>normalize(field.value.slice(0,Math.max(0,rawPosition))).replace(/\s+/g,'').length;
+ function matchingClose(source,open){let depth=0;for(let i=open;i<source.length;i++){if(source[i]==='(')depth++;else if(source[i]===')'&&--depth===0)return i;}return -1;}
+ function findFractionPairs(source){
+  const found=[];
+  const functionNames=/^(?:sin|cos|tan|sqrt|ln|log|exp|abs|asin|acos|atan|sinh|cosh|tanh|sec|csc|cot|floor|ceil|round)$/i;
+  for(let open=0;open<source.length;open++){
+   if(source[open]!=='(')continue;
+   const prefix=source.slice(0,open).match(/([A-Za-z_][A-Za-z_0-9]*)\s*$/);
+   if(prefix&&functionNames.test(prefix[1]))continue;
+   const numeratorClose=matchingClose(source,open);if(numeratorClose<open+1)continue;
+   let slash=numeratorClose+1;while(/\s/.test(source[slash]||''))slash++;if(source[slash]!=='/')continue;
+   let denominatorOpen=slash+1;while(/\s/.test(source[denominatorOpen]||''))denominatorOpen++;if(source[denominatorOpen]!=='(')continue;
+   const denominatorClose=matchingClose(source,denominatorOpen);if(denominatorClose<denominatorOpen+1)continue;
+   found.push({open,slash,numeratorStart:open+1,numeratorEnd:numeratorClose,denominatorStart:denominatorOpen+1,denominatorEnd:denominatorClose,close:denominatorClose});
+  }
+  return found;
+ }
+ function deepestMappedElement(row,position){
+  const candidates=[...row.querySelectorAll('[data-source-start][data-source-end]')].filter(el=>{
+   const a=Number(el.dataset.sourceStart),b=Number(el.dataset.sourceEnd);
+   return Number.isFinite(a)&&Number.isFinite(b)&&position>=a&&position<=b&&el.childElementCount===0&&el.textContent.length>0;
+  });
+  candidates.sort((a,b)=>(Number(a.dataset.sourceEnd)-Number(a.dataset.sourceStart))-(Number(b.dataset.sourceEnd)-Number(b.dataset.sourceStart)));
+  return candidates[0]||null;
+ }
+ function textEdgeX(element,position){
+  const start=Number(element.dataset.sourceStart),end=Number(element.dataset.sourceEnd);
+  const text=element.firstChild;
+  if(!text||text.nodeType!==Node.TEXT_NODE)return null;
+  const length=text.textContent.length;if(!length)return null;
+  const span=Math.max(1,end-start),offset=Math.max(0,Math.min(length,Math.round((position-start)/span*length)));
+  const range=document.createRange();
+  try{
+   if(offset<=0){range.setStart(text,0);range.setEnd(text,1);return range.getBoundingClientRect().left;}
+   if(offset>=length){range.setStart(text,length-1);range.setEnd(text,length);return range.getBoundingClientRect().right;}
+   range.setStart(text,offset);range.setEnd(text,offset+1);return range.getBoundingClientRect().left;
+  }catch{return null;}
+ }
+ function fallbackRowEdge(row,atEnd){
+  const walker=document.createTreeWalker(row,NodeFilter.SHOW_TEXT),nodes=[];let node;
+  while((node=walker.nextNode()))if(node.textContent.trim())nodes.push(node);
+  const chosen=atEnd?nodes[nodes.length-1]:nodes[0];if(!chosen)return row.getBoundingClientRect()[atEnd?'right':'left'];
+  const range=document.createRange();range.selectNodeContents(chosen);return range.getBoundingClientRect()[atEnd?'right':'left'];
+ }
+ function clearPartSelection(){mirror.querySelectorAll('.limit-math-part-selected-v759,.limit-math-part-active-v759').forEach(el=>el.classList.remove('limit-math-part-selected-v759','limit-math-part-active-v759'));}
+ function removeCaret(){wrapper.classList.remove('orbitx-limit-fraction-editing-v742');caret?.remove();caret=null;}
+ function flushSync(){
+  if(fallbackTimer){clearTimeout(fallbackTimer);fallbackTimer=0;}
+  frame=0;clearPartSelection();
+  if(document.activeElement!==field){removeCaret();return;}
+  const rawStart=Number.isInteger(field.selectionStart)?field.selectionStart:field.value.length;
+  const rawEnd=Number.isInteger(field.selectionEnd)?field.selectionEnd:rawStart;
+  const source=normalizedSource(),start=normalizedPosition(rawStart),end=normalizedPosition(rawEnd);
+  const pairs=findFractionPairs(source),fractionNodes=[...mirror.querySelectorAll('.limit-math-fraction')];
+  if(!pairs.length||!fractionNodes.length){removeCaret();return;}
+  const containing=[];
+  pairs.forEach((pair,index)=>{
+   if(start>=pair.numeratorStart&&end<=pair.numeratorEnd)containing.push({pair,index,part:'numerator'});
+   else if(start>=pair.denominatorStart&&end<=pair.denominatorEnd)containing.push({pair,index,part:'denominator'});
+  });
+  if(!containing.length){removeCaret();return;}
+  containing.sort((a,b)=>(a.pair.close-a.pair.open)-(b.pair.close-b.pair.open));
+  const selected=containing[0],fraction=fractionNodes[selected.index];
+  const row=fraction?.querySelector(selected.part==='numerator'?'.limit-math-numerator':'.limit-math-denominator');
+  if(!row){removeCaret();return;}
+  if(rawStart!==rawEnd){
+   removeCaret();
+   wrapper.classList.add('orbitx-limit-fraction-editing-v742');
+   row.classList.add('limit-math-part-active-v759','limit-math-part-selected-v759');
+   return;
+  }
+  row.classList.add('limit-math-part-active-v759');
+  const position=start,leaf=deepestMappedElement(row,position);
+  let clientX=leaf?textEdgeX(leaf,position):null;
+  if(!Number.isFinite(clientX))clientX=fallbackRowEdge(row,position>=(selected.part==='numerator'?selected.pair.numeratorEnd:selected.pair.denominatorEnd));
+  let mirrorRect=mirror.getBoundingClientRect();
+  if(!row.getBoundingClientRect().width||!mirrorRect.width){removeCaret();return;}
+  let x=clientX-mirrorRect.left+(mirror.scrollLeft||0);
+  const visibleWidth=mirror.clientWidth||wrapper.clientWidth;
+  if(x>mirror.scrollLeft+visibleWidth-7)mirror.scrollLeft=Math.max(0,x-visibleWidth+7);
+  else if(x<mirror.scrollLeft+4)mirror.scrollLeft=Math.max(0,x-4);
+  mirrorRect=mirror.getBoundingClientRect();x=clientX-mirrorRect.left+(mirror.scrollLeft||0);
+  const rowRect=row.getBoundingClientRect(),y=rowRect.top-mirrorRect.top+rowRect.height/2;
+  const caretHeight=Math.max(11,Math.min(17,rowRect.height*.82));
+  if(!caret||!caret.isConnected){
+   caret?.remove();
+   caret=document.createElement('span');
+   caret.className='orbitx-limit-input-caret-v742';
+   caret.setAttribute('aria-hidden','true');
+   mirror.appendChild(caret);
+  }else if(caret.parentElement!==mirror){
+   mirror.appendChild(caret);
+  }
+  wrapper.classList.add('orbitx-limit-fraction-editing-v742');
+  caret.style.left=`${Math.max(0,x)}px`;caret.style.top=`${y}px`;caret.style.height=`${caretHeight}px`;
+ }
+ function sync(){
+  if(frame||fallbackTimer)return;
+  frame=requestAnimationFrame(flushSync);
+  fallbackTimer=setTimeout(()=>{
+   if(frame){cancelAnimationFrame(frame);frame=0;}
+   fallbackTimer=0;
+   flushSync();
+  },72);
+ }
+ ['input','keyup','keydown','focus','blur','select','scroll'].forEach(type=>field.addEventListener(type,sync,{passive:true}));
+ document.addEventListener('selectionchange',()=>{if(document.activeElement===field)sync();},{passive:true});
+ let fractionPointerDown=null;
+ field.addEventListener('pointerdown',event=>{
+  if(event.button!==0||event.isPrimary===false){fractionPointerDown=null;return;}
+  fractionPointerDown={x:event.clientX,y:event.clientY,time:event.timeStamp};
+ },{capture:true,passive:true});
+ field.addEventListener('pointercancel',()=>{fractionPointerDown=null;},{capture:true,passive:true});
+ function visualFractionCaretAt(x,y){
+  const candidates=[...mirror.querySelectorAll('.limit-math-fraction')].map(element=>({element,rect:element.getBoundingClientRect()})).filter(item=>{
+   const r=item.rect;
+   return r.width>0&&r.height>0&&x>=r.left-9&&x<=r.right+9&&y>=r.top-5&&y<=r.bottom+5;
+  });
+  if(!candidates.length)return null;
+  candidates.sort((a,b)=>(a.rect.width*a.rect.height)-(b.rect.width*b.rect.height));
+  const fraction=candidates[0].element;
+  const rows=['.limit-math-numerator','.limit-math-denominator'].map(selector=>fraction.querySelector(selector)).filter(Boolean);
+  let selectedRow=null,rowDistance=Infinity;
+  for(const row of rows){
+   const r=row.getBoundingClientRect();if(!r.width||!r.height)continue;
+   const dy=y<r.top?r.top-y:y>r.bottom?y-r.bottom:0;
+   if(dy<rowDistance){rowDistance=dy;selectedRow=row;}
+  }
+  if(!selectedRow)return null;
+  let best=null;
+  const leaves=[...selectedRow.querySelectorAll('[data-source-start][data-source-end]')].filter(element=>{
+   return element.childElementCount===0&&element.firstChild?.nodeType===Node.TEXT_NODE&&element.firstChild.length>0;
+  });
+  for(const element of leaves){
+   const text=element.firstChild;
+   const sourceStart=Number(element.dataset.sourceStart),sourceEnd=Number(element.dataset.sourceEnd);
+   if(!Number.isFinite(sourceStart)||!Number.isFinite(sourceEnd)||sourceEnd<sourceStart)continue;
+   const sourceSpan=sourceEnd-sourceStart;
+   for(let i=0;i<text.length;i++){
+    const range=document.createRange();
+    try{range.setStart(text,i);range.setEnd(text,i+1);}catch{continue;}
+    const r=range.getBoundingClientRect();if(!r.width&&!r.height)continue;
+    const dx=x<r.left?r.left-x:x>r.right?x-r.right:0;
+    const dy=y<r.top?r.top-y:y>r.bottom?y-r.bottom:0;
+    const charStart=sourceStart+Math.round(i*sourceSpan/text.length);
+    const charEnd=sourceStart+Math.round((i+1)*sourceSpan/text.length);
+    const position=x<(r.left+r.right)/2?charStart:charEnd;
+    const score=dy*1000+dx;
+    if(!best||score<best.score)best={score,position};
+   }
+  }
+  return best?best.position:null;
+ }
+ field.addEventListener('click',event=>{
+  const pointer=fractionPointerDown;fractionPointerDown=null;
+  if(!pointer||event.detail===0||event.timeStamp-pointer.time>750){requestAnimationFrame(()=>requestAnimationFrame(sync));return;}
+  const position=visualFractionCaretAt(pointer.x,pointer.y);
+  if(!Number.isInteger(position)){requestAnimationFrame(()=>requestAnimationFrame(sync));return;}
+  setTimeout(()=>{
+   if(!field.isConnected)return;
+   if(document.activeElement!==field)field.focus({preventScroll:true});
+   try{field.setSelectionRange(position,position);}catch{}
+   sync();
+  },0);
+ },{capture:true});
+ const observer=new MutationObserver(sync);observer.observe(mirror,{childList:true,subtree:true,characterData:true});
+ if(typeof ResizeObserver==='function'){const resizeObserver=new ResizeObserver(sync);resizeObserver.observe(mirror);resizeObserver.observe(wrapper);}
+ window.addEventListener('resize',sync,{passive:true});sync();
+})();
+</script>
+<script id="orbitx-v756-main-backspace-hold">/*━━ [KEYPAD-025] Keypad & input │ v756 │ v756-main-backspace-hold │ JS 5.0KB ━━*/
+
+(()=>{
+ 'use strict';
+ const key=document.querySelector('#calcPanel .keypad .key[data-action="del"]');
+ if(!key||key.dataset.orbitxHoldDeleteBound==='1')return;
+ key.dataset.orbitxHoldDeleteBound='1';
+ const HOLD_DELAY=380;
+ const REPEAT_DELAY=86;
+ const MOVE_CANCEL_DISTANCE=24;
+ let activePointerId=null;
+ let startX=0,startY=0;
+ let holdTimer=0,repeatTimer=0,clickExpiryTimer=0;
+ let longPressTriggered=false;
+ const editorField=()=>document.getElementById('expressionEditor');
+ const isEditorActive=()=>{const field=editorField();return !!field&&!field.hidden;};
+ const canDelete=()=>isEditorActive()
+  ?(typeof window.__orbitXCanDeleteAtEditor==='function'&&window.__orbitXCanDeleteAtEditor())
+  :(typeof window.__orbitXCanDelete==='function'&&window.__orbitXCanDelete());
+ const deleteOnce=withFeedback=>{
+  if(isEditorActive())window.__orbitXDeleteAtEditor?.(withFeedback);
+  else window.__orbitXDelete?.(withFeedback);
+ };
+ const clearHoldTimer=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=0;}};
+ const clearRepeatTimer=()=>{if(repeatTimer){clearInterval(repeatTimer);repeatTimer=0;}};
+ const clearClickExpiry=()=>{if(clickExpiryTimer){clearTimeout(clickExpiryTimer);clickExpiryTimer=0;}};
+ const removeHoldFeedback=()=>key.classList.remove('orbitx-delete-holding');
+ function armNativeClickSuppression(){
+  window.__orbitXSuppressMainDeleteClick=true;
+  window.__orbitXMainDeleteWasHeld=true;
+  clearClickExpiry();
+  clickExpiryTimer=setTimeout(()=>{window.__orbitXSuppressMainDeleteClick=false;window.__orbitXMainDeleteWasHeld=false;clickExpiryTimer=0;},900);
+ }
+ function cancelNativeClickSuppression(){
+  clearClickExpiry();
+  window.__orbitXSuppressMainDeleteClick=false;window.__orbitXMainDeleteWasHeld=false;
+ }
+ function cancelAll(){
+  const wasLongPress=longPressTriggered;
+  clearHoldTimer();clearRepeatTimer();
+  activePointerId=null;longPressTriggered=false;
+  removeHoldFeedback();
+  if(wasLongPress)armNativeClickSuppression();else cancelNativeClickSuppression();
+ }
+ function finishPointer(cancelled=false){
+  if(activePointerId===null)return;
+  clearHoldTimer();clearRepeatTimer();
+  const wasLongPress=longPressTriggered;
+  activePointerId=null;
+  longPressTriggered=false;
+  removeHoldFeedback();
+  if(wasLongPress)armNativeClickSuppression();
+  else if(cancelled)cancelNativeClickSuppression();
+ }
+ function beginRepeat(){
+  if(activePointerId===null||!canDelete())return;
+  longPressTriggered=true;
+  window.__orbitXSuppressMainDeleteClick=true;window.__orbitXMainDeleteWasHeld=true;
+  key.classList.add('orbitx-delete-holding');
+  deleteOnce(true);
+  repeatTimer=setInterval(()=>{
+   if(activePointerId===null){clearRepeatTimer();removeHoldFeedback();return;}
+   if(!canDelete()){
+    clearRepeatTimer();removeHoldFeedback();
+    return;
+   }
+   deleteOnce(false);
+  },REPEAT_DELAY);
+ }
+ function onPointerDown(event){
+  if(activePointerId!==null)return;
+  if(event.isPrimary===false)return;
+  if(event.button!==undefined&&event.button!==0)return;
+  if(event.pointerId===undefined)return;
+  activePointerId=event.pointerId;
+  startX=event.clientX;startY=event.clientY;
+  longPressTriggered=false;
+  clearClickExpiry();window.__orbitXSuppressMainDeleteClick=false;window.__orbitXMainDeleteWasHeld=false;
+  try{key.setPointerCapture(event.pointerId);}catch(_){ }
+  holdTimer=setTimeout(()=>{holdTimer=0;beginRepeat();},HOLD_DELAY);
+ }
+ function onPointerMove(event){
+  if(activePointerId===null||event.pointerId!==activePointerId)return;
+  const dx=event.clientX-startX,dy=event.clientY-startY;
+  if((dx*dx+dy*dy)>MOVE_CANCEL_DISTANCE*MOVE_CANCEL_DISTANCE)finishPointer(true);
+ }
+ function onPointerUp(event){if(event.pointerId===activePointerId)finishPointer(false);}
+ function onPointerCancel(event){if(event.pointerId===activePointerId)finishPointer(true);}
+ key.addEventListener('pointerdown',onPointerDown,{passive:true});
+ document.addEventListener('pointermove',onPointerMove,{capture:true,passive:true});
+ document.addEventListener('pointerup',onPointerUp,{capture:true,passive:true});
+ document.addEventListener('pointercancel',onPointerCancel,{capture:true,passive:true});
+ key.addEventListener('lostpointercapture',event=>{if(event.pointerId===activePointerId)finishPointer(true);});
+ document.addEventListener('pointerdown',event=>{
+  if(activePointerId!==null&&event.pointerId!==activePointerId&&event.pointerType==='touch')finishPointer(true);
+ },{capture:true,passive:true});
+ document.addEventListener('click',event=>{
+  if(!(window.__orbitXSuppressMainDeleteClick||window.__orbitXMainDeleteWasHeld)||!event.target?.closest?.('#calcPanel .keypad .key[data-action="del"]'))return;
+  window.__orbitXSuppressMainDeleteClick=false;window.__orbitXMainDeleteWasHeld=false;
+  clearClickExpiry();
+  event.preventDefault();event.stopImmediatePropagation();
+ },true);
+ key.addEventListener('contextmenu',event=>{if(activePointerId!==null)event.preventDefault();});
+ window.addEventListener('blur',cancelAll);
+ window.addEventListener('pagehide',cancelAll);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAll();});
+})();
+</script>
+<script id="orbitx-v757-tools-ime-result-navigation">/*━━ [KEYPAD-026] Keypad & input │ v757 │ v757-tools-ime-result-navigation │ JS 6.4KB ━━*/
+
+(()=>{
+ 'use strict';
+ const panel=document.getElementById('toolsPanel');
+ const workspace=document.getElementById('toolWorkspace');
+ const fieldsHost=document.getElementById('workspaceFields');
+ if(!panel||!workspace||!fieldsHost)return;
+ const vv=window.visualViewport||null;
+ let observer=null,navToken=0,settleTimer=0,frameOne=0,frameTwo=0;
+ const isReduced=()=>!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+ const isTextField=el=>!!(el&&el instanceof HTMLElement&&
+   el.matches('input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),textarea,[contenteditable="true"]')&&
+   !el.disabled&&!el.readOnly&&el.getClientRects().length>0);
+ const fieldList=(selector)=>[...fieldsHost.querySelectorAll(selector)].filter(isTextField);
+ const allWorkspaceFields=()=>[...fieldsHost.querySelectorAll('input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),textarea,[contenteditable="true"]')].filter(isTextField);
+ function applyHints(){
+  const kind=workspace.dataset.kind||'';
+  if(kind==='date'){
+   document.getElementById('dateInputYear')?.setAttribute('enterkeyhint','next');
+   document.getElementById('dateInputMonth')?.setAttribute('enterkeyhint','next');
+   document.getElementById('dateInputDay')?.setAttribute('enterkeyhint','go');
+   return;
+  }
+  if(kind==='mean'){
+   document.getElementById('meanCountInput')?.setAttribute('enterkeyhint','done');
+   const items=fieldList('.mean-number-input');
+   items.forEach((el,index)=>el.setAttribute('enterkeyhint',index===items.length-1?'search':'next'));
+   return;
+  }
+  if(kind==='stats'){
+   document.getElementById('statsCountInput')?.setAttribute('enterkeyhint','done');
+   const items=fieldList('.stats-number-input');
+   items.forEach((el,index)=>el.setAttribute('enterkeyhint',index===items.length-1?'search':'next'));
+   return;
+  }
+  const items=allWorkspaceFields();
+  items.forEach((el,index)=>el.setAttribute('enterkeyhint',index===items.length-1?'search':'next'));
+ }
+ function cancelPending(){
+  navToken++;
+  if(settleTimer)clearTimeout(settleTimer);
+  if(frameOne)cancelAnimationFrame(frameOne);
+  if(frameTwo)cancelAnimationFrame(frameTwo);
+  settleTimer=frameOne=frameTwo=0;
+ }
+ function getScrollSurface(target){
+  const fullscreen=!!(document.fullscreenElement||document.webkitFullscreenElement||document.body.classList.contains('orbit-fullscreen-fallback'));
+  if(!fullscreen)return null;
+  const app=document.querySelector('body.orbit-fullscreen-fallback .app,body:fullscreen .app,:fullscreen .app,.app');
+  return app&&app.contains(target)?app:null;
+ }
+ function revealResult(target,kind,token){
+  if(token!==navToken||!target||!target.isConnected||workspace.hidden||workspace.dataset.kind!==kind)return;
+  const rect=target.getBoundingClientRect();
+  const viewTop=vv&&Number.isFinite(vv.offsetTop)?vv.offsetTop:0;
+  const viewHeight=vv&&vv.height>0?vv.height:window.innerHeight;
+  const safeTop=viewTop+16;
+  const delta=rect.top-safeTop;
+  if(!Number.isFinite(delta)||Math.abs(delta)<3)return;
+  const behavior=isReduced()?'auto':'smooth';
+  const surface=getScrollSurface(target);
+  if(surface){
+   surface.scrollTo({top:Math.max(0,surface.scrollTop+delta),behavior});
+  }else{
+   window.scrollBy({top:delta,left:0,behavior});
+  }
+ }
+ function scheduleResultReveal(kind){
+  cancelPending();
+  const token=navToken;
+  const target=workspace.querySelector('.workspace-result')||workspace.querySelector('#workspaceResult');
+  if(!target||workspace.hidden)return;
+  window.__orbitXSuppressToolAutoScrollUntil=Math.max(Number(window.__orbitXSuppressToolAutoScrollUntil)||0,Date.now()+1900);
+  const start=Date.now();
+  let lastHeight=vv&&vv.height>0?vv.height:window.innerHeight;
+  let lastChange=Date.now();
+  const waitForKeyboard=()=>{
+   if(token!==navToken||workspace.hidden||workspace.dataset.kind!==kind||!target.isConnected)return;
+   const currentHeight=vv&&vv.height>0?vv.height:window.innerHeight;
+   if(Math.abs(currentHeight-lastHeight)>2){lastHeight=currentHeight;lastChange=Date.now();}
+   const elapsed=Date.now()-start,quiet=Date.now()-lastChange;
+   if(elapsed<220||(quiet<135&&elapsed<1050)){
+    settleTimer=setTimeout(waitForKeyboard,45);return;
+   }
+   frameOne=requestAnimationFrame(()=>{
+    frameOne=0;
+    frameTwo=requestAnimationFrame(()=>{
+     frameTwo=0;revealResult(target,kind,token);
+     setTimeout(()=>{
+      if(token===navToken){
+       const guardUntil=Number(window.__orbitXSuppressToolAutoScrollUntil)||0;
+       if(guardUntil<=Date.now()+2100)window.__orbitXSuppressToolAutoScrollUntil=Math.min(guardUntil,Date.now()+120);
+      }
+     },260);
+    });
+   });
+  };
+  settleTimer=setTimeout(waitForKeyboard,90);
+ }
+ function isImeAction(event){
+  return ['Enter','Search','Go','Done'].includes(event.key)||
+   (event.key==='Unidentified'&&event.keyCode===84)||
+   (event.key==='Enter'&&event.keyCode===13);
+ }
+ document.addEventListener('keydown',event=>{
+  const target=event.target;
+  if(!isTextField(target)||!fieldsHost.contains(target)||!isImeAction(event)||event.isComposing||event.keyCode===229)return;
+  const kind=workspace.dataset.kind||'';
+  if(kind==='date'||kind==='stats'||kind==='mean')return;
+  const inputs=allWorkspaceFields();
+  const index=inputs.indexOf(target);
+  if(index<0)return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if(index<inputs.length-1){
+   window.__orbitXSuppressToolAutoScrollUntil=Math.max(Number(window.__orbitXSuppressToolAutoScrollUntil)||0,Date.now()+1050);
+   inputs[index+1].focus({preventScroll:true});
+   return;
+  }
+  const activeKind=kind;
+  cancelPending();
+  try{target.blur();}catch(_){ }
+  scheduleResultReveal(activeKind);
+ },true);
+ document.addEventListener('click',event=>{
+  if(event.target?.closest?.('#toolsPanel [data-tool],#closeTool'))cancelPending();
+ },true);
+ document.addEventListener('focusin',event=>{
+  if(fieldsHost.contains(event.target)&&event.target!==document.activeElement)return;
+  if(fieldsHost.contains(event.target)&&navToken)cancelPending();
+ },true);
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')cancelPending();},true);
+ applyHints();
+ if('MutationObserver'in window){
+  observer=new MutationObserver(applyHints);
+  observer.observe(fieldsHost,{childList:true,subtree:true});
+  observer.observe(workspace,{attributes:true,attributeFilter:['data-kind','hidden']});
+ }
+ workspace.addEventListener('focusin',applyHints,true);
+})();
+</script>
+<script id="orbitx-v758-main-tools-search-navigation">/*━━ [KEYPAD-027] Keypad & input │ v758 │ v758-main-tools-search-navigation │ JS 5.3KB ━━*/
+
+(()=>{
+ 'use strict';
+ const panel=document.getElementById('toolsPanel');
+ const search=document.getElementById('toolSearch');

@@ -1,0 +1,1000 @@
+#themesPanel .cts-color-picker.is-opening{animation:ctsPickerIn .22s var(--om-ease-out) both}
+@keyframes ctsPickerIn{from{opacity:0;transform:translateY(-5px) scale(.99)}to{opacity:1;transform:none}}
+#themesPanel .cts-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#themesPanel .cts-picker-head>div{display:grid;gap:2px}
+#themesPanel .cts-picker-kicker{font:800 7px/1.2 ui-monospace,monospace;color:var(--a)}
+#themesPanel .cts-picker-head strong{color:var(--text)}
+#themesPanel .cts-picker-close{border:1px solid var(--line);background:var(--bg2);color:var(--muted);font-size:20px;line-height:1}
+#themesPanel .cts-picker-layout{display:grid;align-items:stretch}
+#themesPanel .cts-picker-sv{position:relative;border:1px solid #ffffff35;overflow:hidden;cursor:crosshair;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,hsl(var(--cts-hue,174) 100% 50%))}
+#themesPanel .cts-picker-cursor{position:absolute;left:56%;top:8%;border:2px solid #fff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+#themesPanel .cts-picker-sl-hint{color:var(--muted);text-align:center}
+#themesPanel .cts-picker-controls{display:grid;min-width:0}
+#themesPanel .cts-picker-range{display:grid;color:var(--muted);font-weight:750}
+#themesPanel #ctsPickerHue{border-radius:99px;appearance:none;-webkit-appearance:none;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+#themesPanel #ctsPickerHue::-moz-range-thumb{width:13px;height:13px;border:2px solid #fff;border-radius:50%;background:#222;box-shadow:0 1px 3px #0008}
+#themesPanel .cts-picker-hex{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;color:var(--muted);font:800 9px/1 ui-monospace,monospace}
+#themesPanel .cts-picker-hex input{width:100%;min-width:0;padding:0 9px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:800 11px/1 ui-monospace,monospace;letter-spacing:.4px;text-transform:uppercase;direction:ltr}
+#themesPanel .cts-picker-hex input:focus{outline:2px solid var(--a);outline-offset:2px}
+#themesPanel .cts-picker-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid color-mix(in srgb,var(--line) 75%,transparent)}
+#themesPanel .cts-picker-current{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font:800 9px/1 ui-monospace,monospace}
+#themesPanel .cts-picker-current i{border:1px solid #ffffff40;background:#65eadb}
+#themesPanel .cts-picker-done{display:inline-flex;align-items:center;gap:7px;background:linear-gradient(110deg,var(--a),var(--b));color:var(--orbit-on-a,#07131d);font:850 9px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif}
+#themesPanel .cts-theme-name-field{display:grid;margin:13px 1px 0;color:var(--text);font-weight:800}
+#themesPanel .cts-theme-name-field input{width:100%;border:1px solid var(--line);background:color-mix(in srgb,var(--bg2) 76%,var(--panel));color:var(--text);font:600 11px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;direction:inherit;transition:border-color .18s,box-shadow .18s}
+#themesPanel .cts-theme-name-field input:focus{outline:none;border-color:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 13%,transparent)}
+#themesPanel .cts-saved-themes{display:contents}
+#themesPanel .cts-saved-themes[hidden]{display:none!important}
+#themesPanel .cts-custom-theme-item{position:relative;min-width:0;isolation:isolate}
+#themesPanel .cts-custom-theme-item>.theme-card{width:100%;height:100%;padding-top:36px}
+#themesPanel .cts-custom-theme-item .theme-card-top{position:absolute;top:8px;inset-inline:9px;justify-content:flex-start}
+#themesPanel .cts-custom-theme-item .theme-symbol{margin-inline-start:0}
+#themesPanel .cts-theme-delete{position:absolute;z-index:4;top:8px;inset-inline-end:9px;display:grid;place-items:center;width:28px;height:28px;border:1px solid #ff71845a;border-radius:9px;background:color-mix(in srgb,#ff536b 12%,var(--panel));color:#ff8797;font:700 18px/1 system-ui;cursor:pointer;transition:transform .17s,background .17s,border-color .17s}
+#themesPanel .cts-theme-delete:active{transform:scale(.9);background:#ff536b28}
+#themesPanel .cts-theme-delete:focus-visible{outline:2px solid #ff8797;outline-offset:2px}
+#themesPanel .cts-delete-confirm{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:11px 12px;border:1px solid #ff71845a;border-radius:12px;background:color-mix(in srgb,#ff536b 7%,var(--panel));color:var(--text);font-size:10px;line-height:1.5}
+#themesPanel .cts-delete-confirm[hidden]{display:none!important}
+#themesPanel .cts-delete-confirm.is-visible{animation:ctsPickerIn .18s ease both}
+#themesPanel .cts-delete-confirm>div{display:flex;gap:6px;flex:0 0 auto}
+#themesPanel .cts-delete-confirm button{padding:6px 9px;border-radius:8px;font:800 9px/1.1 system-ui}
+#themesPanel .cts-delete-cancel{border:1px solid var(--line);background:var(--bg2);color:var(--muted)}
+#themesPanel .cts-delete-accept{background:#d83d57;color:#fff}
+#themesPanel .cts-theme-delete:hover{border-color:#ff7184;background:#ff536b20}
+@media(max-width:430px){
+ #themesPanel .orbitx-theme-studio{padding:10px 11px}
+ #themesPanel .orbitx-theme-studio-head{gap:8px}
+ #themesPanel .orbitx-theme-studio-icon{width:34px;height:34px;flex-basis:34px}
+ #themesPanel .orbitx-theme-studio-heading h3{font-size:12px}
+ #themesPanel .orbitx-theme-studio-heading p{font-size:8px}
+ #themesPanel .cts-studio-toggle{min-height:37px;padding:7px 8px;font-size:8px}
+ #themesPanel .cts-picker-layout{grid-template-columns:1fr;gap:9px}
+ #themesPanel .cts-picker-sv{height:150px;min-height:150px}
+ #themesPanel .cts-picker-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #themesPanel .cts-picker-hex{grid-column:1/-1}
+ #themesPanel .cts-picker-done{min-height:38px}
+ #themesPanel .cts-theme-name-field input{height:42px}
+ #themesPanel .cts-delete-confirm{align-items:flex-start;flex-direction:column}
+ #themesPanel .cts-delete-confirm>div{align-self:flex-end}
+}
+@media(max-width:340px){#themesPanel .cts-preset-row{grid-template-columns:repeat(3,minmax(0,1fr))}#themesPanel .cts-color-grid{grid-template-columns:1fr}#themesPanel .cts-color-field-wide{grid-column:auto}#themesPanel .cts-actions{grid-template-columns:1fr}}
+html.orbitx-reduce-motion #themesPanel .cts-studio-collapse,html.orbitx-reduce-motion #themesPanel .cts-studio-toggle i,html.orbitx-reduce-motion #themesPanel .cts-color-picker,html.orbitx-reduce-motion #themesPanel .cts-color-picker *{transition:none!important;animation:none!important}
+#mathPanel #limitCalculatorCard .limit-details-v725{
+  margin:10px 0 0!important;
+  border:1px solid color-mix(in srgb,var(--a) 24%,var(--line))!important;
+  border-radius:16px!important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 5%,var(--panel)),color-mix(in srgb,var(--bg) 65%,var(--panel)))!important;
+  overflow:hidden!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 7px 20px rgba(0,0,0,.055);
+}
+#mathPanel #limitCalculatorCard .limit-details-v725>summary{
+  display:grid!important;
+  grid-template-columns:34px minmax(0,1fr) 26px!important;
+  align-items:center!important;
+  gap:10px!important;
+  min-height:62px!important;
+  padding:9px 12px!important;
+  cursor:pointer;
+  list-style:none;
+  -webkit-tap-highlight-color:transparent;
+  user-select:none;
+  -webkit-user-select:none;
+  transition:background-color .32s ease, padding .32s ease!important;
+}
+#mathPanel #limitCalculatorCard .limit-details-v725>summary::-webkit-details-marker{display:none!important}
+#mathPanel #limitCalculatorCard .limit-accordion-leading-v725{
+  display:grid;place-items:center;width:34px;height:34px;border-radius:11px;
+  color:var(--a);background:color-mix(in srgb,var(--a) 12%,var(--panel));
+  border:1px solid color-mix(in srgb,var(--a) 20%,var(--line));
+}
+#mathPanel #limitCalculatorCard .limit-accordion-icon-v725{font:700 21px/1 Georgia,serif;transform:translateY(-1px)}
+#mathPanel #limitCalculatorCard .limit-accordion-copy-v725{display:grid;gap:4px;min-width:0}
+#mathPanel #limitCalculatorCard .limit-accordion-copy-v725 strong{color:var(--text);font-size:11px;line-height:1.45;font-weight:850;white-space:normal}
+#mathPanel #limitCalculatorCard .limit-accordion-copy-v725 small{color:var(--muted);font-size:9px;line-height:1.35;font-weight:600}
+#mathPanel #limitCalculatorCard .limit-accordion-chevron-v725{
+  transform:rotate(0deg);transition:transform .24s var(--om-ease-out),background-color .2s ease!important;transition-delay:0s!important;will-change:transform}
+#mathPanel #limitCalculatorCard .limit-details-v725[open]>summary .limit-accordion-chevron-v725{transform:rotate(180deg)}
+#mathPanel #limitCalculatorCard .limit-details-v725>summary:focus-visible{outline:2px solid color-mix(in srgb,var(--a) 72%,white 8%);outline-offset:-3px;border-radius:14px}
+#mathPanel #limitCalculatorCard .limit-details-body-v725{
+  display:block!important;
+  height:0;
+  opacity:0;
+  transform:translateY(-7px);
+  overflow:hidden;
+  transition:height .58s var(--om-ease-out),opacity .42s ease,transform .58s var(--om-ease-out)!important;
+  will-change:height,opacity,transform;
+}
+#mathPanel #limitCalculatorCard .limit-details-inner-v725{padding:0 9px 10px}
+#mathPanel #limitCalculatorCard .limit-explanation-v725{
+  display:block;box-sizing:border-box;min-height:0!important;max-height:none!important;height:auto!important;overflow:visible!important;margin:0 0 9px!important;padding:13px!important;
+  border:1px solid color-mix(in srgb,var(--a) 17%,var(--line))!important;border-radius:13px!important;
+  background:color-mix(in srgb,var(--bg) 76%,var(--panel))!important;color:var(--text);
+  white-space:normal!important;font-size:12px!important;line-height:1.75!important;overflow-wrap:anywhere;
+}
+#mathPanel #limitCalculatorCard .limit-explanation-heading-v725{display:grid;gap:5px;margin-bottom:11px}
+#mathPanel #limitCalculatorCard .limit-explanation-kicker-v725{color:var(--a);font-size:8px;line-height:1.3;font-weight:900;letter-spacing:.12em}
+#mathPanel #limitCalculatorCard .limit-explanation-title-v725{font-size:14px;line-height:1.5;font-weight:900;color:var(--text)}
+#mathPanel #limitCalculatorCard .limit-explanation-intro-v725{margin:0;color:var(--muted);font-size:10px;line-height:1.8}
+#mathPanel #limitCalculatorCard .limit-explanation-formula-v725{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px 9px;
+  margin:0 0 11px;padding:10px 8px;border-radius:11px;
+  border:1px solid color-mix(in srgb,var(--a) 22%,var(--line));
+  background:color-mix(in srgb,var(--a) 7%,var(--bg));color:var(--text);font:600 11px/1.6 Georgia,'Times New Roman',serif;text-align:center;overflow-wrap:anywhere;
+}
+#mathPanel #limitCalculatorCard .limit-explanation-formula-label-v725{font-style:italic;color:var(--a);font-size:18px}
+#mathPanel #limitCalculatorCard .limit-explanation-formula-sub-v725{font-size:9px;color:var(--muted);align-self:flex-start}
+#mathPanel #limitCalculatorCard .limit-explanation-formula-eq-v725{min-width:0;overflow-wrap:anywhere}
+#mathPanel #limitCalculatorCard .limit-explanation-step-v725{
+  display:grid;grid-template-columns:25px minmax(0,1fr);gap:9px;align-items:start;
+  margin:8px 0;padding:10px 9px;border:1px solid var(--line);border-radius:11px;
+  background:color-mix(in srgb,var(--panel) 88%,var(--bg));
+}
+#mathPanel #limitCalculatorCard .limit-explanation-step-number-v725{
+  display:grid;place-items:center;width:24px;height:24px;border-radius:8px;
+  color:var(--a);font-size:10px;font-weight:900;font-variant-numeric:tabular-nums;
+  background:color-mix(in srgb,var(--a) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--a) 18%,var(--line));
+}
+#mathPanel #limitCalculatorCard .limit-explanation-step-copy-v725{min-width:0}
+#mathPanel #limitCalculatorCard .limit-explanation-step-title-v725{display:block;margin:1px 0 4px;color:var(--text);font-size:10px;line-height:1.5;font-weight:900}
+#mathPanel #limitCalculatorCard .limit-explanation-step-description-v725{margin:0;color:var(--muted);font-size:10px;line-height:1.8}
+#mathPanel #limitCalculatorCard .limit-explanation-sides-v725{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:7px;margin-top:9px}
+#mathPanel #limitCalculatorCard .limit-explanation-side-v725{
+  min-width:0;padding:9px;border-radius:10px;border:1px solid color-mix(in srgb,var(--a) 16%,var(--line));
+  background:color-mix(in srgb,var(--a) 4%,var(--bg));
+}
+#mathPanel #limitCalculatorCard .limit-explanation-side-label-v725{display:block;color:var(--muted);font-size:9px;font-weight:800;margin-bottom:4px}
+#mathPanel #limitCalculatorCard .limit-explanation-side-value-v725{display:block;color:var(--a);font-size:12px;line-height:1.5;font-weight:900;overflow-wrap:anywhere}
+#mathPanel #limitCalculatorCard .limit-explanation-side-description-v725{margin:4px 0;color:var(--text);font-size:9px;line-height:1.7}
+#mathPanel #limitCalculatorCard .limit-explanation-side-samples-v725{display:block;padding-top:5px;border-top:1px dashed var(--line);color:var(--muted);font:8px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+#mathPanel #limitCalculatorCard .limit-explanation-final-v725{
+  margin-top:9px;padding:10px;border-radius:10px;
+  border:1px solid color-mix(in srgb,var(--a) 27%,var(--line));
+  background:color-mix(in srgb,var(--a) 8%,var(--bg));
+}
+#mathPanel #limitCalculatorCard .limit-explanation-final-label-v725{display:block;margin-bottom:4px;color:var(--a);font-size:8px;font-weight:900;letter-spacing:.08em}
+#mathPanel #limitCalculatorCard .limit-explanation-final-value-v725{display:block;color:var(--text);font-size:12px;line-height:1.55;font-weight:900}
+#mathPanel #limitCalculatorCard .limit-explanation-final-description-v725{margin:4px 0 0;color:var(--muted);font-size:9px;line-height:1.65}
+#mathPanel #limitCalculatorCard .limit-explanation-key-idea-v725{
+  margin:10px 0 7px;padding:10px 11px;border-inline-start:3px solid var(--a);border-radius:8px;
+  background:color-mix(in srgb,var(--a) 7%,var(--bg));
+}
+#mathPanel #limitCalculatorCard .limit-explanation-key-idea-v725 strong{display:block;color:var(--a);font-size:9px;margin-bottom:3px}
+#mathPanel #limitCalculatorCard .limit-explanation-key-idea-v725 p{margin:0;color:var(--text);font-size:9px;line-height:1.8}
+#mathPanel #limitCalculatorCard .limit-explanation-footnote-v725{margin:8px 1px 0;color:var(--muted);font-size:8px;line-height:1.7}
+#mathPanel #limitCalculatorCard .limit-details-inner-v725>.limit-samples{margin:0 0 9px!important}
+#mathPanel #limitCalculatorCard .limit-details-inner-v725>.copy-steps{display:block;width:100%;margin:0!important;min-height:38px;border-radius:10px}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-explanation-v725{background:linear-gradient(155deg,#fff,#f7fbfd)!important;border-color:#dbe6ec!important}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-explanation-step-v725{background:#fff;border-color:#e1e8ef}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-explanation-side-v725{background:#f7fbfd}
+@media(max-width:380px){
+ #mathPanel #limitCalculatorCard .limit-details-v725>summary{grid-template-columns:31px minmax(0,1fr) 24px!important;gap:8px!important;padding-inline:9px!important;min-height:59px!important}
+ #mathPanel #limitCalculatorCard .limit-accordion-leading-v725{width:31px;height:31px}
+ #mathPanel #limitCalculatorCard .limit-accordion-copy-v725 strong{font-size:10px}
+ #mathPanel #limitCalculatorCard .limit-explanation-v725{padding:10px!important}
+ #mathPanel #limitCalculatorCard .limit-explanation-sides-v725{grid-template-columns:minmax(0,1fr)}
+}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-details-body-v725,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-accordion-chevron-v725,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-details-v725>summary{transition:none!important;transform:none!important;will-change:auto!important}
+#mathPanel #limitCalculatorCard label.limit-setting-field[for="limitPoint"].orbitx-limit-point-typeset-v735{
+  position:relative!important;
+}
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735{
+  position:absolute;z-index:4;display:flex;align-items:center;justify-content:center;
+  box-sizing:border-box;overflow:hidden;white-space:nowrap;direction:ltr;text-align:center;
+  color:var(--text);pointer-events:none;background:transparent;
+}
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735[hidden]{display:none!important;}
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735[data-invalid="true"]{
+  color:#e5ad54;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+#mathPanel #limitCalculatorCard label.orbitx-limit-point-typeset-v735>input#limitPoint{
+  position:relative;z-index:3;color:transparent!important;-webkit-text-fill-color:transparent!important;
+  caret-color:transparent!important;text-shadow:none!important;
+}
+#mathPanel #limitCalculatorCard label.orbitx-limit-point-native-selection-v735>input#limitPoint{
+  z-index:5;color:var(--text)!important;-webkit-text-fill-color:var(--text)!important;
+  caret-color:var(--a)!important;
+}
+#mathPanel #limitCalculatorCard label.orbitx-limit-point-native-selection-v735 .limit-point-math-mirror-v735{
+  visibility:hidden!important;
+}
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735 .orbitx-limit-point-caret-v735{
+  position:absolute;top:50%;left:0;display:block;width:1.5px;height:1.2em;min-width:1.5px;
+  border-radius:2px;background:var(--a);box-shadow:0 0 7px color-mix(in srgb,var(--a) 48%,transparent);
+  transform:translateY(-50%);pointer-events:none;animation:orbitxLimitPointCaretV735 1.05s steps(2,start) infinite;
+}
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735 .limit-math-power{display:inline-flex;align-items:flex-start;white-space:nowrap;}
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735 .limit-math-power>sup{position:relative;top:-.38em;margin-left:1px;font-size:.62em;line-height:1.05;vertical-align:super;}
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735 .limit-math-sqrt{display:inline-flex;align-items:stretch;white-space:nowrap;padding-top:.02em;}
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735 .limit-math-radical{font-size:1.4em;line-height:1;transform:translateY(.06em);}
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735 .limit-math-radicand{display:inline-flex;align-items:center;min-height:1.12em;border-top:1.5px solid currentColor;padding:.04em .12em 0 .1em;margin-left:-.04em;}
+#mathPanel #limitCalculatorCard .limit-point-math-mirror-v735 .limit-math-variable{font-style:italic;}
+@keyframes orbitxLimitPointCaretV735{0%,48%{opacity:1}49%,100%{opacity:0}}
+html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-point-math-mirror-v735 .orbitx-limit-point-caret-v735{animation:none!important;opacity:1!important;}
+.orbit-key-settings-panel{
+ transition:height 280ms var(--om-ease-out),opacity 205ms ease!important;
+}
+.orbit-key-settings-panel-inner{
+ opacity:.82;transform:translateY(5px);
+ transition:opacity 205ms ease,transform 260ms var(--om-ease-out);
+}
+.orbit-key-settings-panel.is-open .orbit-key-settings-panel-inner{opacity:1;transform:translateY(0)}
+#themesPanel .cts-studio-collapse{
+ display:block!important;grid-template-rows:none!important;box-sizing:border-box;height:0;overflow:hidden;
+ opacity:0;transform:translateY(-5px);
+ transition:height 300ms var(--om-ease-out),opacity 210ms ease,transform 240ms var(--om-ease-out);
+}
+#themesPanel .cts-studio-collapse.is-open{opacity:1;transform:translateY(0)}
+#themesPanel .cts-studio-collapse-inner{min-height:0;overflow:visible}
+#themesPanel .orbitx-theme-studio{scroll-margin-block-start:12px}
+#themesPanel .theme-grid>.theme-card,
+#themesPanel .cts-custom-theme-item>.theme-card{
+ content-visibility:visible;
+ contain-intrinsic-size:none;
+}
+html.orbitx-reduce-motion .orbit-key-settings-panel,html.orbitx-reduce-motion .orbit-key-settings-panel-inner,html.orbitx-reduce-motion #themesPanel .cts-studio-collapse{transition:none!important;animation:none!important;transform:none!important}
+#mathPanel .solver-card .solver-explain-toggle{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;
+  min-height:37px!important;padding:6px 10px!important;border-radius:12px!important;
+  font-weight:780!important;letter-spacing:.01em;
+  -webkit-tap-highlight-color:transparent;
+}
+#mathPanel .solver-card .solver-explain-toggle .solver-explain-arrow{
+  position:relative;display:grid;place-items:center;flex:0 0 24px;
+  box-sizing:border-box;border:1px solid color-mix(in srgb,var(--a) 27%,var(--line));color:var(--a);
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 13%,var(--panel)),color-mix(in srgb,var(--a) 5%,var(--bg2)));
+  box-shadow:inset 0 1px 0 #ffffff12,0 1px 3px #00000012;
+  transform:rotate(0deg)}
+#mathPanel .solver-card .solver-explain-toggle .solver-explain-arrow svg,
+#mathPanel #limitCalculatorCard .limit-accordion-chevron-v725 svg{
+  display:block;width:15px;height:15px;overflow:visible;
+}
+#mathPanel .solver-card .solver-explain-toggle .solver-explain-arrow svg path,
+#mathPanel #limitCalculatorCard .limit-accordion-chevron-v725 svg path{
+  fill:none;stroke:currentColor;stroke-width:2.15;stroke-linecap:round;stroke-linejoin:round;
+}
+#mathPanel .solver-card .solver-explain-toggle[aria-expanded="true"] .solver-explain-arrow{
+  transform:rotate(180deg);border-color:color-mix(in srgb,var(--a) 48%,var(--line));
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 22%,var(--panel)),color-mix(in srgb,var(--a) 10%,var(--bg2)));
+  box-shadow:inset 0 1px 0 #ffffff18,0 0 0 2px color-mix(in srgb,var(--a) 8%,transparent);
+}
+#mathPanel .solver-card .solver-explain-toggle:focus-visible{outline:2px solid color-mix(in srgb,var(--a) 72%,white 8%)!important;outline-offset:2px!important}
+@media(hover:hover) and (pointer:fine){
+ #mathPanel .solver-card .solver-explain-toggle:hover .solver-explain-arrow{border-color:color-mix(in srgb,var(--a) 55%,var(--line));box-shadow:inset 0 1px 0 #ffffff18,0 2px 7px color-mix(in srgb,var(--a) 13%,transparent)}
+ #mathPanel .solver-card .solver-explain-toggle[aria-expanded="false"]:hover .solver-explain-arrow{transform:translateY(1px)}
+ #mathPanel .solver-card .solver-explain-toggle[aria-expanded="true"]:hover .solver-explain-arrow{transform:rotate(180deg) translateY(1px)}
+}
+#mathPanel #limitCalculatorCard .limit-accordion-chevron-v725{
+  display:grid!important;place-items:center!important;
+  border:1px solid color-mix(in srgb,var(--a) 27%,var(--line))!important;
+  color:var(--a)!important;font-size:0!important;line-height:0!important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 13%,var(--panel)),color-mix(in srgb,var(--a) 5%,var(--bg2)))!important;
+  box-shadow:inset 0 1px 0 #ffffff12,0 1px 3px #00000012;
+}
+#mathPanel #limitCalculatorCard .limit-details-v725[open]>summary .limit-accordion-chevron-v725{
+  border-color:color-mix(in srgb,var(--a) 50%,var(--line))!important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 21%,var(--panel)),color-mix(in srgb,var(--a) 9%,var(--bg2)))!important;
+  box-shadow:inset 0 1px 0 #ffffff18,0 0 0 2px color-mix(in srgb,var(--a) 8%,transparent);
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel .solver-card .solver-explain-toggle .solver-explain-arrow,
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #mathPanel #limitCalculatorCard .limit-accordion-chevron-v725{
+  box-shadow:inset 0 1px 0 #ffffffaa,0 1px 3px #29415a12;
+}
+#mathPanel .solver-card .solver-explain-toggle .solver-explain-arrow{
+  flex-basis:20px!important;width:20px!important;height:20px!important;
+  border-radius:7px!important;
+}
+#mathPanel .solver-card .solver-explain-toggle .solver-explain-arrow svg{
+  width:13px!important;height:13px!important;
+}
+#mathPanel #limitCalculatorCard .limit-accordion-chevron-v725{
+  width:22px!important;height:22px!important;border-radius:7px!important;
+}
+#mathPanel #limitCalculatorCard .limit-accordion-chevron-v725 svg{
+  width:13px!important;height:13px!important;
+}
+#themesPanel .cts-studio-toggle i{
+  display:grid!important;place-items:center!important;flex:0 0 20px!important;box-sizing:border-box!important;
+  border:1px solid color-mix(in srgb,var(--a) 28%,var(--line))!important;
+  border-radius:7px!important;
+  color:var(--a)!important;font-size:0!important;line-height:0!important;
+  box-shadow:inset 0 1px 0 #ffffff12,0 1px 3px #00000012!important;
+  transition:transform .24s var(--om-ease-out),border-color .18s ease,background-color .18s ease,box-shadow .18s ease!important;
+}
+#themesPanel .cts-studio-toggle i::before{
+  content:"";display:block;width:6px;height:6px;
+  border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform-origin:center}
+#themesPanel .cts-studio-toggle.is-open i{
+  transform:rotate(180deg)!important;
+  border-color:color-mix(in srgb,var(--a) 50%,var(--line))!important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 21%,var(--panel)),color-mix(in srgb,var(--a) 9%,var(--bg2)))!important;
+  box-shadow:inset 0 1px 0 #ffffff18,0 0 0 2px color-mix(in srgb,var(--a) 8%,transparent)!important;
+}
+@media(hover:hover) and (pointer:fine){
+  #themesPanel .cts-studio-toggle:hover i{border-color:color-mix(in srgb,var(--a) 55%,var(--line))!important;box-shadow:inset 0 1px 0 #ffffff18,0 2px 7px color-mix(in srgb,var(--a) 13%,transparent)!important;}
+}
+#toolsPanel .unit-picker-v452 .length-unit-chevron,
+#toolsPanel .orbit-tool-select-picker .length-unit-chevron{flex:0 0 20px!important;
+  width:20px!important;height:20px!important;box-sizing:border-box!important;
+  border:1px solid color-mix(in srgb,var(--a) 28%,var(--line))!important;
+  border-radius:7px!important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 13%,var(--panel)),color-mix(in srgb,var(--a) 5%,var(--bg2)))!important;
+  color:var(--a)!important;font-size:0!important;
+  box-shadow:inset 0 1px 0 #ffffff12,0 1px 3px #00000012!important;
+  transition:transform .2s var(--om-ease-out),border-color .18s ease,background-color .18s ease,box-shadow .18s ease!important;
+}
+#toolsPanel .unit-picker-v452 .length-unit-chevron::before,
+#toolsPanel .orbit-tool-select-picker .length-unit-chevron::before{
+  content:"";
+  border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor}
+#toolsPanel .unit-picker-v452 .length-unit-trigger[aria-expanded="true"] .length-unit-chevron,
+#toolsPanel .orbit-tool-select-picker .length-unit-trigger[aria-expanded="true"] .length-unit-chevron{
+  border-color:color-mix(in srgb,var(--a) 50%,var(--line))!important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 21%,var(--panel)),color-mix(in srgb,var(--a) 9%,var(--bg2)))!important;
+  box-shadow:inset 0 1px 0 #ffffff18,0 0 0 2px color-mix(in srgb,var(--a) 8%,transparent)!important;
+}
+@media(hover:hover) and (pointer:fine){
+  #toolsPanel .unit-picker-v452 .length-unit-trigger:hover .length-unit-chevron,
+  #toolsPanel .orbit-tool-select-picker .length-unit-trigger:hover .length-unit-chevron{
+    border-color:color-mix(in srgb,var(--a) 55%,var(--line))!important;
+    box-shadow:inset 0 1px 0 #ffffff18,0 2px 7px color-mix(in srgb,var(--a) 13%,transparent)!important;
+  }
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #themesPanel .cts-studio-toggle i,
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #toolsPanel .length-unit-chevron{
+  box-shadow:inset 0 1px 0 #ffffffaa,0 1px 3px #29415a12!important;
+}
+html.orbitx-reduce-motion #mathPanel .solver-card .solver-explain-toggle .solver-explain-arrow,html.orbitx-reduce-motion #mathPanel #limitCalculatorCard .limit-accordion-chevron-v725,html.orbitx-reduce-motion #themesPanel .cts-studio-toggle i,html.orbitx-reduce-motion #toolsPanel .length-unit-chevron{transition:none!important}
+#toolsPanel .unit-picker-v452 .length-unit-chevron::before,
+#toolsPanel .orbit-tool-select-picker .length-unit-chevron::before{
+  display:block!important;
+  width:10px!important;height:7px!important;
+  border:0!important;
+  border-radius:0!important;
+  background:currentColor!important;
+  clip-path:polygon(0 0,50% 66%,100% 0,100% 30%,50% 100%,0 30%)!important;
+  transform-origin:50% 50%!important;
+}
+#toolsPanel .unit-picker-v452 .length-unit-chevron,
+#toolsPanel .orbit-tool-select-picker .length-unit-chevron{
+  display:grid!important;place-items:center!important;
+  line-height:0!important;
+}
+html.orbitx-reduce-motion #toolsPanel .unit-picker-v452 .length-unit-chevron,html.orbitx-reduce-motion #toolsPanel .orbit-tool-select-picker .length-unit-chevron{transition:none!important}
+#toolWorkspace .speed-road-scene.orbitx-visual-idle .road-lane-markers i,
+#toolWorkspace .speed-road-scene.orbitx-visual-idle .speed-road-asphalt::before,
+#toolWorkspace .speed-road-scene.orbitx-visual-idle .speed-road-speedlines,
+#toolWorkspace .speed-road-scene.orbitx-visual-idle .speed-car-wheels,
+#toolWorkspace .speed-road-scene.orbitx-visual-idle .speed-car-wheels > g,
+#toolWorkspace .speed-road-scene.orbitx-visual-idle .speed-road-car:not(.orbitx-car-touch-jolt423){animation-play-state:paused!important}
+#toolWorkspace .speed-road-scene.orbitx-visual-idle .road-lane-markers i,
+#toolWorkspace .volume-cube-stage.orbitx-visual-idle .volume-cube{will-change:auto!important}
+#toolWorkspace .volume-cube-stage.orbitx-visual-idle .volume-cube-orbit-one,
+#toolWorkspace .volume-cube-stage.orbitx-visual-idle .volume-cube-orbit-two,
+#toolWorkspace .volume-cube-stage.orbitx-visual-idle .volume-cube-floor{animation-play-state:paused!important}
+#toolWorkspace .force-field-visual[hidden],
+#toolWorkspace .force-field-visual[hidden] *,
+#toolWorkspace .force-field-visual[hidden]::before,
+#toolWorkspace .force-field-visual[hidden]::after,
+#toolWorkspace .force-field-visual[hidden] *::before,
+#toolWorkspace .force-field-visual[hidden] *::after{animation-play-state:paused!important}
+html[data-key-shape="circle"] #calcPanel .keypad{
+  justify-content:center!important;
+}
+html[data-key-shape="circle"] #calcPanel .keypad .key{
+  touch-action:manipulation}
+@media(max-width:340px){
+ html[data-key-shape="circle"] #calcPanel .keypad{
+  padding-inline:2px!important;
+ }
+}
+@media(hover:hover){.header .brand .logo:hover::before{filter:drop-shadow(0 0 6px #75fff2)!important}}
+.header .brand .logo{
+  transform-style:preserve-3d!important;
+}
+.header .brand .logo::before{
+  box-sizing:border-box!important;
+}
+.status .dot{
+  flex:0 0 7px;
+  transform:scale(1);
+  transform-origin:center;
+}
+.status.orbitx-computing .dot{
+  animation:orbitx-v146-dot-breathe 1.7s ease-in-out infinite;
+}
+@keyframes orbitx-v146-dot-breathe{
+  0%,100%{transform:scale(1);opacity:.88}
+  50%{transform:scale(1.09);opacity:1}
+}
+html.orbitx-reduce-motion .status.orbitx-computing .dot{animation:none!important;transform:none!important;opacity:1}
+:root{--orbit-key-motion:var(--om-ease-out)}
+#calcPanel .keypad .key::before{
+  opacity:0!important;
+  transform:scale(.94)!important;
+  transition:opacity 260ms ease,transform 320ms var(--orbit-key-motion)!important;
+  background:radial-gradient(circle at 50% 48%,color-mix(in srgb,var(--a) 7%,transparent),transparent 72%)!important;
+}
+#calcPanel .keypad .key:active::before,
+#calcPanel .keypad .key.orbit-pressed::before{opacity:.34!important;transform:scale(1)!important;transition-duration:120ms!important}
+#calcPanel .keypad .key.digit:active,
+#calcPanel .keypad .key.digit.orbit-pressed{border-color:color-mix(in srgb,var(--a) 20%,var(--line))!important}
+#calcPanel .keypad .key.op:active,
+#calcPanel .keypad .key.op.orbit-pressed{border-color:color-mix(in srgb,var(--b) 22%,var(--line))!important}
+#calcPanel .keypad .key.clear:active,
+#calcPanel .keypad .key.clear.orbit-pressed{border-color:color-mix(in srgb,var(--bad) 22%,var(--line))!important}
+#calcPanel .keypad .key.orbit-key-release,
+#calcPanel .keypad .key.op.orbit-key-release,
+#calcPanel .keypad .key.equal.orbit-key-release,
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key.orbit-key-release,
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key.op.orbit-key-release{
+  animation:orbitV179KeySettle 235ms var(--orbit-key-motion) both!important;
+}
+@keyframes orbitV179KeySettle{
+  0%{filter:brightness(1.012);box-shadow:inset 0 1px 2px #00000010}
+  48%{filter:brightness(1.004);box-shadow:inset 0 1px 0 #ffffff0a,0 2px 5px #00000008}
+  100%{filter:none}
+}
+@media(hover:hover) and (pointer:fine){
+  #calcPanel .keypad .key:hover::before{opacity:.22!important;transform:scale(1)!important}
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key:active,
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key.orbit-pressed{filter:brightness(.997)!important;box-shadow:inset 0 1px 2px #24334b0b,0 1px 0 #cbd6e5!important}
+html.orbitx-reduce-motion #calcPanel .keypad .key,html.orbitx-reduce-motion #calcPanel .keypad .key::before{transition:none!important;animation:none!important;transform:none!important;will-change:auto!important}
+:root{
+  --orbit-v182-panel-curve:var(--om-ease-out);
+  --orbit-v182-panel-edge:color-mix(in srgb,var(--a) 13%,var(--line));
+}
+#calcPanel{
+  position:relative;
+  margin:2px 8px 0;
+  padding:7px 0 3px;
+  border:1px solid color-mix(in srgb,var(--a) 10%,var(--line));
+  border-radius:27px;
+  background:
+    radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--a) 5.5%,transparent),transparent 64%),
+    linear-gradient(160deg,color-mix(in srgb,var(--panel) 90%,white 2%),color-mix(in srgb,var(--bg2) 95%,var(--panel)));
+  box-shadow:inset 0 1px 0 #ffffff08,0 8px 22px #0000000b;
+  transition:border-color 260ms var(--orbit-v182-panel-curve),box-shadow 260ms var(--orbit-v182-panel-curve),background 260ms var(--orbit-v182-panel-curve)}
+#calcPanel:before{
+  content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(115deg,#ffffff04,transparent 24% 75%,color-mix(in srgb,var(--a) 3%,transparent));
+}
+#calcPanel .keypad{
+  position:relative;
+  padding-top:11px;
+  padding-bottom:13px;
+  column-gap:clamp(7px,1.7vw,12px);
+  row-gap:clamp(7px,1.45vw,11px);
+}
+#calcPanel .keypad .key{
+  overflow:hidden}
+#calcPanel .keypad .key:before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:linear-gradient(145deg,#ffffff0a,transparent 48%,#00000008);opacity:.8;
+  transition:opacity 220ms ease;
+}
+#calcPanel .keypad .key:after{
+  content:"";position:absolute;inset:1px;border-radius:inherit;pointer-events:none;
+  border:1px solid #ffffff05;opacity:.8;
+}
+#calcPanel .keypad .key.digit{
+  background:linear-gradient(148deg,color-mix(in srgb,var(--key) 92%,white 4%),color-mix(in srgb,var(--key) 96%,var(--bg)));
+  color:var(--text);
+  text-shadow:0 1px 0 #00000012}
+#calcPanel .keypad .key.fn{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 11%,var(--panel)),color-mix(in srgb,var(--panel) 92%,var(--bg)));
+  color:var(--a)}
+#calcPanel .keypad .key.op{
+  background:linear-gradient(150deg,color-mix(in srgb,var(--b) 14%,var(--panel)),color-mix(in srgb,var(--panel) 88%,var(--bg)));
+  color:color-mix(in srgb,var(--b) 76%,var(--text))}
+#calcPanel .keypad .key.clear{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--bad) 12%,var(--panel)),color-mix(in srgb,var(--panel) 90%,var(--bg)));color:var(--bad)}
+#calcPanel .keypad .key.equal{
+  position:relative;
+  text-shadow:0 1px #ffffff28}
+#calcPanel .keypad .key.equal:before{background:linear-gradient(135deg,#ffffff26,transparent 52%,#003e3920);opacity:1}
+#calcPanel .keypad .key.orbit-pressed:before,
+#calcPanel .keypad .key:active:before{opacity:1}
+#calcPanel .keypad .key.orbit-pressed,
+#calcPanel .keypad .key:active{
+  border-color:color-mix(in srgb,var(--a) 30%,var(--line));
+}
+.controls{gap:12px}
+.controls .tabs{
+  padding:4px;gap:3px;
+  border:1px solid color-mix(in srgb,var(--line) 85%,transparent);
+  border-radius:16px;
+  background:color-mix(in srgb,var(--bg2) 78%,var(--panel));
+  box-shadow:inset 0 1px 0 #ffffff05;
+}
+.controls .tabs .tab{
+  border:1px solid transparent;
+  border-radius:11px;
+  transition:background 230ms var(--orbit-v182-panel-curve),border-color 230ms var(--orbit-v182-panel-curve),color 180ms ease,box-shadow 230ms var(--orbit-v182-panel-curve),transform 200ms var(--om-ease-expo);
+}
+.controls .tabs .tab.active{
+  border-color:color-mix(in srgb,var(--a) 19%,var(--line));
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 13%,var(--panel)),color-mix(in srgb,var(--panel) 92%,var(--bg)));
+  color:var(--text);
+  box-shadow:inset 0 1px 0 #ffffff0c,0 2px 7px #0000000d;
+}
+.controls .angle{
+  padding:4px;gap:3px;border:1px solid color-mix(in srgb,var(--line) 86%,transparent);
+  border-radius:14px;background:color-mix(in srgb,var(--bg2) 80%,var(--panel));
+  box-shadow:inset 0 1px 0 #ffffff05;
+}
+.controls .angle button{border:1px solid transparent;border-radius:10px;min-height:31px}
+.controls .angle button.active{
+  border-color:color-mix(in srgb,var(--a) 23%,var(--line));
+  background:linear-gradient(145deg,color-mix(in srgb,var(--a) 15%,var(--panel)),color-mix(in srgb,var(--a) 6%,var(--bg2)));
+  color:var(--a);box-shadow:inset 0 1px 0 #ffffff0b,0 2px 7px #0000000d;
+}
+.display{
+  border-color:color-mix(in srgb,var(--a) 18%,var(--line));
+  box-shadow:inset 0 1px 0 #ffffff0c, inset 0 -18px 36px #00000008,0 10px 25px #00000012;
+}
+.display:after{width:3px;opacity:.68}
+#expression{letter-spacing:.012em}
+#answer{letter-spacing:-.035em;text-shadow:0 2px 16px color-mix(in srgb,var(--a) 6%,transparent)}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel{
+  border-color:color-mix(in srgb,var(--a) 15%,#d4deea);
+  background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--a) 7%,transparent),transparent 66%),linear-gradient(160deg,#ffffff,#f3f7fc);
+  box-shadow:inset 0 1px 0 #ffffff,0 8px 24px #263c560b;
+}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key{
+  border-color:#d6dfeb}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key.digit{background:linear-gradient(148deg,#fff,#edf2f9);color:#26364d}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key.fn{background:linear-gradient(145deg,#f2fffd,#e4f4f2);border-color:#cce9e5;color:#087f78}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key.op{background:linear-gradient(145deg,#f7f8ff,#e9edfb);border-color:#d9dff4;color:#4d62bd}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) #calcPanel .keypad .key.clear{background:linear-gradient(145deg,#fff7f8,#f9e9ed);border-color:#f0d4dc;color:#bd3f58}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) .controls .tabs,html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) .controls .angle{background:linear-gradient(145deg,#f5f8fc,#eaf0f7);border-color:#d9e1ec;box-shadow:inset 0 1px 0 #fff}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) .controls .tabs .tab.active{background:linear-gradient(145deg,#fff,#eaf6f5);border-color:#d2e8e5;box-shadow:inset 0 1px 0 #fff,0 2px 7px #2034540b}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) .controls .angle button.active{background:linear-gradient(145deg,#fff,#e5f7f4);border-color:#cce9e5;box-shadow:inset 0 1px 0 #fff,0 2px 7px #2034540b}
+html:is([data-theme="light"],[data-theme="sakura"],[data-theme="mintgelato"],[data-theme="saffron"],[data-theme="lavendermist"],[data-theme="lapisgold"]) .display{box-shadow:inset 0 1px 0 #ffffff, inset 0 -18px 36px #20345405,0 10px 25px #2034540b}
+@media(hover:hover) and (pointer:fine){
+  #calcPanel .keypad .key:hover{border-color:color-mix(in srgb,var(--a) 24%,var(--line));box-shadow:inset 0 1px 0 #ffffff12,0 4px 0 color-mix(in srgb,var(--bg) 76%,black),0 9px 17px #00000016}
+}
+@media(max-width:560px){
+  #calcPanel{margin-inline:6px;border-radius:23px;padding-top:5px}
+  #calcPanel .keypad{padding-top:8px;padding-bottom:10px}
+  .controls{gap:8px}
+  .controls .tabs{border-radius:13px;padding:3px;gap:2px}
+  .controls .tabs .tab{border-radius:9px}
+  .controls .angle{border-radius:12px;padding:3px}
+}
+html.orbitx-reduce-motion #calcPanel,html.orbitx-reduce-motion #calcPanel .keypad .key,html.orbitx-reduce-motion #calcPanel .keypad .key:before,html.orbitx-reduce-motion .controls .tabs .tab,html.orbitx-reduce-motion .controls .angle button,html.orbitx-reduce-motion .display,html.orbitx-reduce-motion #expression,html.orbitx-reduce-motion #answer{
+    transition:none!important;animation:none!important;filter:none!important;transform:none!important;
+  }
+:root{--orbit-v184-press-ease:var(--om-ease-out)}
+button,[role="button"],.key,.symbol,.quick-symbol,.tab,.tool,.tool-category,
+.theme-card,.history-item,.solve-btn,.solver-utility-btn,.memory-actions button,
+.memory-display-row>button,.key-layout-trigger,.key-layout-option{
+  touch-action:manipulation!important;
+  -webkit-tap-highlight-color:transparent!important;
+  -webkit-user-select:none;
+  user-select:none;
+}
+#calcPanel .keypad .key{
+  will-change:auto!important;
+  -webkit-touch-callout:none}
+#calcPanel .keypad .key.orbit-key-release,
+#calcPanel .keypad .key.orbit-key-release.op,
+#calcPanel .keypad .key.orbit-key-release.equal{
+  animation-duration:105ms!important;
+}
+@media(hover:none),(pointer:coarse){
+  #calcPanel .keypad .key:hover{filter:none!important}
+}
+html.orbitx-reduce-motion #calcPanel .keypad .key,html.orbitx-reduce-motion #calcPanel .keypad .key:active,html.orbitx-reduce-motion #calcPanel .keypad .key.orbit-pressed,html.orbitx-reduce-motion #calcPanel .keypad .key.orbit-key-release{
+    animation:none!important;filter:none!important;
+  }
+#calcPanel .keypad .key, #calcPanel .quick-symbols .quick-symbol, #calcPanel .controls .angle button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-delay: 0ms !important;
+}
+html.orbitx-reduce-motion #calcPanel .keypad .key,html.orbitx-reduce-motion #calcPanel .quick-symbols .quick-symbol,html.orbitx-reduce-motion #calcPanel .controls .angle button{ transition: none !important; animation: none !important; }
+#mathPanel .solver-output[data-problem="fraction"] .fraction-visual{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  align-self:stretch; width:100%; gap:10px; direction:ltr; text-align:center;
+  padding:14px 12px; box-sizing:border-box;
+}
+#mathPanel .solver-output[data-problem="fraction"] .fraction-stack{
+  grid-column:auto; grid-row:auto; align-self:center; margin-inline:auto;
+}
+#mathPanel .solver-output[data-problem="fraction"] .fraction-caption{
+  display:block; max-width:100%; text-align:center; direction:inherit;
+  unicode-bidi:isolate; overflow-wrap:anywhere;
+}
+#mathPanel .solver-output[data-problem="fraction"] .fraction-approx{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:4px; max-width:100%; width:max-content; align-self:center;
+  direction:ltr; text-align:center; white-space:normal;
+}
+#mathPanel .solver-output[data-problem="fraction"] .fraction-approx-label{
+  direction:inherit; unicode-bidi:isolate; text-align:center;
+}
+#mathPanel .solver-output[data-problem="fraction"] .fraction-approx-value{
+  display:inline-flex; flex-direction:row; align-items:baseline; justify-content:center;
+  gap:5px; direction:ltr; unicode-bidi:isolate; text-align:center;
+  white-space:nowrap; font-variant-numeric:tabular-nums;
+}
+#mathPanel .solver-output[data-problem="fraction"] .fraction-approx-mark{
+  display:inline-block; direction:ltr; unicode-bidi:isolate; flex:0 0 auto;
+}
+@media(max-width:390px){
+  #mathPanel .solver-output[data-problem="fraction"] .fraction-visual{padding:12px 8px;gap:9px}
+  #mathPanel .solver-output[data-problem="fraction"] .fraction-approx{padding:8px 10px}
+}
+.orbit-toast{
+  filter:none;
+  transition:opacity 190ms var(--om-ease-out),
+             transform 260ms var(--om-ease-out)}
+.orbit-toast.show,
+.orbit-toast.toast-restart.show{
+  animation:orbitV336NoticeIn 390ms var(--om-ease-out) both;
+}
+.orbit-toast.show .toast-icon{
+  transform-origin:50% 50%;
+  animation:orbitV336NoticeIcon 420ms var(--om-ease-out) both;
+}
+.orbit-toast.show .toast-message{
+  animation:orbitV336NoticeMessage 250ms var(--om-ease-out) 35ms both;
+}
+@keyframes orbitV336NoticeIn{
+  0%{opacity:0;transform:translate3d(-50%,8px,0) scale(.982)}
+  68%{opacity:1;transform:translate3d(-50%,-1px,0) scale(1.003)}
+  100%{opacity:1;transform:translate3d(-50%,0,0) scale(1)}
+}
+@keyframes orbitV336NoticeIcon{
+  0%{opacity:.72;transform:scale(.86) rotate(-5deg)}
+  68%{opacity:1;transform:scale(1.055) rotate(1.5deg)}
+  100%{opacity:1;transform:scale(1) rotate(0)}
+}
+@keyframes orbitV336NoticeMessage{
+  from{opacity:.7;transform:translate3d(0,3px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+.history-confirm.is-entering{
+  animation:orbitV336HistoryConfirmIn 300ms var(--om-ease-out) both;
+}
+.history-confirm-icon{
+  transition:transform 260ms var(--om-ease-out),background-color 180ms ease;
+}
+.history-confirm.is-entering .history-confirm-icon{
+  animation:orbitV336HistoryIconIn 330ms var(--om-ease-out) both;
+}
+@keyframes orbitV336HistoryConfirmIn{
+  from{opacity:0;transform:translate3d(0,-4px,0) scale(.993)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+@keyframes orbitV336HistoryIconIn{
+  0%{opacity:.76;transform:scale(.88) rotate(-3deg)}
+  72%{opacity:1;transform:scale(1.045) rotate(1deg)}
+  100%{opacity:1;transform:scale(1) rotate(0)}
+}
+html.orbitx-reduce-motion .orbit-toast,html.orbitx-reduce-motion .orbit-toast.show,html.orbitx-reduce-motion .orbit-toast.toast-restart.show,html.orbitx-reduce-motion .orbit-toast .toast-icon,html.orbitx-reduce-motion .orbit-toast .toast-message,html.orbitx-reduce-motion .history-confirm.is-entering,html.orbitx-reduce-motion .history-confirm.is-entering .history-confirm-icon{
+    animation:none!important;transition:none!important;filter:none!important;transform:none!important
+  }html.orbitx-reduce-motion .orbit-toast{opacity:1}
+#toolWorkspace .speed-road-asphalt{touch-action:manipulation}
+#toolWorkspace .speed-road-car{
+  --orbitx-lane-y424:0px;
+  translate:0 var(--orbitx-lane-y424)}
+#toolWorkspace .speed-road-scene .speed-road-car:focus-visible{outline:2px solid var(--a);outline-offset:3px}
+html.orbitx-reduce-motion #toolWorkspace .speed-road-car.orbitx-car-touch-jolt423{scale:1}
+ #toolWorkspace .speed-road-car{
+   outline:none!important;
+   -webkit-tap-highlight-color:transparent;
+   touch-action:manipulation;
+   transition:filter .18s ease!important;
+ }
+ #toolWorkspace .speed-road-car:focus,
+ #toolWorkspace .speed-road-car:focus-visible{outline:none!important;box-shadow:none!important}
+ #toolWorkspace .speed-road-car.orbitx-car-touch-press423{
+   scale:1!important;
+   filter:drop-shadow(0 2px 2px #0007)!important;
+ }
+ #toolWorkspace .speed-road-car.orbitx-car-touch-jolt423{
+   animation:none!important;
+   scale:1!important;
+ }
+ #toolWorkspace .speed-road-car:focus-visible{outline:none!important}
+html[lang="en"] #toolWorkspace[data-kind="temperature"] #workspaceResult>.result-line.primary:first-child::before {
+  content:"Final answer" !important;
+}
+html:not([lang="en"]) #toolWorkspace[data-kind="temperature"] #workspaceResult>.result-line.primary:first-child::before {
+  content:"پاسخ نهایی" !important;
+}
+#expression{direction:ltr!important;unicode-bidi:isolate!important;text-align:left!important;}
+.header .brand .logo{
+  transform-origin:50% 50%;
+  animation:orbitx-mark-breathe 5.2s ease-in-out infinite}
+.header .brand .logo::before{
+  content:"";
+  background:linear-gradient(135deg,#8af9ebaa,#91aaff99,#8af9eb44) border-box; transform:rotate(0deg) scale(.97);
+  animation:orbitx-mark-orbit 11s linear infinite}
+.header .brand .logo::after{
+  content:"";
+  transform:translateX(-75%) rotate(12deg);
+  animation:orbitx-mark-sheen 7.5s var(--om-ease-out) infinite}
+@keyframes orbitx-mark-breathe{
+  0%,100%{transform:translateY(0) rotate(0deg);box-shadow:0 5px 18px color-mix(in srgb,var(--glow,#55e6dc) 30%,transparent),inset 0 1px 0 #ffffff70}
+  50%{transform:translateY(-1.5px) rotate(-1.2deg);box-shadow:0 7px 25px color-mix(in srgb,var(--glow,#55e6dc) 47%,transparent),0 0 0 1px #a0f6ef22,inset 0 1px 0 #ffffff90}
+}
+@keyframes orbitx-mark-orbit{0%{transform:rotate(0deg) scale(.97);opacity:.48}50%{transform:rotate(180deg) scale(1.035);opacity:.9}100%{transform:rotate(360deg) scale(.97);opacity:.48}}
+@keyframes orbitx-mark-sheen{0%,18%{transform:translateX(-78%) rotate(12deg);opacity:0}26%{opacity:.8}43%{transform:translateX(78%) rotate(12deg);opacity:0}100%{transform:translateX(78%) rotate(12deg);opacity:0}}
+@media(hover:hover){.header .brand .logo:hover{animation-play-state:paused;transform:translateY(-2px) rotate(-4deg) scale(1.06);}.header .brand .logo:hover::before{opacity:1}}
+html.orbitx-reduce-motion .header .brand .logo,html.orbitx-reduce-motion .header .brand .logo::before,html.orbitx-reduce-motion .header .brand .logo::after{will-change:auto}
+.header .brand .logo::before{
+  left:-12%!important; top:22%!important;
+  width:124%!important; height:56%!important;
+  padding:2px!important;
+  background:conic-gradient(from 0deg,
+    transparent 0deg, transparent 32deg,
+    #50cfcf 48deg,#c7fffa 68deg,#ffffff 78deg,#83a7ff 100deg,
+    #5ce8df 122deg,transparent 148deg,transparent 220deg,
+    #64e9e0 252deg,#a5fff8 275deg,transparent 302deg,transparent 360deg)!important;
+  -webkit-mask-composite:xor!important;
+  mask-composite:exclude!important;
+  transform-style:preserve-3d!important;
+  transform-origin:50% 50%!important;
+  backface-visibility:hidden!important;
+}
+@media(hover:hover){
+  .header .brand .logo:hover{filter:brightness(1.025)!important}
+}
+.header-actions .settings-toggle svg{width:19px!important;height:19px!important;stroke-width:1.7;overflow:visible;transform:none;transition:transform .24s ease,stroke-width .24s ease}
+.header-actions .settings-toggle:hover svg{transform:rotate(12deg)}
+.header-actions .settings-toggle[aria-expanded="true"] svg{transform:rotate(24deg)}
+html.orbitx-reduce-motion .header-actions .settings-toggle svg{transition:none!important;transform:none!important}
+.header-actions #themeShortcut{
+  transition:color .32s ease,background .38s var(--om-ease-expo),border-color .32s ease,
+    box-shadow .42s var(--om-ease-expo),transform .42s var(--om-ease-expo);
+  transform-origin:center;
+  -webkit-tap-highlight-color:transparent;
+}
+.header-actions #themeShortcut svg{
+  transform-origin:50% 50%;
+  transition:transform .52s var(--om-ease-expo),filter .38s ease;
+}
+@media(hover:hover) and (pointer:fine){
+  .header-actions #themeShortcut:hover{transform:translateY(-2px)}
+  .header-actions #themeShortcut:hover svg{transform:rotate(12deg) scale(1.055);filter:drop-shadow(0 1px 3px color-mix(in srgb,var(--a) 20%,transparent))}
+  .header-actions #historyShortcut:hover{transform:translateY(-2px)}
+  .header-actions #historyShortcut:hover svg{transform:rotate(-8deg) scale(1.045)}
+  .header-actions #fullscreenToggle:hover{transform:translateY(-2px)}
+  .header-actions #fullscreenToggle:hover svg{transform:scale(1.075)}
+}
+.header-actions .round-btn:active{transition-duration:.12s;transform:scale(.94)}
+.header-actions #themeShortcut:active svg{transform:rotate(-5deg) scale(.94)}
+.header-actions #historyShortcut:active svg{transform:scale(.94)}
+@media(hover:none){
+  .header-actions #themeShortcut:hover,.header-actions #historyShortcut:hover,.header-actions #fullscreenToggle:hover{transform:none}
+  .header-actions #themeShortcut:hover svg,.header-actions #historyShortcut:hover svg,.header-actions #fullscreenToggle:hover svg{transform:none;filter:none}
+}
+html.orbitx-reduce-motion .header-actions #themeShortcut,html.orbitx-reduce-motion .header-actions #themeShortcut svg,html.orbitx-reduce-motion .header-actions #historyShortcut,html.orbitx-reduce-motion .header-actions #historyShortcut svg,html.orbitx-reduce-motion .header-actions #fullscreenToggle,html.orbitx-reduce-motion .header-actions #fullscreenToggle svg,html.orbitx-reduce-motion .header-actions .round-btn:active{transition:none!important;animation:none!important;transform:none!important;filter:none!important}
+:root{
+  --orbit-touch-down:scale(.987);
+  --orbit-touch-fast:105ms;
+  --orbit-touch-return:220ms}
+button,[role="button"],summary,.key,.symbol,.quick-symbol,.tab,.tool,.tool-category,
+.theme-card,.history-item,.solve-btn,.solver-utility-btn,.key-layout-option,
+.key-layout-trigger,.feedback-trigger,.feedback-toggle,.memory-actions button,
+.memory-display-row>button,.workspace-head button{
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+  -webkit-user-select:none;
+  user-select:none;
+}
+.header-actions .round-btn,
+.tabs .tab,
+.controls .angle button,
+.quick-symbols .quick-symbol,
+.symbol-grid .symbol,
+.more-toggle,
+.tool-category,.solve-btn,.solver-utility-btn,.copy-steps,
+.feedback-trigger,.feedback-toggle,.memory-actions button,
+.memory-display-row>button,.key-layout-trigger,.key-layout-option,
+.theme-card,.history-item,.workspace-head button,
+.numberline-control,.ineq-op-btn,.fraction-op-btn{
+  transition-property:transform,background-color,border-color,color,box-shadow,filter,opacity;
+  transition-duration:var(--orbit-touch-return);
+  transition-timing-function:var(--orbit-touch-ease);
+  transform-origin:center;
+}
+.header-actions .round-btn.orbit-pressed,
+.tabs .tab.orbit-pressed,
+.controls .angle button.orbit-pressed,
+.quick-symbols .quick-symbol.orbit-pressed,
+.symbol-grid .symbol.orbit-pressed,
+.more-toggle.orbit-pressed,
+.tool-category.orbit-pressed,.solve-btn.orbit-pressed,.solver-utility-btn.orbit-pressed,
+.copy-steps.orbit-pressed,.feedback-trigger.orbit-pressed,.feedback-toggle.orbit-pressed,
+.memory-actions button.orbit-pressed,.memory-display-row>button.orbit-pressed,
+.key-layout-trigger.orbit-pressed,.key-layout-option.orbit-pressed,
+.theme-card.orbit-pressed,.history-item.orbit-pressed,.workspace-head button.orbit-pressed,
+.numberline-control.orbit-pressed,.ineq-op-btn.orbit-pressed,.fraction-op-btn.orbit-pressed{
+  transform:var(--orbit-touch-down)!important;
+  filter:brightness(.99)!important;
+  transition-duration:var(--orbit-touch-fast)!important;
+}
+.tabs .tab.orbit-pressed,
+.more-toggle.orbit-pressed,
+.tool-category.orbit-pressed,
+.key-layout-option.orbit-pressed,
+.theme-card.orbit-pressed{
+  box-shadow:inset 0 1px 2px #0000000b!important;
+}
+.header-actions .round-btn.orbit-pressed{box-shadow:inset 0 1px 2px #00000012!important}
+.quick-symbols .quick-symbol.orbit-pressed,.symbol-grid .symbol.orbit-pressed{
+  background-color:color-mix(in srgb,var(--a) 7%,var(--key))!important;
+}
+@media(hover:hover) and (pointer:fine){
+  .header-actions .round-btn:hover,.tabs .tab:hover,.controls .angle button:hover,
+  .quick-symbols .quick-symbol:hover,.symbol-grid .symbol:hover,.more-toggle:hover,
+  .tool-category:hover,.solve-btn:hover,.solver-utility-btn:hover,.copy-steps:hover,
+  .feedback-trigger:hover,.feedback-toggle:hover,.memory-actions button:hover,
+  .memory-display-row>button:hover,.key-layout-trigger:hover,.key-layout-option:hover,
+  .theme-card:hover,.history-item:hover,.workspace-head button:hover,
+  .numberline-control:hover,.ineq-op-btn:hover,.fraction-op-btn:hover{
+    transition-duration:160ms;
+  }
+}
+@media(hover:none),(pointer:coarse){
+  .header-actions .round-btn:hover,.tabs .tab:hover,.controls .angle button:hover,
+  .quick-symbols .quick-symbol:hover,.symbol-grid .symbol:hover,.more-toggle:hover,
+  .tool-category:hover,.solve-btn:hover,.solver-utility-btn:hover,.copy-steps:hover,
+  .feedback-trigger:hover,.feedback-toggle:hover,.memory-actions button:hover,
+  .memory-display-row>button:hover,.key-layout-trigger:hover,.key-layout-option:hover,
+  .theme-card:hover,.history-item:hover,.workspace-head button:hover,
+  .numberline-control:hover,.ineq-op-btn:hover,.fraction-op-btn:hover{
+    filter:none;
+  }
+}
+:where(button,[role="button"],summary,input,select,textarea):focus-visible{
+  outline:2px solid color-mix(in srgb,var(--a,#62d8d0) 78%,white)!important;
+  outline-offset:2px;
+}
+html.orbitx-reduce-motion .header-actions .round-btn,html.orbitx-reduce-motion .tabs .tab,html.orbitx-reduce-motion .controls .angle button,html.orbitx-reduce-motion .quick-symbols .quick-symbol,html.orbitx-reduce-motion .symbol-grid .symbol,html.orbitx-reduce-motion .more-toggle,html.orbitx-reduce-motion .tool-category,html.orbitx-reduce-motion .solve-btn,html.orbitx-reduce-motion .solver-utility-btn,html.orbitx-reduce-motion .copy-steps,html.orbitx-reduce-motion .feedback-trigger,html.orbitx-reduce-motion .feedback-toggle,html.orbitx-reduce-motion .memory-actions button,html.orbitx-reduce-motion .memory-display-row>button,html.orbitx-reduce-motion .key-layout-trigger,html.orbitx-reduce-motion .key-layout-option,html.orbitx-reduce-motion .theme-card,html.orbitx-reduce-motion .history-item,html.orbitx-reduce-motion .workspace-head button,html.orbitx-reduce-motion .numberline-control,html.orbitx-reduce-motion .ineq-op-btn,html.orbitx-reduce-motion .fraction-op-btn{
+    transition:none!important;animation:none!important;
+  }html.orbitx-reduce-motion .header-actions .round-btn.orbit-pressed,html.orbitx-reduce-motion .tabs .tab.orbit-pressed,html.orbitx-reduce-motion .controls .angle button.orbit-pressed,html.orbitx-reduce-motion .quick-symbols .quick-symbol.orbit-pressed,html.orbitx-reduce-motion .symbol-grid .symbol.orbit-pressed,html.orbitx-reduce-motion .more-toggle.orbit-pressed,html.orbitx-reduce-motion .tool-category.orbit-pressed,html.orbitx-reduce-motion .solve-btn.orbit-pressed,html.orbitx-reduce-motion .solver-utility-btn.orbit-pressed,html.orbitx-reduce-motion .copy-steps.orbit-pressed,html.orbitx-reduce-motion .feedback-trigger.orbit-pressed,html.orbitx-reduce-motion .feedback-toggle.orbit-pressed,html.orbitx-reduce-motion .memory-actions button.orbit-pressed,html.orbitx-reduce-motion .memory-display-row>button.orbit-pressed,html.orbitx-reduce-motion .key-layout-trigger.orbit-pressed,html.orbitx-reduce-motion .key-layout-option.orbit-pressed,html.orbitx-reduce-motion .theme-card.orbit-pressed,html.orbitx-reduce-motion .history-item.orbit-pressed,html.orbitx-reduce-motion .workspace-head button.orbit-pressed,html.orbitx-reduce-motion .numberline-control.orbit-pressed,html.orbitx-reduce-motion .ineq-op-btn.orbit-pressed,html.orbitx-reduce-motion .fraction-op-btn.orbit-pressed{
+    transform:none!important;filter:none!important;
+  }
+:root{
+  --orbit-v181-curve:var(--om-ease-out);
+  --orbit-v181-spring:var(--om-ease-expo);
+  --orbit-v181-press:scale(.965) translate3d(0,1px,0);
+}
+#calcPanel{isolation:isolate}
+#calcPanel .keypad{
+  perspective:900px;
+  transform:translateZ(0);
+  -webkit-tap-highlight-color:transparent;
+}
+#calcPanel .keypad .key{
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden}
+@media(hover:hover) and (pointer:fine){
+  #calcPanel .keypad .key:hover{
+    filter:brightness(1.012)!important;
+  }
+}
+@media(hover:none),(pointer:coarse){
+  #calcPanel .keypad .key:hover{filter:none}
+}
+#calcPanel .controls .angle button,
+.header-actions .round-btn,
+#calcPanel .copy,
+#calcPanel .expression-icon-btn,
+#memoryHubToggle{
+  transform-origin:center;
+  transition:transform 210ms var(--orbit-v181-spring),
+    background-color 240ms var(--orbit-v181-curve),
+    border-color 220ms ease,box-shadow 240ms var(--orbit-v181-curve),
+    color 210ms ease,filter 210ms ease;
+  -webkit-tap-highlight-color:transparent;
+}
+#calcPanel .controls .angle button:active,
+#calcPanel .controls .angle button.orbit-pressed,
+#calcPanel .copy:active,#calcPanel .copy.orbit-pressed,
+#calcPanel .expression-icon-btn:active,#calcPanel .expression-icon-btn.orbit-pressed,
+#memoryHubToggle:active,#memoryHubToggle.orbit-pressed{
+  transform:scale(.965)!important;
+}
+:root{
+  --orbit-v183-curve:var(--om-ease-out);
+  --orbit-v183-return:var(--om-ease-out);
+  --orbit-v183-press:scale(.978) translate3d(0,.6px,0);
+}
+#calcPanel .keypad .key{
+  transition-delay:0ms!important;
+  will-change:transform}
+#calcPanel .keypad .key.digit:active,
+#calcPanel .keypad .key.digit.orbit-pressed{
+  background-color:color-mix(in srgb,var(--key,#fff) 95%,var(--a,#69d9d0))!important;
+}
+@media(hover:hover) and (pointer:fine){
+  #calcPanel .keypad .key:hover{transition-duration:145ms!important}
+}
+#calcPanel .controls .angle button,
+.header-actions .round-btn,#calcPanel .copy,#calcPanel .expression-icon-btn,
+#memoryHubToggle,.tabs .tab,.quick-symbols .quick-symbol,.symbol-grid .symbol,
+.more-toggle,.tool-category,.solve-btn,.solver-utility-btn,.copy-steps,
+.feedback-trigger,.feedback-toggle,.memory-actions button,
+.memory-display-row>button,.key-layout-trigger,.key-layout-option,.theme-card,
+.history-item,.workspace-head button,.numberline-control,.ineq-op-btn,.fraction-op-btn{
+  transition-duration:145ms!important;
+  transition-delay:0ms!important;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+#calcPanel .controls .angle button:active,#calcPanel .controls .angle button.orbit-pressed,
+.header-actions .round-btn:active,.header-actions .round-btn.orbit-pressed,
+#calcPanel .copy:active,#calcPanel .copy.orbit-pressed,
+#calcPanel .expression-icon-btn:active,#calcPanel .expression-icon-btn.orbit-pressed,
+#memoryHubToggle:active,#memoryHubToggle.orbit-pressed,
+.tabs .tab:active,.tabs .tab.orbit-pressed,
+.quick-symbols .quick-symbol:active,.quick-symbols .quick-symbol.orbit-pressed,
+.symbol-grid .symbol:active,.symbol-grid .symbol.orbit-pressed,
+.more-toggle:active,.more-toggle.orbit-pressed,
+.tool-category:active,.tool-category.orbit-pressed,
+.solve-btn:active,.solve-btn.orbit-pressed,
+.solver-utility-btn:active,.solver-utility-btn.orbit-pressed{
+  transition-duration:48ms!important;
+}
+#calcPanel #expression{transition:color 110ms ease,opacity 110ms ease!important}
+#calcPanel #answer{transition:color 125ms ease,opacity 115ms ease,transform 145ms var(--orbit-v183-return)!important}
+#calcPanel #answer.result-arrive{animation:orbitV183-answer-arrive 175ms var(--orbit-v183-return) both!important}
+@keyframes orbitV183-answer-arrive{
+  0%{opacity:.88;transform:translate3d(0,1.5px,0) scale(.994)}
+  72%{opacity:1;transform:translate3d(0,-.2px,0) scale(1.002)}
+  100%{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+html.orbitx-reduce-motion #calcPanel .keypad .key,html.orbitx-reduce-motion #calcPanel .controls .angle button,html.orbitx-reduce-motion .header-actions .round-btn,html.orbitx-reduce-motion #calcPanel .copy,html.orbitx-reduce-motion #calcPanel .expression-icon-btn,html.orbitx-reduce-motion #memoryHubToggle,html.orbitx-reduce-motion .tabs .tab,html.orbitx-reduce-motion .quick-symbols .quick-symbol,html.orbitx-reduce-motion .symbol-grid .symbol,html.orbitx-reduce-motion .more-toggle,html.orbitx-reduce-motion .tool-category,html.orbitx-reduce-motion .solve-btn,html.orbitx-reduce-motion .solver-utility-btn,html.orbitx-reduce-motion .copy-steps,html.orbitx-reduce-motion .feedback-trigger,html.orbitx-reduce-motion .feedback-toggle,html.orbitx-reduce-motion .memory-actions button,html.orbitx-reduce-motion .memory-display-row>button,html.orbitx-reduce-motion .key-layout-trigger,html.orbitx-reduce-motion .key-layout-option,html.orbitx-reduce-motion .theme-card,html.orbitx-reduce-motion .history-item,html.orbitx-reduce-motion .workspace-head button,html.orbitx-reduce-motion .numberline-control,html.orbitx-reduce-motion .ineq-op-btn,html.orbitx-reduce-motion .fraction-op-btn,html.orbitx-reduce-motion #calcPanel #expression,html.orbitx-reduce-motion #calcPanel #answer{
+    transition:none!important;animation:none!important;transform:none!important;filter:none!important;will-change:auto!important;
+  }
+#mathPanel .solver-card:has(#solveEq),
+#mathPanel .solver-card:has(#solveIneq){
+  position:relative;
+  isolation:isolate;
+  border:1px solid color-mix(in srgb,var(--a) 19%,var(--line));
+  background:linear-gradient(155deg,color-mix(in srgb,var(--panel) 96%,var(--a) 4%),var(--panel));
+  box-shadow:0 9px 26px color-mix(in srgb,#000 9%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 4%,transparent);
+}
+#mathPanel .solver-card:has(#solveEq)::before,
+#mathPanel .solver-card:has(#solveIneq)::before{
+  content:"";position:absolute;inset:0 14px auto;height:2px;border-radius:0 0 8px 8px;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--a) 72%,var(--b)),transparent);opacity:.7;pointer-events:none;
+}
+#mathPanel .solver-card:has(#solveEq) h3,
+#mathPanel .solver-card:has(#solveIneq) h3{letter-spacing:-.01em;font-weight:850}
+#mathPanel .solver-card:has(#solveEq) p,
+#mathPanel .solver-card:has(#solveIneq) p{max-width:58ch;color:var(--muted);line-height:1.85}
+#mathPanel .solver-card:has(#solveEq) .field-row,
+#mathPanel .solver-card:has(#solveIneq) .field-row{gap:9px}
+#mathPanel .solver-card:has(#solveEq) .field-row>label,
+#mathPanel .solver-card:has(#solveIneq) .field-row>label{min-width:0;gap:5px;font-weight:800}
+#mathPanel .solver-card:has(#solveEq) .coefficient-entry input,
+#mathPanel .solver-card:has(#solveIneq) .coefficient-entry input{
+  min-height:46px;border-radius:12px;font-variant-numeric:tabular-nums;font-weight:700;
+  transition:border-color .14s ease,box-shadow .14s ease,background-color .14s ease;
+}
+#mathPanel .solver-card:has(#solveEq) .coefficient-entry input:focus,
+#mathPanel .solver-card:has(#solveIneq) .coefficient-entry input:focus{
+  border-color:var(--a);box-shadow:0 0 0 3px color-mix(in srgb,var(--a) 13%,transparent);outline:none;
+}
+#mathPanel .solver-card:has(#solveEq) .coefficient-sign-toggle,
+#mathPanel .solver-card:has(#solveIneq) .coefficient-sign-toggle{
+  min-width:38px;min-height:42px;border-radius:11px;font-weight:850;touch-action:manipulation;
+  transition:transform .12s ease,background-color .14s ease,border-color .14s ease;
+}
+#mathPanel .solver-card:has(#solveEq) .coefficient-sign-toggle:active,
+#mathPanel .solver-card:has(#solveIneq) .coefficient-sign-toggle:active{transform:scale(.95)}
+#mathPanel .solver-card:has(#solveEq) .solve-btn,
+#mathPanel .solver-card:has(#solveIneq) .solve-btn{
+  position:relative;min-height:48px;border-radius:14px;font-weight:850;letter-spacing:.01em;
+  box-shadow:0 7px 18px color-mix(in srgb,var(--a) 17%,transparent),inset 0 1px 0 #ffffff30;
+  transition:transform .13s ease,filter .13s ease,box-shadow .13s ease;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+#mathPanel .solver-card:has(#solveEq) .solve-btn:active,
