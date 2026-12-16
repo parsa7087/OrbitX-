@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const bridge = await readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8');
@@ -15,6 +16,25 @@ assert.ok(server.includes('memory.restoreDeletedConversation(userId, conversatio
 assert.ok(memoryStore.includes('orbitx_memory_deleted_conversations'), 'deleted conversation tombstones must block delayed writes');
 assert.ok(memoryStore.includes('pg_advisory_xact_lock'), 'delete and message writes must serialize per conversation');
 assert.ok(historyUi.includes('await deleteRemote(c.id,c)'), 'single chat deletion must await persistent server deletion');
+assert.ok(historyUi.includes('Promise.allSettled(items.map(chat=>deleteRemote(chat.id,chat)))'), 'bulk deletion must account for each remote result independently');
+assert.ok(historyUi.includes('const deletedIds=new Set(deletedItems.map(c=>c.id))'), 'bulk deletion must remove only chats actually deleted on the server');
+assert.ok(historyUi.includes('failedItems.length'), 'bulk deletion must report partial failures');
+const deleteHelperMatch = historyUi.match(/async function settleDeleteResults\(items,deleteRemote\)\{[\s\S]*?\n\}/);
+assert.ok(deleteHelperMatch, 'bulk delete result helper must be present for isolated testing');
+const settleDeleteResults = vm.runInNewContext('(' + deleteHelperMatch[0] + ')');
+const bulkFixtures = [{ id: 'deleted' }, { id: 'failed' }, { id: 'rejected' }];
+const bulkOutcome = await settleDeleteResults(bulkFixtures, async id => {
+  if (id === 'rejected') throw new Error('simulated network failure');
+  return id === 'deleted';
+});
+assert.equal(bulkOutcome.deleted.length, 1, 'only successful remote deletions may enter the local removal set');
+assert.equal(bulkOutcome.deleted[0].id, 'deleted');
+assert.equal(bulkOutcome.failed.length, 2, 'false responses and rejected requests must both remain visible');
+assert.equal(bulkOutcome.failed[0].id, 'failed');
+assert.equal(bulkOutcome.failed[1].id, 'rejected');
+const allFailed = await settleDeleteResults(bulkFixtures, async () => false);
+assert.equal(allFailed.deleted.length, 0, 'when all remote deletes fail, nothing may be removed locally');
+assert.equal(allFailed.failed.length, bulkFixtures.length);
 assert.ok(historyUi.includes('items.map(c=>deleteRemote(c.id,c))'), 'bulk deletion must delete every selected conversation on the server');
 assert.ok(historyUi.includes('restoreRemote(chat.id,chat)'), 'undo must restore each deleted conversation on the server');
 assert.ok(server.includes("res.set('Cache-Control', 'no-store');\n  try { res.json(await memory.bootstrap(req, res)); }"),
