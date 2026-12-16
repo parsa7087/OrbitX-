@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const p=await readFile(new URL('../public/orbitx-v1495-parts/part-064.txt',import.meta.url),'utf8');
+const at=s=>p.indexOf(s);
+assert.ok(at('orbitx-provider-slot-bootstrap')<at('orbitx-bot-plus-v1367-js'),'provider bootstrap must run before the original UI script');
+assert.ok(p.includes("function aiApply(){const a=activeAI();try{window.ORBITAI.configureRemote(a?{endpoint:a.e,model:a.m}:{});"),'original AI apply logic must be restored');
+assert.ok(!p.includes('ORBIT_PROVIDER_ENDPOINTS')&&!p.includes('providerKey'),'bot UI must not reference another script lexical scope');
+assert.ok(p.includes("const back=el('div','op-back'),sheet=el('div','op-sheet');")&&p.includes("const plus=()=>panel.querySelector('.ob8-tool');"),'original plus panel DOM construction must remain');
+assert.ok(p.includes("const say=()=>{const n=tools.size+files.length;status.textContent="),'original panel status rendering must remain');
+assert.ok(p.includes("['Gemini',''],['GapGPT','/api/chat/gapgpt'],['Groq','/api/chat'],['Cloudflare','/api/chat/cloudflare']"),'provider slot bootstrap mapping must be correct');
+console.log('[ORBIT X] original bot plus UI restoration checks passed.');
