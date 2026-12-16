@@ -77,6 +77,7 @@ assert.ok(server.includes('https://api.oncillaai.com/v1/audio/speech'),
   'Cilla OpenAI-compatible TTS fallback must remain configured');
 
 for (const marker of [
+  'orbitx-chat-active-v1',
   "window.__orbitxCurrentChatId=id",
   "orbitx:conversation-change",
   "orbitx:server-conversations-loaded",
