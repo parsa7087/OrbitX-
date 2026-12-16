@@ -469,6 +469,21 @@ if(orb)new MutationObserver(()=>{
 window.OrbitBotLife={detect,plan,body:Object.keys(BODY),acts:Object.keys(ACTS),play:(name,n)=>perform(avOf(n||lastBot()),name),perform,choose,seek:(h,p)=>{live.delete(h);h._act&&paint(h,h._act,p);}};
 })();
 </script>
+<script id="orbitx-provider-slot-bootstrap">
+(()=>{'use strict';
+try{
+ const key='orbitx.ai.slots.v1',saved=JSON.parse(localStorage.getItem(key)||'null');
+ const slots=Array.isArray(saved?.slots)?saved.slots.slice(0,4):[];
+ while(slots.length<4)slots.push(null);
+ const defs=[['Gemini',''],['GapGPT','/api/chat/gapgpt'],['Groq','/api/chat'],['Cloudflare','/api/chat/cloudflare']];
+ defs.forEach(([name,endpoint],i)=>{
+  const old=slots[i]&&typeof slots[i]==='object'?slots[i]:{};
+  slots[i]={n:name,e:endpoint,m:typeof old.m==='string'?old.m.slice(0,80):''};
+ });
+ localStorage.setItem(key,JSON.stringify({slots,active:Number.isInteger(saved?.active)&&saved.active>=0&&saved.active<4?saved.active:-1}));
+}catch(_){}
+})();
+</script>
 <script id="orbitx-bot-plus-v1367-js">/*━━ [BOT-034] AI bot & chat │ v1367 │ bot-plus-v1367-js │ JS 17.4KB ━━*/
 
 (()=>{'use strict';
@@ -485,7 +500,7 @@ const CMDS=[['🧮 حل مرحله‌به‌مرحله','🧮 Step by step','م�
 const AIK='orbitx.ai.slots.v1',fd=n=>String(n).replace(/\d/g,d=>'\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'[d]);
 const AIS={slots:[null,null,null,null],active:-1};
 try{const r=JSON.parse(localStorage.getItem(AIK)||'null');if(r&&Array.isArray(r.slots)){AIS.slots=[0,1,2,3].map(i=>{const s=r.slots[i];return s&&typeof s.n==='string'&&typeof s.e==='string'?{n:s.n.slice(0,18),e:s.e,m:String(s.m||'').slice(0,80)}:null;});AIS.active=Number.isInteger(r.active)&&AIS.slots[r.active]?r.active:-1;}}catch(_){}
-[[0,'Gemini'],[1,'GapGPT'],[2,'Groq'],[3,'Cloudflare']].forEach(([i,n])=>{const s=AIS.slots[i];if(!s||s.n!==n)AIS.slots[i]={n,e:'',m:''};AIS.slots[i].e=({GapGPT:'/api/chat/gapgpt',Groq:'/api/chat',Cloudflare:'/api/chat/cloudflare'})[n]||'';});
+[[0,'Gemini'],[1,'GapGPT'],[2,'Groq'],[3,'Cloudflare']].forEach(([i,n])=>{const s=AIS.slots[i];if(!s||s.n!==n)AIS.slots[i]={n,e:'',m:''};});
 const AIBRAND={gemini:'gemini.google.com',gapgpt:'gapgpt.ir',groq:'groq.com',cloudflare:'cloudflare.com'};
 function aiLogo(av,name){const k=name.trim().toLowerCase(),d=AIBRAND[k];if(!d)return;av.dataset.brand=k;
  const im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onload=()=>{av.classList.add('has-logo');};im.onerror=()=>{if(im.dataset.fb){im.remove();return;}im.dataset.fb='1';im.src='https://'+d+'/favicon.ico';};
@@ -497,9 +512,8 @@ function aiPop(grid){
 }
 const aiSave=()=>{try{localStorage.setItem(AIK,JSON.stringify(AIS));}catch(_){}};
 const activeAI=()=>AIS.active>=0?AIS.slots[AIS.active]:null;
-const providerKey=()=>String(activeAI()?.n||'').trim().toLowerCase();
-const aiMark=()=>{const b=panel.querySelector('.ob8-tool');if(b){b.classList.toggle('ai-on',!!ORBIT_PROVIDER_ENDPOINTS[providerKey()]);}};
-function aiApply(){const a=activeAI(),endpoint=a?ORBIT_PROVIDER_ENDPOINTS[providerKey()]||'':'';try{window.ORBITAI.configureRemote(endpoint?{endpoint,model:a?.m||''}:{});}catch(_){try{window.ORBITAI.configureRemote({});}catch(__){}}aiMark();}
+const aiMark=()=>{const b=panel.querySelector('.ob8-tool');if(b){b.classList.toggle('ai-on',!!activeAI());}};
+function aiApply(){const a=activeAI();try{window.ORBITAI.configureRemote(a?{endpoint:a.e,model:a.m}:{});}catch(_){AIS.active=-1;aiSave();try{window.ORBITAI.configureRemote({});}catch(__){}}aiMark();}
 if(AIS.active>=0)aiApply();
 const tray=el('div','op-tray');box.prepend(tray);
 const back=el('div','op-back'),sheet=el('div','op-sheet');back.setAttribute('data-no-i18n','');sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');back.append(sheet);document.body.append(back);
@@ -600,7 +614,7 @@ function open(){sheet.textContent='';sheet.style.transform='';sheet.dir=t('rtl',
  const btn=(cls,title,sub)=>{const b=el('button',cls+' ox-in');b.append(el('b','',title));if(sub)b.append(el('small','',sub));return b;};
  const art=(b,cls,html)=>{const a=el('i','ox-art '+cls);a.setAttribute('aria-hidden','true');a.innerHTML=html;b.prepend(a);return b;};
  const head=el('div','ox-head ox-in'),orb=el('i','ox-orbit'),txt=el('div'),status=el('small');orb.innerHTML='<u></u><s></s><s></s>';
- const say=()=>{const n=tools.size+files.length,a=activeAI(),gemini=a&&String(a.n).trim().toLowerCase()==='gemini';status.textContent=n?t(n.toLocaleString('fa')+' مورد آماده ارسال',n+' ready to send'):(gemini?t('Gemini فعلاً بدون اتصال است','Gemini is not connected yet'):a&&ORBIT_PROVIDER_ENDPOINTS[String(a.n).trim().toLowerCase()]?t('هوش مصنوعی فعال: ','Active AI: ')+a.n:t('چه چیزی اضافه کنم؟','What shall we add?'));head.classList.toggle('lit',n>0||!!(a&&!gemini&&ORBIT_PROVIDER_ENDPOINTS[String(a.n).trim().toLowerCase()]));};
+ const say=()=>{const n=tools.size+files.length;status.textContent=n?t(n.toLocaleString('fa')+' مورد آماده ارسال',n+' ready to send'):(activeAI()?t('هوش مصنوعی فعال: ','Active AI: ')+activeAI().n:t('چه چیزی اضافه کنم؟','What shall we add?'));head.classList.toggle('lit',n>0||!!activeAI());};
  txt.append(el('b','','ORBIT AI'),status);head.append(orb,txt);say();sheet._say=say;
  sheet.append(el('div','op-grab'),head);
  const bento=el('div','ox-bento');
