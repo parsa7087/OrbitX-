@@ -61,6 +61,23 @@
   }).slice(-10).map(entry=>entry.item);
  };
  const nativeFetch=window.fetch.bind(window);
+ const identityReady=(async()=>{
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    const response=await nativeFetch('/api/memory/bootstrap',{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({history:[],conversationId}),
+     credentials:'same-origin',cache:'no-store'
+    });
+    // The signed identity cookie is set before database bootstrap is attempted.
+    if(response.ok||response.status>=400)return true;
+   }catch(error){
+    if(attempt===1)console.warn('[ORBIT X] persistent identity handshake unavailable:',String(error?.name||'Error'));
+   }
+   if(attempt===0)await new Promise(resolve=>setTimeout(resolve,180));
+  }
+  return false;
+ })();
  const nodeRecords=new WeakMap(),pendingTimers=new Map();
  const recordMessage=element=>{
   if(!element||element.nodeType!==1||!element.isConnected||window.__oxRestoring||
@@ -109,6 +126,7 @@
  window.addEventListener('orbitx:conversation-switching',snapshotAndSave,{capture:true});
  let restoreSequence=0;
  const loadServerConversations=async()=>{
+  await identityReady;
   try{
    const response=await nativeFetch('/api/memory/conversations',{credentials:'same-origin',cache:'no-store'});
    if(!response.ok)return;
@@ -126,6 +144,8 @@
   document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored',{detail:{conversationId,appChatId}}));
   const requestedId=conversationId,sequence=++restoreSequence;
   try{
+   await identityReady;
+   if(sequence!==restoreSequence||requestedId!==conversationId)return;
    const response=await nativeFetch('/api/memory/conversation?conversationId='+encodeURIComponent(requestedId),{credentials:'same-origin',cache:'no-store'});
    if(!response.ok||sequence!==restoreSequence||requestedId!==conversationId)return;
    const payload=await response.json();
@@ -147,6 +167,8 @@
   if((pathname==='/api/chat'||pathname==='/api/chat/cloudflare'||pathname==='/api/chat/gapgpt')&&method==='POST'&&init&&typeof init.body==='string'){
    let payload;
    try{payload=JSON.parse(init.body);}catch(_){return nativeFetch(input,init);}
+   restoreSequence++;
+   await identityReady;
    const requestConversationId=conversationId;
    remember('user',payload.message);
    payload.history=historyFor(payload.message);
@@ -170,6 +192,9 @@
   else window.ORBITXMessageRenderer?.refresh?.();
  });
  window.ORBITAI_CHAT_MEMORY={count:()=>memory.length,remember:(role,content)=>remember(role,content),recent:()=>memory.slice(-MAX).map(item=>({...item})),clear};
- void loadServerConversations();
- void restoreConversation(appChatId,memory);
+ void (async()=>{
+  await identityReady;
+  await loadServerConversations();
+  await restoreConversation(appChatId,memory);
+ })();
 })();
