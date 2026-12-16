@@ -45,6 +45,12 @@ class FakePool {
         if (statement.includes('SELECT 1 FROM orbitx_memory_deleted_conversations')) {
           return { rows: pool.deleted ? [{}] : [], rowCount: pool.deleted ? 1 : 0 };
         }
+        if (statement.includes('SELECT 1 FROM orbitx_memory_imports')) {
+          return { rows: pool.imported ? [{}] : [], rowCount: pool.imported ? 1 : 0 };
+        }
+        if (statement.startsWith('INSERT INTO orbitx_memory_imports')) {
+          pool.imported = true; return { rows: [], rowCount: 1 };
+        }
         if (statement.startsWith('INSERT INTO orbitx_memory_deleted_conversations')) {
           pool.deleted = true; return { rows: [], rowCount: 1 };
         }
@@ -121,6 +127,21 @@ const conversationWritesBeforeContext = instance.queries.filter(sql => sql.start
 await store.loadContext(userId, conversationId, 'test query', [{ role: 'user', content: 'late local copy' }]);
 assert.equal(instance.queries.filter(sql => sql.startsWith('INSERT INTO orbitx_memory_conversations')).length, conversationWritesBeforeContext,
   'context fallback must not recreate a tombstoned conversation');
+assert.ok(instance.queries.some(sql => sql.includes('pg_advisory_xact_lock') && sql.includes('history-import:')),
+  'one-time browser history import must take the per-user import lock');
+assert.ok(instance.queries.filter(sql => sql.includes('BEGIN')).length >= 3,
+  'delete, restore, and context/history operations must use explicit transactions');
+instance.deleted = false;
+instance.imported = false;
+const importedConversationId = '00000000-0000-4000-8000-000000000003';
+const importResult = await store.bootstrap(
+  { headers: { cookie: '' }, body: { conversationId: importedConversationId, history: [{ role: 'user', content: 'safe import test' }] } },
+  { setHeader() {} }
+);
+assert.equal(importResult.conversationReplaced, false, 'a non-deleted conversation may retain its ID during bootstrap');
+assert.equal(instance.imported, true, 'initial history import must complete its one-time marker in the same transaction');
+assert.ok(instance.queries.some(sql => sql.includes('history-import:')),
+  'history import must coordinate concurrent browser tabs');
 const serverSource = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 assert.ok(serverSource.includes("app.get('/api/memory/conversations'"), 'authenticated conversation-list endpoint is missing');
 assert.ok(serverSource.includes('memory.listConversations(userId, 120)'), 'conversation-list route must use the signed-in identity');
