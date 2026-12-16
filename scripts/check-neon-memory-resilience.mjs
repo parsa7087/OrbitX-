@@ -140,7 +140,7 @@ const importResult = await store.bootstrap(
 );
 assert.equal(importResult.conversationReplaced, false, 'a non-deleted conversation may retain its ID during bootstrap');
 assert.equal(instance.imported, true, 'initial history import must complete its one-time marker in the same transaction');
-assert.ok(instance.queries.some(sql => sql.includes('history-import:')),
+assert.ok(instance.queries.some(sql => sql.includes('orbitx-history-import-lock')),
   'history import must coordinate concurrent browser tabs');
 const serverSource = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 assert.ok(serverSource.includes("app.get('/api/memory/conversations'"), 'authenticated conversation-list endpoint is missing');
