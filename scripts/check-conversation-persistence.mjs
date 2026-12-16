@@ -4,12 +4,19 @@ import { readFile } from 'node:fs/promises';
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const bridge = await readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const memoryStore = await readFile(new URL('../memory.js', import.meta.url), 'utf8');
+const historyUi = await readFile(new URL('../public/orbitx-v1495-parts/part-063.txt', import.meta.url), 'utf8');
 
 assert.ok(server.includes("app.post('/api/memory/bootstrap'"));
 assert.ok(server.includes("app.delete('/api/memory/conversation/:conversationId'"), 'server must delete one owned conversation');
 assert.ok(server.includes("app.post('/api/memory/conversation/:conversationId/restore'"), 'server must support undo of per-conversation deletion');
 assert.ok(server.includes('memory.deleteConversation(userId, conversationId)'), 'delete endpoint must delete in the authenticated user scope');
 assert.ok(server.includes('memory.restoreDeletedConversation(userId, conversationId'), 'undo endpoint must restore in the authenticated user scope');
+assert.ok(memoryStore.includes('orbitx_memory_deleted_conversations'), 'deleted conversation tombstones must block delayed writes');
+assert.ok(memoryStore.includes('pg_advisory_xact_lock'), 'delete and message writes must serialize per conversation');
+assert.ok(historyUi.includes('await deleteRemote(c.id,c)'), 'single chat deletion must await persistent server deletion');
+assert.ok(historyUi.includes('items.map(c=>deleteRemote(c.id,c))'), 'bulk deletion must delete every selected conversation on the server');
+assert.ok(historyUi.includes('restoreRemote(chat.id,chat)'), 'undo must restore each deleted conversation on the server');
 assert.ok(server.includes("res.set('Cache-Control', 'no-store');\n  try { res.json(await memory.bootstrap(req, res)); }"),
   'bootstrap must establish an uncached identity handshake');
 assert.ok(bridge.includes("nativeFetch('/api/memory/bootstrap'"), 'browser must establish identity before history reads');
