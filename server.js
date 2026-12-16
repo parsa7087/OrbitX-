@@ -2266,7 +2266,7 @@ app.listen(port, '0.0.0.0', () => {
   // Build and cache the final client page before the first visitor requests it.
   setImmediate(() => {
     const startedAt = Date.now();
-    void fetch(`http://127.0.0.1:${port}/ORBIT_X_v1495.html`)
+    void fetch(`http://127.0.0.1:${port}/ORBIT_X_v1428.html`)
       .then(async response => {
         if (!response.ok) throw new Error('Client page warm-up returned HTTP ' + response.status);
         const reader = response.body?.getReader();
@@ -2279,5 +2279,23 @@ app.listen(port, '0.0.0.0', () => {
         console.log('[ORBIT X] client page prewarmed in ' + (Date.now() - startedAt) + 'ms');
       })
       .catch(error => console.warn('[ORBIT X] client page warm-up skipped:', errorDetails(error)));
+  });
+
+  // Also assemble the candidate UI on startup without removing the v1428 prewarm.
+  setImmediate(() => {
+    const startedAt = Date.now();
+    void fetch(`http://127.0.0.1:${port}/ORBIT_X_v1495.html`)
+      .then(async response => {
+        if (!response.ok) throw new Error('v1495 page warm-up returned HTTP ' + response.status);
+        const reader = response.body?.getReader();
+        if (reader) {
+          while (true) {
+            const part = await reader.read();
+            if (part.done) break;
+          }
+        }
+        console.log('[ORBIT X] v1495 client page prewarmed in ' + (Date.now() - startedAt) + 'ms');
+      })
+      .catch(error => console.warn('[ORBIT X] v1495 warm-up skipped:', errorDetails(error)));
   });
 });
