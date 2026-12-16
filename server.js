@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { createMemoryStore } from './memory.js';
 import { consumeGapGPTStream } from './gapgpt-stream.js';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createSign } from 'node:crypto';
 import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError } from './tts-fallback.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -287,32 +287,229 @@ function enqueueCilla(task, sessionId = null) {
 
 let geminiTtsCooldownUntil = 0;
 let geminiTtsCooldownReason = '';
+let geminiVertexTokenCache = { token: '', expiresAt: 0, pending: null };
+
+function readGeminiTtsServiceAccount() {
+  const raw = String(process.env.GEMINI_TTS_SERVICE_ACCOUNT_JSON || '').trim();
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw);
+    if (!value || typeof value !== 'object' || !value.client_email || !value.private_key) return null;
+    return {
+      clientEmail: String(value.client_email).trim(),
+      privateKey: String(value.private_key).replace(/\\n/g, '\n'),
+      projectId: String(process.env.GEMINI_TTS_PROJECT_ID || value.project_id || '').trim()
+    };
+  } catch (_) { return null; }
+}
+
+async function getGeminiVertexAccessToken(credentials, signal) {
+  const now = Math.floor(Date.now() / 1000);
+  if (geminiVertexTokenCache.token && geminiVertexTokenCache.expiresAt > now + 90) {
+    return geminiVertexTokenCache.token;
+  }
+  if (geminiVertexTokenCache.pending) return geminiVertexTokenCache.pending;
+  const pending = (async () => {
+    const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+    const claims = Buffer.from(JSON.stringify({
+      iss: credentials.clientEmail,
+      scope: 'https://www.googleapis.com/auth/cloud-platform',
+      aud: 'https://oauth2.googleapis.com/token',
+      iat: now,
+      exp: now + 3600
+    })).toString('base64url');
+    const unsigned = header + '.' + claims;
+    const signer = createSign('RSA-SHA256');
+    signer.update(unsigned);
+    signer.end();
+    const assertion = unsigned + '.' + signer.sign(credentials.privateKey, 'base64url');
+    const response = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion
+      }),
+      signal
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.access_token) {
+      const error = new Error('Google Cloud access-token exchange failed.');
+      error.code = String(payload.error || 'GOOGLE_OAUTH_FAILED').slice(0, 60);
+      error.status = response.status;
+      throw error;
+    }
+    geminiVertexTokenCache = {
+      token: String(payload.access_token),
+      expiresAt: now + Math.max(120, Number(payload.expires_in) || 3600),
+      pending: null
+    };
+    return geminiVertexTokenCache.token;
+  })();
+  geminiVertexTokenCache.pending = pending;
+  try { return await pending; }
+  finally { if (geminiVertexTokenCache.pending === pending) geminiVertexTokenCache.pending = null; }
+}
+
+let cillaModelDiscoveryCache = { ids: [], expiresAt: 0, pending: null };
+async function discoverCillaTtsModels(apiKey) {
+  const now = Date.now();
+  if (cillaModelDiscoveryCache.expiresAt > now) return cillaModelDiscoveryCache.ids;
+  if (cillaModelDiscoveryCache.pending) return cillaModelDiscoveryCache.pending;
+  const pending = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4500);
+    try {
+      const response = await fetch('https://api.oncillaai.com/v1/models', {
+        headers: { 'Authorization': 'Bearer ' + apiKey, 'Accept': 'application/json' },
+        cache: 'no-store',
+        signal: controller.signal
+      });
+      if (!response.ok) return [];
+      const payload = await response.json().catch(() => ({}));
+      return parseCillaModelIds(payload);
+    } catch (_) { return []; }
+    finally { clearTimeout(timeout); }
+  })();
+  cillaModelDiscoveryCache.pending = pending;
+  try {
+    const ids = await pending;
+    cillaModelDiscoveryCache = { ids, expiresAt: Date.now() + (ids.length ? 10 * 60 * 1000 : 30 * 1000), pending: null };
+    return ids;
+  } finally {
+    if (cillaModelDiscoveryCache.pending === pending) cillaModelDiscoveryCache.pending = null;
+  }
+}
+
 
 app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
   // Gemini is the primary Persian TTS provider. On quota, rate-limit, timeout,
   // network, or invalid-audio failures, continue to the configured Cilla fallback.
   const geminiKey = String(process.env.GEMINI_TTS_API_KEY || '').trim();
+  const geminiServiceAccount = readGeminiTtsServiceAccount();
+  const geminiInput = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  const geminiModelId = String(process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts').trim();
+  const geminiVoiceName = String(process.env.GEMINI_TTS_VOICE || 'Kore').trim();
+  if (!geminiInput || geminiInput.length > 5000) {
+    return res.status(400).json({ error: 'Invalid Persian speech text.', code: 'TTS_BAD_REQUEST' });
+  }
   if (geminiTtsCooldownUntil && geminiTtsCooldownUntil <= Date.now()) {
     geminiTtsCooldownUntil = 0;
     geminiTtsCooldownReason = '';
   }
-  if (geminiKey && geminiTtsCooldownUntil > Date.now()) {
+  if (geminiTtsCooldownUntil > Date.now()) {
     console.info('[ORBIT X] Gemini Persian TTS skipped during provider cooldown; routing to Cilla:', {
       reason: geminiTtsCooldownReason || 'rate_limit',
       remainingMs: geminiTtsCooldownUntil - Date.now()
     });
-  } else if (geminiKey) {
-    const input = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-    if (!input || input.length > 4500) {
-      return res.status(400).json({ error: 'Invalid Persian speech text.' });
-    }
-    const modelId = String(process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-lite-tts').trim();
-    const voiceName = String(process.env.GEMINI_TTS_VOICE || 'Kore').trim();
-    if (!/^gemini-[a-zA-Z0-9.-]+$/.test(modelId) || !/^[A-Za-z0-9_-]{2,40}$/.test(voiceName)) {
-      console.warn('[ORBIT X] Gemini TTS configuration is invalid; falling back to Cilla.');
+  } else if (!/^gemini-[a-zA-Z0-9.-]+$/.test(geminiModelId) || !/^[A-Za-z0-9_-]{2,40}$/.test(geminiVoiceName)) {
+    console.warn('[ORBIT X] Gemini TTS configuration is invalid; falling back to Cilla.');
+  } else if (geminiServiceAccount) {
+    if (!geminiServiceAccount.projectId) {
+      console.warn('[ORBIT X] Gemini Vertex TTS needs a Google Cloud project ID; routing to Cilla.');
     } else {
+      const location = String(process.env.GEMINI_TTS_LOCATION || 'global').trim().toLowerCase();
+      if (!['global', 'us', 'eu'].includes(location)) {
+        console.warn('[ORBIT X] Gemini Vertex TTS location is invalid; routing to Cilla.');
+      } else {
+        const controller = new AbortController();
+        const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
+        res.once('close', abortOnClose);
+        const timeout = setTimeout(() => controller.abort(), 85000);
+        try {
+          const accessToken = await getGeminiVertexAccessToken(geminiServiceAccount, controller.signal);
+          const endpoint = 'https://aiplatform.googleapis.com/v1/projects/' +
+            encodeURIComponent(geminiServiceAccount.projectId) + '/locations/' + location +
+            '/publishers/google/models/' + encodeURIComponent(geminiModelId) + ':generateContent';
+          let upstream = null;
+          let upstreamStatus = 0;
+          let errorPayload = null;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            upstream = await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Authorization': 'Bearer ' + accessToken, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{
+                  role: 'user',
+                  parts: [{
+                    text: geminiInput,
+                    speechMetadata: { style: 'Speak in natural, clear Iranian Persian (fa-IR). Read the transcript exactly as written. Do not translate, summarize, or add words.' }
+                  }]
+                }],
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: { voiceConfig: { voice: geminiVoiceName } }
+                }
+              }),
+              signal: controller.signal
+            });
+            if (upstream.ok) break;
+            upstreamStatus = upstream.status;
+            errorPayload = await upstream.json().catch(() => ({}));
+            if (upstreamStatus === 429) {
+              const detail = String(errorPayload?.error?.message || 'rate limit');
+              const cooldownMs = geminiTtsCooldownDurationMs(upstreamStatus, detail, upstream.headers.get('retry-after'));
+              geminiTtsCooldownUntil = Math.max(geminiTtsCooldownUntil, Date.now() + cooldownMs);
+              geminiTtsCooldownReason = /per day|daily|quota/i.test(detail) ? 'daily_quota' : 'rate_limit';
+              console.warn('[ORBIT X] Gemini Vertex TTS rate-limited; immediately routing to Cilla:', { reason: geminiTtsCooldownReason, cooldownMs });
+              break;
+            }
+            const retryable = [500, 502, 503, 504].includes(upstreamStatus);
+            if (!retryable || attempt === 2) break;
+            const retryAfterSeconds = Number(upstream.headers.get('retry-after') || 0);
+            const backoffMs = Math.min(2500, retryAfterSeconds > 0 ? retryAfterSeconds * 1000 : 650 * (2 ** attempt));
+            console.warn('[ORBIT X] Gemini Vertex TTS transient failure; retrying:', { status: upstreamStatus, attempt: attempt + 1, delayMs: backoffMs });
+            await new Promise(resolve => setTimeout(resolve, backoffMs));
+          }
+          if (!upstream?.ok) {
+            const errorDetails = errorPayload?.error || {};
+            const details = Array.isArray(errorDetails.details) ? errorDetails.details : [];
+            const reason = details.map(item => item?.reason || item?.metadata?.reason).find(Boolean);
+            console.warn('[ORBIT X] Gemini Vertex TTS unavailable; falling back to Cilla:', {
+              status: upstreamStatus,
+              googleStatus: String(errorDetails.status || '').slice(0, 48) || undefined,
+              reason: String(reason || '').slice(0, 64) || undefined
+            });
+          } else {
+            const payload = await upstream.json();
+            const audioPart = Array.isArray(payload?.candidates)
+              ? payload.candidates.flatMap(candidate => Array.isArray(candidate?.content?.parts) ? candidate.content.parts : [])
+                  .find(part => (part?.inlineData?.data || part?.inline_data?.data) && String(part?.inlineData?.mimeType || part?.inline_data?.mime_type || '').startsWith('audio/'))
+              : null;
+            const encoded = audioPart?.inlineData?.data || audioPart?.inline_data?.data;
+            const mimeType = String(audioPart?.inlineData?.mimeType || audioPart?.inline_data?.mime_type || 'audio/wav').toLowerCase();
+            if (!encoded || !/^[A-Za-z0-9+/=]+$/.test(encoded) || !mimeType.startsWith('audio/')) {
+              console.warn('[ORBIT X] Gemini Vertex TTS returned no usable audio; falling back to Cilla.');
+            } else {
+              const audio = Buffer.from(encoded, 'base64');
+              if (!audio.length || audio.length > 8 * 1024 * 1024) {
+                console.warn('[ORBIT X] Gemini Vertex TTS audio size was invalid; falling back to Cilla.');
+              } else {
+                res.set({ 'Content-Type': mimeType, 'Content-Length': String(audio.length), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+                return res.status(200).send(audio);
+              }
+            }
+          }
+        } catch (error) {
+          console.warn('[ORBIT X] Gemini Vertex TTS request failed; routing to Cilla:', {
+            name: String(error?.name || 'Error').slice(0, 40),
+            code: error?.code ? String(error.code).slice(0, 60) : undefined,
+            status: Number.isFinite(Number(error?.status)) ? Number(error.status) : undefined,
+            timeout: error?.name === 'AbortError'
+          });
+        } finally {
+          clearTimeout(timeout);
+          res.off('close', abortOnClose);
+        }
+      }
+    }
+  } else if (geminiModelId.startsWith('gemini-3.8-')) {
+    // Gemini 3.8 TTS is served through Gemini Enterprise / Vertex AI and requires
+    // Google Cloud OAuth credentials. Do not send an AI Studio API key to the wrong gateway.
+    console.warn('[ORBIT X] Gemini 3.8 TTS needs GEMINI_TTS_SERVICE_ACCOUNT_JSON and a Google Cloud project ID; routing to Cilla.');
+  } else if (geminiKey) {
+    // Legacy Gemini Developer API route for older TTS model IDs only.
     const controller = new AbortController();
-    // One bounded request budget for the original call and transient retries.
     const abortOnClose = () => { if (!res.writableEnded) controller.abort(); };
     res.once('close', abortOnClose);
     const timeout = setTimeout(() => controller.abort(), 85000);
@@ -325,106 +522,61 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
           method: 'POST',
           headers: { 'x-goog-api-key': geminiKey, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: modelId,
-            input: [{
-              type: 'user_input',
-              content: [{
-                type: 'text',
-                text: input,
-                annotations: [{
-                  type: 'speech_metadata',
-                  style: 'Speak in natural, clear Iranian Persian (fa-IR). Read the transcript exactly as written. Do not translate, summarize, or add words.'
-                }]
-              }]
-            }],
+            model: geminiModelId,
+            input: [{ type: 'user_input', content: [{
+              type: 'text', text: geminiInput,
+              annotations: [{ type: 'speech_metadata', style: 'Speak in natural, clear Iranian Persian (fa-IR). Read the transcript exactly as written. Do not translate, summarize, or add words.' }]
+            }] }],
             response_format: { type: 'audio' },
-            generation_config: {
-              speech_config: [{ voice: voiceName }]
-            }
+            generation_config: { speech_config: [{ voice: geminiVoiceName }] }
           }),
           signal: controller.signal
         });
         if (upstream.ok) break;
-
         upstreamStatus = upstream.status;
-        let errorPayload = null;
-        try { errorPayload = await upstream.json(); } catch (_) {}
-        upstreamDetail = String(errorPayload?.error?.message || errorPayload?.message || '')
-          .replace(/(?:key|token|secret)[^,;]*/gi, '[redacted]').slice(0, 180);
+        const errorPayload = await upstream.json().catch(() => ({}));
+        upstreamDetail = String(errorPayload?.error?.message || errorPayload?.message || '').slice(0, 180);
         if (upstreamStatus === 429) {
-          const cooldownMs = geminiTtsCooldownDurationMs(
-            upstreamStatus,
-            upstreamDetail,
-            upstream.headers.get('retry-after')
-          );
-          const dailyQuota = /requests?\s+(?:per|a)\s+day|per\s+day|daily|day\s+limit|quota/i.test(upstreamDetail);
+          const cooldownMs = geminiTtsCooldownDurationMs(upstreamStatus, upstreamDetail, upstream.headers.get('retry-after'));
           geminiTtsCooldownUntil = Math.max(geminiTtsCooldownUntil, Date.now() + cooldownMs);
-          geminiTtsCooldownReason = dailyQuota ? 'daily_quota' : 'rate_limit';
-          console.warn('[ORBIT X] Gemini Persian TTS rate-limited; immediately routing to Cilla:', {
-            reason: geminiTtsCooldownReason,
-            cooldownMs
-          });
+          geminiTtsCooldownReason = /per day|daily|quota/i.test(upstreamDetail) ? 'daily_quota' : 'rate_limit';
+          console.warn('[ORBIT X] Gemini Developer API TTS rate-limited; immediately routing to Cilla:', { reason: geminiTtsCooldownReason, cooldownMs });
           break;
         }
-        // Never retry HTTP 429: it wastes the provider's limited request budget.
-        // Retry only transient server-side failures, then use Cilla.
-        const retryable = [500, 502, 503, 504].includes(upstreamStatus);
-        if (!retryable || attempt === 2) break;
-
+        if (![500, 502, 503, 504].includes(upstreamStatus) || attempt === 2) break;
         const retryAfterSeconds = Number(upstream.headers.get('retry-after') || 0);
-        const backoffMs = Math.min(2500, retryAfterSeconds > 0
-          ? retryAfterSeconds * 1000
-          : (650 * (2 ** attempt)));
-        console.warn('[ORBIT X] Gemini Persian TTS transient failure; retrying:', {
-          status: upstreamStatus, attempt: attempt + 1, delayMs: backoffMs
-        });
+        const backoffMs = Math.min(2500, retryAfterSeconds > 0 ? retryAfterSeconds * 1000 : 650 * (2 ** attempt));
         await new Promise(resolve => setTimeout(resolve, backoffMs));
       }
-
       if (!upstream?.ok) {
-        console.warn('[ORBIT X] Gemini Persian TTS unavailable; falling back to Cilla:', {
-          status: upstreamStatus,
-          quotaOrRateLimit: upstreamStatus === 429 || upstreamStatus === 402 ||
-            /quota|rate.?limit|resource exhausted|billing|daily limit/i.test(upstreamDetail),
-          detail: upstreamDetail || undefined
-        });
+        console.warn('[ORBIT X] Gemini Developer API TTS unavailable; falling back to Cilla:', { status: upstreamStatus, credentialRejected: upstreamStatus === 401 || upstreamStatus === 403 });
       } else {
-      const payload = await upstream.json();
-      const audioPart = Array.isArray(payload?.steps)
-        ? payload.steps.flatMap(step => Array.isArray(step?.content) ? step.content : [])
-            .find(item => item?.type === 'audio' && item?.data)
-        : null;
-      const mimeType = String(audioPart?.mime_type || audioPart?.mimeType || 'audio/wav').toLowerCase();
-      const encoded = audioPart?.data;
-      if (!encoded || !mimeType.startsWith('audio/') || !/^[A-Za-z0-9+/=]+$/.test(encoded)) {
-        const reason = String(payload?.status || payload?.error?.status || 'no_audio').slice(0, 60);
-        console.warn('[ORBIT X] Gemini Persian TTS returned no usable audio; falling back to Cilla:', { reason });
-      } else {
-        const audio = Buffer.from(encoded, 'base64');
-        if (!audio.length || audio.length > 8 * 1024 * 1024) {
-          console.warn('[ORBIT X] Gemini Persian TTS audio size was invalid; falling back to Cilla.');
+        const payload = await upstream.json();
+        const audioPart = Array.isArray(payload?.steps)
+          ? payload.steps.flatMap(step => Array.isArray(step?.content) ? step.content : []).find(item => item?.type === 'audio' && item?.data)
+          : null;
+        const mimeType = String(audioPart?.mime_type || audioPart?.mimeType || 'audio/wav').toLowerCase();
+        const encoded = audioPart?.data;
+        if (!encoded || !mimeType.startsWith('audio/') || !/^[A-Za-z0-9+/=]+$/.test(encoded)) {
+          console.warn('[ORBIT X] Gemini Developer API TTS returned no usable audio; falling back to Cilla.');
         } else {
-          res.set({
-            'Content-Type': mimeType === 'audio/wav' ? 'audio/wav' : mimeType,
-            'Content-Length': String(audio.length),
-            'Cache-Control': 'no-store',
-            'X-Content-Type-Options': 'nosniff'
-          });
-          return res.status(200).send(audio);
+          const audio = Buffer.from(encoded, 'base64');
+          if (!audio.length || audio.length > 8 * 1024 * 1024) {
+            console.warn('[ORBIT X] Gemini Developer API TTS audio size was invalid; falling back to Cilla.');
+          } else {
+            res.set({ 'Content-Type': mimeType, 'Content-Length': String(audio.length), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+            return res.status(200).send(audio);
+          }
         }
       }
-      }
     } catch (error) {
-      console.warn('[ORBIT X] Gemini Persian TTS request failed; falling back to Cilla:', {
-        name: String(error?.name || 'Error').slice(0, 40),
-        code: error?.code ? String(error.code).slice(0, 40) : undefined,
-        timeout: error?.name === 'AbortError'
-      });
+      console.warn('[ORBIT X] Gemini Developer API TTS request failed; falling back to Cilla:', { name: String(error?.name || 'Error').slice(0, 40), timeout: error?.name === 'AbortError' });
     } finally {
       clearTimeout(timeout);
       res.off('close', abortOnClose);
     }
-    }
+  } else {
+    console.info('[ORBIT X] Gemini TTS credentials are not configured; routing to Cilla.');
   }
 
   // Do not start a fallback provider after the caller has disconnected.
