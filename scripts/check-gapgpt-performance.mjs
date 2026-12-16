@@ -12,7 +12,7 @@ for (const marker of [
   "max_tokens: maxOutputTokens",
   'firstTokenMs',
   'GapGPT response metrics',
-  'void persistenceTask',
+  'memoryPersisted = await persistenceTask;',
   'compactGapGPTHistory'
 ]) assert(server.includes(marker), 'Missing GapGPT performance marker: ' + marker);
 
@@ -30,7 +30,9 @@ for (const marker of [
 assert(client.includes("body=await orbitRemoteReply(q,{...extra,requestId:wait._rid})||'';"), 'GapGPT must collect the complete streamed response without a raw-delta UI callback.');
 assert(!server.includes('max_tokens: wantsDeepThink ? 6144 : 4096'), 'The former oversized default token ceiling must be gone.');
 
-console.log('GapGPT performance checks passed: streamed transport, bounded prompt/output, complete Markdown/LaTeX rendering, metrics, and non-blocking memory persistence.');
+assert(!server.includes('void persistenceTask;'), 'GapGPT assistant persistence must complete before the response is finalized.');
+assert(server.includes('contextTask.catch(() => null)'), 'GapGPT context-read failures must not suppress user-message persistence.');
+console.log('GapGPT performance checks passed: streamed transport, bounded prompt/output, complete Markdown/LaTeX rendering, metrics, and durable memory persistence before completion.');
 
 assert(!client.includes('renderGapgptDelta'), 'GapGPT must not expose raw partial deltas to the UI.');
 assert(!client.includes('gapgptPartialNode'), 'GapGPT must not create an unformatted preview message.');

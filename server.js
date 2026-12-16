@@ -192,6 +192,7 @@ app.get('/health', (_req, res) => {
 });
 
 app.post('/api/memory/bootstrap', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try { res.json(await memory.bootstrap(req, res)); }
   catch (error) { console.error('[ORBIT X] memory bootstrap failed:', errorDetails(error)); res.status(503).json({ enabled: false }); }
 });
@@ -891,17 +892,19 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     ? req.body.conversationId : randomUUID();
   let userId = null, chatHistory = history, memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
+  let memoryPersisted = false;
   try {
     if (memory.enabled) {
       userId = memory.identity(req, res);
-      const setupTask = (async () => {
+      const memoryReadyTask = (async () => {
         await memory.init();
         await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
-        return memory.loadContext(userId, conversationId, message, history);
       })();
+      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, history));
+      const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
       let setupTimer = 0;
       const setupResult = await Promise.race([
-        setupTask.then(loaded => ({ loaded }), error => ({ error })),
+        setupTask,
         new Promise(resolve => { setupTimer = setTimeout(() => resolve({ timeout: true }), 650); })
       ]);
       if (setupTimer) clearTimeout(setupTimer);
@@ -909,13 +912,14 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
         chatHistory = setupResult.loaded.recent;
         memoryContext = setupResult.loaded.context;
       } else {
-        // Do not let a slow Neon read block a new chat request; the recent client transcript remains available.
+        // Context retrieval must not suppress durable storage of the current exchange.
         chatHistory = history;
         memoryContext = '';
         if (setupResult.error) console.error('[ORBIT X] memory context unavailable; continuing with recent history:', errorDetails(setupResult.error));
       }
       setProgress('thinking');
-      pendingUserSave = setupTask
+      pendingUserSave = memoryReadyTask
+        .then(() => contextTask.catch(() => null))
         .then(() => memory.saveMessage(userId, conversationId, 'user', message))
         .then(() => true)
         .catch(error => {
@@ -1142,29 +1146,23 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     if (memory.enabled && userId) {
       const persistenceTask = (async () => {
         const userSaved = await pendingUserSave;
-        if (!userSaved) return;
+        if (!userSaved) return false;
         await memory.saveMessage(userId, conversationId, 'assistant', answer);
         void memory.maybeCompact(userId, conversationId, client, servedModel).catch(error => {
           console.error('[ORBIT X] memory compaction failed:', errorDetails(error));
         });
+        return true;
       })().catch(error => {
         console.error('[ORBIT X] assistant message persistence failed:', errorDetails(error));
+        return false;
       });
-      let persistenceTimer = 0;
-      await Promise.race([
-        persistenceTask,
-        new Promise(resolve => {
-          persistenceTimer = setTimeout(resolve, 700);
-          persistenceTimer.unref?.();
-        })
-      ]);
-      if (persistenceTimer) clearTimeout(persistenceTimer);
-      // A slow Neon write continues in the background; it must not hold the chat stream open indefinitely.
+      // Report completion only after both sides of the exchange have been committed.
+      memoryPersisted = await persistenceTask;
     }
     setProgress('finalizing');
     const publicResponse = {
       reply: answer, model: servedModel, provider, requestId,
-      memory: { persistent: !!(memory.enabled && userId) },
+      memory: { persistent: memoryPersisted },
       ...(wantsWebSearch ? { webSearch: { provider: 'exa', sourceCount: webSearchResults.length }, webSources: webSearchResults.slice(0, 5) } : {})
     };
     setProgress('complete');
@@ -1334,17 +1332,19 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
   let chatHistory = history;
   let memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
+  let memoryPersisted = false;
   try {
     if (memory.enabled) {
       userId = memory.identity(req, res);
-      const setupTask = (async () => {
+      const memoryReadyTask = (async () => {
         await memory.init();
         await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
-        return memory.loadContext(userId, conversationId, message, history);
       })();
+      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, history));
+      const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
       let setupTimer = 0;
       const setupResult = await Promise.race([
-        setupTask.then(loaded => ({ loaded }), error => ({ error })),
+        setupTask,
         new Promise(resolve => { setupTimer = setTimeout(() => resolve({ timeout: true }), 650); })
       ]);
       if (setupTimer) clearTimeout(setupTimer);
@@ -1354,7 +1354,8 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
       } else if (setupResult.error) {
         console.error('[ORBIT X] Cloudflare memory context unavailable:', errorDetails(setupResult.error));
       }
-      pendingUserSave = setupTask
+      pendingUserSave = memoryReadyTask
+        .then(() => contextTask.catch(() => null))
         .then(() => memory.saveMessage(userId, conversationId, 'user', message))
         .then(() => true)
         .catch(error => {
@@ -1508,23 +1509,17 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
     if (memory.enabled && userId) {
       const persistenceTask = (async () => {
         const userSaved = await pendingUserSave;
-        if (!userSaved) return;
+        if (!userSaved) return false;
         await memory.saveMessage(userId, conversationId, 'assistant', answer);
         void memory.maybeCompact(userId, conversationId, cloudflareClient, selectedModel).catch(error => {
           console.error('[ORBIT X] Cloudflare memory compaction failed:', errorDetails(error));
         });
+        return true;
       })().catch(error => {
         console.error('[ORBIT X] Cloudflare assistant message persistence failed:', errorDetails(error));
+        return false;
       });
-      let persistenceTimer = 0;
-      await Promise.race([
-        persistenceTask,
-        new Promise(resolve => {
-          persistenceTimer = setTimeout(resolve, 700);
-          persistenceTimer.unref?.();
-        })
-      ]);
-      if (persistenceTimer) clearTimeout(persistenceTimer);
+      memoryPersisted = await persistenceTask;
     }
 
     setProgress('complete');
@@ -1533,7 +1528,7 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
       model: selectedModel,
       provider: 'cloudflare-workers-ai',
       requestId: completion.id || null,
-      memory: { persistent: !!(memory.enabled && userId) },
+      memory: { persistent: memoryPersisted },
       ...(wantsWebSearch ? { webSearch: { provider: 'exa', sourceCount: webSearchResults.length }, webSources: webSearchResults.slice(0, 5) } : {})
     });
   } catch (error) {
@@ -1669,20 +1664,22 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
   let chatHistory = history;
   let memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
+  let memoryPersisted = false;
   let answer = '';
   let completionId = null;
 
   try {
     if (memory.enabled) {
       userId = memory.identity(req, res);
-      const setupTask = (async () => {
+      const memoryReadyTask = (async () => {
         await memory.init();
         await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
-        return memory.loadContext(userId, conversationId, message, history);
       })();
+      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, history));
+      const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
       let setupTimer = 0;
       const setupResult = await Promise.race([
-        setupTask.then(loaded => ({ loaded }), error => ({ error })),
+        setupTask,
         new Promise(resolve => { setupTimer = setTimeout(() => resolve({ timeout: true }), wantsStream ? 300 : 650); })
       ]);
       if (setupTimer) clearTimeout(setupTimer);
@@ -1692,7 +1689,8 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
       } else if (setupResult.error) {
         console.error('[ORBIT X] GapGPT memory context unavailable:', errorDetails(setupResult.error));
       }
-      pendingUserSave = setupTask
+      pendingUserSave = memoryReadyTask
+        .then(() => contextTask.catch(() => null))
         .then(() => memory.saveMessage(userId, conversationId, 'user', message))
         .then(() => true)
         .catch(error => {
@@ -1856,17 +1854,17 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
     if (memory.enabled && userId) {
       const persistenceTask = (async () => {
         const userSaved = await pendingUserSave;
-        if (!userSaved) return;
+        if (!userSaved) return false;
         await memory.saveMessage(userId, conversationId, 'assistant', answer);
         void memory.maybeCompact(userId, conversationId, gapgptClient, selectedModel).catch(error => {
           console.error('[ORBIT X] GapGPT memory compaction failed:', errorDetails(error));
         });
+        return true;
       })().catch(error => {
         console.error('[ORBIT X] GapGPT assistant message persistence failed:', errorDetails(error));
+        return false;
       });
-      // Keep database writes off the response critical path. The guarded task
-      // continues after the stream ends and still records errors safely.
-      void persistenceTask;
+      memoryPersisted = await persistenceTask;
     }
 
     setProgress('complete');
@@ -1875,7 +1873,7 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
       model: selectedModel,
       provider: 'gapgpt',
       requestId: completionId,
-      memory: { persistent: !!(memory.enabled && userId) },
+      memory: { persistent: memoryPersisted },
       ...(wantsWebSearch ? { webSearch: { provider: 'exa', sourceCount: webSearchResults.length }, webSources: webSearchResults.slice(0, 5) } : {})
     };
 
@@ -2249,7 +2247,7 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
         '<script defer src="/vendor/katex/katex.min.js?v=0.19.1"></script>',
         '<script defer src="/orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env"></script>',
         '<script defer src="/orbitx-message-renderer.js?v=2.0.0-advanced-math-persistence"></script>',
-        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.2.0-conversation-isolation"></script>'
+        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.3.0-durable-history-handshake"></script>'
       ];
       for (const asset of rendererAssets) {
         if (countOccurrences(orbitV1428Html, asset) !== 1) {
@@ -2301,7 +2299,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       }
 
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
-      const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.2.0-conversation-isolation"></script>';
+      const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.3.0-durable-history-handshake"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-memory-bridge-v1428.js') !== 0) {
         throw new Error('ORBIT X v1495 memory bridge must be injected exactly once by the server.');
       }

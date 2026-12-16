@@ -939,11 +939,20 @@ try{
  if(Array.isArray(a))store=a.filter(c=>c&&c.id&&Array.isArray(c.msgs)).map(c=>({...c,msgs:c.msgs.map(normalizeStoredMessage).filter(Boolean)}));
 }catch(_){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(store));}catch(_){}};
+const ACTIVE_CHAT_KEY='orbitx-chat-active-v1';
 const fresh=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let id=fresh();
+try{
+ const remembered=String(localStorage.getItem(ACTIVE_CHAT_KEY)||'');
+ const rememberedIsUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(remembered);
+ if(remembered&&(rememberedIsUuid||store.some(c=>String(c.id)===remembered)))id=remembered;
+ else if(store.length)id=String(store[0].id);
+ localStorage.setItem(ACTIVE_CHAT_KEY,id);
+}catch(_){}
 window.__orbitxCurrentChatId=id;
 const announceChat=history=>{
  window.__orbitxCurrentChatId=id;
+ try{localStorage.setItem(ACTIVE_CHAT_KEY,id);}catch(_){}
  window.dispatchEvent(new CustomEvent('orbitx:conversation-change',{detail:{id,history:Array.isArray(history)?history:[]}}));
 };
 const textOf=m=>{if(m.dataset&&m.dataset.src!=null)return m.dataset.src;const c=m.cloneNode(true);c.querySelectorAll('.ov,.obot-took,.gx-caret,.obot-fx,.obx-bar').forEach(x=>x.remove());return c.textContent;};
