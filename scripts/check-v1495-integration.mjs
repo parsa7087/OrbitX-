@@ -21,7 +21,11 @@ assert.ok(html.includes("const ORBIT_PROVIDER_ENDPOINTS=Object.freeze({gapgpt:'/
 assert.ok(html.includes("if(endpoint==='/api/chat/gapgpt')payload.stream=true;"));
 assert.ok(html.includes("['Gemini',''],['GapGPT','/api/chat/gapgpt'],['Groq','/api/chat'],['Cloudflare','/api/chat/cloudflare']"));
 assert.ok(html.includes("function aiApply(){const a=activeAI();try{window.ORBITAI.configureRemote(a?{endpoint:a.e,model:a.m}:{});"));
-assert.ok(!html.includes('ORBIT_PROVIDER_ENDPOINTS')&&!html.includes('providerKey'), 'the original bot UI must not depend on another script lexical scope');
+const botStart = html.indexOf('<script id="orbitx-bot-plus-v1367-js">');
+const botEnd = html.indexOf('</script>', botStart);
+const botScript = html.slice(botStart, botEnd);
+assert.ok(botStart >= 0 && botEnd > botStart, 'original bot plus script must be present');
+assert.ok(!botScript.includes('ORBIT_PROVIDER_ENDPOINTS')&&!botScript.includes('providerKey'), 'the original bot UI must not depend on another script lexical scope');
 assert.ok(html.includes('Gemini'), 'Gemini slot remains visible');
 assert.ok(!html.includes('/api/chat/gemini'), 'Gemini must not have a backend connection yet');
 assert.ok(html.includes('markdown-it 14.2.0'), 'bundled Markdown-it runtime must be preserved');
