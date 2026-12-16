@@ -83,6 +83,7 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     const schema = [
       'CREATE TABLE IF NOT EXISTS orbitx_memory_users (id uuid PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())',
       'CREATE TABLE IF NOT EXISTS orbitx_memory_conversations (id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, title text NOT NULL DEFAULT \'\', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())',
+      'CREATE TABLE IF NOT EXISTS orbitx_memory_deleted_conversations (user_id uuid NOT NULL REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, conversation_id uuid NOT NULL, deleted_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(user_id, conversation_id))',
       'CREATE INDEX IF NOT EXISTS orbitx_memory_conversations_user_updated ON orbitx_memory_conversations(user_id, updated_at DESC)',
       'CREATE TABLE IF NOT EXISTS orbitx_memory_messages (id bigserial PRIMARY KEY, user_id uuid NOT NULL REFERENCES orbitx_memory_users(id) ON DELETE CASCADE, conversation_id uuid NOT NULL REFERENCES orbitx_memory_conversations(id) ON DELETE CASCADE, role text NOT NULL CHECK (role IN (\'user\',\'assistant\')), content text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())',
       'CREATE INDEX IF NOT EXISTS orbitx_memory_messages_user_time ON orbitx_memory_messages(user_id, created_at DESC)',
@@ -217,10 +218,48 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     if (old.length) lines.push('بخش‌های مرتبط از گفت‌وگوهای قبلی:', ...old.map(x => '- [' + new Date(x.created_at).toISOString() + '] ' + x.role + ': ' + x.content));
     return { recent, context: lines.join('\\n') };
   }
+  async function withConversationLock(userId, conversationId, work) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [userId + ':' + conversationId]);
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally { client.release(); }
+  }
   async function saveMessage(userId, conversationId, role, content) {
-    await pool.query('INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET updated_at=now()', [conversationId, userId, role === 'user' ? content.slice(0,120) : 'گفت‌وگو']);
-    const result = await pool.query('INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) VALUES($1,$2,$3,$4) RETURNING id', [userId, conversationId, role, content]);
-    return Number(result.rows[0].id);
+    return withConversationLock(userId, conversationId, async client => {
+      const deleted = await client.query('SELECT 1 FROM orbitx_memory_deleted_conversations WHERE user_id=$1 AND conversation_id=$2', [userId, conversationId]);
+      if (deleted.rowCount) { const error = new Error('Conversation has been deleted.'); error.code = 'ORBITX_CONVERSATION_DELETED'; throw error; }
+      await client.query('INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET updated_at=now()', [conversationId, userId, role === 'user' ? content.slice(0,120) : 'گفت‌وگو']);
+      const result = await client.query('INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) VALUES($1,$2,$3,$4) RETURNING id', [userId, conversationId, role, content]);
+      return Number(result.rows[0].id);
+    });
+  }
+  async function deleteConversation(userId, conversationId) {
+    return withConversationLock(userId, conversationId, async client => {
+      await client.query('INSERT INTO orbitx_memory_deleted_conversations(user_id,conversation_id) VALUES($1,$2) ON CONFLICT(user_id,conversation_id) DO UPDATE SET deleted_at=now()', [userId, conversationId]);
+      await client.query('DELETE FROM orbitx_memory_conversations WHERE user_id=$1 AND id=$2', [userId, conversationId]);
+      return true;
+    });
+  }
+  async function restoreDeletedConversation(userId, conversationId, title, history) {
+    const rows = (Array.isArray(history) ? history : []).slice(-120).filter(item => item && ['user','assistant'].includes(item.role) && typeof item.content === 'string')
+      .map(item => ({ role: item.role, content: item.content.trim().slice(0,12000) })).filter(item => item.content);
+    if (!rows.length) return false;
+    return withConversationLock(userId, conversationId, async client => {
+      await client.query('DELETE FROM orbitx_memory_deleted_conversations WHERE user_id=$1 AND conversation_id=$2', [userId, conversationId]);
+      await client.query('INSERT INTO orbitx_memory_conversations(id,user_id,title) VALUES($1,$2,$3) ON CONFLICT(id) DO UPDATE SET title=EXCLUDED.title,updated_at=now() WHERE orbitx_memory_conversations.user_id=EXCLUDED.user_id', [conversationId, userId, String(title || rows.find(item => item.role === 'user')?.content || 'گفت‌وگو').slice(0,120)]);
+      const owner = await client.query('SELECT 1 FROM orbitx_memory_conversations WHERE id=$1 AND user_id=$2', [conversationId, userId]);
+      if (!owner.rowCount) throw new Error('Conversation ownership mismatch.');
+      await client.query('DELETE FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2', [userId, conversationId]);
+      await client.query('INSERT INTO orbitx_memory_messages(user_id,conversation_id,role,content) SELECT $1,$2,x.role,x.content FROM jsonb_to_recordset($3::jsonb) AS x(role text,content text)', [userId, conversationId, JSON.stringify(rows)]);
+      return true;
+    });
   }
   async function maybeCompact(userId, conversationId, client, model) {
     const count = await queryReadOnly("SELECT count(*)::int AS n FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 AND role='user'", [userId, conversationId]);
@@ -270,6 +309,17 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     ]);
     return { messages: results[0].rows, memories: results[1].rows };
   }
-  async function erase(userId) { await pool.query('DELETE FROM orbitx_memory_conversations WHERE user_id=$1', [userId]); await pool.query('DELETE FROM orbitx_memory_facts WHERE user_id=$1', [userId]); return true; }
-  return { pool, init, identity, bootstrap, loadContext, loadConversation, listConversations, saveMessage, maybeCompact, exportData, erase, get enabled() { return !!pool; }, get usesPooledEndpoint() { return isNeonPooledConnectionString(pooledDatabaseUrl); }, get ready() { return initialized; } };
+  async function erase(userId) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('INSERT INTO orbitx_memory_deleted_conversations(user_id,conversation_id) SELECT user_id,id FROM orbitx_memory_conversations WHERE user_id=$1 ON CONFLICT(user_id,conversation_id) DO UPDATE SET deleted_at=now()', [userId]);
+      await client.query('DELETE FROM orbitx_memory_conversations WHERE user_id=$1', [userId]);
+      await client.query('DELETE FROM orbitx_memory_facts WHERE user_id=$1', [userId]);
+      await client.query('COMMIT');
+      return true;
+    } catch (error) { try { await client.query('ROLLBACK'); } catch (_) {} throw error; }
+    finally { client.release(); }
+  }
+  return { pool, init, identity, bootstrap, loadContext, loadConversation, listConversations, saveMessage, deleteConversation, restoreDeletedConversation, maybeCompact, exportData, erase, get enabled() { return !!pool; }, get usesPooledEndpoint() { return isNeonPooledConnectionString(pooledDatabaseUrl); }, get ready() { return initialized; } };
 }
