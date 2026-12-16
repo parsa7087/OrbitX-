@@ -76,10 +76,10 @@ const ttsRoute=server.slice(server.indexOf("app.post('/api/tts/persian'"),server
 const geminiTtsIndex=ttsRoute.indexOf("const geminiKey");
 const cillaTtsIndex=ttsRoute.indexOf("const cillaApiKey");
 if(geminiTtsIndex<0||cillaTtsIndex<0||geminiTtsIndex>cillaTtsIndex)throw new Error('Gemini must be the primary Persian TTS provider and Cilla the secondary fallback.');
-for(const marker of ["falling back to Cilla","quotaOrRateLimit","if (res.destroyed || res.writableEnded) return;"])if(!ttsRoute.includes(marker))throw new Error('Gemini-to-Cilla TTS fallback guard is missing: '+marker);
+for(const marker of ["falling back to Cilla","credentialRejected","if (res.destroyed || res.writableEnded) return;"])if(!ttsRoute.includes(marker))throw new Error('Gemini-to-Cilla TTS fallback guard is missing: '+marker);
 
 if(!ttsRoute.includes("https://generativelanguage.googleapis.com/v1beta/interactions"))throw new Error('Gemini 3.8 TTS must use the documented Interactions endpoint.');
-if(!ttsRoute.includes("response_format: { type: 'audio' }")||!ttsRoute.includes("speech_config: [{ voice: voiceName }]"))throw new Error('Gemini Interactions speech configuration is invalid.');
+if(!ttsRoute.includes("response_format: { type: 'audio' }")||!ttsRoute.includes("speech_config: [{ voice: geminiVoiceName }]"))throw new Error('Gemini Interactions speech configuration is invalid.');
 if(!ttsRoute.includes("payload.steps.flatMap")||!ttsRoute.includes("item?.type === 'audio'"))throw new Error('Gemini Interactions audio response parsing is missing.');
 if(/temperature\s*:\s*1/.test(ttsRoute)||ttsRoute.includes('generateContent'))throw new Error('Unsupported legacy Gemini TTS request format remains.');
 if(!ttsRoute.includes("'Authorization': 'Bearer ' + cillaApiKey")||!ttsRoute.includes("'cilla-mini-v2'"))throw new Error('Cilla v2 OpenAI-compatible configuration is missing.');
