@@ -25,7 +25,7 @@ assert.ok(bridge.includes('const target=uuidFor(appId,true)'), 'delete and undo 
 assert.ok(bridge.includes('payload.conversationReplaced'), 'browser bootstrap must consume the server replacement ID');
 assert.ok(bridge.includes('if(payload?.deleted)'), 'restoring a server-deleted chat must rebind rather than reuse its ID');
 const resolverStart=bridge.indexOf('const resolveConversationId=');
-const resolverEnd=bridge.indexOf('\\n const uuidFor=',resolverStart);
+const resolverEnd=bridge.indexOf(' const uuidFor=',resolverStart);
 assert.ok(resolverStart>=0&&resolverEnd>resolverStart, 'conversation ID resolver source must be extractable');
 const resolverExpression=bridge.slice(resolverStart+'const resolveConversationId='.length,resolverEnd).trim().replace(/;$/,'');
 const resolveConversationId=vm.runInNewContext('('+resolverExpression+')',{validUUID:value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)});
