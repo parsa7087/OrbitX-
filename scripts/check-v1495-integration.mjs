@@ -45,6 +45,8 @@ assert.ok(index.includes('/ORBIT_X_v1495.html'), 'root page must open v1495');
 
 const ttsButtonRuntime = parts[60];
 const ttsPlaybackRuntime = parts[61];
+const historyRuntime = parts[61] + parts[62];
+const memoryBridge = await readFile(path.join(root, 'public', 'orbitx-memory-bridge-v1428.js'), 'utf8');
 assert.ok(ttsButtonRuntime.includes("ORDER.filter(a=>a!=='speak'||('fetch' in window&&'AbortController' in window))"),
   'the v1495 speaker button must not depend on browser-native speech synthesis');
 for (const marker of [
@@ -74,4 +76,20 @@ assert.ok(server.includes('if (upstreamStatus === 429)'),
 assert.ok(server.includes('https://api.oncillaai.com/v1/audio/speech'),
   'Cilla OpenAI-compatible TTS fallback must remain configured');
 
+for (const marker of [
+  "window.__orbitxCurrentChatId=id",
+  "orbitx:conversation-change",
+  "orbitx:server-conversations-loaded",
+  "orbitx:server-conversation-restored",
+  "normalizeStoredMessage"
+]) assert.ok(html.includes(marker) || historyRuntime.includes(marker),
+  'conversation UI restore marker missing: ' + marker);
+for (const marker of [
+  "/api/memory/conversations",
+  "/api/memory/conversation?conversationId=",
+  "orbitx:server-conversations-loaded",
+  "orbitx:server-conversation-restored"
+]) assert.ok(memoryBridge.includes(marker), 'Neon memory bridge restore marker missing: ' + marker);
+assert.ok(server.includes("app.get('/api/memory/conversations'"), 'Neon conversation listing endpoint is missing');
+assert.ok(server.includes('memory.listConversations(userId, 120)'), 'Neon conversation listing must be scoped to authenticated user');
 console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, and v1428 preservation.');
