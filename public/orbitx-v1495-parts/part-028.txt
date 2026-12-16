@@ -1,0 +1,1000 @@
+  }
+ });
+ field.addEventListener('input',()=>{
+  const raw=field.value,start=field.selectionStart??raw.length,end=field.selectionEnd??start;
+  const formatted=editorDisplay(raw);
+  if(formatted!==raw){
+   const mapPosition=position=>editorDisplay(raw.slice(0,position)).length;
+   const mappedStart=mapPosition(start),mappedEnd=mapPosition(end);
+   field.value=formatted;
+   try{field.setSelectionRange(mappedStart,mappedEnd);}catch{}
+  }
+  const value=normalize(field.value);
+  if(value.length<=2048){S.expr=value;S.last=false;render();}
+ });
+ function syncCaret(start,end=start){field.focus({preventScroll:true});field.setSelectionRange(start,end);field.dispatchEvent(new Event('input',{bubbles:true}));}
+ function insertAtCaret(value){
+  const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+  const left=field.value.slice(0,start),right=field.value.slice(end);
+  if(/(?:^|[^A-Za-z])(?:pi|π)$/i.test(left) && /^(?:sin|cos|tan|asin|acos|atan|sqrt|cbrt|ln|log|abs|floor|ceil|round|exp)\(/i.test(value))value='*'+value;
+  const next=left+value+right;
+  if(next.length>2048){toast('عبارت به سقف طول مجاز رسیده است');return;}
+  field.value=next;syncCaret(start+value.length);
+ }
+ function eraseAtCaret(){
+  let start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+  if(start===end&&start>0){
+   const left=field.value.slice(0,start);
+   const tokenMatch=left.match(/(?:sin|cos|tan)⁻¹\($|(?:sqrt|cbrt|√|∛)\($|(?:asin|acos|atan|sin|cos|tan|log|ln|abs)\($|(?:pi|π|p|Ans)$/i);
+   if(tokenMatch)start-=tokenMatch[0].length;
+   else{
+    const chars=Array.from(left);
+    const last=chars.pop()||'';
+    if(last===','&&chars.length){
+     const previous=chars.pop()||'';
+     start-=last.length+previous.length;
+    }else start-=last.length;
+   }
+  }
+  if(start===end)return;
+  field.value=field.value.slice(0,start)+field.value.slice(end);
+  syncCaret(start);
+ }
+ function clearEditor(){field.value='';syncCaret(0);}
+ function activeAbsoluteNeedsClose(){
+  const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+  if(start!==end)return false;
+  const prefix=normalize(field.value.slice(0,start));
+  const stack=[];
+  for(let i=0;i<prefix.length;i++){
+   if(prefix.slice(i,i+4).toLowerCase()==='abs('){stack.push('abs');i+=3;continue;}
+   if(prefix[i]==='(')stack.push('group');
+   else if(prefix[i]===')'&&stack.length)stack.pop();
+  }
+  const trimmed=prefix.trimEnd();
+  const endsValue=/(?:\d|\.|\bpi\b|\be\b|\)|!|%|\bAns\b|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻˙ⁿⁱ])$/i.test(trimmed);
+  return stack.length>0&&stack[stack.length-1]==='abs'&&endsValue;
+ }
+ window.__orbitXDeleteAtEditor=(withFeedback=true)=>{eraseAtCaret();if(withFeedback)tactileFeedback('delete');};
+ window.__orbitXCanDeleteAtEditor=()=>{if(field.hidden)return false;const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;return start!==end||start>0;};
+ document.addEventListener('click',e=>{
+  if(field.hidden)return;
+  const button=e.target.closest?.('[data-value],[data-action]');if(!button)return;
+  if(e.isTrusted && e.detail>0 && (handledSyntheticKeyClicks.get(button)||0)>Date.now()){
+   e.preventDefault();e.stopImmediatePropagation();return;
+  }
+  if(!e.isTrusted && e.detail>0 && button.matches('#calcPanel .keypad .key[data-value], #calcPanel .keypad .key[data-action]')){
+   handledSyntheticKeyClicks.set(button,Date.now()+850);
+  }
+  const action=button.dataset.action;
+  if(action==='del'&&(window.__orbitXSuppressMainDeleteClick||window.__orbitXMainDeleteWasHeld)){
+   window.__orbitXSuppressMainDeleteClick=false;window.__orbitXMainDeleteWasHeld=false;
+   e.preventDefault();e.stopImmediatePropagation();return;
+  }
+  if(action==='equals'){e.preventDefault();e.stopImmediatePropagation();commit();return;}
+  if(action==='clear'){e.preventDefault();e.stopImmediatePropagation();clearEditor();return;}
+  if(action==='del'){e.preventDefault();e.stopImmediatePropagation();eraseAtCaret();return;}
+  if(button.hasAttribute('data-value')){
+   const raw=button.dataset.value;
+   if(button.textContent.trim()==='±'){
+    e.preventDefault();e.stopImmediatePropagation();
+    const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+    if(start!==end){const selected=field.value.slice(start,end);if(/^[-−]/.test(selected))field.value=field.value.slice(0,start)+selected.slice(1)+field.value.slice(end);else field.value=field.value.slice(0,start)+'-'+selected+field.value.slice(end);syncCaret(start,end+(field.value.length-(field.value.slice(0,start).length+field.value.slice(end).length)));return;}
+    const left=field.value.slice(0,start),powerTail=left.match(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻˙ⁿⁱ]+$/);
+    if(powerTail&&/[0-9A-Za-zπ)]$/.test(left.slice(0,-powerTail[0].length))){
+     const token=powerTail[0],tokenStart=start-token.length,nextToken=token.startsWith('⁻')?token.slice(1):'⁻'+token;
+     field.value=field.value.slice(0,tokenStart)+nextToken+field.value.slice(start);syncCaret(tokenStart+nextToken.length);return;
+    }
+    const match=left.match(/(?:^|[+*/×÷^(−-])\s*(\d*\.?\d+)$/);
+    if(match){const token=match[1],tokenStart=start-token.length;field.value=field.value.slice(0,tokenStart)+(token.startsWith('-')?token.slice(1):'-'+token)+field.value.slice(start);syncCaret(tokenStart+(token.startsWith('-')?token.length-1:token.length+1));}else insertAtCaret('-');
+    return;
+   }
+   e.preventDefault();e.stopImmediatePropagation();
+   let value=raw;
+   if(value==='abs('&&activeAbsoluteNeedsClose())value='|';
+   if(value==='Ans')value='('+(S.ansText||String(S.ans))+')';
+   else if(value==='√(')value='sqrt(';
+   else if(value==='×')value='*';else if(value==='÷')value='/';else if(value==='−')value='-';else if(value==='π')value='pi';
+   insertAtCaret(value);
+  }
+ },true);
+})();
+const historyClearConfirm=$('historyClearConfirm');
+function closeHistoryClearConfirm(){if(historyClearConfirm._orbitEnterFrame){cancelAnimationFrame(historyClearConfirm._orbitEnterFrame);historyClearConfirm._orbitEnterFrame=0;}historyClearConfirm.hidden=true;historyClearConfirm.classList.remove('is-entering');$('clearHistory').focus({preventScroll:true});}
+$('clearHistory').onclick=()=>{if(!S.history.length){toast('تاریخچه خالی است');return;}if(historyClearConfirm._orbitEnterFrame)cancelAnimationFrame(historyClearConfirm._orbitEnterFrame);historyClearConfirm.hidden=false;historyClearConfirm.classList.remove('is-entering');historyClearConfirm._orbitEnterFrame=requestAnimationFrame(()=>{historyClearConfirm._orbitEnterFrame=0;if(!historyClearConfirm.hidden)historyClearConfirm.classList.add('is-entering');});$('confirmClearHistory').focus({preventScroll:true});};
+$('cancelClearHistory').onclick=closeHistoryClearConfirm;
+$('confirmClearHistory').onclick=()=>{S.history=[];safeStore.set('orbitx-history','[]');history();$('historySearch').value='';historyQuery='';historySearchUI(0,0);closeHistoryClearConfirm();toast('تاریخچه پاک شد','success');};
+historyClearConfirm.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeHistoryClearConfirm();}});
+document.querySelectorAll('[data-memory]').forEach(b=>b.addEventListener('click',()=>memoryAction(b.dataset.memory)));
+$('sciToggle').onclick=()=>{S.sci=!S.sci;updateMemoryUI();if(S.last){const shown=S.sci?scientificText(S.ansText):S.ansText;$('answer').textContent=formatMainDisplayNumber(shown);}else render();history();toast(S.sci?'نمایش نماد علمی فعال شد':'نمایش اعشاری فعال شد');};
+async function copyText(text,success='متن کپی شد'){try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);toast(success,'success');return true;}}catch{}try{const ta=document.createElement('textarea');ta.value=String(text);ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';ta.style.pointerEvents='none';document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();if(ok){toast(success,'success');return true;}}catch{}toast('کپی خودکار در این مرورگر در دسترس نیست');return false;}
+function showCopySuccess(button){
+ if(!button)return;
+ if(!button.dataset.copyIdleHtml)button.dataset.copyIdleHtml=button.innerHTML;
+ if(button._orbitCopyResetTimer)clearTimeout(button._orbitCopyResetTimer);
+ if(button._orbitCopyExitTimer)clearTimeout(button._orbitCopyExitTimer);
+ if(button._orbitCopyRestoreTimer)clearTimeout(button._orbitCopyRestoreTimer);
+ if(button._orbitCopyEntryRaf)cancelAnimationFrame(button._orbitCopyEntryRaf);
+ button.classList.remove('is-copy-exiting','is-copied','is-copy-restoring');
+ button.innerHTML='<svg class="orbit-copy-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5 9.3 16.5 19 7"/></svg>';
+ button._orbitCopyEntryRaf=requestAnimationFrame(()=>{button._orbitCopyEntryRaf=0;if(button.isConnected)button.classList.add('is-copied');});
+ button._orbitCopyResetTimer=setTimeout(()=>{
+   button._orbitCopyResetTimer=null;
+   if(!button.isConnected)return;
+   const reducedMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+   const exitDuration=reducedMotion?0:220;
+   const restoreDuration=reducedMotion?0:260;
+   button.classList.add('is-copy-exiting');
+   button._orbitCopyExitTimer=setTimeout(()=>{
+     button._orbitCopyExitTimer=null;
+     if(!button.isConnected)return;
+     button.innerHTML=button.dataset.copyIdleHtml;
+     button.classList.remove('is-copy-exiting','is-copied');
+     if(!reducedMotion){
+       button.classList.add('is-copy-restoring');
+       button._orbitCopyRestoreTimer=setTimeout(()=>{
+         button._orbitCopyRestoreTimer=null;
+         if(button.isConnected)button.classList.remove('is-copy-restoring');
+       },restoreDuration);
+     }
+   },exitDuration);
+ },1450);
+}
+$('copy').onclick=async()=>{const button=$('copy');const copied=await copyText($('answer').textContent,'جواب کپی شد');if(copied)showCopySuccess(button);};
+document.querySelectorAll('[data-copy-output]').forEach(b=>b.addEventListener('click',()=>{const target=$(b.dataset.copyOutput);copyText(target.dataset.rawOutput??target.textContent,'مراحل حل کپی شد');}));
+function normalizeSolverNumber(raw){return String(raw??'').trim().replace(/[۰-۹]/g,ch=>String(ch.charCodeAt(0)-1776)).replace(/[٠-٩]/g,ch=>String(ch.charCodeAt(0)-1632)).replace(/[−﹣－]/g,'-').replace(/٫/g,'.').replace(/٬/g,'').replace(/،/g,',').replace(/,(?=\d)/g,'.');}
+function workspaceNumber(id){const el=$(id),raw=normalizeSolverNumber(el.value);if(raw==='')return NaN;const value=Number(raw);if(Number.isFinite(value))el.value=raw;return value;}
+function workspaceNumberList(raw){return String(raw??'').trim().split(/[,،;؛\s]+/).filter(Boolean).map(token=>Number(normalizeSolverNumber(token)));}
+function num(id){const el=$(id),raw=normalizeSolverNumber(el.value);if(raw===''){el.setAttribute('aria-invalid','true');el.focus({preventScroll:true});throw Error('فیلد «'+(el.closest('label')?.childNodes[0]?.textContent?.trim()||id)+'» خالی است؛ یک عدد وارد کن.');}const v=Number(raw);if(!Number.isFinite(v)){el.setAttribute('aria-invalid','true');el.focus({preventScroll:true});throw Error('مقدار «'+(el.closest('label')?.childNodes[0]?.textContent?.trim()||id)+'» عدد معتبر نیست؛ نمونهٔ درست: 12.5 یا −3.');}el.value=raw;el.removeAttribute('aria-invalid');return v;}
+function fmtSafe(n){if(!Number.isFinite(n))throw Error('نتیجه خارج از محدودهٔ قابل نمایش است؛ مقادیر کوچک‌تری وارد کن.');const nearest=Math.round(n);if(Math.abs(n-nearest)<=Number.EPSILON*4*Math.max(1,Math.abs(n)))n=nearest;return fmt(n);}
+function compensatedSum(values){let sum=0,correction=0;for(const value of values){const t=sum+value;if(Math.abs(sum)>=Math.abs(value))correction+=(sum-t)+value;else correction+=(value-t)+sum;sum=t;}return sum+correction;}
+function scaledSum(values){
+ const direct=compensatedSum(values);if(Number.isFinite(direct))return direct;
+ const scale=Math.max(0,...values.map(Math.abs));if(scale===0)return 0;return compensatedSum(values.map(v=>v/scale))*scale;
+}
+function scaledMean(values){
+ if(!Array.isArray(values)||values.length===0||values.some(v=>!Number.isFinite(v)))return NaN;
+ const direct=compensatedSum(values);
+ if(Number.isFinite(direct))return direct/values.length;
+ let scale=0;for(const value of values){const magnitude=Math.abs(value);if(magnitude>scale)scale=magnitude;}
+ if(scale===0)return 0;
+ const average=compensatedSum(values.map(value=>value/scale))/values.length;
+ const result=average*scale;
+ if(Number.isFinite(result))return result;
+ return Number.isNaN(result)?NaN:Math.sign(result)*scale;
+}
+function fmtQuadraticRoot(n){
+ if(!Number.isFinite(n))return fmt(n);
+ const nearest=Math.round(n);
+ if(Math.abs(n-nearest)<=Number.EPSILON*Math.max(1,Math.abs(n)))n=nearest;
+ return fmt(n);
+}
+function populationStdDev(values,mean){const scale=Math.max(0,...values.map(Math.abs));if(scale===0)return 0;const normalized=values.map(v=>v/scale),m=mean/scale,variance=compensatedSum(normalized.map(v=>(v-m)*(v-m)))/values.length;return scale*Math.sqrt(Math.max(0,variance));}
+const LENGTH_METRES=Object.freeze({
+ nm:1e-9, 'µm':1e-6, mm:1e-3, cm:1e-2, m:1, km:1e3,
+ in:0.0254, ft:0.3048, yd:0.9144, mi:1609.344, nmi:1852
+});
+const LENGTH_LABELS=Object.freeze({nm:'nm', 'µm':'µm',mm:'mm',cm:'cm',m:'m',km:'km',in:'in',ft:'ft',yd:'yd',mi:'mi',nmi:'nmi'});
+function convertLength(value,from,to){
+ if(!Number.isFinite(value))throw Error('مقدار طول معتبر وارد کن.');
+ if(value<0)throw Error('طول باید نامنفی باشد.');
+ const fromFactor=LENGTH_METRES[from],toFactor=LENGTH_METRES[to];
+ if(!Number.isFinite(fromFactor)||!Number.isFinite(toFactor)||fromFactor<=0||toFactor<=0)throw Error('واحد طول انتخاب‌شده معتبر نیست.');
+ const converted=value*(fromFactor/toFactor);
+ if(!Number.isFinite(converted))throw Error('نتیجهٔ تبدیل طول خارج از محدودهٔ عددی قابل نمایش است.');
+ const metres=value*fromFactor;
+ return {value:converted,unit:LENGTH_LABELS[to],metres:Number.isFinite(metres)?metres:null,fromUnit:LENGTH_LABELS[from],factorFrom:fromFactor,factorTo:toFactor};
+}
+const AREA_SQUARE_METRES=Object.freeze({
+ mm2:1e-6,cm2:1e-4,dm2:1e-2,m2:1,km2:1e6,
+ ha:1e4,a:1e2,in2:0.00064516,ft2:0.09290304,yd2:0.83612736,
+ acre:4046.8564224,mi2:2589988.110336
+});
+const AREA_LABELS=Object.freeze({mm2:'mm²',cm2:'cm²',dm2:'dm²',m2:'m²',km2:'km²',ha:'ha',a:'a',in2:'in²',ft2:'ft²',yd2:'yd²',acre:'acre',mi2:'mi²'});
+function convertArea(value,from,to){
+ if(!Number.isFinite(value))throw Error(document.documentElement.lang==='en'?'Enter a valid area value.':'مقدار مساحت معتبر وارد کن.');
+ if(value<0)throw Error(document.documentElement.lang==='en'?'Area must be non-negative.':'مساحت باید نامنفی باشد.');
+ const fromFactor=AREA_SQUARE_METRES[from],toFactor=AREA_SQUARE_METRES[to];
+ if(!Number.isFinite(fromFactor)||!Number.isFinite(toFactor)||fromFactor<=0||toFactor<=0)throw Error(document.documentElement.lang==='en'?'The selected area unit is invalid.':'واحد مساحت انتخاب‌شده معتبر نیست.');
+ const converted=from===to?value:value*(fromFactor/toFactor);
+ if(!Number.isFinite(converted))throw Error(document.documentElement.lang==='en'?'The area-conversion result is outside the displayable numeric range.':'نتیجهٔ تبدیل مساحت خارج از محدودهٔ عددی قابل نمایش است.');
+ const squareMetres=value*fromFactor;
+ return {value:converted,unit:AREA_LABELS[to],squareMetres:Number.isFinite(squareMetres)?squareMetres:null,fromUnit:AREA_LABELS[from]};
+}
+const VOLUME_CUBIC_METRES=Object.freeze({nL:1e-12,'µL':1e-9,mL:1e-6,cL:1e-5,dL:1e-4,L:1e-3,kL:1,mm3:1e-9,cm3:1e-6,dm3:1e-3,m3:1,km3:1e9,in3:1.6387064e-5,ft3:0.028316846592,yd3:0.764554857984,us_tsp:4.92892159375e-6,us_tbsp:1.478676478125e-5,us_floz:2.95735295625e-5,us_cup:2.365882365e-4,us_pt:4.73176473e-4,us_qt:9.46352946e-4,us_gal:3.785411784e-3,imp_floz:2.84130625e-5,imp_pt:5.6826125e-4,imp_qt:1.1365225e-3,imp_gal:4.54609e-3});
+const VOLUME_LABELS=Object.freeze({nL:'nL','µL':'µL',mL:'mL',cL:'cL',dL:'dL',L:'L',kL:'kL',mm3:'mm³',cm3:'cm³',dm3:'dm³',m3:'m³',km3:'km³',in3:'in³',ft3:'ft³',yd3:'yd³',us_tsp:'US tsp',us_tbsp:'US tbsp',us_floz:'US fl oz',us_cup:'US cup',us_pt:'US pt',us_qt:'US qt',us_gal:'US gal',imp_floz:'Imp fl oz',imp_pt:'Imp pt',imp_qt:'Imp qt',imp_gal:'Imp gal'});
+function convertVolume(value,from,to){
+ const english=document.documentElement.lang==='en';
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid volume value.':'مقدار حجم معتبر وارد کن.');
+ if(value<0)throw Error(english?'Volume must be non-negative.':'حجم باید نامنفی باشد.');
+ const fromFactor=VOLUME_CUBIC_METRES[from],toFactor=VOLUME_CUBIC_METRES[to];
+ if(!Object.prototype.hasOwnProperty.call(VOLUME_CUBIC_METRES,from)||!Object.prototype.hasOwnProperty.call(VOLUME_CUBIC_METRES,to)||!Number.isFinite(fromFactor)||!Number.isFinite(toFactor)||fromFactor<=0||toFactor<=0)throw Error(english?'The selected volume unit is invalid.':'واحد حجم انتخاب‌شده معتبر نیست.');
+ const converted=from===to?value:value*(fromFactor/toFactor);
+ if(!Number.isFinite(converted))throw Error(english?'The volume-conversion result is outside the displayable numeric range.':'نتیجهٔ تبدیل حجم خارج از محدودهٔ عددی قابل نمایش است.');
+ const cubicMetres=value*fromFactor;
+ return {value:converted,unit:VOLUME_LABELS[to],cubicMetres:Number.isFinite(cubicMetres)?cubicMetres:null,fromUnit:VOLUME_LABELS[from],factorFrom:fromFactor,factorTo:toFactor};
+}
+const ENERGY_JOULES=Object.freeze({J:1,kJ:1e3,MJ:1e6,GJ:1e9,Wh:3600,kWh:3.6e6,MWh:3.6e9,cal:4.184,kcal:4184,eV:1.602176634e-19,keV:1.602176634e-16,MeV:1.602176634e-13,GeV:1.602176634e-10,erg:1e-7,BTU:1055.05585262,'ft·lbf':1.3558179483314,therm:105505585.257348});
+const ENERGY_LABELS=Object.freeze({J:'J',kJ:'kJ',MJ:'MJ',GJ:'GJ',Wh:'Wh',kWh:'kWh',MWh:'MWh',cal:'cal',kcal:'kcal',eV:'eV',keV:'keV',MeV:'MeV',GeV:'GeV',erg:'erg',BTU:'BTU','ft·lbf':'ft·lbf',therm:'therm'});
+function energyRatioProduct(value,fromFactor,toFactor,english){
+ if(value===0)return 0;
+ const ratio=fromFactor/toFactor;
+ let result=value*ratio;
+ if(result===0||!Number.isFinite(result)){
+  const logAbs=Math.log(Math.abs(value))+Math.log(fromFactor)-Math.log(toFactor);
+  const logMax=Math.log(Number.MAX_VALUE);
+  const logMin=Math.log(Number.MIN_VALUE);
+  if(logAbs>logMax){
+   throw Error(english?'The energy-conversion result exceeds the maximum supported numeric range.':'نتیجهٔ تبدیل انرژی از بیشترین محدودهٔ عددی پشتیبانی‌شده فراتر است.');
+  }
+  if(logAbs<logMin){
+   throw Error(english?'The converted value is below the minimum supported numeric range.':'مقدار تبدیل‌شده از کمترین محدودهٔ عددی پشتیبانی‌شده کوچک‌تر است.');
+  }
+  result=Math.sign(value)*Math.exp(logAbs);
+  if(result===0)result=Math.sign(value)*Number.MIN_VALUE;
+ }
+ if(!Number.isFinite(result)){
+  throw Error(english?'The energy-conversion result is outside the supported numeric range.':'نتیجهٔ تبدیل انرژی خارج از محدودهٔ عددی پشتیبانی‌شده است.');
+ }
+ if(result===0&&value!==0){
+  throw Error(english?'The converted value is below the minimum supported numeric range.':'مقدار تبدیل‌شده از کمترین محدودهٔ عددی پشتیبانی‌شده کوچک‌تر است.');
+ }
+ return result;
+}
+function convertEnergy(value,from,to){
+ const english=document.documentElement.lang==='en';
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid energy value.':'مقدار انرژی معتبر وارد کن.');
+ if(!Object.prototype.hasOwnProperty.call(ENERGY_JOULES,from)||!Object.prototype.hasOwnProperty.call(ENERGY_JOULES,to))throw Error(english?'The selected energy unit is invalid.':'واحد انرژی انتخاب‌شده معتبر نیست.');
+ const fromFactor=ENERGY_JOULES[from],toFactor=ENERGY_JOULES[to];
+ const converted=from===to?value:energyRatioProduct(value,fromFactor,toFactor,english);
+ const joules=value===0?0:value*fromFactor;
+ return {value:converted,unit:ENERGY_LABELS[to],joules:Number.isFinite(joules)?joules:null,fromUnit:ENERGY_LABELS[from],factorFrom:fromFactor,factorTo:toFactor};
+}
+const FORCE_NEWTONS=Object.freeze({µN:1e-6,mN:1e-3,N:1,kN:1e3,MN:1e6,GN:1e9,dyn:1e-5,gf:9.80665e-3,kgf:9.80665,tf:9806.65,lbf:4.4482216152605,kip:4448.2216152605,pdl:0.138254954376});
+const FORCE_LABELS=Object.freeze({µN:'µN',mN:'mN',N:'N',kN:'kN',MN:'MN',GN:'GN',dyn:'dyn',gf:'gf',kgf:'kgf',tf:'tf',lbf:'lbf',kip:'kip',pdl:'pdl'});
+function convertForce(value,from,to){
+ const english=document.documentElement.lang==='en';
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid force value.':'مقدار نیرو معتبر وارد کن.');
+ if(!Object.prototype.hasOwnProperty.call(FORCE_NEWTONS,from)||!Object.prototype.hasOwnProperty.call(FORCE_NEWTONS,to))throw Error(english?'The selected force unit is invalid.':'واحد نیروی انتخاب‌شده معتبر نیست.');
+ const fromFactor=FORCE_NEWTONS[from],toFactor=FORCE_NEWTONS[to];
+ const converted=from===to?value:value*(fromFactor/toFactor);
+ if(!Number.isFinite(converted))throw Error(english?'The force-conversion result is outside the supported numeric range.':'نتیجهٔ تبدیل نیرو خارج از محدودهٔ عددی پشتیبانی‌شده است.');
+ const newtons=value*fromFactor;
+ return {value:converted,unit:FORCE_LABELS[to],newtons:Number.isFinite(newtons)?newtons:null,fromUnit:FORCE_LABELS[from],factorFrom:fromFactor,factorTo:toFactor};
+}
+const DENSITY_DEFS=Object.freeze([
+ ['kg/m³','kg','m3','کیلوگرم بر متر مکعب','kilogram per cubic meter'],
+ ['g/m³','g','m3','گرم بر متر مکعب','gram per cubic meter'],
+ ['mg/m³','mg','m3','میلی‌گرم بر متر مکعب','milligram per cubic meter'],
+ ['µg/m³','ug','m3','میکروگرم بر متر مکعب','microgram per cubic meter'],
+ ['kg/dm³','kg','dm3','کیلوگرم بر دسی‌متر مکعب','kilogram per cubic decimeter'],
+ ['kg/L','kg','L','کیلوگرم بر لیتر','kilogram per liter'],
+ ['g/L','g','L','گرم بر لیتر','gram per liter'],
+ ['mg/L','mg','L','میلی‌گرم بر لیتر','milligram per liter'],
+ ['g/mL','g','mL','گرم بر میلی‌لیتر','gram per milliliter'],
+ ['g/cm³','g','cm3','گرم بر سانتی‌متر مکعب','gram per cubic centimeter'],
+ ['mg/mL','mg','mL','میلی‌گرم بر میلی‌لیتر','milligram per milliliter'],
+ ['t/m³','t','m3','تن بر متر مکعب','tonne per cubic meter'],
+ ['lb/ft³','lb','ft3','پوند بر فوت مکعب','pound per cubic foot'],
+ ['lb/in³','lb','in3','پوند بر اینچ مکعب','pound per cubic inch'],
+ ['lb/yd³','lb','yd3','پوند بر یارد مکعب','pound per cubic yard'],
+ ['lb/gal(US)','lb','galUS','پوند بر گالن آمریکایی','pound per US gallon'],
+ ['lb/gal(UK)','lb','galUK','پوند بر گالن بریتانیایی','pound per UK gallon'],
+ ['oz/in³','oz','in3','اونس بر اینچ مکعب','ounce per cubic inch'],
+ ['oz/ft³','oz','ft3','اونس بر فوت مکعب','ounce per cubic foot'],
+ ['oz/gal(US)','oz','galUS','اونس بر گالن آمریکایی','ounce per US gallon'],
+ ['slug/ft³','slug','ft3','اسلاگ بر فوت مکعب','slug per cubic foot'],
+ ['ton/yd³','ston','yd3','تن کوتاه بر یارد مکعب','short ton per cubic yard']
+]);
+const DENSITY_UNIT_LIST=Object.freeze(DENSITY_DEFS.map(d=>Object.freeze([d[0],d[3],d[4]])));
+const DENSITY_LABELS=Object.freeze(Object.fromEntries(DENSITY_DEFS.map(d=>[d[0],d[0]])));
+const DENSITY_EXACT=(()=>{
+ const P10=k=>10n**BigInt(k);
+ const gcd=(a,b)=>{if(a<0n)a=-a;if(b<0n)b=-b;while(b){const t=a%b;a=b;b=t}return a};
+ const red=r=>{const g=gcd(r[0],r[1])||1n;return [r[0]/g,r[1]/g]};
+ const dec=s=>{
+  const m=/^(-?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(String(s).trim());
+  if(!m||(m[2]===''&&!m[3]))return null;
+  const frac=m[3]||'',ex=Number(m[4]||0);
+  let n=BigInt((m[2]||'0')+frac),d=P10(frac.length);
+  if(ex>0)n*=P10(ex);else if(ex<0)d*=P10(-ex);
+  if(m[1])n=-n;
+  return red([n,d]);
+ };
+ const mul=(a,b)=>red([a[0]*b[0],a[1]*b[1]]),div=(a,b)=>red([a[0]*b[1],a[1]*b[0]]);
+ const cube=a=>mul(a,mul(a,a));
+ const toNumber=r=>{
+  let n=r[0],d=r[1];if(n===0n)return 0;
+  const neg=n<0n;if(neg)n=-n;
+  const shift=25-(n.toString().length-d.toString().length);
+  const q=shift>=0?(n*P10(shift))/d:n/(d*P10(-shift));
+  return Number((neg?'-':'')+q.toString()+'e'+(-shift));
+ };
+ const LB=dec('0.45359237'),IN3=cube(dec('0.0254'));
+ const M={ug:dec('1e-9'),mg:dec('1e-6'),g:dec('1e-3'),kg:[1n,1n],t:dec('1e3'),lb:LB,oz:div(LB,[16n,1n]),ston:mul(LB,[2000n,1n]),slug:div(mul(LB,dec('9.80665')),dec('0.3048'))};
+ const V={m3:[1n,1n],dm3:dec('1e-3'),L:dec('1e-3'),mL:dec('1e-6'),cm3:dec('1e-6'),in3:IN3,ft3:cube(dec('0.3048')),yd3:cube(dec('0.9144')),galUS:mul(dec('231'),IN3),galUK:dec('0.00454609')};
+ const factors={};DENSITY_DEFS.forEach(d=>{factors[d[0]]=div(M[d[1]],V[d[2]])});
+ return Object.freeze({factors,dec,mul,div,toNumber});
+})();
+const DENSITY_KGM3=Object.freeze(Object.fromEntries(DENSITY_DEFS.map(d=>[d[0],DENSITY_EXACT.toNumber(DENSITY_EXACT.factors[d[0]])])));
+function convertDensity(value,from,to){
+ const english=document.documentElement.lang==='en';
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid density value.':'مقدار چگالی معتبر وارد کن.');
+ if(value<0)throw Error(english?'Density cannot be negative.':'چگالی نمی‌تواند منفی باشد.');
+ if(!Object.prototype.hasOwnProperty.call(DENSITY_EXACT.factors,from)||!Object.prototype.hasOwnProperty.call(DENSITY_EXACT.factors,to))throw Error(english?'The selected density unit is invalid.':'واحد چگالی انتخاب‌شده معتبر نیست.');
+ const E=DENSITY_EXACT,x=E.dec(String(value));
+ const si=value===0?0:E.toNumber(E.mul(x,E.factors[from]));
+ const converted=from===to?value:(value===0?0:E.toNumber(E.div(E.mul(x,E.factors[from]),E.factors[to])));
+ if(!Number.isFinite(converted))throw Error(english?'The density-conversion result is outside the supported numeric range.':'نتیجهٔ تبدیل چگالی خارج از محدودهٔ عددی پشتیبانی‌شده است.');
+ if(converted===0&&value!==0)throw Error(english?'The converted value is below the minimum supported numeric range.':'مقدار تبدیل‌شده از کمترین محدودهٔ عددی پشتیبانی‌شده کوچک‌تر است.');
+ return {value:converted,unit:DENSITY_LABELS[to],kgm3:Number.isFinite(si)?si:null,fromUnit:DENSITY_LABELS[from],factorFrom:DENSITY_KGM3[from],factorTo:DENSITY_KGM3[to]};
+}
+window.OrbitXDensity=Object.freeze({convert:convertDensity,units:DENSITY_UNIT_LIST,kgm3:DENSITY_KGM3});
+const POWER_DEFS=Object.freeze([
+ ['µW','میکروات','microwatt'],['mW','میلی‌وات','milliwatt'],['W','وات','watt'],['kW','کیلووات','kilowatt'],['MW','مگاوات','megawatt'],['GW','گیگاوات','gigawatt'],['TW','تراوات','terawatt'],
+ ['J/s','ژول بر ثانیه','joule per second'],['kJ/h','کیلوژول بر ساعت','kilojoule per hour'],['MJ/h','مگاژول بر ساعت','megajoule per hour'],['erg/s','ارگ بر ثانیه','erg per second'],
+ ['cal/s','کالری بر ثانیه','calorie per second'],['kcal/h','کیلوکالری بر ساعت','kilocalorie per hour'],
+ ['BTU/h','بی‌تی‌یو بر ساعت','BTU per hour'],['BTU/min','بی‌تی‌یو بر دقیقه','BTU per minute'],['BTU/s','بی‌تی‌یو بر ثانیه','BTU per second'],['TR','تن تبرید','ton of refrigeration'],
+ ['hp','اسب‌بخار مکانیکی','mechanical horsepower'],['PS','اسب‌بخار متریک','metric horsepower'],['hp(el)','اسب‌بخار الکتریکی','electrical horsepower'],
+ ['ft·lbf/s','فوت‌پوند نیرو بر ثانیه','foot-pound force per second'],['ft·lbf/min','فوت‌پوند نیرو بر دقیقه','foot-pound force per minute'],['kgf·m/s','کیلوگرم‌نیرو‌متر بر ثانیه','kilogram-force meter per second'],
+ ['dBW','دسی‌بل وات','decibel-watt (re 1 W)'],['dBm','دسی‌بل میلی‌وات','decibel-milliwatt (re 1 mW)']
+]);
+const POWER_UNIT_LIST=Object.freeze(POWER_DEFS.map(d=>Object.freeze([d[0],d[1],d[2]])));
+const POWER_LOG=Object.freeze({dBW:0,dBm:30});
+const POWER_EXACT=(()=>{
+ const E=DENSITY_EXACT,d=E.dec,m=E.mul,v=E.div;
+ const FT=d('0.3048'),LB=d('0.45359237'),G0=d('9.80665'),FTLBF=m(m(FT,LB),G0),BTU=d('1055.05585262'),CAL=d('4.184'),H=[3600n,1n],MIN=[60n,1n];
+ const f={'µW':d('1e-6'),'mW':d('1e-3'),'W':[1n,1n],'kW':d('1e3'),'MW':d('1e6'),'GW':d('1e9'),'TW':d('1e12'),'J/s':[1n,1n],'kJ/h':v(d('1e3'),H),'MJ/h':v(d('1e6'),H),'erg/s':d('1e-7'),
+  'cal/s':CAL,'kcal/h':v(m(d('1e3'),CAL),H),'BTU/h':v(BTU,H),'BTU/min':v(BTU,MIN),'BTU/s':BTU,'TR':v(m(BTU,d('12000')),H),
+  'hp':m(d('550'),FTLBF),'PS':m(d('75'),G0),'hp(el)':d('746'),'ft·lbf/s':FTLBF,'ft·lbf/min':v(FTLBF,MIN),'kgf·m/s':G0};
+ return Object.freeze({factors:Object.freeze(f)});
+})();
+const POWER_LABELS=Object.freeze(Object.fromEntries(POWER_DEFS.map(d=>[d[0],d[0]])));
+const POWER_WATT=Object.freeze(Object.fromEntries(Object.keys(POWER_EXACT.factors).map(k=>[k,DENSITY_EXACT.toNumber(POWER_EXACT.factors[k])])));
+function convertPower(value,from,to){
+ const english=document.documentElement.lang==='en',E=DENSITY_EXACT,F=POWER_EXACT.factors,has=Object.prototype.hasOwnProperty;
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(english?'Enter a valid power value.':'مقدار توان معتبر وارد کن.');
+ const okU=u=>has.call(F,u)||has.call(POWER_LOG,u);
+ if(!okU(from)||!okU(to))throw Error(english?'The selected power unit is invalid.':'واحد توان انتخاب‌شده معتبر نیست.');
+ const lf=has.call(POWER_LOG,from),lt=has.call(POWER_LOG,to);
+ const overflow=()=>Error(english?'The power-conversion result is outside the supported numeric range.':'نتیجهٔ تبدیل توان خارج از محدودهٔ عددی پشتیبانی‌شده است.');
+ const under=()=>Error(english?'The converted value is below the minimum supported numeric range.':'مقدار تبدیل‌شده از کمترین محدودهٔ عددی پشتیبانی‌شده کوچک‌تر است.');
+ const r15=x=>Number(x.toPrecision(15));
+ let out,watts;
+ if(!lf&&!lt){
+  const x=E.dec(String(value));
+  watts=value===0?0:E.toNumber(E.mul(x,F[from]));
+  out=from===to?value:(value===0?0:E.toNumber(E.div(E.mul(x,F[from]),F[to])));
+  if(!Number.isFinite(out))throw overflow();
+  if(out===0&&value!==0)throw under();
+ }else{
+  if(lf){watts=Math.pow(10,(value-POWER_LOG[from])/10);if(!Number.isFinite(watts)||watts===0)throw overflow()}
+  else{
+   if(value<=0)throw Error(english?'Logarithmic units (dBW, dBm) need a positive power value.':'برای تبدیل به دسی‌بل (dBW و dBm) توان باید مثبت باشد.');
+   watts=E.toNumber(E.mul(E.dec(String(value)),F[from]));
+  }
+  if(lt){
+   if(!(watts>0))throw Error(english?'Logarithmic units (dBW, dBm) need a positive power value.':'برای تبدیل به دسی‌بل (dBW و dBm) توان باید مثبت باشد.');
+   out=r15(10*Math.log10(watts)+POWER_LOG[to]);
+  }else out=r15(watts/POWER_WATT[to]);
+  if(lf&&lt&&from===to)out=value;
+  if(!Number.isFinite(out))throw overflow();
+ }
+ return {value:out,unit:POWER_LABELS[to],watts:Number.isFinite(watts)?watts:null,fromUnit:POWER_LABELS[from],factorFrom:lf?null:POWER_WATT[from],factorTo:lt?null:POWER_WATT[to],logarithmic:lf||lt};
+}
+window.OrbitXPower=Object.freeze({convert:convertPower,units:POWER_UNIT_LIST,watt:POWER_WATT});
+const PRESSURE_PASCALS=Object.freeze({µPa:1e-6,Pa:1,hPa:100,kPa:1e3,MPa:1e6,GPa:1e9,bar:1e5,mbar:100,kbar:1e8,atm:101325,at:98066.5,psi:6894.757293168,torr:101325/760,mmHg:133.322387415,inHg:3386.388638,mmH2O:9.80665,cmH2O:98.0665,mH2O:9806.65,inH2O:249.08891,'dyn/cm2':0.1,'kgf/cm2':98066.5});
+const PRESSURE_LABELS=Object.freeze({µPa:'µPa',Pa:'Pa',hPa:'hPa',kPa:'kPa',MPa:'MPa',GPa:'GPa',bar:'bar',mbar:'mbar',kbar:'kbar',atm:'atm',at:'at',psi:'psi',torr:'Torr',mmHg:'mmHg',inHg:'inHg',mmH2O:'mmH₂O',cmH2O:'cmH₂O',mH2O:'mH₂O',inH2O:'inH₂O','dyn/cm2':'dyn/cm²','kgf/cm2':'kgf/cm²'});
+function buildPressureCylinder907(en){
+ const vt=[];
+ for(let m=1;m<=10;m++){const y=(32+Math.log10(m)*72).toFixed(2),mj=(m===1||m===2||m===5||m===10);vt.push(`<line x1="${mj?12:14}" y1="${y}" x2="17" y2="${y}" class="pc-tick907${mj?' pc-major907':''}"/>`);}
+ const vl=[[1,'1'],[2,'2'],[5,'5'],[10,'10']].map(([m,t])=>`<text x="10.4" y="${(32+Math.log10(m)*72+1.7).toFixed(2)}" class="pc-vlab907" text-anchor="end">${t}</text>`).join('');
+ const cap=en?'PRESSURE':'فشار مطلق';
+ return `<div class="pg-cylwrap907"><svg class="pg-cyl907" viewBox="0 0 112 162" aria-hidden="true" focusable="false"><defs><linearGradient id="pcMetal907" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f8595"/><stop offset=".3" stop-color="#f3f8fb"/><stop offset=".62" stop-color="#9fb3c1"/><stop offset="1" stop-color="#566d7d"/></linearGradient><linearGradient id="pcRod907" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8097a7"/><stop offset=".45" stop-color="#ffffff"/><stop offset="1" stop-color="#7890a1"/></linearGradient><linearGradient id="pcGas907" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".72"/><stop offset="1" stop-color="currentColor" stop-opacity=".3"/></linearGradient><linearGradient id="pcGlassE" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9f6ff" stop-opacity=".85"/><stop offset=".12" stop-color="#8fb9cc" stop-opacity=".5"/><stop offset=".5" stop-color="#6c93a8" stop-opacity=".28"/><stop offset=".88" stop-color="#8fb9cc" stop-opacity=".5"/><stop offset="1" stop-color="#e9f6ff" stop-opacity=".7"/></linearGradient><linearGradient id="pcSheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="pcRubber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5560"/><stop offset=".45" stop-color="#14191f"/><stop offset="1" stop-color="#05080b"/></linearGradient><linearGradient id="pcInner" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#16303f"/><stop offset=".5" stop-color="#071420"/><stop offset="1" stop-color="#16303f"/></linearGradient><radialGradient id="pcTop" cx=".4" cy=".35" r=".85"><stop offset="0" stop-color="#fbfeff"/><stop offset=".55" stop-color="#a9bccb"/><stop offset="1" stop-color="#5b7384"/></radialGradient><linearGradient id="pcShade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".16" stop-color="#000" stop-opacity=".05"/><stop offset=".34" stop-color="#fff" stop-opacity=".12"/><stop offset=".62" stop-color="#000" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></linearGradient><radialGradient id="pcBall" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity=".65"/></radialGradient><linearGradient id="pcDens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient><linearGradient id="pcRodShade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".3" stop-color="#fff" stop-opacity=".0"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></linearGradient><linearGradient id="pcMetalX" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#34495a"/><stop offset=".07" stop-color="#7f97a7"/><stop offset=".2" stop-color="#dfeaf1"/><stop offset=".31" stop-color="#fff"/><stop offset=".44" stop-color="#bccbd6"/><stop offset=".6" stop-color="#8aa0af"/><stop offset=".78" stop-color="#63798a"/><stop offset=".9" stop-color="#8399a8"/><stop offset=".96" stop-color="#4a6071"/><stop offset="1" stop-color="#2a3a46"/></linearGradient><linearGradient id="pcRodX" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4f6474"/><stop offset=".12" stop-color="#9fb2bf"/><stop offset=".26" stop-color="#fff"/><stop offset=".38" stop-color="#e6eef3"/><stop offset=".5" stop-color="#8ea3b1"/><stop offset=".62" stop-color="#5d7383"/><stop offset=".74" stop-color="#aebfca"/><stop offset=".88" stop-color="#6a8090"/><stop offset="1" stop-color="#3b4f5d"/></linearGradient><radialGradient id="pcShadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".6" stop-color="#000" stop-opacity=".2"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><clipPath id="pcRodClip"><path d="M0 -20 H112 V7 H0Z M0 21.6 H112 V170 H0Z"/></clipPath><clipPath id="pcClip907"><path d="M17 16 V128 A25 4.6 0 0 0 67 128 V16Z"/></clipPath><clipPath id="pcClipR907"><rect x="88" y="29" width="24" height="78"/></clipPath><clipPath id="pcClipV907"><rect x="0" y="27" width="22" height="82"/></clipPath></defs><g transform="translate(12 0)"><ellipse cx="42" cy="140.5" rx="47" ry="8.5" fill="url(#pcShadow)"/><path d="M8 128 V137 A34 5.5 0 0 0 76 137 V128Z" fill="url(#pcMetalX)" stroke="#e3edf3" stroke-width=".5"/><path d="M9 133 A33 5 0 0 0 75 133" fill="none" stroke="#0a121b" stroke-opacity=".35" stroke-width="1"/><ellipse cx="42" cy="128" rx="34" ry="5.5" fill="url(#pcTop)" stroke="#e3edf3" stroke-width=".5"/><ellipse cx="42" cy="128" rx="29" ry="5" fill="none" stroke="#0a121b" stroke-opacity=".45" stroke-width="1.4"/><ellipse cx="42" cy="128" rx="31.6" ry="5.2" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".4"/><ellipse cx="70.64" cy="130.46" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="70.64" cy="129.91" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="70.29" cy="129.79" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M69.79 129.91 H71.49" stroke="#26343f" stroke-width=".3"/><ellipse cx="53.86" cy="133.17" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="53.86" cy="132.62" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="53.51" cy="132.50" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M53.01 132.62 H54.71" stroke="#26343f" stroke-width=".3"/><ellipse cx="30.14" cy="133.17" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="30.14" cy="132.62" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="29.79" cy="132.50" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M29.29 132.62 H30.99" stroke="#26343f" stroke-width=".3"/><ellipse cx="13.36" cy="130.46" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="13.36" cy="129.91" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="13.01" cy="129.79" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M12.51 129.91 H14.21" stroke="#26343f" stroke-width=".3"/><ellipse cx="13.36" cy="126.64" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="13.36" cy="126.09" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="13.01" cy="125.97" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M12.51 126.09 H14.21" stroke="#26343f" stroke-width=".3"/><ellipse cx="30.14" cy="123.93" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="30.14" cy="123.38" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="29.79" cy="123.26" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M29.29 123.38 H30.99" stroke="#26343f" stroke-width=".3"/><ellipse cx="53.86" cy="123.93" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="53.86" cy="123.38" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="53.51" cy="123.26" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M53.01 123.38 H54.71" stroke="#26343f" stroke-width=".3"/><ellipse cx="70.64" cy="126.64" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="70.64" cy="126.09" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="70.29" cy="125.97" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M69.79 126.09 H71.49" stroke="#26343f" stroke-width=".3"/><ellipse cx="42" cy="128" rx="26.6" ry="4.9" fill="none" stroke="#0a0e12" stroke-width="2.2" opacity=".85"/><ellipse cx="42" cy="127.6" rx="26.1" ry="4.75" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width=".4"/><path d="M17 16 V128 A25 4.6 0 0 0 67 128 V16Z" fill="url(#pcInner)" fill-opacity=".93"/><g clip-path="url(#pcClip907)"><rect class="pc-gas907" x="17" y="68" width="50" height="60" fill="url(#pcGas907)"/><rect class="pc-glow907" x="17" y="68" width="50" height="7" fill="currentColor" opacity=".2"/><rect class="pc-dens907" x="17" y="68" width="50" height="26" fill="url(#pcDens)" opacity=".3"/><ellipse cx="42" cy="128" rx="24.2" ry="4.3" fill="#fff" opacity=".07"/><ellipse cx="42" cy="128" rx="24.6" ry="4.5" fill="none" stroke="#bfeaff" stroke-opacity=".22" stroke-width=".5"/><g class="pc-parts907" style="color:#bff"></g><g class="pc-arrows907" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><path d="M-3 2 L0 -1.6 L3 2" transform="translate(29 0)"/><path d="M-3 2 L0 -1.6 L3 2" transform="translate(42 0)"/><path d="M-3 2 L0 -1.6 L3 2" transform="translate(55 0)"/></g><rect x="17" y="16" width="50" height="118" fill="url(#pcShade)"/></g><path d="M12 11 V16 A30 5.5 0 0 0 72 16 V11Z" fill="url(#pcMetalX)" stroke="#e3edf3" stroke-width=".4"/><ellipse cx="42" cy="11" rx="30" ry="5.5" fill="url(#pcTop)" stroke="#e3edf3" stroke-width=".4"/><ellipse cx="42" cy="11" rx="28.6" ry="5.05" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width=".45"/><ellipse cx="42" cy="11" rx="22" ry="3.9" fill="none" stroke="#0a121b" stroke-opacity=".3" stroke-width=".8"/><ellipse cx="65.10" cy="13.30" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="65.10" cy="12.75" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="64.75" cy="12.63" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M64.25 12.75 H65.95" stroke="#26343f" stroke-width=".3"/><ellipse cx="51.57" cy="15.78" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="51.57" cy="15.23" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="51.22" cy="15.11" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M50.72 15.23 H52.42" stroke="#26343f" stroke-width=".3"/><ellipse cx="32.43" cy="15.78" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="32.43" cy="15.23" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="32.08" cy="15.11" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M31.58 15.23 H33.28" stroke="#26343f" stroke-width=".3"/><ellipse cx="18.90" cy="13.30" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="18.90" cy="12.75" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="18.55" cy="12.63" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M18.05 12.75 H19.75" stroke="#26343f" stroke-width=".3"/><ellipse cx="18.90" cy="9.80" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="18.90" cy="9.25" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="18.55" cy="9.13" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M18.05 9.25 H19.75" stroke="#26343f" stroke-width=".3"/><ellipse cx="32.43" cy="7.32" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="32.43" cy="6.77" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="32.08" cy="6.65" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M31.58 6.77 H33.28" stroke="#26343f" stroke-width=".3"/><ellipse cx="51.57" cy="7.32" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="51.57" cy="6.77" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="51.22" cy="6.65" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M50.72 6.77 H52.42" stroke="#26343f" stroke-width=".3"/><ellipse cx="65.10" cy="9.80" rx="1.95" ry="0.80" fill="#05090d" opacity=".45"/><ellipse cx="65.10" cy="9.25" rx="1.70" ry="0.62" fill="#8da2b1" stroke="#e9f2f7" stroke-width=".25"/><ellipse cx="64.75" cy="9.13" rx=".7" ry=".22" fill="#fff" opacity=".75"/><path d="M64.25 9.25 H65.95" stroke="#26343f" stroke-width=".3"/><ellipse cx="42" cy="11.7" rx="10" ry="2.8" fill="#05090d" opacity=".4"/><path d="M35 7 L38.5 8.82 V13.4 L35 11.6Z" fill="#6f8696"/><path d="M38.5 8.82 H45.5 V13.4 H38.5Z" fill="#c4d3dd"/><path d="M45.5 8.82 L49 7 V11.6 L45.5 13.4Z" fill="#4a6072"/><path d="M38.5 8.82 V13.4 M45.5 8.82 V13.4" stroke="#0a121b" stroke-opacity=".35" stroke-width=".3"/><path d="M38.5 9.6 H45.5" stroke="#fff" stroke-opacity=".5" stroke-width=".4"/><path d="M35 7 L38.5 5.18 H45.5 L49 7 L45.5 8.82 H38.5Z" fill="url(#pcTop)" stroke="#e3edf3" stroke-width=".3"/><ellipse cx="42" cy="7" rx="3.7" ry="1.3" fill="#05090d"/><g clip-path="url(#pcRodClip)"><g class="pc-piston907" transform="translate(0 59)"><path d="M17 0 V9 A25 4.5 0 0 0 67 9 V0Z" fill="url(#pcMetalX)" stroke="#e3edf3" stroke-width=".45"/><path d="M17.1 1.2 A24.9 4.5 0 0 0 66.9 1.2" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".5"/><path d="M16.75 3 A25.25 4.62 0 0 0 67.25 3" fill="none" stroke="url(#pcRubber)" stroke-width="2.3"/><path d="M17 4.95 A25 4.55 0 0 0 67 4.95" fill="none" stroke="#a9bac6" stroke-width=".9" opacity=".85"/><path d="M16.75 6.9 A25.25 4.62 0 0 0 67.25 6.9" fill="none" stroke="url(#pcRubber)" stroke-width="2.3"/><polyline points="20,4.77 22,5.32 24,5.74 26,6.07 28,6.34 30,6.56 32,6.74 34,6.88 36,6.99 38,7.06" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width=".45" stroke-linecap="round"/><polyline points="20,8.67 22,9.22 24,9.64 26,9.97 28,10.24 30,10.46 32,10.64 34,10.78 36,10.89 38,10.96" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width=".45" stroke-linecap="round"/><path d="M17 0 V9.6 A25 4.6 0 0 0 67 9.6 V0Z" fill="url(#pcShade)" opacity=".7"/><ellipse cx="42" cy="0" rx="25" ry="4.5" fill="#8fa4b3" stroke="#e3edf3" stroke-width=".45"/><ellipse cx="42" cy="0" rx="23.3" ry="4.05" fill="url(#pcTop)"/><ellipse cx="42" cy="0" rx="15.5" ry="2.75" fill="none" stroke="#0a121b" stroke-opacity=".28" stroke-width=".5"/><ellipse cx="42" cy="0" rx="15.5" ry="2.75" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width=".3" transform="translate(0 .5)"/><ellipse cx="42" cy="0" rx="9.5" ry="1.7" fill="none" stroke="#0a121b" stroke-opacity=".22" stroke-width=".45"/><ellipse cx="42" cy="0.5" rx="6.4" ry="2.1" fill="#05090d" opacity=".4"/><ellipse cx="42" cy="0" rx="6" ry="1.9" fill="#7f95a4" stroke="#dbe8f0" stroke-width=".3"/><ellipse cx="42" cy="0" rx="2.9" ry="1" fill="#05090d" opacity=".55"/><rect x="39.6" y="-120" width="4.8" height="120" fill="url(#pcRodX)"/><rect x="39.6" y="-120" width="4.8" height="120" fill="url(#pcRodShade)"/><rect x="40.35" y="-120" width=".7" height="120" fill="#fff" opacity=".75"/><g stroke="#0a121b" stroke-opacity=".26" stroke-width=".42"><line x1="39.6" y1="-9" x2="44.4" y2="-9"/><line x1="39.6" y1="-18" x2="44.4" y2="-18"/><line x1="39.6" y1="-27" x2="44.4" y2="-27"/><line x1="39.6" y1="-36" x2="44.4" y2="-36"/><line x1="39.6" y1="-45" x2="44.4" y2="-45"/><line x1="39.6" y1="-54" x2="44.4" y2="-54"/><line x1="39.6" y1="-63" x2="44.4" y2="-63"/><line x1="39.6" y1="-72" x2="44.4" y2="-72"/><line x1="39.6" y1="-81" x2="44.4" y2="-81"/><line x1="39.6" y1="-90" x2="44.4" y2="-90"/><line x1="39.6" y1="-99" x2="44.4" y2="-99"/><line x1="39.6" y1="-108" x2="44.4" y2="-108"/></g><ellipse cx="42" cy="0" rx="2.4" ry=".8" fill="#9db1bf" stroke="#e8f1f6" stroke-width=".25"/></g></g><path d="M38.3 7.15 A3.7 1.3 0 0 0 45.7 7.15" fill="none" stroke="#e3edf3" stroke-opacity=".55" stroke-width=".5"/><path d="M39.3 7.1 A2.7 .95 0 0 0 44.7 7.1Z" fill="#0b0f14" opacity=".8"/><g clip-path="url(#pcClip907)"><rect class="pc-sheen907" x="-16" y="14" width="14" height="116" fill="url(#pcSheen)" transform="translate(30 0) skewX(-14)"/></g><path d="M15.4 14 V128 A26.6 5.1 0 0 0 68.6 128 V14" fill="none" stroke="url(#pcGlassE)" stroke-width="3.4"/><path d="M13.7 14 V128 A28.3 5.7 0 0 0 70.3 128 V14" fill="none" stroke="#dff1fa" stroke-width=".5" opacity=".6"/><path d="M19 130.5 A23 3.6 0 0 0 65 130.5" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/><rect x="19.2" y="20" width="2.6" height="100" rx="1.3" fill="#fff" opacity=".26"/><rect x="23" y="26" width="1" height="46" rx=".5" fill="#fff" opacity=".16"/><rect x="62" y="22" width="1.4" height="98" rx=".7" fill="#fff" opacity=".1"/><g stroke="#dff1fa" stroke-opacity=".3" stroke-width=".5"><line x1="63" y1="40" x2="66" y2="40"/><line x1="64.5" y1="52" x2="66" y2="52"/><line x1="63" y1="64" x2="66" y2="64"/><line x1="64.5" y1="76" x2="66" y2="76"/><line x1="63" y1="88" x2="66" y2="88"/><line x1="64.5" y1="100" x2="66" y2="100"/><line x1="63" y1="112" x2="66" y2="112"/></g></g><text x="94" y="30" class="pc-hdr907">Pa</text><text x="14.5" y="24.5" class="pc-hdr907" text-anchor="middle">1–10</text><g clip-path="url(#pcClipV907)"><g class="pc-vern907">${vt.join('')}<g class="pc-vmk907"><path class="pc-vm907-a" d="M18.2 0 L22.4 -2.3 L22.4 2.3Z" fill="currentColor"/><path class="pc-vm907-b" d="M18.2 0 L22.4 -2.3 L22.4 2.3Z" fill="currentColor"/></g></g></g>${vl}<g class="pc-ruler907" clip-path="url(#pcClipR907)"></g><path class="pc-marker907" d="M83.2 0 L87.6 -2.4 L87.6 2.4Z" fill="currentColor" transform="translate(0 68)"/><text x="54" y="151" class="pc-cap907" text-anchor="middle">${cap}</text><text x="54" y="160" class="pc-vol907" text-anchor="middle" direction="ltr">100000 Pa</text></svg></div>`;
+}
+function attachPressureCylinder907(scene){
+ try{
+  const svg=scene.querySelector('.pg-cyl907');
+  if(!svg)return;
+  const q=s=>svg.querySelector(s);
+  const gas=q('.pc-gas907'),glow=q('.pc-glow907'),dens=q('.pc-dens907'),partsG=q('.pc-parts907'),arrows=q('.pc-arrows907'),piston=q('.pc-piston907'),marker=q('.pc-marker907'),vol=q('.pc-vol907'),ruler=q('.pc-ruler907'),vmA=q('.pc-vm907-a'),vmB=q('.pc-vm907-b');
+  if(!gas||!glow||!dens||!partsG||!arrows||!piston||!marker||!vol||!ruler||!vmA||!vmB)return;
+  const L=17,R=67,FLOOR=128,Y0=28,TRAVEL=62,PH=9,W=3,BL=.14,BH=.86,NS='http://www.w3.org/2000/svg',SUB=1/120;
+  const mq=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):null;
+  const reduced=()=>!!(mq&&mq.matches);
+  const lowEnd=document.documentElement.classList.contains('orbitx-adaptive-low-end');
+  const N=lowEnd?14:26;
+  let seed=907;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  let Lt=5,Ls=5,Lv=0,win=5-W/2,winV=0,wTgt=win,wS=9.5,f=.5,pvel=0,pulse=0,valid=true,floorMode=false,lastColorKey=-1,lastWin=NaN,lastOp='',last=0,raf=0,running=false,visible=true,fcount=0,ftime=0,lite=false;
+  const mk=(tag,cls,parent)=>{const e=document.createElementNS(NS,tag);e.setAttribute('class',cls);parent.appendChild(e);return e;};
+  const minorLog=[2,3,4,5,6,7,8,9].map(Math.log10);
+  const rul=[];
+  for(let k=0;k<5;k++){
+   const maj=mk('line','pc-tick907 pc-major907',ruler),lab=mk('text','pc-rlab907',ruler),mins=[];
+   maj.setAttribute('x1','89');maj.setAttribute('x2','93.5');lab.setAttribute('x','95.5');
+   for(let i=0;i<8;i++){const t=mk('line','pc-tick907',ruler);t.setAttribute('x1','89');t.setAttribute('x2','91.2');mins.push(t);}
+   rul.push({maj,lab,mins,e:null});
+  }
+  const fmtDecade=e=>{
+   if(e>=-3&&e<=2)return ['0.001','0.01','0.1','1','10','100'][e+3];
+   if(e>=3&&e<=14)return ['1k','10k','100k','1M','10M','100M','1G','10G','100G','1T','10T','100T'][e-3];
+   return '1e'+e;
+  };
+  const fade=y=>Math.max(0,Math.min(1,Math.min(y-31,105-y)/4));
+  const yOf=l=>37+(l-win)/W*TRAVEL;
+  const drawRuler=()=>{
+   const base=Math.floor(win);
+   rul.forEach((r,k)=>{
+    const e=base+k,y=yOf(e),o=fade(y).toFixed(2);
+    r.maj.setAttribute('y1',y.toFixed(2));r.maj.setAttribute('y2',y.toFixed(2));r.maj.setAttribute('opacity',o);
+    if(r.e!==e){r.e=e;r.lab.textContent=fmtDecade(e);}
+    r.lab.setAttribute('y',(y+1.8).toFixed(2));r.lab.setAttribute('opacity',o);
+    for(let i=0;i<8;i++){const ym=yOf(e+minorLog[i]),t=r.mins[i];t.setAttribute('y1',ym.toFixed(2));t.setAttribute('y2',ym.toFixed(2));t.setAttribute('opacity',fade(ym).toFixed(2));}
+   });
+  };
+  const setCaption=(pa,ok)=>{
+   while(vol.firstChild)vol.removeChild(vol.firstChild);
+   if(!ok||!Number.isFinite(pa)){vol.textContent='—';return;}
+   const a=Math.abs(pa),sign=pa<0?'−':'';
+   if(a===0){vol.textContent='0 Pa';return;}
+   if(a>=0.01&&a<1e6){vol.textContent=sign+String(Number(a.toPrecision(4)))+' Pa';return;}
+   const parts=a.toExponential(2).split('e'),ex=Number(parts[1]);
+   vol.appendChild(document.createTextNode(sign+parts[0]+'×10'));
+   const s=document.createElementNS(NS,'tspan');s.setAttribute('dy','-2.4');s.setAttribute('font-size','4.8');s.textContent=(ex<0?'−':'')+Math.abs(ex);vol.appendChild(s);
+   const t=document.createElementNS(NS,'tspan');t.setAttribute('dy','2.4');t.setAttribute('font-size','6.6');t.textContent=' Pa';vol.appendChild(t);
+  };
+  const parts=[];
+  const top0=Y0+f*TRAVEL+PH;
+  const specs=[];
+  for(let i=0;i<N;i++){specs.push({r:1.25+rnd()*.65,ang:rnd()*Math.PI*2,sp:22+rnd()*14,d:(rnd()*2-1)*.8,u:rnd(),w2:rnd()});}
+  specs.sort((m,n)=>m.d-n.d);
+  for(const sp0 of specs){
+   const dn=(sp0.d+1)/2,r=sp0.r*(.86+.26*dn),hw=25*Math.sqrt(1-sp0.d*sp0.d),sp=sp0.sp;
+   const tr=document.createElementNS(NS,'line');tr.setAttribute('stroke','currentColor');tr.setAttribute('stroke-width',(r*1.3).toFixed(2));tr.setAttribute('stroke-linecap','round');tr.setAttribute('opacity',(.16+.2*dn).toFixed(2));partsG.appendChild(tr);let ha=null;if(!lowEnd){ha=document.createElementNS(NS,'circle');ha.setAttribute('r',(r*2.6).toFixed(2));ha.setAttribute('fill','currentColor');ha.setAttribute('opacity',(.07+.09*dn).toFixed(3));partsG.appendChild(ha);}
+   const c=document.createElementNS(NS,'circle');c.setAttribute('r',r.toFixed(2));c.setAttribute('fill','url(#pcBall)');c.setAttribute('opacity',(.58+.42*dn).toFixed(2));partsG.appendChild(c);
+   const xl=42-hw+r,xr=42+hw-r;
+   parts.push({el:c,tr,ha,r,d:sp0.d,xl,xr,fl:FLOOR+4.6*sp0.d-r,x:xl+sp0.u*(xr-xl),y:top0+r+sp0.w2*(FLOOR-top0-2*r),vx:Math.cos(sp0.ang)*sp,vy:Math.sin(sp0.ang)*sp,base:sp});
+  }
+  const setLite=()=>{if(lite)return;lite=true;for(const p of parts){if(p.ha){p.ha.setAttribute('display','none');p.ha=null;}if(p.tr){p.tr.setAttribute('display','none');p.tr=null;}}};
+  const sheen=q('.pc-sheen907'),rips=[];for(let i=0;i<5;i++){const e=document.createElementNS(NS,'ellipse');e.setAttribute('fill','none');e.setAttribute('stroke','currentColor');e.setAttribute('stroke-width','.7');e.setAttribute('opacity','0');partsG.appendChild(e);rips.push({el:e,age:9,x:0});}let ripI=0;const spawnRip=x=>{const r=rips[ripI++%rips.length];r.age=0;r.x=x;};
+  const colorFor=t=>{
+   if(t<.5)return 'color-mix(in srgb,var(--a) '+Math.round((1-t/.5)*100)+'%,var(--b))';
+   if(t<.8)return 'color-mix(in srgb,var(--b) '+Math.round((1-(t-.5)/.3)*100)+'%,#ffad68)';
+   return 'color-mix(in srgb,#ffad68 '+Math.round((1-(t-.8)/.2)*100)+'%,#ff6a55)';
+  };
+  const clamp01=x=>x<0?0:x>1?1:x;
+  const render=(time,forceRuler)=>{
+   const yP=Y0+f*TRAVEL,gasTop=yP+PH;
+   piston.setAttribute('transform','translate(0 '+yP.toFixed(2)+')');
+   if(sheen&&!reduced())sheen.setAttribute('transform','translate('+(((time/46)%120)-6).toFixed(1)+' 0) skewX(-14)');
+   for(const r of rips){if(r.age<1){r.el.setAttribute('cx',r.x.toFixed(1));r.el.setAttribute('cy',(gasTop+1).toFixed(1));r.el.setAttribute('rx',(1.5+r.age*10).toFixed(1));r.el.setAttribute('ry',(.5+r.age*3).toFixed(1));r.el.setAttribute('opacity',(.75*(1-r.age)).toFixed(2));}else if(r.age<2){r.age=2;r.el.setAttribute('opacity','0');}}
+   gas.setAttribute('y',gasTop.toFixed(2));gas.setAttribute('height',(FLOOR-gasTop+6).toFixed(2));
+   glow.setAttribute('y',gasTop.toFixed(2));glow.setAttribute('opacity',Math.min(.75,.14+f*.22+pulse*.4).toFixed(3));
+   dens.setAttribute('y',gasTop.toFixed(2));dens.setAttribute('opacity',Math.min(.8,.12+f*.5+pulse*.2).toFixed(3));
+   marker.setAttribute('transform','translate(0 '+gasTop.toFixed(2)+')');
+   const bob=reduced()?0:Math.sin(time/260)*1.1*f;
+   arrows.setAttribute('transform','translate(0 '+(gasTop+7.5-bob).toFixed(2)+')');
+   arrows.setAttribute('opacity',(valid?.18+.72*f:.12).toFixed(3));
+   for(const p of parts){const cx=p.x.toFixed(2),cy=p.y.toFixed(2);p.el.setAttribute('cx',cx);p.el.setAttribute('cy',cy);if(p.ha){p.ha.setAttribute('cx',cx);p.ha.setAttribute('cy',cy);}if(p.tr){p.tr.setAttribute('x1',cx);p.tr.setAttribute('y1',cy);p.tr.setAttribute('x2',(p.x-p.vx*.045).toFixed(2));p.tr.setAttribute('y2',(p.y-p.vy*.045).toFixed(2));}}
+   if(forceRuler||Math.abs(win-lastWin)>1e-6){lastWin=win;drawRuler();}
+   const showV=valid&&!floorMode;
+   if(showV){const fr=Ls-Math.floor(Ls),y1=32+fr*72;vmA.setAttribute('transform','translate(0 '+y1.toFixed(2)+')');vmB.setAttribute('transform','translate(0 '+(y1-72).toFixed(2)+')');}
+   vmA.setAttribute('opacity',showV?'1':'0');vmB.setAttribute('opacity',showV?'1':'0');
+   const op=valid?'1':'.5';if(op!==lastOp){lastOp=op;svg.style.opacity=op;}
+   const key=Math.round(f*200);
+   if(key!==lastColorKey){lastColorKey=key;const c=colorFor(f);svg.style.color=c;partsG.style.color='color-mix(in srgb,'+c+' 45%,#ffffff)';}
+  };
+  const integrate=h=>{
+   const tgt=floorMode?win:Lt;
+   const w=wS,z=1;
+   Lv+=(w*w*(tgt-Ls)-2*z*w*Lv)*h;Ls+=Lv*h;
+   winV+=(w*w*(wTgt-win)-2*z*w*winV)*h;win+=winV*h;
+   if(!floorMode){const lo=Ls-.97*W,hi=Ls-.03*W;if(win<lo){win=lo;if(winV<0)winV=0;}else if(win>hi){win=hi;if(winV>0)winV=0;}}
+   const fN=clamp01((Ls-win)/W),pv=(fN-f)/h*TRAVEL;
+   f=fN;pvel+=(pv-pvel)*Math.min(1,h*28);
+   const gasTop=Y0+f*TRAVEL+PH,speed=.8+.6*f,kRelax=Math.min(1,h*1.6);
+   for(const p of parts){
+    p.x+=p.vx*h*speed;p.y+=p.vy*h*speed;
+    if(p.x<p.xl){p.x=p.xl;p.vx=Math.abs(p.vx);}else if(p.x>p.xr){p.x=p.xr;p.vx=-Math.abs(p.vx);}
+    if(p.y>p.fl){p.y=p.fl;p.vy=-Math.abs(p.vy);}
+    const ty=gasTop+4.5*p.d+p.r;
+    if(p.y<ty){
+     p.y=ty;
+     const rel=p.vy-pvel;
+     if(rel<0){let v=pvel-rel*.985;if(v>64)v=64;p.vy=v;pulse=Math.min(1,pulse+.07);spawnRip(p.x);}
+    }
+    const mag=Math.hypot(p.vx,p.vy)||1,k=1+((p.base-mag)/mag)*kRelax;p.vx*=k;p.vy*=k;
+   }
+  };
+  const step=(dt,time,forceRuler)=>{
+   if(reduced()||dt<=0){
+    Lv=0;winV=0;win=wTgt;Ls=floorMode?win:Lt;pvel=0;
+    f=clamp01((Ls-win)/W);
+    const gasTop=Y0+f*TRAVEL+PH;
+    for(const p of parts){p.x=Math.max(p.xl,Math.min(p.xr,p.x));p.y=Math.max(gasTop+4.5*p.d+p.r,Math.min(p.fl,p.y));}
+   }else{
+    let rem=dt;
+    while(rem>1e-6){const h=Math.min(SUB,rem);rem-=h;integrate(h);}
+    const tgt=floorMode?win:Lt;
+    if(Math.abs(tgt-Ls)<2e-5&&Math.abs(Lv)<2e-4){Ls=tgt;Lv=0;}
+    if(Math.abs(wTgt-win)<2e-5&&Math.abs(winV)<2e-4){win=wTgt;winV=0;}
+    pulse*=Math.exp(-dt*6);for(const r of rips)if(r.age<1)r.age+=dt*2.6;
+   }
+   render(time,forceRuler);
+  };
+  const frame=now=>{
+   raf=0;
+   if(!scene.isConnected){stop();return;}
+   const raw=(now-last)/1000,dt=Math.min(.1,raw>0?raw:.016);last=now;
+   if(!lite&&raw>0&&raw<.5){ftime+=raw;fcount++;if(fcount>=60){if(ftime/fcount>.027)setLite();fcount=0;ftime=0;}}
+   step(dt,now,false);
+   if(running)raf=requestAnimationFrame(frame);
+  };
+  function start(){if(running||reduced()||!visible||document.hidden||!scene.isConnected||typeof requestAnimationFrame!=='function')return;running=true;last=performance.now();fcount=0;ftime=0;raf=requestAnimationFrame(frame);}
+  function stop(){running=false;if(raf){cancelAnimationFrame(raf);raf=0;}}
+  scene.__pgCylState=st=>{
+   valid=!!(st&&st.valid);
+   const pa=st&&typeof st.pa==='number'?st.pa:NaN;
+   floorMode=!valid||!(pa>0&&Number.isFinite(pa));
+   if(!floorMode){
+    Lt=Math.log10(pa);
+    if(Lt>wTgt+BH*W)wTgt=Lt-BH*W;else if(Lt<wTgt+BL*W)wTgt=Lt-BL*W;
+    wS=9.5/(1+.09*Math.max(0,Math.abs(Lt-Ls)-1));
+   }
+   setCaption(pa,valid);
+   if(reduced()){stop();step(0,0,false);}else start();
+  };
+  if('IntersectionObserver' in window){
+   const io=new IntersectionObserver(es=>{visible=es.some(e=>e.isIntersecting);if(visible)start();else stop();});
+   io.observe(scene);
+   scene.__pgCylIO=io;
+  }
+  const onVis=()=>{if(!scene.isConnected){document.removeEventListener('visibilitychange',onVis);stop();if(scene.__pgCylIO)scene.__pgCylIO.disconnect();return;}if(document.hidden)stop();else start();};
+  document.addEventListener('visibilitychange',onVis);
+  step(0,0,true);
+  start();
+ }catch(err){ }
+}
+function pgSetNeedle908(needle,target){
+ const scene=needle.closest('.pressure-gauge-scene'),val=scene&&scene.querySelector('.pg-val908'),glw=scene&&scene.querySelector('.pg-glow908'),head=scene&&scene.querySelector('.pg-head908');
+ let S=needle.__pg908;
+ if(!S)S=needle.__pg908={a:Number.isFinite(needle.__orbitXAngle598)?needle.__orbitXAngle598:0,v:0,t:target,raf:0,last:0};
+ S.t=Number.isFinite(target)?target:-135;
+ const draw=()=>{
+  const a=S.a,fr=Math.max(0,Math.min(1,(a+135)/270));
+  needle.setAttribute('transform','rotate('+a.toFixed(3)+' 100 91)');
+  needle.__orbitXAngle598=a;
+  const dash=(fr*100).toFixed(2)+' 100';
+  if(val){val.setAttribute('stroke-dasharray',dash);val.setAttribute('opacity',fr<.004?'0':'1');}
+  if(glw){glw.setAttribute('stroke-dasharray',dash);glw.setAttribute('opacity',fr<.004?'0':'.5');}
+  if(head){const r=(a+270)*Math.PI/180;head.setAttribute('transform','translate('+(Math.cos(r)*64.8+100-100).toFixed(2)+' '+(Math.sin(r)*64.8+91-26.2).toFixed(2)+') translate(0 0)');head.setAttribute('opacity',fr<.004?'0':'1');}
+ };
+ const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(reduced||typeof requestAnimationFrame!=='function'){if(S.raf){cancelAnimationFrame(S.raf);S.raf=0;}S.a=S.t;S.v=0;draw();return;}
+ if(S.raf)return;
+ S.last=performance.now();
+ const tick=now=>{
+  S.raf=0;
+  if(!needle.isConnected)return;
+  const dt=Math.min(.033,(now-S.last)/1000||.016);S.last=now;
+  const w=10,z=.74,h=dt/2;
+  for(let k=0;k<2;k++){const acc=w*w*(S.t-S.a)-2*z*w*S.v;S.v+=acc*h;S.a+=S.v*h;}
+  if(S.a<-139){S.a=-139;S.v=Math.max(0,S.v)*-.2;}else if(S.a>139){S.a=139;S.v=Math.min(0,S.v)*-.2;}
+  if(Math.abs(S.t-S.a)<.015&&Math.abs(S.v)<.05){S.a=S.t;S.v=0;draw();return;}
+  draw();S.raf=requestAnimationFrame(tick);
+ };
+ S.raf=requestAnimationFrame(tick);
+}
+function convertPressure(value,from,to){
+ if(typeof value!=='number'||!Number.isFinite(value))throw Error(document.documentElement.lang==='en'?'Enter a valid pressure value.':'مقدار فشار معتبر وارد کن.');
+ const fromFactor=PRESSURE_PASCALS[from],toFactor=PRESSURE_PASCALS[to];
+ if(!Object.prototype.hasOwnProperty.call(PRESSURE_PASCALS,from)||!Object.prototype.hasOwnProperty.call(PRESSURE_PASCALS,to)||!Number.isFinite(fromFactor)||!Number.isFinite(toFactor)||fromFactor<=0||toFactor<=0)throw Error(document.documentElement.lang==='en'?'The selected pressure unit is invalid.':'واحد فشار انتخاب‌شده معتبر نیست.');
+ const ratio=fromFactor/toFactor;
+ const converted=from===to?value:value*ratio;
+ if(!Number.isFinite(converted))throw Error(document.documentElement.lang==='en'?'The pressure-conversion result is outside the displayable numeric range.':'نتیجهٔ تبدیل فشار خارج از محدودهٔ عددی قابل نمایش است.');
+ const pascals=value*fromFactor;
+ return {value:converted,unit:PRESSURE_LABELS[to],pascals:Number.isFinite(pascals)?pascals:null,fromUnit:PRESSURE_LABELS[from],factorFrom:fromFactor,factorTo:toFactor,ratio};
+}
+function convertSpeed(value,mode){
+ if(!Number.isFinite(value))throw Error('سرعت معتبر وارد کن.');
+ if(value<0)throw Error('سرعت باید نامنفی باشد.');
+ const conversions={
+  'kmh-mph':{convert:v=>v/1.609344,unit:'mph'},'mph-kmh':{convert:v=>v*1.609344,unit:'km/h'},
+  'kmh-ms':{convert:v=>v/3.6,unit:'m/s'},'ms-kmh':{convert:v=>v*3.6,unit:'km/h'},
+  'mph-ms':{convert:v=>v*(1609.344/3600),unit:'m/s'},'ms-mph':{convert:v=>v*(3600/1609.344),unit:'mph'}
+ };
+ const conversion=conversions[mode];if(!conversion)throw Error('نوع تبدیل سرعت شناخته‌شده نیست.');
+ const converted=conversion.convert(value);if(!Number.isFinite(converted))throw Error('نتیجهٔ تبدیل سرعت خارج از محدودهٔ عددی قابل نمایش است.');
+ return{value:converted,unit:conversion.unit};
+}
+function convertTemperature(value,mode){
+ if(!Number.isFinite(value))throw Error('دمای معتبر وارد کن.');
+ const definitions={
+  'c-f':{from:'C',to:'F',unit:'°F'},'f-c':{from:'F',to:'C',unit:'°C'},
+  'c-k':{from:'C',to:'K',unit:'K'},'k-c':{from:'K',to:'C',unit:'°C'},
+  'f-k':{from:'F',to:'K',unit:'K'},'k-f':{from:'K',to:'F',unit:'°F'}
+ };
+ const conversion=definitions[mode];if(!conversion)throw Error('نوع تبدیل دما شناخته‌شده نیست.');
+ let kelvin;
+ switch(conversion.from){
+  case 'C': kelvin=value+273.15;break;
+  case 'F': kelvin=(value-32)*(5/9)+273.15;break;
+  case 'K': kelvin=value;break;
+  default: throw Error('واحد مبدأ دما شناخته‌شده نیست.');
+ }
+ if(!Number.isFinite(kelvin))throw Error('نتیجه خارج از محدودهٔ قابل نمایش است.');
+ const tolerance=Number.EPSILON*8*Math.max(273.15,Math.abs(value),Math.abs(kelvin));
+ if(kelvin < -tolerance)throw Error('دمای واردشده پایین‌تر از صفر مطلق است و از نظر فیزیکی معتبر نیست.');
+ if(kelvin<0)kelvin=0;
+ let result;
+ switch(conversion.to){
+  case 'C': result=kelvin-273.15;break;
+  case 'F': result=(kelvin-273.15)*(9/5)+32;break;
+  case 'K': result=kelvin;break;
+  default: throw Error('واحد مقصد دما شناخته‌شده نیست.');
+ }
+ if(kelvin===0){if(conversion.to==='K')result=0;else if(conversion.to==='C')result=-273.15;else if(conversion.to==='F')result=-459.67;}
+ if(!Number.isFinite(result))throw Error('نتیجه خارج از محدودهٔ قابل نمایش است.');
+ return{value:result,unit:conversion.unit,kelvin};
+}
+const TIME_SECONDS=Object.freeze({ps:1e-12,ns:1e-9,'µs':1e-6,ms:1e-3,s:1,min:60,h:3600,d:86400,wk:604800,fortnight:1209600,yr:31557600,dec:315576000,century:3155760000,millennium:31557600000});
+const TIME_LABELS=Object.freeze({ps:'ps',ns:'ns','µs':'µs',ms:'ms',s:'s',min:'min',h:'h',d:'d',wk:'wk',fortnight:'fortnight',yr:'yr',dec:'dec',century:'century',millennium:'millennium'});
+function convertTime(value,from,to){
+ if(!Number.isFinite(value))throw Error('مقدار زمان معتبر وارد کن.');
+ const fromFactor=TIME_SECONDS[from],toFactor=TIME_SECONDS[to];
+ if(!Number.isFinite(fromFactor)||!Number.isFinite(toFactor)||fromFactor<=0||toFactor<=0)throw Error('واحد زمان انتخاب‌شده معتبر نیست.');
+ const converted=value*(fromFactor/toFactor);
+ if(!Number.isFinite(converted))throw Error('نتیجهٔ تبدیل زمان خارج از محدودهٔ عددی قابل نمایش است.');
+ const seconds=value*fromFactor;
+ return {value:converted,unit:TIME_LABELS[to],seconds:Number.isFinite(seconds)?seconds:null,fromUnit:TIME_LABELS[from],factorFrom:fromFactor,factorTo:toFactor};
+}
+function formatTimeNumber(value){
+ if(!Number.isFinite(value))return '—';if(value===0)return '0';
+ const magnitude=Math.abs(value);
+ if(magnitude>=1e12||magnitude<1e-7){const parts=value.toExponential(11).split('e'),mantissa=String(Number(parts[0])),exponent=Number(parts[1]);return mantissa+'e'+(exponent>=0?'+':'')+exponent;}
+ return String(Number(value.toPrecision(15)));
+}
+window.OrbitToolEngine=Object.freeze({convertSpeed,convertLength,convertArea,convertPressure,convertVolume,convertTemperature,convertTime,TIME_SECONDS:Object.freeze({...TIME_SECONDS}),VOLUME_CUBIC_METRES:Object.freeze({...VOLUME_CUBIC_METRES}),LENGTH_METRES:Object.freeze({...LENGTH_METRES}),AREA_SQUARE_METRES:Object.freeze({...AREA_SQUARE_METRES}),PRESSURE_PASCALS:Object.freeze({...PRESSURE_PASCALS})});
+function twoProduct(a,b){const p=a*b;if(!Number.isFinite(p))return{p,e:0};const splitter=134217729,ca=splitter*a,cb=splitter*b,ahi=ca-(ca-a),alo=a-ahi,bhi=cb-(cb-b),blo=b-bhi;return{p,e:((ahi*bhi-p)+ahi*blo+alo*bhi)+alo*blo};}
+function quadraticBigRatioToNumber(n,d){
+ if(d===0n)return n===0n?NaN:(n<0n?-Infinity:Infinity);
+ if(n===0n)return 0;
+ let negative=(n<0n)!==(d<0n);if(n<0n)n=-n;if(d<0n)d=-d;
+ const ns=n.toString(),ds=d.toString(),nt=Math.min(17,ns.length),dt=Math.min(17,ds.length);
+ const nm=Number(ns.slice(0,nt))/Math.pow(10,nt-1),dm=Number(ds.slice(0,dt))/Math.pow(10,dt-1);
+ let mantissa=nm/dm,exponent=ns.length-ds.length;
+ if(mantissa>=10){mantissa/=10;exponent++;}
+ else if(mantissa<1){mantissa*=10;exponent--;}
+ const result=Number(mantissa.toPrecision(17)+'e'+exponent);
+ return negative?-result:result;
+}
+function quadraticBigSqrtRatioToNumber(n,d){
+ if(n<0n||d<=0n)return NaN;if(n===0n)return 0;
+ const ns=n.toString(),ds=d.toString(),nt=Math.min(17,ns.length),dt=Math.min(17,ds.length);
+ const nm=Number(ns.slice(0,nt))/Math.pow(10,nt-1),dm=Number(ds.slice(0,dt))/Math.pow(10,dt-1);
+ let mantissa=nm/dm,exponent=ns.length-ds.length;
+ if(exponent%2!==0){mantissa*=10;exponent--;}
+ return Number(Math.sqrt(mantissa).toPrecision(17)+'e'+(exponent/2));
+}
+function quadraticData(a,b,c){
+ const scale=Math.max(Math.abs(a),Math.abs(b),Math.abs(c));
+ if(a===0||scale===0)return{linear:true,scale,exactForm:null};
+ const exactForm=typeof quadraticDecimalIntegerForm==='function'?quadraticDecimalIntegerForm(a,b,c):null;
+ if(exactForm){
+  const {A,B,C,delta}=exactForm;
+  const exactScale=[quadraticBigAbs(A),quadraticBigAbs(B),quadraticBigAbs(C)].reduce((m,v)=>v>m?v:m,1n);
+  const scaleSquared=exactScale*exactScale;
+  const normalizedDisc=quadraticBigRatioToNumber(delta,scaleSquared);
+  const disc=delta===0n?0:(normalizedDisc===0?(delta<0n?-Number.MIN_VALUE:Number.MIN_VALUE):normalizedDisc);
+  const an=quadraticBigRatioToNumber(A,exactScale),bn=quadraticBigRatioToNumber(B,exactScale),cn=quadraticBigRatioToNumber(C,exactScale);
+  if(delta<0n){
+   const re=quadraticBigRatioToNumber(-B,2n*A);
+   const im=quadraticBigSqrtRatioToNumber(-delta,4n*A*A);
+   return{disc,scale,an,bn,cn,re,im,root:null,x1:null,x2:null,exactDecimal:true,exactForm};
+  }
+  if(delta===0n){
+   const repeated=quadraticBigRatioToNumber(-B,2n*A);
+   return{disc,scale,an,bn,cn,root:0,x1:repeated,x2:repeated,exactDecimal:true,exactForm};
+  }
+  const sqrtPlaces=50n,sqrtFactor=10n**sqrtPlaces;
+  const sqrtScaled=quadraticBigSqrt(delta*sqrtFactor*sqrtFactor);
+  const qScaled=-B*sqrtFactor-(B>=0n?sqrtScaled:-sqrtScaled);
+  const x1=quadraticBigRatioToNumber(qScaled,2n*sqrtFactor*A);
+  const x2=quadraticBigRatioToNumber(2n*C*sqrtFactor,qScaled);
+  const root=quadraticBigSqrtRatioToNumber(delta,scaleSquared);
+  return{disc,scale,an,bn,cn,root,x1,x2,exactDecimal:true,exactForm};
+ }
+ const an=a/scale,bn=b/scale,cn=c/scale;
+ const p=twoProduct(bn,bn),r=twoProduct(4*an,cn);
+ const hi=p.p-r.p,virtual=hi-p.p,lo=(p.p-(hi-virtual))-(r.p+virtual)+p.e-r.e;
+ const disc=hi+lo;
+ if(!Number.isFinite(disc))throw Error('محاسبهٔ نوع ریشه‌ها پایدار نماند؛ ضرایب را با نسبت‌های نزدیک‌تر وارد کن.');
+ if(disc<0){
+  const re=-bn/(2*an),im=Math.sqrt(-disc)/(2*Math.abs(an));
+  return{disc,scale,an,bn,cn,re,im,root:null,exactForm:null};
+ }
+ const root=Math.sqrt(disc),q=-.5*(bn+(bn>=0?root:-root));let x1,x2;
+ if(disc===0){x1=x2=-bn/(2*an);}
+ else if(q===0){x1=(-bn+root)/(2*an);x2=(-bn-root)/(2*an);}
+ else{x1=q/an;x2=cn/q;}
+ return{disc,scale,an,bn,cn,root,x1,x2,exactForm:null};
+}
+function quadraticBigAbs(n){return n<0n?-n:n;}
+function quadraticBigGcd(a,b){a=quadraticBigAbs(a);b=quadraticBigAbs(b);while(b){const r=a%b;a=b;b=r;}return a||1n;}
+function quadraticBigSqrt(n){
+ if(n<0n)throw Error('square-root-of-negative-integer');
+ if(n<2n)return n;
+ let x=1n<<BigInt(Math.ceil(n.toString(2).length/2));
+ let y=(x+n/x)>>1n;
+ while(y<x){x=y;y=(x+n/x)>>1n;}
+ return x;
+}
+function quadraticDecimalIntegerForm(a,b,c){
+ const parts=[a,b,c].map(value=>{
+  if(!Number.isFinite(value))return null;
+  const match=String(value).toLowerCase().match(/^(-?)(\d+)(?:\.(\d*))?(?:e([+-]?\d+))?$/);
+  if(!match)return null;
+  const fraction=match[3]||'',exponent=Number(match[4]||0)-fraction.length;
+  if(!Number.isInteger(exponent)||Math.abs(exponent)>324)return null;
+  let n=BigInt((match[2]+fraction).replace(/^0+(?=\d)/,'')||'0');
+  if(match[1]==='-')n=-n;
+  return{n,exponent:n===0n?0:exponent};
+ });
+ if(parts.some(part=>!part))return null;
+ const active=parts.filter(part=>part.n!==0n);
+ if(!active.length)return null;
+ const minExponent=Math.min(...active.map(part=>part.exponent));
+ const maxExponent=Math.max(...active.map(part=>part.exponent));
+ if(maxExponent-minExponent>640)return null;
+ let values=parts.map(part=>part.n===0n?0n:part.n*(10n**BigInt(part.exponent-minExponent)));
+ let common=quadraticBigGcd(quadraticBigGcd(values[0],values[1]),values[2]);
+ values=values.map(value=>value/common);
+ if(values[0]<0n)values=values.map(value=>-value);
+ if(values.some(value=>quadraticBigAbs(value).toString().length>660))return null;
+ const [A,B,C]=values;
+ if(A===0n)return null;
+ return{A,B,C,delta:B*B-4n*A*C,common};
+}
+function quadraticBigText(value,english){
+ try{return value.toLocaleString(english?'en-US':'fa-IR',{useGrouping:false});}
+ catch{return value.toString();}
+}
+function quadraticBigRatioText(n,d,english){
+ if(d===0n)return '—';
+ if(d<0n){n=-n;d=-d;}
+ const g=quadraticBigGcd(n,d);n/=g;d/=g;
+ return d===1n?quadraticBigText(n,english):quadraticBigText(n,english)+'/'+quadraticBigText(d,english);
+}
+function quadraticBigSumText(first,second,english){
+ return quadraticBigText(first,english)+(second<0n?' − ':' + ')+quadraticBigText(quadraticBigAbs(second),english);
+}
+function quadraticBigFactor(root,english){
+ const sign=root<0n?'+':'−';
+ return '(x '+sign+' '+quadraticBigText(quadraticBigAbs(root),english)+')';
+}
+function quadraticBigRussianFactor(A,root,english){
+ const sign=root<0n?'+':'−';
+ return '('+quadraticBigText(A,english)+'x '+sign+' '+quadraticBigText(quadraticBigAbs(root),english)+')';
+}
+function quadraticBigPolynomial(A,B,C,english){
+ let result=(A===1n?'':quadraticBigText(A,english))+'x²';
+ if(B!==0n)result+=(B<0n?' − ':' + ')+(quadraticBigAbs(B)===1n?'':quadraticBigText(quadraticBigAbs(B),english))+'x';
+ if(C!==0n)result+=(C<0n?' − ':' + ')+quadraticBigText(quadraticBigAbs(C),english);
+ return result;
+}
+function selectQuadraticMethod(a,b,c,qd){
+ const integer=qd&&Object.prototype.hasOwnProperty.call(qd,'exactForm')?qd.exactForm:quadraticDecimalIntegerForm(a,b,c);
+ const deltaSign=Math.sign(qd.disc);
+ if(integer){
+  const exactSign=integer.delta<0n?-1:integer.delta>0n?1:0;
+  if(exactSign===deltaSign){
+   const {A,B,C,delta}=integer;
+   if(C===0n&&B!==0n)return{id:'common-factor',integer,evidence:'zero-constant'};
+   if(delta===0n)return{id:'square-binomial',integer,evidence:'zero-discriminant'};
+   if(B===0n&&C<0n)return{id:'conjugate',integer,evidence:'difference-of-squares'};
+   if(delta>0n){
+    const root=quadraticBigSqrt(delta);
+    if(root*root===delta){
+     const pNumerator=-B+root,qNumerator=-B-root;
+     if(pNumerator%2n===0n&&qNumerator%2n===0n){
+      const p=pNumerator/2n,q=qNumerator/2n;
+      return A===1n
+       ?{id:'common-term',integer,p,q,evidence:'integer-factor-pair'}
+       :{id:'russian',integer,p,q,evidence:'integer-factor-pair'};
+     }
+    }
+   }
+   return{id:'delta',integer,evidence:delta<0n?'negative-discriminant':delta>0n?'non-square-discriminant':'discriminant'};
+  }
+ }
+ if(c===0&&b!==0)return{id:'common-factor',evidence:'zero-constant-numeric'};
+ if(qd.disc===0)return{id:'square-binomial',evidence:'zero-discriminant-numeric'};
+ if(b===0&&Number.isFinite(-c/a)&&(-c/a)>0)return{id:'conjugate',evidence:'difference-of-squares-numeric'};
+ return{id:'delta',evidence:qd.disc<0?'negative-discriminant-numeric':'numeric-fallback'};
+}
+function quadraticBigSquarePart(value){
+ value=quadraticBigAbs(value);
+ if(value<2n)return{outside:1n,inside:value};
+ let outside=1n,inside=value;
+ for(let p=2n;p<=10000n&&p*p<=inside;p++){
+  const square=p*p;
+  while(inside%square===0n){inside/=square;outside*=p;}
+ }
+ const remainingRoot=quadraticBigSqrt(inside);
+ if(remainingRoot*remainingRoot===inside){outside*=remainingRoot;inside=1n;}
+ return{outside,inside};
+}
+function quadraticBigSqrtText(value,english){
+ value=quadraticBigAbs(value);
+ if(value===0n)return'0';
+ const split=quadraticBigSquarePart(value);
+ if(split.inside===1n)return quadraticBigText(split.outside,english);
+ const radical='√'+quadraticBigText(split.inside,english);
+ return split.outside===1n?radical:quadraticBigText(split.outside,english)+radical;
+}
+function quadraticBigSqrtRatioText(n,d,english){
+ if(d===0n)return'—';
+ if(n<0n||d<0n){if(d<0n){n=-n;d=-d;}else return'—';}
+ const g=quadraticBigGcd(n,d);n/=g;d/=g;
+ if(n===0n)return'0';
+ const split=quadraticBigSquarePart(n*d),g2=quadraticBigGcd(split.outside,d),top=split.outside/g2,bottom=d/g2;
+ if(split.inside===1n)return quadraticBigRatioText(top,bottom,english);
+ const radical='√('+quadraticBigText(split.inside,english)+')';
+ if(bottom===1n)return top===1n?radical:quadraticBigText(top,english)+radical;
+ return (top===1n?'':quadraticBigText(top,english))+radical+'/'+quadraticBigText(bottom,english);
+}
+function quadraticExactRootFractions(method){
+ if(!method?.integer)return null;
+ const {A,B}=method.integer;
+ switch(method.id){
+  case'common-factor':return[{n:0n,d:1n},{n:-B,d:A}];
+  case'square-binomial':return[{n:-B,d:2n*A},{n:-B,d:2n*A}];
+  case'common-term':return[{n:method.p,d:1n},{n:method.q,d:1n}];
+  case'russian':return[{n:method.p,d:A},{n:method.q,d:A}];
+  default:return null;
+ }
+}
+function quadraticExactRootTexts(method,english){
+ if(method?.id==='conjugate'&&method.integer){
+  const {A,C}=method.integer,radical=quadraticBigSqrtRatioText(quadraticBigAbs(C),A,english);
+  return ['−'+radical,radical];
+ }
+ const roots=quadraticExactRootFractions(method);
+ if(!roots)return null;
+ roots.sort((left,right)=>{
+  const l=left.n*right.d,r=right.n*left.d;
+  return l<r?-1:l>r?1:0;
+ });
+ return roots.map(root=>quadraticBigRatioText(root.n,root.d,english));
+}
+function quadraticExplanation(a,b,c,qd,providedMethod){
+ const english=document.documentElement.lang==='en';
+ const title=english?'Solution steps':'مراحل حل';
+ if(a===0){
+  if(b===0)return[title,c===0?(english?'All coefficients are zero, so every real number is a solution.':'هر سه ضریب صفرند؛ پس همهٔ اعداد حقیقی جواب‌اند.'):(english?'Only a non-zero constant remains, so there is no solution.':'فقط عدد ثابتِ غیرصفر باقی می‌ماند؛ پس معادله جواب ندارد.')];
+  const x=-c/b;
+  return[title,english?'1) The x² term is absent, so this is a linear equation.':'۱) جملهٔ x² وجود ندارد؛ پس معادله خطی است.',
+   (english?'2) Move the constant: ':'۲) عدد ثابت را به طرف دیگر می‌بریم: ')+fmt(b)+'x = '+fmt(-c)+'.',
+   (english?'3) Divide by the coefficient of x: x = ':'۳) دو طرف را بر ضریب x تقسیم می‌کنیم: x = ')+fmtSafe(x)+'.'];
+ }
+ const method=providedMethod||selectQuadraticMethod(a,b,c,qd),lines=[title];
+ const label={
+  'common-factor':english?'Common-factor method':'روش عامل مشترک',
+  'square-binomial':english?'Perfect-square identity':'اتحاد مربع دو جمله‌ای',
+  'conjugate':english?'Difference of squares':'اتحاد مزدوج',
+  'common-term':english?'Common-term factoring':'اتحاد جملهٔ مشترک',
+  'russian':english?'Russian method':'روش روسی',
+  'delta':english?'Discriminant and quadratic formula':'روش دلتا و فرمول درجه‌دو'
+ }[method.id];
+ lines.push((english?'Best matching method: ':'روش مناسب این معادله: ')+label+'.');
+ const integer=method.integer;
+ if(method.id==='common-factor'){
+  let A,B,root;
+  if(integer){A=integer.A;B=integer.B;root=quadraticBigRatioText(-B,A,english);}
+  else{A=a;B=b;root=fmtSafe(-b/a);}
+  const absA=typeof A==='bigint'?quadraticBigAbs(A):Math.abs(A),absB=typeof B==='bigint'?quadraticBigAbs(B):Math.abs(B);
+  const at=typeof A==='bigint'?quadraticBigText(absA,english):fmt(absA),bt=typeof B==='bigint'?quadraticBigText(absB,english):fmt(absB);
+  let first=(A<0?'−':'')+(absA===1||absA===1n?'':'') ;
+  first=(A<0?'−':'')+((absA===1||absA===1n)?'x':at+'x');
+  const second=(B<0?' − ':' + ')+bt;
+  lines.push(english?'1) Every term contains x, so factor x out:':'۱) در همهٔ جمله‌ها x وجود دارد؛ پس x را بیرون می‌کشیم:');
+  lines.push('x('+first+second+') = 0.');
+  lines.push(english?'2) A product is zero when at least one factor is zero:':'۲) حاصل‌ضرب وقتی صفر است که یکی از عامل‌ها صفر باشد:');
+  lines.push('x = 0  '+(english?'or':'یا')+'  '+(typeof A==='bigint'?'x = '+root:'x = −b/a = '+root)+'.');
+  return lines;
+ }
+ if(method.id==='square-binomial'){
+  if(integer){
+   const {A,B,C}=integer;
+   lines.push((english?'1) Simplify the coefficients without changing the roots: ':'۱) ضرایب را بدون تغییر ریشه‌ها ساده می‌کنیم: ')+quadraticBigPolynomial(A,B,C,english)+' = 0.');
+   lines.push(english?'2) The discriminant is zero, so the expression is a perfect square:':'۲) چون دلتا صفر است، عبارت به شکل مربع کامل درمی‌آید:');
+   const halfB=quadraticBigRatioText(quadraticBigAbs(B),2n*A,english);
+   const repeatedFactor=B>0n?'(x + '+halfB+')':B<0n?'(x − '+halfB+')':'x';
+   lines.push(repeatedFactor+'² = 0.');
+   lines.push((english?'3) The repeated root is x = ':'۳) ریشهٔ تکراری برابر است با x = ')+quadraticBigRatioText(-B,2n*A,english)+'.');
+  }else{
+   const repeated=-b/(2*a);
+   lines.push(english?'1) The discriminant is zero, so both roots are the same.':'۱) چون دلتا صفر است، دو ریشه با هم برابرند.');
+   lines.push((english?'2) Use the repeated-root rule x = −b/(2a): ':'۲) از رابطهٔ ریشهٔ تکراری x = −b/(2a) استفاده می‌کنیم: ')+fmtSafe(repeated)+'.');
+  }
+  return lines;
+ }
+ if(method.id==='conjugate'){
+  let ratioText,rootText;
+  if(integer){
+   const {A,C}=integer,ratioN=quadraticBigAbs(C),ratioD=A;
+   ratioText=quadraticBigRatioText(ratioN,ratioD,english);
+   rootText=quadraticBigSqrtRatioText(ratioN,ratioD,english);
+  }else{
+   const ratio=-c/a;ratioText=fmtSafe(ratio);rootText='√('+ratioText+')';
+  }
+  lines.push((english?'1) There is no x-term. Divide by a: x² = ':'۱) جملهٔ x نداریم؛ دو طرف را بر a تقسیم می‌کنیم: x² = ')+ratioText+'.');
+  lines.push(english?'2) Apply the difference-of-squares identity:':'۲) از اتحاد مزدوج استفاده می‌کنیم:');
+  lines.push('(x − '+rootText+')(x + '+rootText+') = 0.');
+  lines.push((english?'3) Set each factor to zero: x = ±':'۳) هر عامل را صفر می‌کنیم: x = ±')+rootText+'.');
+  return lines;
+ }
+ if(method.id==='common-term'){
+  const {A,B,C}=integer,{p,q}=method,m=-p,n=-q;
+  lines.push((english?'1) Write the equivalent simplified equation: ':'۱) ابتدا معادلهٔ هم‌ارز را می‌نویسیم: ')+quadraticBigPolynomial(A,B,C,english)+' = 0.');
+  lines.push((english?'2) Since the coefficient of x² is 1, find two numbers whose sum is ':'۲) چون ضریب x² برابر ۱ است، دو عدد می‌خواهیم که جمعشان ')+quadraticBigText(B,english)+(english?' and product is ':' و حاصل‌ضربشان ')+quadraticBigText(C,english)+'.');
+  lines.push(quadraticBigSumText(m,n,english)+' = '+quadraticBigText(B,english)+',  '+quadraticBigText(m,english)+' × '+quadraticBigText(n,english)+' = '+quadraticBigText(C,english)+'.');
+  lines.push(english?'3) Split the middle term and factor out the common binomial:':'۳) جملهٔ میانی را می‌شکنیم و عامل مشترک را بیرون می‌کشیم:');
+  lines.push(quadraticBigFactor(p,english)+quadraticBigFactor(q,english)+' = 0.');
+  lines.push((english?'4) Set each factor to zero: ':'۴) هر عامل را صفر می‌کنیم: ')+quadraticBigRatioText(q,1n,english)+'  '+(english?'and':'و')+'  '+quadraticBigRatioText(p,1n,english)+'.');
+  return lines;
+ }
+ if(method.id==='russian'){
+  const {A,B,C}=integer,{p,q}=method;
+  const first=quadraticBigRussianFactor(A,p,english),second=quadraticBigRussianFactor(A,q,english);
+  lines.push((english?'1) Write the equivalent simplified equation: ':'۱) ابتدا معادلهٔ هم‌ارز را می‌نویسیم: ')+quadraticBigPolynomial(A,B,C,english)+' = 0.');
+  lines.push(english?'2) Set y = '+quadraticBigText(A,english)+'x. The equation becomes:':'۲) برای روش روسی، y = '+quadraticBigText(A,english)+'x می‌گذاریم؛ معادله به این شکل درمی‌آید:');
+  lines.push('y² '+(B<0n?'− ':'+ ')+quadraticBigText(quadraticBigAbs(B),english)+'y '+(A*C<0n?'− ':'+ ')+quadraticBigText(quadraticBigAbs(A*C),english)+' = 0.');
+  lines.push((english?'3) Find two numbers whose sum is ':'۳) دو عدد پیدا می‌کنیم که جمعشان ')+quadraticBigText(-B,english)+(english?' and product is ':' و حاصل‌ضربشان ')+quadraticBigText(A*C,english)+'.');
+  lines.push(quadraticBigSumText(p,q,english)+' = '+quadraticBigText(-B,english)+',  '+quadraticBigText(p,english)+' × '+quadraticBigText(q,english)+' = '+quadraticBigText(A*C,english)+'.');
+  lines.push(english?'4) Factor, then return to x using y = Ax:':'۴) تجزیه می‌کنیم و با رابطهٔ y = Ax به x برمی‌گردیم:');
+  lines.push(first+second+' = 0.');
+  lines.push('x = '+quadraticBigRatioText(q,A,english)+'  '+(english?'and':'و')+'  '+quadraticBigRatioText(p,A,english)+'.');
+  return lines;
+ }
+ let A,B,C,D,denominator;
+ if(integer){A=integer.A;B=integer.B;C=integer.C;D=integer.delta;denominator=2n*A;
+  lines.push((english?'1) Use the equivalent simplified equation: ':'۱) از معادلهٔ هم‌ارزِ ساده‌شده استفاده می‌کنیم: ')+quadraticBigPolynomial(A,B,C,english)+' = 0.');
+  lines.push((english?'2) Calculate the discriminant: Δ = ':'۲) دلتا را حساب می‌کنیم: Δ = ')+quadraticBigText(B*B,english)+' − 4 × '+quadraticBigText(A,english)+' × '+quadraticBigText(C,english)+' = '+quadraticBigText(D,english)+'.');
+  if(D<0n){
+   const radical=quadraticBigSqrtText(-D,english);
+   lines.push(english?'3) Δ is negative, so there are no real roots; the roots are complex conjugates.':'۳) دلتا منفی است؛ پس ریشهٔ حقیقی نداریم و دو ریشه مختلطِ مزدوج داریم.');
+   lines.push('x = (−'+quadraticBigText(B,english)+' ± i'+radical+') / '+quadraticBigText(denominator,english)+'.');
+  }else{
+   const radical=quadraticBigSqrtText(D,english);
+   lines.push(english?'3) Δ is positive, so there are two distinct real roots.':'۳) دلتا مثبت است؛ پس دو ریشهٔ حقیقی و متفاوت داریم.');
+   lines.push('x = (−('+quadraticBigText(B,english)+') ± '+radical+') / '+quadraticBigText(denominator,english)+'.');
+  }
+ }else{
+  A=qd.an;B=qd.bn;C=qd.cn;D=qd.disc;denominator=2*A;
+  lines.push(english?'1) To keep the calculation stable, divide all coefficients by the same scale. The roots do not change.':'۱) برای محاسبهٔ پایدار، هر سه ضریب را بر یک عدد یکسان تقسیم می‌کنیم؛ ریشه‌ها تغییر نمی‌کنند.');
+  lines.push((english?'2) Scaled coefficients: ':'۲) ضرایب هم‌مقیاس: ')+fmt(A)+', '+fmt(B)+', '+fmt(C)+'.');
+  lines.push((english?'3) Scaled discriminant: Δ = ':'۳) دلتا برای این ضرایب: Δ = ')+fmt(B*B)+' − 4 × '+fmt(A)+' × '+fmt(C)+' = '+fmt(D)+'.');
+  if(D<0){
+   lines.push(english?'Δ < 0, so there are no real roots; use the complex form of the quadratic formula.':'چون Δ < 0 است، ریشهٔ حقیقی نداریم و از شکل مختلط فرمول درجه‌دو استفاده می‌کنیم.');
+   lines.push('x = (−('+fmt(B)+') ± i√('+fmt(-D)+')) / '+fmt(denominator)+'.');
+  }else{
+   lines.push(english?'Δ > 0, so there are two distinct real roots.':'چون Δ > 0 است، دو ریشهٔ حقیقی و متفاوت داریم.');
+   lines.push('x = (−('+fmt(B)+') ± √('+fmt(D)+')) / '+fmt(denominator)+'.');
+  }
+ }
+ return lines;
+}
+function quadraticPolynomial(a,b,c){
+ let out='';
+ const term=(coef,part,first)=>{if(coef===0)return '';const sign=coef<0?' − ':' + ';const abs=Math.abs(coef);const body=(part==='x²'?(abs===1?'':fmt(abs))+'x²':part==='x'?(abs===1?'':fmt(abs))+'x':fmt(abs));return (first?(coef<0?'−':''):sign)+body;};
+ out+=term(a,'x²',true);out+=term(b,'x',out==='');out+=term(c,'const',out==='');return out||'0';
+}
+function renderResultContent(el,raw,mode='solver'){
+ const value=String(raw),lines=value.split('\n');el.dataset.rawOutput=value;el.replaceChildren();
+ const problemById={eqOut:'equation',fractionOut:'fraction',ineqOut:'inequality',systemOut:'system',matrixOut:'matrix'};
+ if(problemById[el.id])el.dataset.problem=problemById[el.id];
+ const matrix=el.id==='matrixOut'&&/(?:A\^|Aᵀ|A⁻¹|A \+ B|A − B|A × B)\s*=\s*\n/.test(value);
+ el.classList.toggle('matrix-result',matrix);
+ if(matrix){
+  const wrap=document.createElement('div');wrap.className='matrix-visual';wrap.setAttribute('dir','ltr');
