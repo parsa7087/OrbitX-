@@ -39,9 +39,9 @@ class FakePool {
   async connect() {
     const pool = this;
     return {
-      async query(sql) {
+      async query(sql, values = []) {
         const statement = String(sql || '');
-        pool.queries.push(statement);
+        pool.queries.push(statement + ' ' + JSON.stringify(values));
         if (statement.includes('SELECT 1 FROM orbitx_memory_deleted_conversations')) {
           return { rows: pool.deleted ? [{}] : [], rowCount: pool.deleted ? 1 : 0 };
         }
