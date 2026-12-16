@@ -204,9 +204,10 @@ app.get('/api/memory/conversation', async (req, res) => {
     await memory.init();
     const userId = memory.identity(req, res);
     await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
-    const messages = await memory.loadConversation(userId, conversationId, 120);
+    const deleted = await memory.isConversationDeleted(userId, conversationId);
+    const messages = deleted ? [] : await memory.loadConversation(userId, conversationId, 120);
     res.set('Cache-Control', 'no-store');
-    return res.json({ messages });
+    return res.json({ messages, deleted });
   } catch (error) {
     console.error('[ORBIT X] conversation restore failed:', errorDetails(error));
     return res.status(503).json({ messages: [] });
@@ -930,6 +931,14 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       const memoryReadyTask = (async () => {
         await memory.init();
         await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+        // Rebind a stale client before any chat writes use a deleted ID.
+        if (await memory.isConversationDeleted(userId, conversationId)) {
+          conversationId = randomUUID();
+          if (!res.headersSent) {
+            res.setHeader('X-ORBITX-Conversation-ID', conversationId);
+            res.setHeader('X-ORBITX-Conversation-Replaced', '1');
+          }
+        }
       })();
       const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, history));
       const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
