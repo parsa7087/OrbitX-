@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createMemoryStore, toNeonPooledConnectionString, isNeonPooledConnectionString } from '../memory.js';
 
 const direct = 'postgresql://example:example@ep-test-endpoint.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require';
@@ -16,12 +17,14 @@ class FakePool {
     this.options = options;
     this.failuresRemaining = 1;
     this.queryCount = 0;
+    this.queries = [];
     this.listeners = {};
     instance = this;
   }
   on(event, callback) { this.listeners[event] = callback; }
-  async query() {
+  async query(sql) {
     this.queryCount++;
+    this.queries.push(String(sql || ''));
     if (this.failuresRemaining > 0) {
       this.failuresRemaining--;
       const error = new Error('Connection terminated due to connection timeout');
@@ -50,6 +53,11 @@ assert.equal(instance.queryCount, 2, 'concurrent initialization calls must share
 assert.equal(store.ready, true);
 await store.init();
 assert.equal(instance.queryCount, 2, 'successful schema initialization must be cached');
+assert.deepEqual(await store.listConversations('00000000-0000-4000-8000-000000000001'), [], 'conversation listing should return an empty collection when no rows exist');
+assert.ok(instance.queries.some(sql => sql.includes('GROUP BY c.id') && sql.includes('orbitx_memory_messages')), 'conversation listing must be scoped through stored messages');
+const serverSource = await readFile(new URL('../server.js', import.meta.url), 'utf8');
+assert.ok(serverSource.includes("app.get('/api/memory/conversations'"), 'authenticated conversation-list endpoint is missing');
+assert.ok(serverSource.includes('memory.listConversations(userId, 120)'), 'conversation-list route must use the signed-in identity');
 
 let failedInstance;
 class RecoveringPool extends FakePool {
