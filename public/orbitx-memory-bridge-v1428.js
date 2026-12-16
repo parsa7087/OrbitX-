@@ -10,6 +10,9 @@
  }).filter(item=>['user','assistant'].includes(item.role)&&item.content).slice(-MAX);
  const readJSON=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(key)||'null');return value&&typeof value==='object'?value:fallback;}catch(_){return fallback;}};
  const writeJSON=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(_){return false;}};
+ const readDeleted=()=>{const value=readJSON(DELETED_KEY,[]);return new Set(Array.isArray(value)?value.map(String):[]);};
+ const writeDeleted=values=>writeJSON(DELETED_KEY,[...values].slice(-500));
+ let deletedIds=readDeleted();
  const loadedMap=readJSON(MAP_KEY,{});
  let conversationMap=loadedMap&&!Array.isArray(loadedMap)?loadedMap:{};
  const makeUUID=()=>{
@@ -20,23 +23,26 @@
   const hex=[...bytes].map(value=>value.toString(16).padStart(2,'0')).join('');
   return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
  };
- const uuidFor=appId=>{
+ const resolveConversationId=(appId,map,deleted,createUUID,allowDeleted=false)=>{
   const key=String(appId||'').trim()||'initial-chat';
-  if(validUUID(key))return key;
-  if(validUUID(conversationMap[key]))return conversationMap[key];
-  const value=makeUUID();conversationMap[key]=value;
+  const mapped=map[key];
+  let id=validUUID(mapped)?mapped:(validUUID(key)?key:'');
+  let changed=false;
+  if(!id){id=createUUID();map[key]=id;changed=true;}
+  if(!allowDeleted&&deleted.has(id)){id=createUUID();map[key]=id;changed=true;}
+  return {key,id,changed};
+ };
+ const uuidFor=(appId,allowDeleted=false)=>{
+  const resolved=resolveConversationId(appId,conversationMap,deletedIds,makeUUID,allowDeleted);
   const keys=Object.keys(conversationMap);
   if(keys.length>300)for(const old of keys.slice(0,keys.length-300))delete conversationMap[old];
-  writeJSON(MAP_KEY,conversationMap);
-  return value;
+  if(resolved.changed||keys.length>300)writeJSON(MAP_KEY,conversationMap);
+  return resolved.id;
  };
  let appChatId=String(window.__orbitxCurrentChatId||'initial-chat');
  let conversationId=uuidFor(appChatId);
  let memory=normalizeHistory(readJSON(PREFIX+conversationId,[]));
  const save=()=>writeJSON(PREFIX+conversationId,memory.slice(-MAX));
- const readDeleted=()=>{const value=readJSON(DELETED_KEY,[]);return new Set(Array.isArray(value)?value.map(String):[]);};
- const writeDeleted=values=>writeJSON(DELETED_KEY,[...values].slice(-500));
- let deletedIds=readDeleted();
  const remember=(role,content)=>{
   const item=clean(role,content);
   if(!item.content||!['user','assistant'].includes(role))return null;
@@ -64,16 +70,30 @@
   }).slice(-10).map(entry=>entry.item);
  };
  const nativeFetch=window.fetch.bind(window);
+ const identityAppId=appChatId,identityConversationId=conversationId;
  const identityReady=(async()=>{
   for(let attempt=0;attempt<2;attempt++){
    try{
     const response=await nativeFetch('/api/memory/bootstrap',{
      method:'POST',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({history:[],conversationId}),
+     body:JSON.stringify({history:[],conversationId:identityConversationId}),
      credentials:'same-origin',cache:'no-store'
     });
     // The signed identity cookie is set before database bootstrap is attempted.
-    if(response.ok||response.status>=400)return true;
+    if(response.ok){
+     const payload=await response.json().catch(()=>({}));
+     if(payload.conversationReplaced&&validUUID(payload.conversationId)){
+      deletedIds.add(identityConversationId);writeDeleted(deletedIds);
+      conversationMap[identityAppId]=payload.conversationId;writeJSON(MAP_KEY,conversationMap);
+      if(appChatId===identityAppId&&conversationId===identityConversationId){
+       conversationId=payload.conversationId;memory=[];
+       try{localStorage.removeItem(PREFIX+identityConversationId);}catch(_){}
+       save();
+      }
+     }
+     return payload.enabled!==false;
+    }
+    if(response.status>=400)return true;
    }catch(error){
     if(attempt===1)console.warn('[ORBIT X] persistent identity handshake unavailable:',String(error?.name||'Error'));
    }
@@ -143,10 +163,9 @@
   appChatId=String(appId||window.__orbitxCurrentChatId||'initial-chat');
   conversationId=uuidFor(appChatId);
   if(deletedIds.has(conversationId)){
-   memory=[];
-   try{localStorage.removeItem(PREFIX+conversationId);}catch(_){}
-   document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored',{detail:{conversationId,appChatId,deleted:true}}));
-   return;
+   const deletedConversationId=conversationId;
+   conversationId=makeUUID();conversationMap[appChatId]=conversationId;writeJSON(MAP_KEY,conversationMap);
+   memory=[];try{localStorage.removeItem(PREFIX+deletedConversationId);}catch(_){}
   }
   memory=Array.isArray(history)?normalizeHistory(history):normalizeHistory(readJSON(PREFIX+conversationId,[]));
   save();
@@ -158,6 +177,15 @@
    const response=await nativeFetch('/api/memory/conversation?conversationId='+encodeURIComponent(requestedId),{credentials:'same-origin',cache:'no-store'});
    if(!response.ok||sequence!==restoreSequence||requestedId!==conversationId)return;
    const payload=await response.json();
+   if(payload?.deleted){
+    deletedIds.add(requestedId);writeDeleted(deletedIds);
+    const replacementId=makeUUID();conversationMap[appChatId]=replacementId;writeJSON(MAP_KEY,conversationMap);
+    conversationId=replacementId;memory=[];
+    try{localStorage.removeItem(PREFIX+requestedId);}catch(_){}
+    save();
+    document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored',{detail:{conversationId,appChatId,deleted:true}}));
+    return;
+   }
    const messages=Array.isArray(payload?.messages)?payload.messages:[];
    if(!messages.length)return;
    memory=normalizeHistory(messages);
@@ -179,15 +207,23 @@
    restoreSequence++;
    await identityReady;
    const requestConversationId=conversationId;
+   const requestAppId=appChatId;
    remember('user',payload.message);
    payload.history=historyFor(payload.message);
    payload.conversationId=requestConversationId;
-   return nativeFetch(input,Object.assign({},init,{body:JSON.stringify(payload),credentials:'same-origin'}));
+   const response=await nativeFetch(input,Object.assign({},init,{body:JSON.stringify(payload),credentials:'same-origin'}));
+   const reboundId=response.headers?.get?.('X-ORBITX-Conversation-ID')||'';
+   if(validUUID(reboundId)){
+    deletedIds.add(requestConversationId);writeDeleted(deletedIds);
+    conversationMap[requestAppId]=reboundId;writeJSON(MAP_KEY,conversationMap);
+    if(appChatId===requestAppId&&conversationId===requestConversationId){conversationId=reboundId;save();}
+   }
+   return response;
   }
   return nativeFetch(input,init);
  };
  const deleteConversation=async (appId,chat)=>{
-  const target=uuidFor(appId),next=new Set(deletedIds);next.add(target);deletedIds=next;writeDeleted(deletedIds);
+  const target=uuidFor(appId,true),next=new Set(deletedIds);next.add(target);deletedIds=next;writeDeleted(deletedIds);
   try{
    await identityReady;
    const response=await nativeFetch('/api/memory/conversation/'+encodeURIComponent(target),{method:'DELETE',credentials:'same-origin',cache:'no-store'});
@@ -202,7 +238,7 @@
   }catch(error){deletedIds.delete(target);writeDeleted(deletedIds);console.warn('[ORBIT X] persistent conversation deletion failed:',String(error?.name||'Error'));return false;}
  };
  const restoreDeletedConversation=async(appId,chat)=>{
-  const target=uuidFor(appId),history=normalizeHistory((Array.isArray(chat?.msgs)?chat.msgs:[]).map(item=>({role:item?.r==='me'?'user':'assistant',content:item?.t||''})));
+  const target=uuidFor(appId,true),history=normalizeHistory((Array.isArray(chat?.msgs)?chat.msgs:[]).map(item=>({role:item?.r==='me'?'user':'assistant',content:item?.t||''})));
   if(!history.length)return false;
   try{
    await identityReady;
