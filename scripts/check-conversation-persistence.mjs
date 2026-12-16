@@ -19,7 +19,7 @@ const importStart=memoryStore.indexOf('async function importHistory(');
 const importEnd=memoryStore.indexOf('function queryTerms(',importStart);
 const importBlock=memoryStore.slice(importStart,importEnd);
 assert.ok(importBlock.includes('withConversationLock(userId, conversationId'), 'one-time browser history import must share the conversation transaction lock');
-assert.ok(importBlock.includes('history-import:' + ' + userId'), 'browser history imports must serialize across tabs for the same identity');
+assert.ok(importBlock.includes("'history-import:' + userId"), 'browser history imports must serialize across tabs for the same identity');
 assert.ok(importBlock.includes('orbitx_memory_deleted_conversations'), 'history import must recheck tombstones inside its transaction');
 const contextStart=memoryStore.indexOf('async function loadContext(');
 const contextEnd=memoryStore.indexOf('async function withConversationLock(',contextStart);
