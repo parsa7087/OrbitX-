@@ -247,6 +247,14 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     }
     await pool.query('DELETE FROM orbitx_memory_facts WHERE user_id=$1 AND id NOT IN (SELECT id FROM orbitx_memory_facts WHERE user_id=$1 ORDER BY importance DESC,updated_at DESC LIMIT 60)', [userId]);
   }
+  async function listConversations(userId, limit = 120) {
+    const safeLimit = Math.max(1, Math.min(120, Number(limit) || 120));
+    const result = await queryReadOnly(
+      'SELECT c.id, c.title, c.created_at, c.updated_at, COUNT(m.id)::int AS message_count FROM orbitx_memory_conversations c JOIN orbitx_memory_messages m ON m.user_id=c.user_id AND m.conversation_id=c.id WHERE c.user_id=$1 GROUP BY c.id, c.title, c.created_at, c.updated_at HAVING COUNT(m.id)>0 ORDER BY c.updated_at DESC LIMIT $2',
+      [userId, safeLimit]
+    );
+    return result.rows;
+  }
   async function loadConversation(userId, conversationId, limit = 120) {
     const safeLimit = Math.max(1, Math.min(120, Number(limit) || 120));
     const result = await queryReadOnly(
@@ -263,5 +271,5 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     return { messages: results[0].rows, memories: results[1].rows };
   }
   async function erase(userId) { await pool.query('DELETE FROM orbitx_memory_conversations WHERE user_id=$1', [userId]); await pool.query('DELETE FROM orbitx_memory_facts WHERE user_id=$1', [userId]); return true; }
-  return { pool, init, identity, bootstrap, loadContext, loadConversation, saveMessage, maybeCompact, exportData, erase, get enabled() { return !!pool; }, get usesPooledEndpoint() { return isNeonPooledConnectionString(pooledDatabaseUrl); }, get ready() { return initialized; } };
+  return { pool, init, identity, bootstrap, loadContext, loadConversation, listConversations, saveMessage, maybeCompact, exportData, erase, get enabled() { return !!pool; }, get usesPooledEndpoint() { return isNeonPooledConnectionString(pooledDatabaseUrl); }, get ready() { return initialized; } };
 }
