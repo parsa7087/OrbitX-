@@ -31,6 +31,9 @@ class FakePool {
       error.code = 'ETIMEDOUT';
       throw error;
     }
+    if (String(sql || '').includes('SELECT 1 FROM orbitx_memory_deleted_conversations')) {
+      return { rows: this.deleted ? [{}] : [], rowCount: this.deleted ? 1 : 0 };
+    }
     return { rows: [], rowCount: 0 };
   }
   async connect() {
@@ -102,6 +105,22 @@ assert.equal(await store.restoreDeletedConversation(userId, conversationId, 'Sav
 assert.equal(instance.deleted, false, 'Undo must clear the deletion tombstone');
 assert.equal(await store.saveMessage(userId, conversationId, 'user', 'after undo'), 42, 'a restored conversation must accept new messages');
 assert.ok(instance.queries.some(sql => sql.includes('pg_advisory_xact_lock')), 'conversation writes and deletes must share a transaction lock');
+instance.deleted = true;
+assert.equal(await store.isConversationDeleted(userId, conversationId), true, 'server must read the durable deletion tombstone');
+const writesBeforeBootstrap = instance.queries.filter(sql => sql.includes('INSERT INTO orbitx_memory_messages')).length;
+const bootstrapResult = await store.bootstrap(
+  { headers: { cookie: '' }, body: { conversationId, history: [{ role: 'user', content: 'must not be resurrected' }] } },
+  { setHeader() {} }
+);
+assert.equal(bootstrapResult.conversationReplaced, true, 'bootstrap must detect a tombstoned active ID');
+assert.match(bootstrapResult.conversationId, /^[0-9a-f-]{36}$/i);
+assert.notEqual(bootstrapResult.conversationId, conversationId, 'bootstrap must issue a new UUID for the active session');
+assert.equal(instance.queries.filter(sql => sql.includes('INSERT INTO orbitx_memory_messages')).length, writesBeforeBootstrap,
+  'bootstrap must never import stale local history into a deleted conversation');
+const conversationWritesBeforeContext = instance.queries.filter(sql => sql.startsWith('INSERT INTO orbitx_memory_conversations')).length;
+await store.loadContext(userId, conversationId, 'test query', [{ role: 'user', content: 'late local copy' }]);
+assert.equal(instance.queries.filter(sql => sql.startsWith('INSERT INTO orbitx_memory_conversations')).length, conversationWritesBeforeContext,
+  'context fallback must not recreate a tombstoned conversation');
 const serverSource = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 assert.ok(serverSource.includes("app.get('/api/memory/conversations'"), 'authenticated conversation-list endpoint is missing');
 assert.ok(serverSource.includes('memory.listConversations(userId, 120)'), 'conversation-list route must use the signed-in identity');
