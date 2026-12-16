@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 import {
   geminiTtsCooldownDurationMs,
   parseTtsRetryAfterMs,
-  sanitizeCillaProviderError
+  sanitizeCillaProviderError,
+  parseCillaModelIds,
+  rankCillaTtsModelIds
 } from '../tts-fallback.js';
 
 const minuteLimit = 'Rate limit exceeded (limit: 3 requests per minute on Free Tier). Please retry in 30s.';
@@ -38,6 +40,23 @@ const credentialDiagnostic = sanitizeCillaProviderError(JSON.stringify({
 assert.equal(credentialDiagnostic.messageClass, 'authentication');
 assert.ok(!JSON.stringify(credentialDiagnostic).includes('sk_live_super_secret_credential_123456'), 'provider credentials must never be logged');
 
+assert.deepEqual(
+  parseCillaModelIds({ data: [{ id: 'cilla-mini-v2' }, { id: 'cilla-lite-v2' }, { id: 'unrelated-model' }] }),
+  ['cilla-mini-v2', 'cilla-lite-v2']
+);
+assert.deepEqual(
+  parseCillaModelIds({ models: { mini: { id: 'cilla-mini' }, lite: { name: 'cilla-lite-v2' } } }),
+  ['cilla-mini', 'cilla-lite-v2']
+);
+assert.deepEqual(
+  rankCillaTtsModelIds(['cilla-lite-v2', 'cilla-mini-v2'], 'cilla-mini-v2'),
+  ['cilla-mini-v2', 'cilla-lite-v2']
+);
+assert.deepEqual(
+  rankCillaTtsModelIds([], 'cilla-mini-v2').slice(0, 2),
+  ['cilla-mini-v2', 'cilla-mini']
+);
+
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const ttsRoute = server.slice(server.indexOf("app.post('/api/tts/persian'"), server.indexOf("app.post('/api/chat', chatLimiter"));
 assert.ok(ttsRoute.includes('geminiTtsCooldownUntil > Date.now()'), 'Gemini cooldown gate is missing');
@@ -48,5 +67,13 @@ assert.ok(ttsRoute.includes('sanitizeCillaProviderError'), 'Cilla provider diagn
 assert.ok(ttsRoute.includes("protocol: 'openai-compatible'"), 'Active Cilla protocol diagnostic is missing');
 assert.ok(ttsRoute.includes('voice: apiVoiceName'), 'Cilla must use the canonical API voice name');
 assert.ok(ttsRoute.includes("https://api.oncillaai.com/v1/audio/speech"), 'Cilla OpenAI-compatible endpoint is missing');
+
+assert.ok(server.includes("https://generativelanguage.googleapis.com/v1beta/interactions"), 'Gemini TTS must use the official Interactions endpoint');
+assert.ok(server.includes("'x-goog-api-key': geminiKey"), 'Gemini Developer API key must be sent in the documented header');
+assert.ok(server.includes('generation_config: { speech_config: [{ voice: voiceName }] }'), 'Gemini TTS voice configuration is missing');
+assert.ok(server.includes('upstreamGoogleStatus'), 'Gemini authentication diagnostics must include safe Google status details');
+assert.ok(server.includes('https://api.oncillaai.com/v1/models'), 'Cilla available-model discovery is missing');
+assert.ok(server.includes('rankCillaTtsModelIds(discoveredCillaModels, preferredCillaModel)'), 'Cilla model IDs must be selected from discovered provider models');
+assert.ok(server.includes("diagnostic.messageClass === 'model' && modelIndex + 1 < cillaModelCandidates.length"), 'Cilla model mismatch must try the next discovered compatible model');
 
 console.log('ORBIT X TTS fallback checks passed: minute/day cooldowns, no Gemini 429 retries, Cilla fallback diagnostics, credential and user-text redaction.');
