@@ -59,11 +59,15 @@ selbar.addEventListener('click',e=>{
   vis.forEach(r=>{sel.add(r.dataset.id);r.classList.add('sel');});buzz(10);selUI(true);return;}
  if(k==='del')bulkDelete();
 });
-function bulkDelete(){
+async function bulkDelete(){
  if(!sel||!sel.size||selBusy)return;
  const ids=new Set(sel),items=store.filter(c=>ids.has(c.id));
  if(!items.length){selEnd();return;}
  selBusy=true;
+ const deleteRemote=window.ORBITAI_CHAT_MEMORY?.deleteConversation;
+ if(typeof deleteRemote!=='function'){selBusy=false;toast(L('اتصال پایدار گفتگوها در دسترس نیست.','Persistent chat service is unavailable.'));return;}
+ const results=await Promise.all(items.map(c=>deleteRemote(c.id)));
+ if(results.some(ok=>!ok)){selBusy=false;toast(L('حذف کامل نشد؛ دوباره تلاش کن.','Some chats could not be deleted; please retry.'));return;}
  const was=snap(),fx=!still(),hadCur=items.some(c=>c.id===id),first=items[0];
  trash.push({c:first,at:store.indexOf(first),cur:hadCur,cc:items.find(c=>c.id===id),more:items.slice(1).map(c=>({c,at:store.indexOf(c)}))});
  if(trash.length>6)trash.shift();
@@ -121,7 +125,10 @@ function scatterMsgs(){
  [...log.children].filter(n=>n.classList&&n.classList.contains('obot-msg')).slice(-7).forEach((n,i)=>{const s=(i%2?1:-1)*(en()?1:-1);
   n.animate([{translate:'0 0',rotate:'0deg',filter:'blur(0px)'},{translate:(s*(30+i*8))+'px '+(-24-i*6)+'px',rotate:(s*(3+i))+'deg',filter:'blur(7px)'}],{duration:340,delay:i*22,easing:'cubic-bezier(.5,0,.9,.5)',fill:'forwards'});});
 }
-function remove(c,r){
+async function remove(c,r){
+ if(!c||c._deletePending)return;c._deletePending=true;
+ const deleteRemote=window.ORBITAI_CHAT_MEMORY?.deleteConversation;
+ if(typeof deleteRemote!=='function'||!(await deleteRemote(c.id))){c._deletePending=false;toast(L('حذف در سرور انجام نشد؛ دوباره تلاش کن.','Server deletion failed; please try again.'));return;}
  const at=store.indexOf(c),was=snap(),cur=c.id===id,fx=!still()&&r&&r.isConnected;
  trash.push({c,at,cur});if(trash.length>6)trash.shift();
  try{navigator.vibrate&&navigator.vibrate(14);}catch(_){}
@@ -132,8 +139,12 @@ function remove(c,r){
  if(fx)pend=setTimeout(reflow,260);else reflow();
  showUndo();
 }
-function doUndo(){
- if(!trash.length)return;const it=trash.pop();clearTimeout(timerU);clearTimeout(pend);
+async function doUndo(){
+ if(!trash.length)return;const it=trash[trash.length-1];clearTimeout(timerU);clearTimeout(pend);
+ const restoreRemote=window.ORBITAI_CHAT_MEMORY?.restoreDeletedConversation;
+ const restoreItems=[it.c,...(it.more||[]).map(item=>item.c)];
+ if(typeof restoreRemote!=='function'||!(await Promise.all(restoreItems.map(chat=>restoreRemote(chat.id,chat)))).every(Boolean)){toast(L('بازگردانی گفتگو انجام نشد.','Could not restore the deleted chat.'));timerU=setTimeout(()=>{trash=[];hideUndo();},5000);return;}
+ trash.pop();
  try{navigator.vibrate&&navigator.vibrate([10,40,10]);}catch(_){}
  const w2=snap();store.splice(Math.max(0,Math.min(it.at,store.length)),0,it.c);(it.more||[]).forEach(m=>store.splice(Math.max(0,Math.min(m.at,store.length)),0,m.c));persist();render();glide(w2,it.c.id);
  const nr=rowOf(it.c.id);
