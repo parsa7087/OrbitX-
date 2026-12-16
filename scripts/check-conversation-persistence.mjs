@@ -6,12 +6,20 @@ const bridge = await readFile(new URL('../public/orbitx-memory-bridge-v1428.js',
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
 assert.ok(server.includes("app.post('/api/memory/bootstrap'"));
+assert.ok(server.includes("app.delete('/api/memory/conversation/:conversationId'"), 'server must delete one owned conversation');
+assert.ok(server.includes("app.post('/api/memory/conversation/:conversationId/restore'"), 'server must support undo of per-conversation deletion');
+assert.ok(server.includes('memory.deleteConversation(userId, conversationId)'), 'delete endpoint must delete in the authenticated user scope');
+assert.ok(server.includes('memory.restoreDeletedConversation(userId, conversationId'), 'undo endpoint must restore in the authenticated user scope');
 assert.ok(server.includes("res.set('Cache-Control', 'no-store');\n  try { res.json(await memory.bootstrap(req, res)); }"),
   'bootstrap must establish an uncached identity handshake');
 assert.ok(bridge.includes("nativeFetch('/api/memory/bootstrap'"), 'browser must establish identity before history reads');
 assert.ok(bridge.includes('await identityReady;'), 'history and chat requests must wait for the identity handshake');
 assert.ok(bridge.includes('restoreSequence++'), 'a new chat request must invalidate a stale restore response');
 assert.ok(bridge.includes('requestedId!==conversationId'), 'stale history responses must never overwrite the active chat');
+assert.ok(bridge.includes('deleteConversation,restoreDeletedConversation,clear'), 'bridge must expose durable per-conversation delete and undo operations');
+assert.ok(bridge.includes("method:'DELETE'"), 'per-conversation deletion must reach the server');
+assert.ok(bridge.includes("'/restore'"), 'undo must restore the deleted server conversation');
+assert.ok(bridge.includes('deletedIds.has'), 'deleted conversations must be excluded from stale server-list restores');
 assert.ok(bridge.indexOf('await identityReady;') < bridge.indexOf("nativeFetch('/api/memory/conversations'"),
   'conversation list must wait for the signed identity cookie');
 
