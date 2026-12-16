@@ -212,6 +212,21 @@ app.get('/api/memory/conversation', async (req, res) => {
   }
 });
 
+app.get('/api/memory/conversations', async (req, res) => {
+  if (!memory.enabled) return res.status(503).json({ conversations: [] });
+  try {
+    await memory.init();
+    const userId = memory.identity(req, res);
+    await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+    const conversations = await memory.listConversations(userId, 120);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ conversations });
+  } catch (error) {
+    console.error('[ORBIT X] conversation list failed:', errorDetails(error));
+    return res.status(503).json({ conversations: [] });
+  }
+});
+
 app.get('/api/memory/export', async (req, res) => {
   if (!memory.enabled) return res.status(503).json({ error: 'ذخیره‌سازی دائمی هنوز فعال نشده است.' });
   try {
@@ -636,70 +651,84 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
         let audio = null;
         let mimeType = '';
         let selectedModel = modelId;
+        const apiVoiceCandidates = [...new Set([apiVoiceName, voiceId].filter(Boolean))];
         for (let modelIndex = 0; modelIndex < cillaModelCandidates.length; modelIndex++) {
           selectedModel = cillaModelCandidates[modelIndex];
           if (res.destroyed || !isCurrentTtsRequest()) return { status: 499 };
-          upstream = await fetch('https://api.oncillaai.com/v1/audio/speech', {
-            method: 'POST',
-            headers: {
-              'Authorization': 'Bearer ' + cillaApiKey,
-              'Content-Type': 'application/json',
-              'Accept': 'audio/mpeg'
-            },
-            body: JSON.stringify({
-              model: selectedModel,
-              voice: apiVoiceName,
-              input,
-              response_format: 'mp3'
-            }),
-            signal: controller.signal
-          });
-          if (!upstream.ok) {
-            let errorBody = '';
-            try { errorBody = String(await upstream.text()).slice(0, 4096); } catch (_) {}
-            const diagnostic = sanitizeCillaProviderError(errorBody);
-            if (upstream.status === 400 && diagnostic.messageClass === 'model' && modelIndex + 1 < cillaModelCandidates.length) {
-              console.warn('[ORBIT X] Cilla rejected a TTS model ID; trying the next discovered compatible model:', {
-                rejectedModel: selectedModel,
-                nextModel: cillaModelCandidates[modelIndex + 1]
-              });
-              continue;
-            }
-            if (upstream.status === 400 || upstream.status === 413) {
-              console.warn('[ORBIT X] Cilla TTS request rejected:', {
-                status: upstream.status,
+          for (let voiceIndex = 0; voiceIndex < apiVoiceCandidates.length; voiceIndex++) {
+            const selectedVoice = apiVoiceCandidates[voiceIndex];
+            upstream = await fetch('https://api.oncillaai.com/v1/audio/speech', {
+              method: 'POST',
+              headers: {
+                'Authorization': 'Bearer ' + cillaApiKey,
+                'Content-Type': 'application/json',
+                'Accept': 'audio/mpeg'
+              },
+              body: JSON.stringify({
                 model: selectedModel,
-                voice: apiVoiceName,
-                protocol: 'openai-compatible',
-                ...diagnostic
-              });
+                voice: selectedVoice,
+                input,
+                response_format: 'mp3'
+              }),
+              signal: controller.signal
+            });
+            if (!upstream.ok) {
+              let errorBody = '';
+              try { errorBody = String(await upstream.text()).slice(0, 4096); } catch (_) {}
+              const diagnostic = sanitizeCillaProviderError(errorBody);
+              if (upstream.status === 400 && diagnostic.messageClass === 'voice' && voiceIndex + 1 < apiVoiceCandidates.length) {
+                console.warn('[ORBIT X] Cilla rejected the display-form voice name; retrying with its normalized voice ID:', {
+                  model: selectedModel,
+                  rejectedVoice: selectedVoice,
+                  nextVoice: apiVoiceCandidates[voiceIndex + 1]
+                });
+                continue;
+              }
+              if (upstream.status === 400 && diagnostic.messageClass === 'model' && modelIndex + 1 < cillaModelCandidates.length) {
+                console.warn('[ORBIT X] Cilla rejected a TTS model ID; trying the next discovered compatible model:', {
+                  rejectedModel: selectedModel,
+                  nextModel: cillaModelCandidates[modelIndex + 1]
+                });
+                break;
+              }
+              if (upstream.status === 400 || upstream.status === 413) {
+                console.warn('[ORBIT X] Cilla TTS request rejected:', {
+                  status: upstream.status,
+                  model: selectedModel,
+                  voice: selectedVoice,
+                  protocol: 'openai-compatible',
+                  ...diagnostic
+                });
+              }
+              if (upstream.status === 401 || upstream.status === 403) {
+                return { status: 503, body: { error: 'Persian speech provider authentication failed.', code: 'TTS_AUTH_INVALID' } };
+              }
+              if (upstream.status === 402) {
+                return { status: 429, body: { error: 'Cilla Persian speech monthly credits are exhausted.', code: 'TTS_CREDITS_REQUIRED' } };
+              }
+              if (upstream.status === 429) {
+                console.warn('[ORBIT X] Cilla is rate-limited; returning provider-unavailable.');
+                return { status: 503, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
+              }
+              if (upstream.status === 400 || upstream.status === 413) {
+                return { status: upstream.status, body: { error: 'Persian speech request was rejected.', code: 'TTS_BAD_REQUEST' } };
+              }
+              console.warn('[ORBIT X] Cilla Persian TTS upstream failure:', { status: upstream.status, code: diagnostic.code });
+              return { status: 502, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
             }
-            if (upstream.status === 401 || upstream.status === 403) {
-              return { status: 503, body: { error: 'Persian speech provider authentication failed.', code: 'TTS_AUTH_INVALID' } };
+            mimeType = String(upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+            if (!mimeType.startsWith('audio/')) {
+              console.error('[ORBIT X] Cilla Persian TTS returned an unexpected content type.');
+              return { status: 502, body: { error: 'Invalid Persian audio response.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
             }
-            if (upstream.status === 402) {
-              return { status: 429, body: { error: 'Cilla Persian speech monthly credits are exhausted.', code: 'TTS_CREDITS_REQUIRED' } };
+            audio = Buffer.from(await upstream.arrayBuffer());
+            if (!audio.length || audio.length > 8 * 1024 * 1024) {
+              return { status: 502, body: { error: 'Invalid Persian audio response.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
             }
-            if (upstream.status === 429) {
-              console.warn('[ORBIT X] Cilla is rate-limited; returning provider-unavailable.');
-              return { status: 503, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
-            }
-            if (upstream.status === 400 || upstream.status === 413) {
-              return { status: upstream.status, body: { error: 'Persian speech request was rejected.', code: 'TTS_BAD_REQUEST' } };
-            }
-            console.warn('[ORBIT X] Cilla Persian TTS upstream failure:', { status: upstream.status, code: diagnostic.code });
-            return { status: 502, body: { error: 'Persian speech provider is temporarily unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
+            break;
           }
-          mimeType = String(upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-          if (!mimeType.startsWith('audio/')) {
-            console.error('[ORBIT X] Cilla Persian TTS returned an unexpected content type.');
-            return { status: 502, body: { error: 'Invalid Persian audio response.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
-          }
-          audio = Buffer.from(await upstream.arrayBuffer());
-          if (!audio.length || audio.length > 8 * 1024 * 1024) {
-            return { status: 502, body: { error: 'Invalid Persian audio response.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
-          }
-          break;
+          if (audio) break;
+          if (!upstream || upstream.ok || upstream.status !== 400) break;
         }
         if (!audio || !audio.length) {
           return { status: 502, body: { error: 'Persian speech provider is unavailable.', code: 'TTS_PROVIDER_UNAVAILABLE' } };
