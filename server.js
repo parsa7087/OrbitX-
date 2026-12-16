@@ -925,6 +925,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   let userId = null, chatHistory = history, memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
   let memoryPersisted = false;
+  let conversationWasReplaced = false;
   try {
     if (memory.enabled) {
       userId = memory.identity(req, res);
@@ -933,6 +934,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
         await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
         // Rebind a stale client before any chat writes use a deleted ID.
         if (await memory.isConversationDeleted(userId, conversationId)) {
+          conversationWasReplaced = true;
           conversationId = randomUUID();
           if (!res.headersSent) {
             res.setHeader('X-ORBITX-Conversation-ID', conversationId);
@@ -940,7 +942,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
           }
         }
       })();
-      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, history));
+      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, conversationWasReplaced ? [] : history));
       const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
       let setupTimer = 0;
       const setupResult = await Promise.race([
@@ -1373,14 +1375,23 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
   let memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
   let memoryPersisted = false;
+  let conversationWasReplaced = false;
   try {
     if (memory.enabled) {
       userId = memory.identity(req, res);
       const memoryReadyTask = (async () => {
         await memory.init();
         await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+        if (await memory.isConversationDeleted(userId, conversationId)) {
+          conversationWasReplaced = true;
+          conversationId = randomUUID();
+          if (!res.headersSent) {
+            res.setHeader('X-ORBITX-Conversation-ID', conversationId);
+            res.setHeader('X-ORBITX-Conversation-Replaced', '1');
+          }
+        }
       })();
-      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, history));
+      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, conversationWasReplaced ? [] : history));
       const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
       let setupTimer = 0;
       const setupResult = await Promise.race([
@@ -1705,6 +1716,7 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
   let memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
   let memoryPersisted = false;
+  let conversationWasReplaced = false;
   let answer = '';
   let completionId = null;
 
@@ -1714,8 +1726,16 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
       const memoryReadyTask = (async () => {
         await memory.init();
         await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+        if (await memory.isConversationDeleted(userId, conversationId)) {
+          conversationWasReplaced = true;
+          conversationId = randomUUID();
+          if (!res.headersSent) {
+            res.setHeader('X-ORBITX-Conversation-ID', conversationId);
+            res.setHeader('X-ORBITX-Conversation-Replaced', '1');
+          }
+        }
       })();
-      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, history));
+      const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, conversationWasReplaced ? [] : history));
       const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
       let setupTimer = 0;
       const setupResult = await Promise.race([
