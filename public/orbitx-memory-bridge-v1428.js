@@ -161,13 +161,11 @@
  const restoreConversation=async(appId,history)=>{
   cancelPending();
   appChatId=String(appId||window.__orbitxCurrentChatId||'initial-chat');
-  conversationId=uuidFor(appChatId);
-  if(deletedIds.has(conversationId)){
-   const deletedConversationId=conversationId;
-   conversationId=makeUUID();conversationMap[appChatId]=conversationId;writeJSON(MAP_KEY,conversationMap);
-   memory=[];try{localStorage.removeItem(PREFIX+deletedConversationId);}catch(_){}
-  }
-  memory=Array.isArray(history)?normalizeHistory(history):normalizeHistory(readJSON(PREFIX+conversationId,[]));
+  const previousConversationId=uuidFor(appChatId,true);
+  const wasDeleted=deletedIds.has(previousConversationId);
+  conversationId=wasDeleted?uuidFor(appChatId):previousConversationId;
+  if(wasDeleted){memory=[];try{localStorage.removeItem(PREFIX+previousConversationId);}catch(_){}}
+  else memory=Array.isArray(history)?normalizeHistory(history):normalizeHistory(readJSON(PREFIX+conversationId,[]));
   save();
   document.dispatchEvent(new CustomEvent('orbitx:chat-history-restored',{detail:{conversationId,appChatId}}));
   const requestedId=conversationId,sequence=++restoreSequence;
