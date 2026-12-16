@@ -2210,6 +2210,53 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 
+
+let orbitV1495Html = null;
+const ORBIT_V1495_PART_COUNT = 70;
+app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
+  try {
+    if (orbitV1495Html === null) {
+      const partNames = Array.from({ length: ORBIT_V1495_PART_COUNT }, (_, index) => 'part-' + String(index + 1).padStart(3, '0') + '.txt');
+      const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1495-parts', name), 'utf8')));
+      orbitV1495Html = parts.join('');
+
+      // v1495 bundles its own KaTeX and Markdown-it runtime. Do not inject a second renderer.
+      const requiredMarkers = [
+        "const ORBIT_PROVIDER_ENDPOINTS=Object.freeze({gapgpt:'/api/chat/gapgpt',groq:'/api/chat',cloudflare:'/api/chat/cloudflare'});",
+        "if(endpoint==='/api/chat/gapgpt')payload.stream=true;",
+        '/*! markdown-it 14.2.0',
+        'orbitx-memory-bridge-v1428.js'
+      ];
+      for (const marker of requiredMarkers.slice(0, 3)) {
+        if (!orbitV1495Html.includes(marker)) throw new Error('ORBIT X v1495 required client marker is missing: ' + marker);
+      }
+      if (!orbitV1495Html.trimStart().startsWith('<!DOCTYPE html>') ||
+          countOccurrences(orbitV1495Html, 'let ORBIT_REMOTE_CONFIG=') !== 1 ||
+          countOccurrences(orbitV1495Html, 'const ORBIT_PROVIDER_ENDPOINTS=') !== 1 ||
+          countOccurrences(orbitV1495Html, '</body>') !== 1 ||
+          countOccurrences(orbitV1495Html, '</html>') !== 1 ||
+          !orbitV1495Html.includes('katex') ||
+          orbitV1495Html.includes('/api/chat/gemini')) {
+        throw new Error('ORBIT X v1495 client integrity or provider mapping check failed.');
+      }
+
+      // Attach the existing Neon conversation bridge after the page scripts have initialized.
+      const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.2.0-conversation-isolation"></script>';
+      if (countOccurrences(orbitV1495Html, 'orbitx-memory-bridge-v1428.js') !== 0) {
+        throw new Error('ORBIT X v1495 memory bridge must be injected exactly once by the server.');
+      }
+      orbitV1495Html += '\n' + memoryBridge + '\n';
+      if (countOccurrences(orbitV1495Html, memoryBridge) !== 1) {
+        throw new Error('ORBIT X v1495 memory bridge injection failed.');
+      }
+    }
+    res.set('Cache-Control', 'no-store');
+    res.type('html').send(orbitV1495Html);
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use((_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
@@ -2219,7 +2266,7 @@ app.listen(port, '0.0.0.0', () => {
   // Build and cache the final client page before the first visitor requests it.
   setImmediate(() => {
     const startedAt = Date.now();
-    void fetch(`http://127.0.0.1:${port}/ORBIT_X_v1428.html`)
+    void fetch(`http://127.0.0.1:${port}/ORBIT_X_v1495.html`)
       .then(async response => {
         if (!response.ok) throw new Error('Client page warm-up returned HTTP ' + response.status);
         const reader = response.body?.getReader();
