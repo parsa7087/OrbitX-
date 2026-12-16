@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
+const bridge = await readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8');
+const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+
+assert.ok(server.includes("app.post('/api/memory/bootstrap'"));
+assert.ok(server.includes("res.set('Cache-Control', 'no-store');\n  try { res.json(await memory.bootstrap(req, res)); }"),
+  'bootstrap must establish an uncached identity handshake');
+assert.ok(bridge.includes("nativeFetch('/api/memory/bootstrap'"), 'browser must establish identity before history reads');
+assert.ok(bridge.includes('await identityReady;'), 'history and chat requests must wait for the identity handshake');
+assert.ok(bridge.includes('restoreSequence++'), 'a new chat request must invalidate a stale restore response');
+assert.ok(bridge.includes('requestedId!==conversationId'), 'stale history responses must never overwrite the active chat');
+assert.ok(bridge.indexOf('await identityReady;') < bridge.indexOf("nativeFetch('/api/memory/conversations'"),
+  'conversation list must wait for the signed identity cookie');
+
+for (const [index, start] of [
+  "app.post('/api/chat', chatLimiter",
+  "app.post('/api/chat/cloudflare', cloudflareChatLimiter",
+  "app.post('/api/chat/gapgpt', gapgptChatLimiter"
+].entries()) {
+  const begin = server.indexOf(start);
+  assert.notEqual(begin, -1, 'missing chat route '+index);
+  const nextRoute = server.indexOf("\napp.", begin + start.length);
+  const route = server.slice(begin, nextRoute === -1 ? server.length : nextRoute);
+  assert.ok(route.includes('const memoryReadyTask = (async () =>'), 'route '+index+' must initialize memory separately');
+  assert.ok(route.includes('const contextTask = memoryReadyTask.then('), 'route '+index+' must separate optional context reads from durable writes');
+  assert.ok(route.includes('contextTask.catch(() => null)'), 'route '+index+' must persist user messages even when context retrieval fails');
+  assert.ok(route.includes('memoryPersisted = await persistenceTask;'), 'route '+index+' must await persistence before reporting completion');
+  assert.ok(route.includes('memory: { persistent: memoryPersisted }'), 'route '+index+' must report actual persistence state');
+  assert.ok(!route.includes('void persistenceTask;'), 'route '+index+' must not detach assistant persistence');
+  assert.ok(!route.includes('persistenceTimer'), 'route '+index+' must not return before durable writes finish');
+}
+assert.equal((server.match(/const memoryReadyTask = \(async \(\) => \{/g)||[]).length,3,
+  'all three providers must use the durable bootstrap pattern');
+assert.ok(packageJson.scripts.check.includes('scripts/check-conversation-persistence.mjs'),
+  'durability regression check must run in the standard check pipeline');
+console.log('Conversation persistence checks passed: identity handshake, stale-restore guard, and durable writes across all chat providers.');
