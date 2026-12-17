@@ -1041,15 +1041,22 @@ new MutationObserver(ms=>{
 }).observe(log,{childList:true});
 (()=>{let on=false;const f=()=>{if(window.__oxEntering)return;const v=Math.max(log.scrollTop,obot.scrollTop)>6;if(v!==on){on=v;panel.classList.toggle('ob-scrolled',v);}};
  panel.addEventListener('scroll',f,{capture:true,passive:true});})();
-let turning=false;
+let turning=false,queuedSwap=null;
 function swap(build){
- if(turning)return;
+ if(turning){queuedSwap={build,kind:swapKind};swapKind='new';return;}
  try{window.dispatchEvent(new CustomEvent('orbitx:conversation-switching'));}catch(_){}
  turning=true;const kind=swapKind;swapKind='new';
-  try{dispatchEvent(new CustomEvent('orbitx:bot-swap',{detail:'out'}));}catch(_){}
+ try{dispatchEvent(new CustomEvent('orbitx:bot-swap',{detail:'out'}));}catch(_){}
  const old=[...log.children],anim=!still()&&panel.classList.contains('active');
  if(anim)old.slice(-8).forEach((n,i)=>n.animate&&n.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-18px) scale(.97)'}],{duration:230,delay:i*18,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'}));
- setTimeout(()=>{reset();build();turning=false;if(anim)moEnter(kind);try{dispatchEvent(new CustomEvent('orbitx:bot-swap',{detail:'in'}));}catch(_){}},anim?340:0);
+ setTimeout(()=>{
+  const pending=queuedSwap;queuedSwap=null;
+  const finalBuild=pending?pending.build:build;
+  const finalKind=pending?pending.kind:kind;
+  reset();finalBuild();turning=false;
+  if(anim)moEnter(finalKind);
+  try{dispatchEvent(new CustomEvent('orbitx:bot-swap',{detail:'in'}));}catch(_){}
+ },anim?340:0);
 }
 function newChat(){
  if(!log.querySelector('.obot-msg.me')&&!panel.classList.contains('obot-thinking')){toast(T().already);return;}
