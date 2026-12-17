@@ -22,11 +22,17 @@
   const WANT = /(فایل|خروجی\s+(?:csv|json|html)|\.(?:txt|md|json|csv|html|xml|svg|js|mjs|ts|css|py|sql|yaml|yml|tex|srt)\b|\bfile\b)/i;
   const VERB = /(بساز|بده|تولید|درست کن|بنویس|ارسال کن|بفرست|تحویل|دانلود|create|make|generate|write|send|export|give)/i;
   const wants = text => WANT.test(text) && VERB.test(text);
-  const RULE = '\n\n[ORBIT X file delivery: create a real downloadable file card in the chat. Do not say downloads are impossible or ask the user to copy the content manually. Put each complete requested file in its own block, exactly as\n' +
-    '````orbitfile name.ext\n(full content)\n````\nAllowed extensions: ' + Object.keys(EXT).join(', ') + '. No placeholders.]';
+  const RULE = '\n\n[ORBIT X FILE DELIVERY — IMPORTANT]\n' +
+    'When the user requests a downloadable file, put the complete file content in its own block using exactly this syntax:\n' +
+    '````orbitfile name.ext\n(full content)\n````\n' +
+    'The chat automatically turns this block into a real file attachment with Preview and Save controls. This is already handled by the app. ' +
+    'If you provide a valid file block, NEVER say that you cannot create, attach, send, or provide a downloadable file; NEVER say that you cannot activate a download button; NEVER ask the user to copy/paste the content manually. ' +
+    'After the block, give one brief, direct confirmation in the user’s language that the file is attached and ready. Do not describe internal implementation details. ' +
+    'Only if you cannot produce the complete file content, do not emit a file block and clearly explain the real limitation. ' +
+    'Allowed extensions: ' + Object.keys(EXT).join(', ') + '. No placeholders.]';
 
   const style = document.createElement('style');
-  style.textContent = '.oxf{flex:none;align-self:flex-start;width:min(92%,460px);margin:4px 0 8px;padding:10px;border-radius:16px;background:rgba(127,127,127,.1);border:1px solid rgba(127,127,127,.25)}' +
+  style.textContent = '.oxf-status{flex:none;align-self:flex-start;width:min(92%,460px);font-size:12px;line-height:1.7;opacity:.82;margin:5px 0 2px;padding:0 4px}' +    '.oxf{flex:none;align-self:flex-start;width:min(92%,460px);margin:4px 0 8px;padding:10px;border-radius:16px;background:rgba(127,127,127,.1);border:1px solid rgba(127,127,127,.25)}' +
     '.oxf-name{direction:ltr;text-align:left;font-weight:700;font-size:13px;word-break:break-all}.oxf-meta{font-size:11px;opacity:.65;margin:2px 0 8px}' +
     '.oxf-bar{display:flex;flex-wrap:wrap;gap:6px}.oxf-bar button{min-height:40px;padding:0 14px;border:0;border-radius:12px;background:rgba(127,127,127,.18);color:inherit;font:inherit;cursor:pointer}' +
     '.oxf-view{margin-top:8px;width:100%;height:320px;border:0;border-radius:10px;overflow:auto}pre.oxf-view{direction:ltr;text-align:left;white-space:pre-wrap;font-size:12px;background:rgba(0,0,0,.25);padding:8px;box-sizing:border-box}iframe.oxf-view{background:#fff}';
@@ -73,8 +79,29 @@
       if (message._oxf?.isConnected && message._oxfKey === key) return;
       message._oxf?.remove(); message._oxf = null;
       if (!files.length) return;
+      /* A few models still prepend a stale "I cannot attach files" disclaimer even though
+         they emitted a valid file block. Correct only that contradictory prose; never touch
+         code/preformatted file contents or unrelated parts of the answer. */
+      if (message.dataset.oxfResponseRepaired !== '1') {
+        const walker = document.createTreeWalker(message, NodeFilter.SHOW_TEXT);
+        const nodes = []; let current;
+        while ((current = walker.nextNode())) {
+          if (current.parentElement?.closest('pre,code,script,style,textarea')) continue;
+          nodes.push(current);
+        }
+        const unable = /نمی‌توانم|نمیتونم|نمی\s+توانم|قادر\s+نیستم|امکان\s+ندارم|ناتوان\s+از|cannot|can't|unable\s+to|not\s+able\s+to|can't\s+directly/i;
+        const fileTopic = /فایل|دانلود|پیوست|ضمیمه|ارسال\s+فایل|file|download|attach|attachment/i;
+        for (const node of nodes) {
+          const chunks = node.nodeValue.split(/(?<=[.!؟۔])\\s+|\\n+/u);
+          const kept = chunks.filter(part => !(unable.test(part) && fileTopic.test(part)));
+          if (kept.length !== chunks.length) node.nodeValue = kept.join(' ');
+        }
+        message.dataset.oxfResponseRepaired = '1';
+      }
       const group = el('div', 'oxf-group'); group.style.display = 'contents';
-      group._owner = message; group.append(...files.map(card));
+      group._owner = message;
+      group.append(el('div', 'oxf-status', t('فایل' + (files.length > 1 ? '‌ها' : '') + ' ساخته شد و به پاسخ پیوست شده است.', 'The file' + (files.length > 1 ? 's are' : ' is') + ' attached and ready to save.')));
+      group.append(...files.map(card));
       message._oxf = group; message._oxfKey = key; message.after(group);
     });
   }
