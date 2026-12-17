@@ -1712,7 +1712,7 @@ app.post('/api/chat/gemini', geminiChatLimiter, async (req, res) => {
         contents,
         generationConfig: { maxOutputTokens: tools.includes('deep_think') ? 8192 : 4096 }
       }),
-      signal: AbortSignal.timeout(tools.length || imageParts.length ? 85000 : 40000)
+      signal: AbortSignal.timeout(tools.length || imageParts.length ? 25000 : 15000)
     });
     const payload = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
@@ -1756,7 +1756,19 @@ app.post('/api/chat/gemini', geminiChatLimiter, async (req, res) => {
     });
   } catch (error) {
     setProgress('failed');
-    console.error('[ORBIT X] Gemini chat failed:', errorDetails(error));
+    const timedOut = error?.name === 'TimeoutError' || error?.name === 'AbortError';
+    console.error('[ORBIT X] Gemini chat failed:', {
+      ...errorDetails(error),
+      model: geminiModel,
+      timeout: timedOut
+    });
+    if (timedOut) {
+      if (!res.headersSent) res.set('Retry-After', '3');
+      return res.status(504).json({
+        error: 'Gemini در مهلت پاسخ‌گویی تعیین‌شده جواب نداد؛ درخواست متوقف شد تا کاربر مدت طولانی منتظر نماند.',
+        code: 'GEMINI_TIMEOUT'
+      });
+    }
     return res.status(502).json({ error: 'ارتباط با Gemini برقرار نشد. کمی بعد دوباره تلاش کنید.', code: 'GEMINI_UPSTREAM_ERROR' });
   }
 });
