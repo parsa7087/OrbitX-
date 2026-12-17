@@ -7,6 +7,7 @@ const bridge = await readFile(new URL('../public/orbitx-memory-bridge-v1428.js',
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const memoryStore = await readFile(new URL('../memory.js', import.meta.url), 'utf8');
 const historyUi = await readFile(new URL('../public/orbitx-v1495-parts/part-063.txt', import.meta.url), 'utf8');
+const chatUi = await readFile(new URL('../public/orbitx-v1495-parts/part-062.txt', import.meta.url), 'utf8');
 
 assert.ok(server.includes("app.post('/api/memory/bootstrap'"));
 assert.ok(server.includes("app.delete('/api/memory/conversation/:conversationId'"), 'server must delete one owned conversation');
@@ -57,6 +58,9 @@ assert.equal(resolveConversationId(deletedId,uuidMapping,tombstones,()=>replacem
 assert.equal(uuidMapping[deletedId],replacementId);
 assert.equal(resolveConversationId('active-tab',{'active-tab':deletedId},tombstones,()=>replacementId,true).id,deletedId, 'delete and undo operations must retain access to the original tombstoned ID');
 assert.ok(historyUi.includes('await deleteRemote(c.id,c)'), 'single chat deletion must await persistent server deletion');
+assert.ok(chatUi.includes('let turning=false,queuedSwap=null;'), 'chat switches requested during the transition must be queued instead of silently discarded');
+assert.ok(chatUi.includes('const finalBuild=pending?pending.build:build;')&&chatUi.includes('const finalKind=pending?pending.kind:kind;'), 'the latest selected conversation must be rendered after an in-progress transition');
+assert.ok(chatUi.includes("if(turning){queuedSwap={build,kind:swapKind};swapKind='new';return;}"), 'rapid conversation changes must preserve the latest requested destination and transition kind');
 assert.ok(historyUi.includes('Promise.allSettled(items.map(chat=>deleteRemote(chat.id,chat)))'), 'bulk deletion must account for each remote result independently');
 assert.ok(historyUi.includes('const deletedIds=new Set(deletedItems.map(c=>c.id))'), 'bulk deletion must remove only chats actually deleted on the server');
 assert.ok(historyUi.includes('failedItems.length'), 'bulk deletion must report partial failures');
