@@ -1728,6 +1728,12 @@ app.post('/api/images/cloudflare', cloudflareImageLimiter, async (req, res) => {
       return res.status(502).json({ error: 'قالب واقعی تصویر برگشتی از Cloudflare شناخته نشد.', code: 'CLOUDFLARE_IMAGE_FORMAT' });
     }
     const imageBase64 = imageBytes.toString('base64');
+    console.info('[ORBIT X] Cloudflare image generated and validated:', {
+      model: CLOUDFLARE_IMAGE_MODEL,
+      mime: imageMime,
+      bytes: imageBytes.length,
+      remainingToday: remaining
+    });
 
     return res.json({
       image: 'data:' + imageMime + ';base64,' + imageBase64,
