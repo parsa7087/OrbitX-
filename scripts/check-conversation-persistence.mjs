@@ -30,8 +30,8 @@ assert.ok(contextBlock.includes('if (deleted.rowCount) return { rows: [], skippe
 assert.ok(contextBlock.includes('SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 10'), 'context fallback must recheck for a concurrent message save after locking');
 assert.equal((server.match(/conversationWasReplaced \? \[\] : history/g)||[]).length,4,
   'all four AI provider routes must discard stale local history when the server rebinds a deleted ID');
-assert.equal((server.match(/if \(await memory\.isConversationDeleted\(userId, conversationId\)\)/g)||[]).length,4,
-  'all four AI provider routes must check tombstones before context reads and writes');
+assert.equal((server.match(/if \(await memory\.isConversationDeleted\(userId, conversationId\)\)/g)||[]).length,5,
+  'four AI provider routes plus the provider-independent file-analysis route must check tombstones');
 assert.ok(memoryStore.includes('conversationReplaced'), 'bootstrap must provide a fresh server conversation ID after a tombstone');
 assert.ok(memoryStore.includes('isConversationDeleted'), 'the server must be able to detect tombstoned conversation IDs');
 assert.ok(server.includes('memory.isConversationDeleted(userId, conversationId)'), 'conversation restore and chat routes must verify tombstone state');
