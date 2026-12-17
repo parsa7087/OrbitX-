@@ -38,9 +38,14 @@ assert.throws(() => mountFiles.decodeAttachment({
 const source = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 assert.ok(source.includes('const cloudflareFileTools = mountFiles(app,'));
 assert.ok(source.includes('cloudflareFileTools.prepareAttachments(rawAttachments)'));
+assert.ok(source.includes('cloudflareFileTools.analyze(rawAttachments, message, history)'));
+assert.ok(source.includes("provider: 'cloudflare-workers-ai'"));
+assert.ok(source.includes("req.body?.stream === true"));
 assert.ok(source.includes('messageWithFiles'));
 const files = await readFile(new URL('../files.cjs', import.meta.url), 'utf8');
 assert.ok(files.includes("app.post('/api/files/create'"));
+assert.ok(files.includes('async function analyze(rawFiles, prompt, history = [])'));
+assert.ok(files.includes('...safeHistory'));
 assert.ok(files.includes("app.get('/api/files/status'"));
 assert.ok(files.includes('/ai/tomarkdown'));
 assert.ok(files.includes('/ai/tomarkdown/supported'));
