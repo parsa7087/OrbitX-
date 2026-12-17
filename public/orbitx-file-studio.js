@@ -265,7 +265,8 @@
       if (g.hidden !== hidden) g.hidden = hidden;
     });
     log.querySelectorAll('.obot-msg.bot').forEach(message => {
-      const files = parse(message.dataset.src ?? message.textContent);
+      const raw = message.dataset.orbitRaw ?? message.dataset.orbitxRenderedRaw ?? message.dataset.src ?? message.textContent;
+      const files = parse(raw);
       const key = JSON.stringify(files);
       if (message._oxf?.isConnected && message._oxfKey === key) return;
       message._oxf?.remove(); message._oxf = null;
