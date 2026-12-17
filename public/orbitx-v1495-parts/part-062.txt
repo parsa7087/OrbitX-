@@ -116,6 +116,7 @@ const ttsSessionId=(()=>{
  return 'tts-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
 })();
 let cur=null,ttsGeneration=0,ttsController=null,ttsAudio=null,ttsAudioUrl=null,ttsContext=null,ttsSource=null,ttsTimeoutId=null;
+window.__oxStopSpeak=stopSpeak;
 function stopSpeak(){
  ttsGeneration++;
  try{if(ttsController)ttsController.abort();}catch(_){}
@@ -958,7 +959,7 @@ const announceChat=history=>{
 const textOf=m=>{if(m.dataset&&m.dataset.src!=null)return m.dataset.src;const c=m.cloneNode(true);c.querySelectorAll('.ov,.obot-took,.gx-caret,.obot-fx,.obx-bar').forEach(x=>x.remove());return c.textContent;};
 const messages=()=>[...log.querySelectorAll(':scope>.obot-msg:not(.obot-dots):not([data-bt]):not(.ocx-leave):not(.obu-gone)')];
 function save(){
- const ms=messages();if(!ms.some(m=>m.classList.contains('me'))){if(store.some(c=>c.id===id)){store=store.filter(c=>c.id!==id);persist();}return;}
+ const ms=messages();if(!ms.some(m=>m.classList.contains('me'))){if(store.some(c=>c.id===id&&!c.server)){store=store.filter(c=>c.id!==id);persist();}return;}
  const msgs=ms.map(m=>({r:m.classList.contains('me')?'me':'bot',t:textOf(m),h:m.dataset.t||'',...(m.dataset.websrc?{s:m.dataset.websrc}:{})}));
  const old=store.find(c=>c.id===id);
  if(old&&JSON.stringify(old.msgs)===JSON.stringify(msgs))return;
@@ -978,7 +979,7 @@ function welcome(){
 function drop(now){const w=log.querySelector('.ocx-welcome');if(!w)return;if(now||still()){w.remove();return;}w.classList.add('out');setTimeout(()=>w.remove(),240);}
 function reset(){
  window.__oxBotAbort&&window.__oxBotAbort();
- stopSpeak();
+ window.__oxStopSpeak&&window.__oxStopSpeak();
  log.querySelectorAll('.obot-msg,.obot-tools,.obx-bar,.obx-fb,.ocx-welcome,.obu-row,.obu-ed').forEach(x=>x.remove());
  panel.classList.remove('obot-thinking','obot-started','obot-typing');
  input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));
