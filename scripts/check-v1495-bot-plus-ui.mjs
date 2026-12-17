@@ -7,5 +7,5 @@ assert.ok(p.includes("function aiApply(){const a=activeAI();try{window.ORBITAI.c
 assert.ok(!p.includes('ORBIT_PROVIDER_ENDPOINTS')&&!p.includes('providerKey'),'bot UI must not reference another script lexical scope');
 assert.ok(p.includes("const back=el('div','op-back'),sheet=el('div','op-sheet');")&&p.includes("const plus=()=>panel.querySelector('.ob8-tool');"),'original plus panel DOM construction must remain');
 assert.ok(p.includes("const say=()=>{const n=tools.size+files.length;status.textContent="),'original panel status rendering must remain');
-assert.ok(p.includes("['Gemini',''],['GapGPT','/api/chat/gapgpt'],['Groq','/api/chat'],['Cloudflare','/api/chat/cloudflare']"),'provider slot bootstrap mapping must be correct');
+assert.ok(p.includes("['Gemini','/api/chat/gemini'],['GapGPT','/api/chat/gapgpt'],['Groq','/api/chat'],['Cloudflare','/api/chat/cloudflare']"),'provider slot bootstrap mapping must be correct');
 console.log('[ORBIT X] original bot plus UI restoration checks passed.');
