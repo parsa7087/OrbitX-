@@ -620,7 +620,7 @@ function open(){sheet.textContent='';sheet.style.transform='';sheet.dir=t('rtl',
  const bento=el('div','ox-bento');
  [['cam','ox-cam',t('دوربین','Camera'),t('از مسئله عکس بگیر','Snap a problem'),'<u></u>','image/*','environment'],
   ['pic','ox-pic',t('عکس‌ها','Photos'),'','<u></u><u></u><u></u>','image/*'],
-  ['clip','ox-doc',t('فایل','File'),'','<u></u><u></u>','']].forEach(([k,cls,title,sub,h,a,c])=>{const b=art(btn('ox-tile '+cls,title,sub),k,h);if(k==='cam')ic(b.firstChild,'cam');b.onclick=()=>{close();if(k==='clip'){if(window.OrbitFiles?.open)window.OrbitFiles.open();else{note=t('سامانهٔ فایل در دسترس نیست.','File analysis is unavailable.');refresh();}}else picker(a,c);};bento.append(b);});
+  ['clip','ox-doc',t('فایل','File'),'','<u></u><u></u>','']].forEach(([k,cls,title,sub,h,a,c])=>{const b=art(btn('ox-tile '+cls,title,sub),k,h);if(k==='cam')ic(b.firstChild,'cam');b.onclick=()=>{close();picker(a,c);};bento.append(b);});
  sheet.append(bento);
  const modes=el('div','ox-modes');
  [['web_search',t('وب','Web'),t('اطلاعات تازه','Fresh facts')],['deep_think',t('تفکر عمیق','Deep think'),t('مسئله سخت','Hard problems')],['image',t('تصویر','Image'),t('ساختن','Create')]].forEach(([id,title,sub])=>{
