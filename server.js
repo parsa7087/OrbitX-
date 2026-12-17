@@ -11,6 +11,7 @@ import { consumeGapGPTStream } from './gapgpt-stream.js';
 import { randomUUID } from 'node:crypto';
 import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError, parseCillaModelIds, rankCillaTtsModelIds } from './tts-fallback.js';
 import { createFarsiHooshProvider } from './farsihoosh-tts.js';
+import mountFiles from './files.cjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -140,6 +141,8 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
 app.use(compression({ threshold: 1024, level: 6 }));
+// Mount the file-analysis endpoint before the global JSON parser; files.cjs owns its bounded parser.
+mountFiles(app);
 app.use(express.json({ limit: '24mb', strict: true }));
 app.use('/vendor/katex', express.static(path.join(__dirname, 'node_modules', 'katex', 'dist'), { maxAge: '7d', immutable: true }));
 app.use('/vendor/markdown-it', express.static(path.join(__dirname, 'node_modules', 'markdown-it', 'dist', 'browser'), { maxAge: '7d', immutable: true }));
@@ -2781,6 +2784,12 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       orbitV1495Html = patchOrbitV1495Images(orbitV1495Html);
 
       // v1495 uses its bundled renderer, so load the chat-specific table drag controller here.
+      const orbitFilesScript = '<script src="/orbit-files.js"></script>';
+      if (countOccurrences(orbitV1495Html, 'orbit-files.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
+        throw new Error('ORBIT X file-analysis script injection point is invalid or duplicated.');
+      }
+      orbitV1495Html = orbitV1495Html.replace('</body>', orbitFilesScript + '\\n</body>');
+
       const chatTableDragScript = '<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 0 ||
           countOccurrences(orbitV1495Html, '</body>') !== 1) {
