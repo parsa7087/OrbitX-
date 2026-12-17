@@ -1712,7 +1712,7 @@ app.post('/api/chat/gemini', geminiChatLimiter, async (req, res) => {
         contents,
         generationConfig: { maxOutputTokens: tools.includes('deep_think') ? 8192 : 4096 }
       }),
-      signal: AbortSignal.timeout(tools.length || imageParts.length ? 25000 : 15000)
+      signal: AbortSignal.timeout(tools.length || imageParts.length ? 40000 : 25000)
     });
     const payload = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
