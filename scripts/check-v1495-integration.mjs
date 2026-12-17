@@ -93,4 +93,18 @@ for (const marker of [
 ]) assert.ok(memoryBridge.includes(marker), 'Neon memory bridge restore marker missing: ' + marker);
 assert.ok(server.includes("app.get('/api/memory/conversations'"), 'Neon conversation listing endpoint is missing');
 assert.ok(server.includes('memory.listConversations(userId, 120)'), 'Neon conversation listing must be scoped to authenticated user');
+const npcRuntime = parts[65];
+const npcHomeStart = npcRuntime.indexOf('function home()');
+const npcHomeEnd = npcRuntime.indexOf('function orbPulse(', npcHomeStart);
+assert.ok(npcHomeStart >= 0 && npcHomeEnd > npcHomeStart, 'NPC anchor functions must be present in part 066');
+const npcHome = npcRuntime.slice(npcHomeStart, npcHomeEnd);
+assert.ok(npcHome.includes("!panel.classList.contains('active')"), 'NPC must only anchor while the bot panel is active');
+assert.ok(npcHome.includes("document.visibilityState==='hidden'"), 'NPC must not use coordinates while the page is hidden');
+assert.ok(npcHome.includes("panel.querySelector('.obot-orb')"), 'NPC must anchor to the real bot orb only');
+assert.ok(npcHome.includes("!o.getClientRects().length"), 'NPC must reject detached or non-rendered bot orbs');
+assert.ok(npcHome.includes("cs.display==='none'") && npcHome.includes("cs.visibility==='hidden'"), 'NPC must reject hidden ancestor elements');
+assert.ok(npcHome.includes('async function waitForHome()') && npcHome.includes('Math.abs(stable.x-h.x)<4'), 'NPC must wait for a stable live anchor');
+assert.ok(!npcHome.includes('homeAnchor') && !npcHome.includes('vw*.84'), 'NPC must never reuse cached or hard-coded fallback coordinates');
+assert.ok(npcRuntime.includes('const ns=N.ns,H=await waitForHome();'), 'NPC animation must wait for a valid anchor');
+assert.ok(npcRuntime.includes("if(!H){items.forEach(it=>{if(it.real)it.real.style.visibility='';});return;}"), 'messages must be restored when no visible anchor is available');
 console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, and v1428 preservation.');
