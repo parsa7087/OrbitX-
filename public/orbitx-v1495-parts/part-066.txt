@@ -42,17 +42,27 @@ function drawFx(dt){
 }
 const PVY=()=>62*N.ns;
 function home(){
- if(!panel.isConnected||!panel.classList.contains('active')||document.visibilityState==='hidden')return null;
- const o=panel.querySelector('.obot-orb');
- if(!o||!o.isConnected||!o.getClientRects().length)return null;
- for(let node=o;node;node=node.parentElement){
-  const cs=getComputedStyle(node);
-  if(cs.display==='none'||cs.visibility==='hidden'||cs.visibility==='collapse'||Number(cs.opacity)<.02)return null;
-  if(node===panel)break;
- }
- const r=o.getBoundingClientRect(),width=innerWidth||document.documentElement.clientWidth||vw,height=innerHeight||document.documentElement.clientHeight||vh;
- if(!(r.width>4&&r.height>4&&r.right>0&&r.left<width&&r.bottom>0&&r.top<height))return null;
- return{x:r.left+r.width/2,y:r.top+r.height/2,orb:o,vis:true};
+  if(!panel.isConnected||!panel.classList.contains('active')||document.visibilityState==='hidden')return null;
+  const orb=orbAnchor();
+  if(orb)return orb;
+  // The hero orb is hidden or scrolled away once a chat has messages: fly out of the composer instead.
+  const b=panel.querySelector('.ob8-tool')||panel.querySelector('.obot-compose');
+  return b?onScreen(b):null;
+}
+function orbAnchor(){
+  const o=panel.querySelector('.obot-orb');
+  if(!o||!o.isConnected||!o.getClientRects().length)return null;
+  for(let node=o;node;node=node.parentElement){
+    const cs=getComputedStyle(node);
+    if(cs.display==='none'||cs.visibility==='hidden'||cs.visibility==='collapse'||Number(cs.opacity)<.02)return null;
+    if(node===panel)break;
+  }
+  return onScreen(o);
+}
+function onScreen(o){
+  const r=o.getBoundingClientRect(),width=innerWidth||document.documentElement.clientWidth||vw,height=innerHeight||document.documentElement.clientHeight||vh;
+  if(!(r.width>4&&r.height>4&&r.right>0&&r.left<width&&r.bottom>0&&r.top<height))return null;
+  return{x:r.left+r.width/2,y:r.top+r.height/2,orb:o,vis:true};
 }
 async function waitForHome(){
  const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
@@ -987,8 +997,7 @@ panels.forEach(p=>mo.observe(p,{attributes:true,attributeFilter:['class'],attrib
     const g=s.ghost,h=host.getBoundingClientRect();
     g.removeAttribute('id');g.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
     g.classList.remove('is-opening');g.classList.add('s935-picker-ghost');g.setAttribute('aria-hidden','true');g.inert=true;
-    if(getComputedStyle(host).position==='static')host.style.position='relative';
-    g.style.top=(s.rect.top-h.top+host.scrollTop)+'px';g.style.left=(s.rect.left-h.left+host.scrollLeft)+'px';g.style.width=s.rect.width+'px';
+    if(getComputedStyle(host).position==='static')host.style.position='relative';    g.style.top=(s.rect.top-h.top+host.scrollTop)+'px';g.style.left=(s.rect.left-h.left+host.scrollLeft)+'px';g.style.width=s.rect.width+'px';
     host.appendChild(g);
     const a=g.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translate3d(0,-8px,0) scale(.985)'}],{duration:300,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'});
     const done=()=>g.remove();a.onfinish=done;a.oncancel=done;setTimeout(done,700);
