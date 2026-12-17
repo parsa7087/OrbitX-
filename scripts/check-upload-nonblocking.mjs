@@ -7,6 +7,7 @@ const memory = fs.readFileSync('public/orbitx-memory-bridge-v1428.js', 'utf8');
 const studio = fs.readFileSync('public/orbitx-file-studio.js', 'utf8');
 const imageStudio = fs.readFileSync('public/orbitx-image-studio.js', 'utf8');
 const server = fs.readFileSync('server.js', 'utf8');
+const viewer = fs.readFileSync('public/orbitx-v1495-parts/part-066.txt', 'utf8');
 
 assert.match(plus, /function readAttachmentDataUrl\(file\)/);
 assert.match(plus, /for\(const f of selected\)\s*\{/);
@@ -73,4 +74,16 @@ assert.ok(!studio.includes('const MAX_PREVIEW_CHARS'), 'server file preview rest
 assert.ok(server.includes('<script src="/orbitx-image-studio.js?v=1.0.0"></script>'));
 assert.ok(server.includes('<script src="/orbitx-file-studio.js?v=1.0.3"></script>'));
 
+/* The sent-message click path is handled by the global viewer in part-066, not part-064. */
+const viewerStart = viewer.indexOf('let cur=null;\\nfunction open(card){');
+const viewerEnd = viewer.indexOf("\\nwindow.addEventListener('click',e=>{const c=e.target.closest", viewerStart);
+assert.ok(viewerStart >= 0 && viewerEnd > viewerStart, 'sent attachment viewer must be isolated');
+const viewerHandler = viewer.slice(viewerStart, viewerEnd);
+assert.match(viewerHandler, /const getBlob=\\(\\)=>/);
+assert.match(viewerHandler, /fetch\\(raw\\)/);
+assert.match(viewerHandler, /media=img\\|\\|document\\.createElement\\('img'\\)/);
+assert.match(viewerHandler, /imagePlaceholder/);
+assert.match(viewerHandler, /requestAnimationFrame\\(go\\)/);
+assert.doesNotMatch(viewerHandler, /blobOf|atob\\(|media=new Image\\(\\)|media\\.decode\\?/);
+assert.match(viewer, /#botPanel \\.op-sent :is\\(\\.op-img,\\.op-file\\)/);
 console.log('[ORBIT X] user-uploaded attachment preview checks passed; AI image and server-file preview engines restored.');
