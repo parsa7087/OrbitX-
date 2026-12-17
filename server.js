@@ -2522,6 +2522,14 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
         throw new Error('ORBIT X v1495 client integrity or provider mapping check failed.');
       }
 
+      // v1495 uses its bundled renderer, so load the chat-specific table drag controller here.
+      const chatTableDragScript = '<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
+      if (countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 0 ||
+          countOccurrences(orbitV1495Html, '</body>') !== 1) {
+        throw new Error('ORBIT X v1495 chat table drag injection point is invalid or duplicated.');
+      }
+      orbitV1495Html = orbitV1495Html.replace('</body>', chatTableDragScript + '\n</body>');
+
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
       const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-memory-bridge-v1428.js') !== 0) {

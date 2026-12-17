@@ -260,15 +260,17 @@ function land(it,idx){const L=liveDest(it)||{x:it.g.x,y:it.g.y,w:it.w,h:it.h};
  ring(L.x,L.y+L.h,Math.min(L.w,170)*(.42+.32*it.wt),.6+.35*it.wt);sparks(L.x,L.y+L.h-6,Math.round(8+16*it.wt),110+100*it.wt,60);sparks(L.x,L.y+6,6,90,40);
  try{navigator.userActivation?.isActive&&navigator.vibrate?.(Math.round(7+21*it.wt));}catch(_){}
 }
+function npcDockTarget(r,ns,width){
+ const fit=Math.min(ns,Math.max(0,(r.left-8)/126));
+ if(fit>=.18)return{x:r.left-56*fit,y:r.top+r.height*.42,scale:fit/ns,side:'left'};
+ return{x:clamp(r.left+r.width/2,70*ns+8,width-70*ns-8),y:Math.max(46*ns,r.top-78*ns),scale:1,side:'above'};
+}
 async function release(it,last){
  N.mood='happy';N.act='';
- const ns=N.ns,r=it.real.getBoundingClientRect(),m=56*ns,x0=N.x,y0=N.y;
+ const ns=N.ns,r=it.real.getBoundingClientRect(),x0=N.x,y0=N.y,dock=npcDockTarget(r,ns,vw),tx=dock.x,ty=dock.y,scale0=N.sc;
  N.gaze=()=>({x:r.left+r.width/2,y:r.top+r.height/2});
- const dir=(vw-r.right)>=r.left?1:-1;let tx,ty;
- if(Math.max(vw-r.right,r.left)>=m*.9){tx=clamp(dir>0?r.right+m:r.left-m,m*.8,vw-m*.8);ty=r.top+r.height*.42;}
- else{tx=r.left+r.width/2;ty=Math.max(46*ns,r.top-58*ns);}
  const a=(tx>=x0?1:-1)*26;
- await tween(last?400:300,p=>{const q=E.io(p);N.hold=1-E.out(clamp(p*2.2,0,1));N.cheer=E.out(p);N.x=bez(x0,x0+a,tx-a,tx,q);N.y=bez(y0,y0-34*ns,ty-20*ns,ty,q);},E.lin);
+ await tween(last?400:300,p=>{const q=E.io(p);N.sc=lerp(scale0,dock.scale,E.out(p));N.hold=1-E.out(clamp(p*2.2,0,1));N.cheer=E.out(p);N.x=bez(x0,x0+a,tx-a,tx,q);N.y=bez(y0,y0-34*ns,ty-20*ns,ty,q);},E.lin);
 }
 async function session(items){
  build();theme();size();N.ns=vw<520?.6:.7;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -107,4 +108,27 @@ assert.ok(npcHome.includes('async function waitForHome()') && npcHome.includes('
 assert.ok(!npcHome.includes('homeAnchor') && !npcHome.includes('vw*.84'), 'NPC must never reuse cached or hard-coded fallback coordinates');
 assert.ok(npcRuntime.includes('const ns=N.ns,H=await waitForHome();'), 'NPC animation must wait for a valid anchor');
 assert.ok(npcRuntime.includes("if(!H){items.forEach(it=>{if(it.real)it.real.style.visibility='';});return;}"), 'messages must be restored when no visible anchor is available');
+const dockStart = npcRuntime.indexOf('function npcDockTarget(');
+const dockEnd = npcRuntime.indexOf('async function release(', dockStart);
+assert.ok(dockStart >= 0 && dockEnd > dockStart, 'NPC must use a deterministic dock-target helper');
+const dockSource = npcRuntime.slice(dockStart, dockEnd).trim();
+const npcDockTarget = vm.runInNewContext('(' + dockSource + ')', {
+  clamp: (value, min, max) => Math.max(min, Math.min(max, value))
+});
+const desktopDock = npcDockTarget({ left: 180, right: 320, top: 200, height: 40, width: 140 }, .6, 390);
+assert.equal(desktopDock.side, 'left', 'NPC must dock on the left of chat content when room exists');
+assert.ok(desktopDock.x < 180, 'NPC left dock must be physically left of the message');
+const mobileDock = npcDockTarget({ left: 32, right: 350, top: 200, height: 40, width: 318 }, .6, 390);
+assert.equal(mobileDock.side, 'left', 'NPC must shrink to preserve the left-side dock on narrow phones');
+assert.ok(mobileDock.x < 32 && mobileDock.scale < 1, 'narrow-phone NPC must stay left without clipping');
+const noRoomDock = npcDockTarget({ left: 12, right: 350, top: 200, height: 40, width: 338 }, .6, 390);
+assert.equal(noRoomDock.side, 'above', 'when left-side space is physically impossible, NPC must move above rather than to the right');
+assert.ok(noRoomDock.y < 200, 'fallback NPC placement must be above the message');
+assert.ok(!npcRuntime.includes('const dir=(vw-r.right)>=r.left?1:-1'), 'NPC must not choose left or right based on whichever side happens to have more space');
+const chatTableDrag = await readFile(path.join(root, 'public', 'orbitx-chat-table-drag.js'), 'utf8');
+assert.ok(server.includes('orbitx-chat-table-drag.js?v=1.0.0'), 'the live v1495 route must load the chat table drag controller');
+for (const marker of ['.ob-tbl', '.ox-math', 'pointerdown', 'pointermove', 'pointercancel', 'touch-action:pan-y pinch-zoom']) {
+  assert.ok(chatTableDrag.includes(marker), 'chat table drag runtime marker missing: ' + marker);
+}
+
 console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, and v1428 preservation.');
