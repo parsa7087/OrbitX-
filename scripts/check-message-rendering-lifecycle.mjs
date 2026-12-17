@@ -110,4 +110,15 @@ for (const state of ['ready', 'fallback']) {
   assert.equal(readyListener.options.once, true);
 }
 
-console.log('Message rendering lifecycle checks passed: no double-parsing of rendered HTML, original Markdown/LaTeX preserved, and pending-render recovery verified.');
+
+const messageRenderer = await readFile(new URL('../public/orbitx-message-renderer.js', import.meta.url), 'utf8');
+const chatPart = await readFile(new URL('../public/orbitx-v1495-parts/part-060.txt', import.meta.url), 'utf8');
+assert.ok(chatPart.includes("box.dataset.orbitxPreserve='media';"), 'generated image containers must opt into renderer preservation');
+assert.ok(messageRenderer.includes("child.hasAttribute('data-orbitx-preserve')"), 'the renderer must capture marked media children before replacing message HTML');
+assert.ok(messageRenderer.includes("el.innerHTML=html;restorePreservedChildren();"), 'successful Markdown rendering must restore marked media children');
+assert.ok(messageRenderer.includes("el.textContent=text;restorePreservedChildren();"), 'Markdown fallback rendering must restore marked media children');
+const pendingStart = messageRenderer.indexOf('if(!ensureReady()){');
+const pendingEnd = messageRenderer.indexOf('return false;', pendingStart);
+assert.ok(pendingStart >= 0 && pendingEnd > pendingStart && messageRenderer.slice(pendingStart, pendingEnd).includes('restorePreservedChildren();'), 'pending Markdown rendering must restore marked media children too');
+
+console.log('Message rendering lifecycle checks passed: no double-parsing of rendered HTML, original Markdown/LaTeX preserved, pending-render recovery, and generated-image preservation verified.');

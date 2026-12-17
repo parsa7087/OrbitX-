@@ -400,6 +400,7 @@ function render(el,raw,force=false){
   pendingRenders.set(el,{raw:text,force:!!force});
   el.dataset.orbitxRenderState='pending';el.classList.add('ox-markdown-pending');
   if(!el.classList.contains('obot-streaming'))el.textContent=text;
+  restorePreservedChildren();
   return false;
  }
  pendingRenders.delete(el);
