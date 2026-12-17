@@ -393,21 +393,33 @@ const SPR='cubic-bezier(.3,1.45,.45,1)';
 const MOVE={share:[{translate:'0 0'},{translate:'0 -3.5px'},{translate:'0 1px'},{translate:'0 0'}],down:[{translate:'0 0'},{translate:'0 3.5px'},{translate:'0 -1.5px'},{translate:'0 0'}],copy:[{translate:'0 0'},{translate:'-3px -3px'},{translate:'.8px .8px'},{translate:'0 0'}],again:[{rotate:'0deg'},{rotate:'100deg'},{rotate:'86deg'},{rotate:'90deg'}],open:[{translate:'0 0'},{translate:'2.5px -2.5px'},{translate:'-.8px .8px'},{translate:'0 0'}]};
 const anim=(el,k,o)=>{if(!still()&&el.animate)el.animate(k,o)};
 const draw=(el,delay,d)=>anim(el,[{strokeDashoffset:1,opacity:0},{opacity:1,offset:.15},{strokeDashoffset:0,opacity:1}],{duration:d||620,delay,easing:'cubic-bezier(.45,0,.2,1)',fill:'backwards'});
-const blobOf=d=>{const i=d.indexOf(','),head=d.slice(0,i),raw=head.includes('base64')?atob(d.slice(i+1)):decodeURIComponent(d.slice(i+1)),u=new Uint8Array(raw.length);for(let n=0;n<raw.length;n++)u[n]=raw.charCodeAt(n);return new Blob([u],{type:(head.match(/:([^;]+)/)||[])[1]||'application/octet-stream'})};
 let cur=null;
 function open(card){
- if(cur)return;const img=card.querySelector('img'),f=card._f||(img&&{name:img.alt||'image.png',type:'image/png',data:img.src});if(!f)return;
- let blob;try{blob=blobOf(f.data)}catch(_){return}
- const isImg=!!img,isText=!isImg&&(/^text\/|json|javascript|xml/.test(blob.type)||/\.(txt|md|csv|json|js|py|html|css|log)$/i.test(f.name));
+ if(cur)return;
+ const img=card.querySelector('img'),f=card._f||(img&&{name:img.alt||'image.png',type:'image/png',data:img.src});if(!f)return;
+ const raw=String(f.data||'');
+ const mime=String(f.type||((raw.match(/^data:([^;,]+)/i)||[])[1])||'application/octet-stream').toLowerCase();
+ const isImg=!!img||/^image\//.test(mime),isText=!isImg&&(/^text\/|json|javascript|xml/.test(mime)||/\.(txt|md|csv|json|js|py|html|css|log)$/i.test(f.name));
+ const size=Number(f.size)||Math.floor((((raw.split(',')[1]||'').length*3)/4));
+ let blobPromise=null;
+ const getBlob=()=>{if(!blobPromise)blobPromise=fetch(raw).then(response=>{if(!response.ok)throw new Error('Attachment data unavailable');return response.blob()});return blobPromise};
  const v=document.createElement('div');v.className='oxv';v.dir=root.lang==='en'?'ltr':'rtl';v.tabIndex=-1;v.setAttribute('role','dialog');v.setAttribute('aria-modal','true');
  const panel=document.getElementById('botPanel');v.style.setProperty('--va',getComputedStyle(panel).getPropertyValue('--a')||'#4c8dff');
  v.innerHTML='<div class="oxv-bg"></div><div class="oxv-top"><button type="button" class="oxv-x">'+icon('x')+'</button><div><b></b><small></small></div></div><div class="oxv-mid"></div><div class="oxv-bar"></div>';
  v.querySelector('b').textContent=f.name;
- v.querySelector('small').textContent=(blob.size<1048576?Math.max(1,Math.round(blob.size/1024))+' KB':(blob.size/1048576).toFixed(1)+' MB');
+ v.querySelector('small').textContent=(size<1048576?Math.max(1,Math.round(size/1024))+' KB':(size/1048576).toFixed(1)+' MB');
  const x=v.querySelector('.oxv-x');x.setAttribute('aria-label',T('بستن','Close'));
- const mid=v.querySelector('.oxv-mid'),bar=v.querySelector('.oxv-bar');let media;
- if(isImg){media=new Image();media.alt=f.name;media.src=f.data;media.onclick=()=>{media.style.transform=media.style.transform?'':'scale(2)'}}
- else if(isText){media=document.createElement('pre');blob.slice(0,20000).text().then(t=>media.textContent=t)}
+ const mid=v.querySelector('.oxv-mid'),bar=v.querySelector('.oxv-bar');let media,imagePlaceholder=null;
+ if(isImg){
+  media=img||document.createElement('img');media.alt=f.name;
+  if(img&&img.parentNode){imagePlaceholder=document.createComment('orbit-attachment-image-origin');img.parentNode.insertBefore(imagePlaceholder,img);}
+  else media.src=raw;
+  media.onclick=()=>{media.style.transform=media.style.transform?'':'scale(2)'}
+ }
+ else if(isText){
+  media=document.createElement('pre');
+  getBlob().then(blob=>blob.slice(0,20000).text()).then(t=>{if(media.isConnected)media.textContent=t}).catch(()=>{if(media.isConnected)media.textContent=T('پیش‌نمایش متن در دسترس نیست','Text preview unavailable')});
+ }
  else{media=document.createElement('div');media.className='oxv-doc';media.textContent=(f.name.split('.').pop()||'FILE').toUpperCase().slice(0,4)}
  mid.append(media);
  const note=m=>{const n=document.createElement('span');n.className='oxv-note';n.textContent=m;v.append(n);setTimeout(()=>n.remove(),1800)};
@@ -418,30 +430,38 @@ function open(card){
     await new Promise(r=>setTimeout(r,still()?0:300));b.classList.add('ok');m.setAttribute('d',CHECK);st.style.opacity='0';draw(m,0,460);anim(ic,[{scale:.82},{scale:1}],{duration:520,easing:SPR});
     setTimeout(()=>{m.setAttribute('d',P[k][0]);st.style.opacity='';b.classList.remove('ok');draw(m,0,420);busy=0},1400)}
    catch(e){busy=0;if(e.name!=='AbortError')note(T('انجام نشد','Could not do that'))}}};
- const url=()=>{const u=URL.createObjectURL(blob);setTimeout(()=>URL.revokeObjectURL(u),60000);return u};
- const save=()=>{const a=document.createElement('a');a.href=url();a.download=f.name;document.body.append(a);a.click();a.remove()};
+ const url=async()=>{const blob=await getBlob(),u=URL.createObjectURL(blob);setTimeout(()=>URL.revokeObjectURL(u),60000);return u};
+ const save=async()=>{const a=document.createElement('a');a.href=await url();a.download=f.name;document.body.append(a);a.click();a.remove()};
  const reader=async()=>{const r=document.createElement('div');r.className='oxr';r.tabIndex=-1;
   r.innerHTML='<div class="oxv-top"><button type="button" class="oxv-x">'+icon('x')+'</button><div><b></b></div></div><pre></pre>';
   r.querySelector('b').textContent=f.name;r.querySelector('button').setAttribute('aria-label',T('بازگشت','Back'));
-  const t=await blob.slice(0,400000).text();r.querySelector('pre').textContent=t+(blob.size>400000?'\n…':'');v.append(r);r.focus();
+  const blob=await getBlob(),t=await blob.slice(0,400000).text();r.querySelector('pre').textContent=t+(blob.size>400000?'\n…':'');v.append(r);r.focus();
   anim(r,[{opacity:0,translate:'0 36px',scale:.97},{opacity:1,translate:'0 0',scale:1}],{duration:460,easing:E});
   const back=()=>{if(r.dataset.out)return;r.dataset.out='1';const end=()=>{r.remove();v.focus()};if(still()||!r.animate)return end();r.animate([{opacity:1,translate:'0 0'},{opacity:0,translate:'0 36px'}],{duration:300,easing:'ease-in',fill:'forwards'}).onfinish=end};
   r.querySelector('button').onclick=back;r.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();back()}}};
- if(!isImg)btn('open',T('باز کردن','Open'),()=>{
+ if(!isImg)btn('open',T('باز کردن','Open'),async()=>{
   if(isText)return reader().then(()=>'quiet');
-  if(blob.type==='application/pdf'||/^(audio|video)\//.test(blob.type)){if(!window.open(url(),'_blank')){note(T('مرورگر اجازهٔ باز کردن نداد؛ دانلود کن','Opening was blocked; download instead'));return false}return 'quiet'}
-  const file=new File([blob],f.name,{type:blob.type});
+  if(mime==='application/pdf'||/^(audio|video)\//.test(mime)){
+   const popup=window.open('about:blank','_blank');
+   if(!popup){note(T('مرورگر اجازهٔ باز کردن نداد؛ دانلود کن','Opening was blocked; download instead'));return false}
+   try{popup.location.replace(await url());return 'quiet'}catch(error){popup.close();throw error}
+  }
+  const blob=await getBlob(),file=new File([blob],f.name,{type:blob.type||mime});
   if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file]}).then(()=>'quiet');
-  save();note(T('دانلود شد؛ با برنامهٔ مناسب باز کن','Downloaded; open it with a matching app'));return 'quiet'});
- btn('share',T('اشتراک','Share'),async()=>{const file=new File([blob],f.name,{type:blob.type});if(!navigator.canShare||!navigator.canShare({files:[file]})){note(T('اشتراک در این مرورگر نیست؛ دانلود کن','Sharing unavailable; download instead'));return false}await navigator.share({files:[file]})});
+  await save();note(T('دانلود شد؛ با برنامهٔ مناسب باز کن','Downloaded; open it with a matching app'));return 'quiet'});
+ btn('share',T('اشتراک','Share'),async()=>{const blob=await getBlob(),file=new File([blob],f.name,{type:blob.type||mime});if(!navigator.canShare||!navigator.canShare({files:[file]})){note(T('اشتراک در این مرورگر نیست؛ دانلود کن','Sharing unavailable; download instead'));return false}await navigator.share({files:[file]})});
  btn('down',T('دانلود','Download'),save);
- if(isImg||isText)btn('copy',T('کپی','Copy'),async()=>{if(isText)return navigator.clipboard.writeText(await blob.text());
+ if(isImg||isText)btn('copy',T('کپی','Copy'),async()=>{if(isText)return navigator.clipboard.writeText(await (await getBlob()).text());
   const png=new Promise((res,rej)=>{const c=document.createElement('canvas');c.width=media.naturalWidth;c.height=media.naturalHeight;c.getContext('2d').drawImage(media,0,0);c.toBlob(b=>b?res(b):rej(new Error('png')),'image/png')});
   await navigator.clipboard.write([new ClipboardItem({'image/png':png})])});
  if(card._f&&window.__oxReattach)btn('again',T('پرسش دوباره','Ask again'),()=>{if(!window.__oxReattach(card._f)){note(T('حداکثر ۵ پیوست','Up to 5 attachments'));return false}close()});
  const from=()=>{const a=card.getBoundingClientRect(),b=media.getBoundingClientRect();return b.width?'translate('+(a.left+a.width/2-b.left-b.width/2)+'px,'+(a.top+a.height/2-b.top-b.height/2)+'px) scale('+Math.max(.12,a.width/b.width)+')':'scale(.8)'};
  let closing=false;
- function close(){if(closing)return;closing=true;const done=()=>{v.remove();cur=null};if(still()||!v.animate)return done();
+ function close(){if(closing)return;closing=true;const done=()=>{
+  if(imagePlaceholder&&imagePlaceholder.parentNode)imagePlaceholder.parentNode.replaceChild(media,imagePlaceholder);
+  else if(img&&card.isConnected&&!img.parentNode){const target=card.querySelector('button');if(target)target.append(img)}
+  v.remove();cur=null;
+ };if(still()||!v.animate)return done();
   media.style.transform='';anim(bar,[{opacity:1,translate:'0 0'},{opacity:0,translate:'0 26px'}],{duration:280,easing:'cubic-bezier(.5,0,.8,.4)',fill:'forwards'});anim(x,[{rotate:'0deg',scale:1},{rotate:'90deg',scale:.6}],{duration:320,easing:E,fill:'forwards'});media.animate([{transform:'none',opacity:1},{transform:card.isConnected?from():'scale(.8)',opacity:0}],{duration:360,easing:E,fill:'forwards'});
   v.animate([{opacity:1},{opacity:0}],{duration:360,easing:'ease-in',fill:'forwards'});setTimeout(done,370)}
  x.onclick=close;v.onkeydown=e=>{if(e.key==='Escape')close()};
@@ -451,7 +471,7 @@ function open(card){
  bar.querySelectorAll('button').forEach((b,i)=>{const d=170+i*65;anim(b,[{opacity:0,translate:'0 16px',scale:.7},{opacity:1,translate:'0 0',scale:1}],{duration:560,delay:d,easing:SPR,fill:'backwards'});b.querySelectorAll('path').forEach((p,n)=>draw(p,d+90+n*110))});
  anim(x,[{opacity:0,rotate:'-90deg',scale:.5},{opacity:1,rotate:'0deg',scale:1}],{duration:560,delay:120,easing:SPR,fill:'backwards'});
  v.animate&&!still()&&(v.querySelector('.oxv-bg').animate([{opacity:0},{opacity:1}],{duration:300}),bar.animate([{opacity:0,translate:'0 22px'},{opacity:1,translate:'0 0'}],{duration:460,delay:100,easing:E,fill:'backwards'}));
- media.decode?media.decode().then(go,go):go();
+ requestAnimationFrame(go);
 }
 window.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('#botPanel .op-sent :is(.op-img,.op-file)');if(!c)return;e.preventDefault();e.stopImmediatePropagation();open(c)},true);
 })();
