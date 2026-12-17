@@ -1366,7 +1366,6 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
     imageParts = preparedAttachments.imageParts;
     attachmentText = preparedAttachments.text;
   } catch (error) {
-    setProgress('failed');
     return res.status(Number(error?.status) || 415).json({
       error: error?.message || 'خواندن پیوست‌ها ناموفق بود.',
       code: error?.code || 'CLOUDFLARE_ATTACHMENT_FAILED'
