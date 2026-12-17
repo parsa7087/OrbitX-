@@ -11,7 +11,7 @@
     xml: 'application/xml', svg: 'image/svg+xml', js: 'text/javascript', mjs: 'text/javascript', ts: 'text/plain',
     css: 'text/css', py: 'text/x-python', sql: 'application/sql', yaml: 'text/yaml', yml: 'text/yaml', tex: 'text/x-tex', srt: 'text/plain' };
   /* Four backticks, so ``` blocks inside a file do not end it early. */
-  const BLOCK = /````(?:orbitfile|orbit)[ \\t]+([^\\n`]{1,100})\\n([\\s\\S]*?)\\n````(?!`)/gi;
+  const BLOCK = /````(?:orbitfile|orbit)[ \t]+([^\n`]{1,100})\n([\s\S]*?)\n````(?!`)/gi;
   const t = (a, b) => (document.documentElement.lang !== 'en' ? a : b);
 
   const cleanName = value => String(value).trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 100);
@@ -22,7 +22,7 @@
   const WANT = /(فایل|خروجی\s+(?:csv|json|html)|\.(?:txt|md|json|csv|html|xml|svg|js|mjs|ts|css|py|sql|yaml|yml|tex|srt)\b|\bfile\b)/i;
   const VERB = /(بساز|بده|تولید|درست کن|بنویس|ارسال کن|بفرست|تحویل|دانلود|create|make|generate|write|send|export|give)/i;
   const wants = text => WANT.test(text) && VERB.test(text);
-  const RULE = '\\n\\n[ORBIT X file delivery: create a real downloadable file card in the chat. Do not say downloads are impossible or ask the user to copy the content manually. Put each complete requested file in its own block, exactly as\\n' +
+  const RULE = '\n\n[ORBIT X file delivery: create a real downloadable file card in the chat. Do not say downloads are impossible or ask the user to copy the content manually. Put each complete requested file in its own block, exactly as\n' +
     '````orbitfile name.ext\n(full content)\n````\nAllowed extensions: ' + Object.keys(EXT).join(', ') + '. No placeholders.]';
 
   const style = document.createElement('style');
