@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 const source=await readFile(new URL('../public/orbitx-chat-table-drag.js',import.meta.url),'utf8');
+const shellCss=await readFile(new URL('../public/orbitx-v1495-parts/part-002.txt',import.meta.url),'utf8');
+assert.match(shellCss,/body\{display:block;height:auto;overflow-x:clip;overflow-y:visible;place-items:initial;touch-action:pan-x pan-y pinch-zoom;/,'body ancestor must allow horizontal panning for nested chat tables');
 
 const win=Object.create(null),pan=Object.create(null),rootClasses=new Set();
 let css='';

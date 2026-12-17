@@ -1,6 +1,5 @@
 /* ORBIT X chat horizontal scrolling for tables, code and KaTeX (v2)
- * - Touch: native horizontal scrolling (the page CSS forces touch-action:pan-y on everything
- *   in the chat log, so scrollable regions must opt back in to pan-x).
+ * - Touch: native horizontal scrolling; both the page body and chat scroll region must allow pan-x.
  * - Keyboard open (html.obot-kb): the page sets touch-action:none and scrolls the log in JS,
  *   so horizontal gestures are handled here.
  * - Mouse: click-and-drag.
