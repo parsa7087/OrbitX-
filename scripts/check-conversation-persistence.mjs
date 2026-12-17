@@ -28,7 +28,7 @@ const contextBlock=memoryStore.slice(contextStart,contextEnd);
 assert.ok(contextBlock.includes('withConversationLock(userId, conversationId'), 'context fallback must use the same transaction lock as deletion');
 assert.ok(contextBlock.includes('if (deleted.rowCount) return { rows: [], skippedDeleted: true }'), 'context fallback must not recreate a deleted chat');
 assert.ok(contextBlock.includes('SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 10'), 'context fallback must recheck for a concurrent message save after locking');
-assert.equal((server.match(/conversationWasReplaced \? \[\] : history/g)||[]).length,3,
+assert.equal((server.match(/conversationWasReplaced \? \[\] : history/g)||[]).length,4,
   'all three AI provider routes must discard stale local history when the server rebinds a deleted ID');
 assert.equal((server.match(/if \(await memory\.isConversationDeleted\(userId, conversationId\)\)/g)||[]).length,3,
   'all three AI provider routes must check tombstones before context reads and writes');
