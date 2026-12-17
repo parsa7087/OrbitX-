@@ -6,7 +6,7 @@
  return bar;}
 function relast(){const all=log.querySelectorAll('.obx-bar');all.forEach((b,i)=>b.classList.toggle('obx-last',i===all.length-1));}
 function orphans(){log.querySelectorAll('.obx-bar').forEach(b=>{if(!b._m.isConnected){closeFb(b);b.remove();}});relast();}
-function attach(msg,row){if(!msg.isConnected||msg._bar)return;const bar=build(msg);msg._bar=bar;row.after(bar);
+function attach(msg,row){if(!msg.isConnected||msg._bar)return;const bar=build(msg);msg._bar=bar;(row.isConnected?row:msg).after(bar);
  const took=row.querySelector('.obot-took');if(took)bar.append(took);relast();}
 const A={
  copy(b,bar,msg){copyText(text(msg)).then(()=>{b.classList.add('done');flash(b,T().copied);setTimeout(()=>b.classList.remove('done'),1600);}).catch(()=>{});},
@@ -137,7 +137,7 @@ function openFb(bar,msg){if(bar._fb)return;const t=T(),fb=document.createElement
  setTimeout(()=>{if(fb.isConnected)fb.scrollIntoView({block:'nearest',behavior:reduced()?'auto':'smooth'});},300);}
 log.addEventListener('click',e=>{const b=e.target.closest('.obx-bar button');if(!b||!log.contains(b))return;const bar=b.parentElement;A[b.dataset.a]&&A[b.dataset.a](b,bar,bar._m);});
 new MutationObserver(ms=>{let rm=false;for(const m of ms){
- m.addedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('obot-tools')){const msg=n.previousElementSibling;if(msg&&msg.classList.contains('bot')&&!msg.classList.contains('obot-dots'))setTimeout(()=>attach(msg,n),0);}});
+ m.addedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('obot-tools')){const msg=n.previousElementSibling||m.previousSibling;if(msg&&msg.classList&&msg.classList.contains('bot')&&!msg.classList.contains('obot-dots'))setTimeout(()=>attach(msg,n),0);}});
  m.removedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('obot-msg'))rm=true;});}
  if(rm)orphans();}).observe(log,{childList:true});
 new MutationObserver(()=>log.querySelectorAll('.obx-bar').forEach(label)).observe(root,{attributes:true,attributeFilter:['lang']});
@@ -945,8 +945,7 @@ const fresh=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 let id=fresh();
 try{
  const remembered=String(localStorage.getItem(ACTIVE_CHAT_KEY)||'');
- const rememberedIsUuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(remembered);
- if(remembered&&(rememberedIsUuid||store.some(c=>String(c.id)===remembered)))id=remembered;
+ if(remembered)id=remembered;
  else if(store.length)id=String(store[0].id);
  localStorage.setItem(ACTIVE_CHAT_KEY,id);
 }catch(_){}
@@ -959,7 +958,7 @@ const announceChat=history=>{
 const textOf=m=>{if(m.dataset&&m.dataset.src!=null)return m.dataset.src;const c=m.cloneNode(true);c.querySelectorAll('.ov,.obot-took,.gx-caret,.obot-fx,.obx-bar').forEach(x=>x.remove());return c.textContent;};
 const messages=()=>[...log.querySelectorAll(':scope>.obot-msg:not(.obot-dots):not([data-bt]):not(.ocx-leave):not(.obu-gone)')];
 function save(){
- const ms=messages();if(!ms.some(m=>m.classList.contains('me'))){if(store.some(c=>c.id===id&&!c.server)){store=store.filter(c=>c.id!==id);persist();}return;}
+ const ms=messages();if(!ms.some(m=>m.classList.contains('me')))return;
  const msgs=ms.map(m=>({r:m.classList.contains('me')?'me':'bot',t:textOf(m),h:m.dataset.t||'',...(m.dataset.websrc?{s:m.dataset.websrc}:{})}));
  const old=store.find(c=>c.id===id);
  if(old&&JSON.stringify(old.msgs)===JSON.stringify(msgs))return;
@@ -998,8 +997,7 @@ function moFx(kind){
  const r=panel.getBoundingClientRect();if(r.width<20||r.height<20)return;
  const fresh=performance.now()-moP.t<1400&&moP.x>=r.left&&moP.x<=r.right&&moP.y>=r.top&&moP.y<=r.bottom;
  const px=fresh?Math.round((moP.x-r.left)/r.width*100):50,py=fresh?Math.round((moP.y-r.top)/r.height*100):100;
- const ov=el('div','ox-nfx');
- ov.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;z-index:50;pointer-events:none';
+ const ov=el('div','ox-nfx'); ov.style.cssText='position:fixed;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;z-index:50;pointer-events:none';
  const lobe=(x,y,w,h,c,delay)=>{const i=el('i'),m=p=>'color-mix(in srgb,'+c+' '+p+'%,transparent)';i.style.cssText='position:absolute;left:'+(x-w)+'%;top:'+(y-h)+'%;width:'+(w*2)+'%;height:'+(h*2)+'%;will-change:opacity,transform;background:radial-gradient(ellipse closest-side,'+c+' 0%,'+m(82)+' 16%,'+m(56)+' 34%,'+m(31)+' 52%,'+m(13)+' 70%,'+m(3)+' 86%,transparent 100%)';ov.append(i);return[i,delay];};
  const A='color-mix(in srgb,var(--a) 46%,transparent)',B='color-mix(in srgb,var(--b,var(--a)) 34%,transparent)',C='color-mix(in srgb,var(--a) 22%,#fff 0%)';
  const L=[lobe(px,Math.min(py,96),95,62,A,0),lobe(Math.max(8,px-30),Math.max(30,py-24),70,48,B,160),lobe(Math.min(92,px+30),Math.max(34,py-30),64,44,C,300)];
