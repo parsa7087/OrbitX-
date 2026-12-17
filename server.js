@@ -2940,12 +2940,18 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       // image placed inside it. orbitx-image-studio.js keeps the image outside the message.
       orbitV1495Html = patchOrbitV1495Images(orbitV1495Html);
 
-      const chatTableDragScript = '<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
-      if (countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 0 ||
+      const fileStudioScript = '<script src="/orbitx-file-studio.js?v=1.0.0"></script>';
+      const chatTableDragScript = fileStudioScript + '\n<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
+      if (countOccurrences(orbitV1495Html, 'orbitx-file-studio.js') !== 0 ||
+          countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 0 ||
           countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X v1495 chat table drag injection point is invalid or duplicated.');
       }
       orbitV1495Html = orbitV1495Html.replace('</body>', chatTableDragScript + '\n</body>');
+      if (countOccurrences(orbitV1495Html, 'orbitx-file-studio.js') !== 1 ||
+          countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 1) {
+        throw new Error('ORBIT X file studio and chat table scripts must each be injected exactly once.');
+      }
 
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
       const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>';
