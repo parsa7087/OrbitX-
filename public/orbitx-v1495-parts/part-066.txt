@@ -40,13 +40,35 @@ function drawFx(dt){
   else{p.vy+=260*dt;p.vx*=1-1.6*dt;p.vy*=1-1.2*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=p.vrot*dt;cx.fillStyle=col(p.c,(1-u)*.95);
    if(p.k==='star')star(cx,p.x,p.y,p.r*2.6*(1-u*.4),p.rot);else{cx.beginPath();cx.arc(p.x,p.y,p.r*(1-u*.5),0,TAU);cx.fill();}}}
 }
-const PVY=()=>62*N.ns;           
-let homeAnchor=null;
-function home(){const o=panel.querySelector('.obot-orb')||panel.querySelector('.obot-hero');const r=o&&o.getBoundingClientRect();
- if(r&&r.width>4&&r.height>4&&r.bottom>0&&r.top<vh){const h={x:r.left+r.width/2,y:r.top+r.height/2,orb:o,vis:true};homeAnchor={x:h.x,y:h.y};return h;}
- return homeAnchor?{x:homeAnchor.x,y:homeAnchor.y,orb:null,vis:false}:null;
+const PVY=()=>62*N.ns;
+function home(){
+ if(!panel.isConnected||!panel.classList.contains('active')||document.visibilityState==='hidden')return null;
+ const o=panel.querySelector('.obot-orb');
+ if(!o||!o.isConnected||!o.getClientRects().length)return null;
+ for(let node=o;node;node=node.parentElement){
+  const cs=getComputedStyle(node);
+  if(cs.display==='none'||cs.visibility==='hidden'||cs.visibility==='collapse'||Number(cs.opacity)<.02)return null;
+  if(node===panel)break;
+ }
+ const r=o.getBoundingClientRect(),width=innerWidth||document.documentElement.clientWidth||vw,height=innerHeight||document.documentElement.clientHeight||vh;
+ if(!(r.width>4&&r.height>4&&r.right>0&&r.left<width&&r.bottom>0&&r.top<height))return null;
+ return{x:r.left+r.width/2,y:r.top+r.height/2,orb:o,vis:true};
 }
-async function waitForHome(){for(let i=0;i<90;i++){const h=home();if(h&&h.vis)return h;await new Promise(resolve=>requestAnimationFrame(resolve));}return null;}
+async function waitForHome(){
+ const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+ for(let i=0;i<300;i++){
+  const h=home();
+  if(h&&h.vis){
+   await nextFrame();
+   const stable=home();
+   if(stable&&stable.orb===h.orb&&Math.abs(stable.x-h.x)<4&&Math.abs(stable.y-h.y)<4){
+    const a=h.orb.getBoundingClientRect(),b=stable.orb.getBoundingClientRect();
+    if(Math.abs(a.width-b.width)<3&&Math.abs(a.height-b.height)<3)return stable;
+   }
+  }else await nextFrame();
+ }
+ return null;
+}
 function orbPulse(h,strong){if(!h.orb||!h.orb.animate)return;try{h.orb.animate([{filter:'brightness(1) saturate(1)'},{filter:'brightness('+(strong?1.7:1.4)+') saturate(1.5) drop-shadow(0 0 14px var(--a))',offset:.35},{filter:'brightness(1) saturate(1)'}],{duration:strong?820:620,easing:'cubic-bezier(.22,1,.36,1)'});}catch(_){}}
 function liveDest(it){const r=it.real.getBoundingClientRect();return r.width?{x:r.left+r.width/2,y:r.top,w:r.width,h:r.height,ok:true}:null;}
 function ghost(it){const g=el('div','op-sent oxn-gh'),c=it.real.cloneNode(true);c.removeAttribute('style');c.classList.remove('oxn-land');c.style.visibility='visible';g.append(c);
