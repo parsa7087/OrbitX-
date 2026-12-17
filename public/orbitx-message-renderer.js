@@ -390,11 +390,14 @@ async function ensure(){
  if(ok){syncChatTouchPolicy();observe();scan(document);flushPendingRenders();watchChatMounts();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
  return ok;
 }
+// Markdown images are disabled, so any media inside a message was added by the app and must survive re-rendering.
+function isKeptChild(child){return !!(child.hasAttribute&&(child.hasAttribute('data-orbitx-preserve')||/^(IMG|FIGURE|PICTURE|VIDEO|CANVAS)$/.test(child.tagName)||child.querySelector('img,picture,video,canvas')));}
+function messageText(el){return Array.from(el.childNodes||[]).filter(node=>!(node.nodeType===1&&isKeptChild(node))).map(node=>node.textContent||'').join('');}
 function render(el,raw,force=false){
  if(!el)return false;
  const text=String(raw??'');el.dataset.orbitRaw=text;
  // Preserve explicitly marked media nodes across Markdown DOM replacement.
- const preservedChildren=Array.from(el.children||[]).filter(child=>child.hasAttribute&&child.hasAttribute('data-orbitx-preserve'));
+ const preservedChildren=Array.from(el.children||[]).filter(isKeptChild);
  const restorePreservedChildren=()=>{for(const child of preservedChildren){if(child.parentNode!==el)el.appendChild(child);}};
  if(!ensureReady()){
   pendingRenders.set(el,{raw:text,force:!!force});
@@ -448,7 +451,7 @@ function flushPendingRenders(){
   if(md){pendingRenders.delete(el);render(el,state.raw,true);}
  }
 }
-function scan(root,force=false){if(!md){void ensure();return 0;}let count=0;candidates(root).forEach(el=>{if(el.classList.contains('obot-dots')||el.classList.contains('obot-streaming'))return;const raw=el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:el.textContent||'';if(!raw.trim())return;if(!force&&el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===raw&&renderedDOMIntact(el,raw))return;if(render(el,raw,force))count++;});return count;}
+function scan(root,force=false){if(!md){void ensure();return 0;}let count=0;candidates(root).forEach(el=>{if(el.classList.contains('obot-dots')||el.classList.contains('obot-streaming'))return;const raw=el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:messageText(el);if(!raw.trim())return;if(!force&&el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===raw&&renderedDOMIntact(el,raw))return;if(render(el,raw,force))count++;});return count;}
 function observe(){
  const log=document.querySelector('#botPanel .obot-log');if(!log){if(observer)observer.disconnect();observer=null;observedLog=null;return;}if(observer&&observedLog===log)return;if(observer)observer.disconnect();observer=null;observedLog=log;
  let queued=false,roots=new Set();
