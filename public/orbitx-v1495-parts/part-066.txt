@@ -41,9 +41,12 @@ function drawFx(dt){
    if(p.k==='star')star(cx,p.x,p.y,p.r*2.6*(1-u*.4),p.rot);else{cx.beginPath();cx.arc(p.x,p.y,p.r*(1-u*.5),0,TAU);cx.fill();}}}
 }
 const PVY=()=>62*N.ns;           
+let homeAnchor=null;
 function home(){const o=panel.querySelector('.obot-orb')||panel.querySelector('.obot-hero');const r=o&&o.getBoundingClientRect();
- if(r&&r.width>4&&r.height>4&&r.bottom>0&&r.top<vh&&panel.classList.contains('active'))return{x:r.left+r.width/2,y:r.top+r.height/2,orb:o,vis:true};
- return{x:vw*.84,y:-60,orb:null,vis:false};}
+ if(r&&r.width>4&&r.height>4&&r.bottom>0&&r.top<vh){const h={x:r.left+r.width/2,y:r.top+r.height/2,orb:o,vis:true};homeAnchor={x:h.x,y:h.y};return h;}
+ return homeAnchor?{x:homeAnchor.x,y:homeAnchor.y,orb:null,vis:false}:null;
+}
+async function waitForHome(){for(let i=0;i<90;i++){const h=home();if(h&&h.vis)return h;await new Promise(resolve=>requestAnimationFrame(resolve));}return null;}
 function orbPulse(h,strong){if(!h.orb||!h.orb.animate)return;try{h.orb.animate([{filter:'brightness(1) saturate(1)'},{filter:'brightness('+(strong?1.7:1.4)+') saturate(1.5) drop-shadow(0 0 14px var(--a))',offset:.35},{filter:'brightness(1) saturate(1)'}],{duration:strong?820:620,easing:'cubic-bezier(.22,1,.36,1)'});}catch(_){}}
 function liveDest(it){const r=it.real.getBoundingClientRect();return r.width?{x:r.left+r.width/2,y:r.top,w:r.width,h:r.height,ok:true}:null;}
 function ghost(it){const g=el('div','op-sent oxn-gh'),c=it.real.cloneNode(true);c.removeAttribute('style');c.classList.remove('oxn-land');c.style.visibility='visible';g.append(c);
@@ -247,7 +250,8 @@ async function release(it,last){
 }
 async function session(items){
  build();theme();size();N.ns=vw<520?.6:.7;
- const ns=N.ns,H=home();
+ const ns=N.ns,H=await waitForHome();
+ if(!H){items.forEach(it=>{if(it.real)it.real.style.visibility='';});return;}
  layer.classList.add('on');S={items};tAbort=false;running=true;parts.length=0;trail.length=0;held=null;
  tempo=items.plan.tempo;
  items.forEach(it=>{it.real.style.visibility='hidden';if(!it.src)it.src=fallbackSrc(items.indexOf(it));ghost(it);});
