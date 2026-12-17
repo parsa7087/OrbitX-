@@ -475,7 +475,7 @@ try{
  const key='orbitx.ai.slots.v1',saved=JSON.parse(localStorage.getItem(key)||'null');
  const slots=Array.isArray(saved?.slots)?saved.slots.slice(0,4):[];
  while(slots.length<4)slots.push(null);
- const defs=[['Gemini',''],['GapGPT','/api/chat/gapgpt'],['Groq','/api/chat'],['Cloudflare','/api/chat/cloudflare']];
+ const defs=[['Gemini','/api/chat/gemini'],['GapGPT','/api/chat/gapgpt'],['Groq','/api/chat'],['Cloudflare','/api/chat/cloudflare']];
  defs.forEach(([name,endpoint],i)=>{
   const old=slots[i]&&typeof slots[i]==='object'?slots[i]:{};
   slots[i]={n:name,e:endpoint,m:typeof old.m==='string'?old.m.slice(0,80):''};
