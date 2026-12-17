@@ -1,4 +1,6 @@
-/* ORBIT X file studio: files written by the AI become cards (preview, save, share, copy).
+/* ORBIT X file studio v2: files written by the AI become Claude-style file cards.
+ * Card: type icon, file name, "Type · EXT", download button. Tap the card for a preview panel
+ * (Preview / Code tabs, copy, download, share, close).
  * The file lives inside the reply text, so chat history restores it with no extra storage.
  * The card is a SIBLING after the bot message, so the formatter cannot remove it. */
 (() => {
@@ -10,60 +12,249 @@
   const EXT = { txt: 'text/plain', md: 'text/markdown', json: 'application/json', csv: 'text/csv', html: 'text/html',
     xml: 'application/xml', svg: 'image/svg+xml', js: 'text/javascript', mjs: 'text/javascript', ts: 'text/plain',
     css: 'text/css', py: 'text/x-python', sql: 'application/sql', yaml: 'text/yaml', yml: 'text/yaml', tex: 'text/x-tex', srt: 'text/plain' };
+  /* kind = the grey label Claude shows before the extension; hue = icon tile colour. */
+  const KIND = {
+    md: ['Document', 'سند', 210], txt: ['Document', 'سند', 210], tex: ['Document', 'سند', 210], srt: ['Subtitles', 'زیرنویس', 210],
+    json: ['Data', 'داده', 38], csv: ['Spreadsheet', 'جدول', 145], xml: ['Data', 'داده', 38], yaml: ['Data', 'داده', 38], yml: ['Data', 'داده', 38],
+    html: ['Web page', 'صفحه وب', 18], svg: ['Image', 'تصویر', 285], css: ['Code', 'کد', 265],
+    js: ['Code', 'کد', 50], mjs: ['Code', 'کد', 50], ts: ['Code', 'کد', 215], py: ['Code', 'کد', 205], sql: ['Code', 'کد', 190]
+  };
   /* Four backticks, so ``` blocks inside a file do not end it early. */
-  const BLOCK = /````(?:orbitfile|orbit)[ \t]+([^\n`]{1,100})\n([\s\S]*?)\n````(?!`)/gi;
-  const t = (a, b) => (document.documentElement.lang !== 'en' ? a : b);
+  const BLOCK = /````orbitfile[ \t]+([^\n`]{1,100})\n([\s\S]*?)\n````(?!`)/g;
+  const fa = () => document.documentElement.lang !== 'en';
+  const t = (a, b) => (fa() ? a : b);
 
   const cleanName = value => String(value).trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 100);
   const parse = raw => [...String(raw || '').replace(/\r\n/g, '\n').matchAll(BLOCK)]
     .map(m => ({ name: cleanName(m[1]), text: m[2] }))
     .filter(f => Object.hasOwn(EXT, f.name.split('.').pop().toLowerCase()));
 
-  const WANT = /(فایل|خروجی\s+(?:csv|json|html)|\.(?:txt|md|json|csv|html|xml|svg|js|mjs|ts|css|py|sql|yaml|yml|tex|srt)\b|\b(?:file|txt|csv|json|html|svg|xml|yaml|srt)\b)/i;
-  const VERB = /(بساز|بده|بدی|تولید|درست کن|بنویس|ارسال کن|بفرست|تحویل|دانلود|می[\s\u200c]?خوا|create|make|generate|write|send|export|give|need|want)/i;
+  const WANT = /(فایل|خروجی\s+(?:csv|json|html)|\.(?:txt|md|json|csv|html|xml|svg|js|mjs|ts|css|py|sql|yaml|yml|tex|srt)\b|\bfile\b)/i;
+  const VERB = /(بساز|بده|تولید|درست کن|بنویس|ارسال کن|بفرست|تحویل|دانلود|create|make|generate|write|send|export|give)/i;
   const wants = text => WANT.test(text) && VERB.test(text);
-  const RULE = '\n\n[ORBIT X FILE DELIVERY — IMPORTANT]\n' +
-    'When the user requests a downloadable file, put the complete file content in its own block using exactly this syntax:\n' +
-    '````orbitfile name.ext\n(full content)\n````\n' +
-    'The chat automatically turns this block into a real file attachment with Preview and Save controls. This is already handled by the app. ' +
-    'If you provide a valid file block, NEVER say that you cannot create, attach, send, or provide a downloadable file; NEVER say that you cannot activate a download button; NEVER ask the user to copy/paste the content manually. ' +
-    'After the block, give one brief, direct confirmation in the user’s language that the file is attached and ready. Do not describe internal implementation details. ' +
-    'Only if you cannot produce the complete file content, do not emit a file block and clearly explain the real limitation. ' +
-    'Allowed extensions: ' + Object.keys(EXT).join(', ') + '. No placeholders.]';
+  const RULE = '\n\n[ORBIT X file delivery: put each complete requested file in its own block, exactly as\n' +
+    '````orbitfile name.ext\n(full content)\n````\nAllowed extensions: ' + Object.keys(EXT).join(', ') + '. No placeholders.]';
 
+  const css = `
+.oxf{flex:none;align-self:flex-start;width:min(92%,440px);margin:6px 0 8px;display:flex;align-items:center;gap:12px;padding:10px 12px;box-sizing:border-box;
+ border-radius:14px;background:var(--panel,rgba(127,127,127,.1));border:1px solid var(--line,rgba(127,127,127,.28));color:var(--text,inherit);cursor:pointer;
+ text-align:start;font:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:border-color .18s,background .18s,transform .15s}
+.oxf:hover{border-color:color-mix(in srgb,var(--a,#65eadb) 45%,var(--line,#2a3a50))}
+.oxf:active{transform:scale(.985)}
+.oxf:focus-visible{outline:2px solid var(--a,#65eadb);outline-offset:2px}
+.oxf-ic{flex:none;width:44px;height:44px;border-radius:11px;display:grid;place-items:center;position:relative;
+ background:color-mix(in srgb,hsl(var(--h) 80% 60%) 16%,transparent);color:hsl(var(--h) 85% 68%);border:1px solid color-mix(in srgb,hsl(var(--h) 80% 60%) 30%,transparent)}
+.oxf-ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.oxf-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.oxf-name{direction:ltr;text-align:start;unicode-bidi:plaintext;font-weight:700;font-size:13px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oxf-meta{font-size:11px;line-height:1.5;color:var(--muted,inherit);opacity:.9;display:flex;gap:6px;align-items:center;min-width:0}
+.oxf-meta bdi{unicode-bidi:isolate}
+.oxf-dl{flex:none;width:38px;height:38px;border-radius:10px;border:1px solid var(--line,rgba(127,127,127,.28));background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;padding:0;transition:background .18s,border-color .18s}
+.oxf-dl:hover{background:color-mix(in srgb,var(--a,#65eadb) 14%,transparent);border-color:color-mix(in srgb,var(--a,#65eadb) 45%,var(--line,#2a3a50))}
+.oxf-dl svg,.oxv-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.oxv{position:fixed;inset:0;z-index:2147483000;display:flex;justify-content:flex-end;align-items:flex-end;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .2s}
+.oxv.in{opacity:1}
+.oxv-box{width:100%;height:min(88dvh,100%);max-height:100%;display:flex;flex-direction:column;background:var(--bg2,#0e1522);color:var(--text,#f5f8ff);border:1px solid var(--line,#2a3a50);
+ border-radius:20px 20px 0 0;overflow:hidden;transform:translateY(24px);transition:transform .28s cubic-bezier(.16,1,.3,1);box-shadow:0 -12px 40px rgba(0,0,0,.45)}
+.oxv.in .oxv-box{transform:none}
+@media(min-width:900px){.oxv{align-items:stretch}.oxv-box{width:min(46vw,680px);height:100%;border-radius:0;border-width:0;border-inline-start-width:1px;transform:translateX(30px)}
+ html[dir=rtl] .oxv{justify-content:flex-start}html[dir=rtl] .oxv-box{transform:translateX(-30px)}.oxv.in .oxv-box{transform:none}}
+.oxv-head{flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line,#2a3a50);background:var(--panel,#111b2a)}
+.oxv-head .oxf-ic{width:36px;height:36px;border-radius:9px}.oxv-head .oxf-ic svg{width:18px;height:18px}
+.oxv-ttl{flex:1;min-width:0;display:flex;flex-direction:column}
+.oxv-btn{flex:none;min-width:36px;height:36px;padding:0 10px;border-radius:10px;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:700;
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .18s}
+.oxv-btn:hover{background:color-mix(in srgb,var(--text,#fff) 10%,transparent)}
+.oxv-btn.ok{color:var(--a,#65eadb)}
+.oxv-tabs{flex:none;display:flex;gap:4px;padding:8px 12px 0;direction:ltr}
+.oxv-tab{padding:6px 14px;border-radius:9px 9px 0 0;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted,#8fa1bb);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.oxv-tab[aria-selected=true]{color:var(--text,#fff);border-bottom-color:var(--a,#65eadb)}
+.oxv-body{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;position:relative}
+.oxv-code{margin:0;padding:12px 0;direction:ltr;text-align:left;font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;tab-size:2;min-width:max-content}
+.oxv-code div{display:flex;padding:0 14px 0 0}.oxv-code i{flex:none;width:44px;padding-right:12px;text-align:right;font-style:normal;color:var(--muted,#8fa1bb);opacity:.55;user-select:none;-webkit-user-select:none}
+.oxv-code span{white-space:pre}
+.oxv-doc{padding:16px 18px 28px;font-size:13.5px;line-height:1.95;overflow-wrap:anywhere;unicode-bidi:plaintext}
+.oxv-doc h1,.oxv-doc h2,.oxv-doc h3{margin:1.1em 0 .4em;line-height:1.5}.oxv-doc h1{font-size:1.5em}.oxv-doc h2{font-size:1.25em}.oxv-doc h3{font-size:1.1em}
+.oxv-doc p{margin:.5em 0}.oxv-doc ul,.oxv-doc ol{margin:.5em 0;padding-inline-start:1.5em}.oxv-doc code{direction:ltr;unicode-bidi:isolate;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--text,#fff) 10%,transparent);font:12px ui-monospace,Menlo,Consolas,monospace}
+.oxv-doc pre{direction:ltr;text-align:left;margin:.7em 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,#000 30%,transparent);overflow:auto;font:12px/1.7 ui-monospace,Menlo,Consolas,monospace}
+.oxv-doc blockquote{margin:.6em 0;padding:2px 12px;border-inline-start:3px solid var(--a,#65eadb);color:var(--muted,#8fa1bb)}.oxv-doc hr{border:0;border-top:1px solid var(--line,#2a3a50);margin:1em 0}
+.oxv-doc a{color:var(--a,#65eadb)}
+.oxv-tbl{padding:12px;overflow:auto}.oxv-tbl table{border-collapse:collapse;font-size:12px;min-width:100%}
+.oxv-tbl th,.oxv-tbl td{border:1px solid var(--line,#2a3a50);padding:6px 10px;text-align:start;white-space:nowrap;unicode-bidi:plaintext}.oxv-tbl th{background:var(--panel,#111b2a);position:sticky;top:0}
+.oxv-frame{display:block;width:100%;height:100%;min-height:60dvh;border:0;background:#fff}
+.oxv-img{display:grid;place-items:center;padding:16px;min-height:100%;box-sizing:border-box;background:repeating-conic-gradient(rgba(127,127,127,.18) 0 25%,transparent 0 50%) 0 0/20px 20px}.oxv-img img{max-width:100%;max-height:70dvh}
+.oxv-foot{flex:none;padding:6px 14px;font-size:11px;color:var(--muted,#8fa1bb);border-top:1px solid var(--line,#2a3a50);display:flex;justify-content:space-between;gap:8px;direction:ltr}
+@media(prefers-reduced-motion:reduce){.oxv,.oxv-box,.oxf{transition:none}}`;
   const style = document.createElement('style');
-  style.textContent = '.oxf-status{flex:none;align-self:flex-start;width:min(92%,460px);font-size:12px;line-height:1.7;opacity:.82;margin:5px 0 2px;padding:0 4px}' +    '.oxf{flex:none;align-self:flex-start;width:min(92%,460px);margin:4px 0 8px;padding:10px;border-radius:16px;background:rgba(127,127,127,.1);border:1px solid rgba(127,127,127,.25)}' +
-    '.oxf-name{direction:ltr;text-align:left;font-weight:700;font-size:13px;word-break:break-all}.oxf-meta{font-size:11px;opacity:.65;margin:2px 0 8px}' +
-    '.oxf-bar{display:flex;flex-wrap:wrap;gap:6px}.oxf-bar button{min-height:40px;padding:0 14px;border:0;border-radius:12px;background:rgba(127,127,127,.18);color:inherit;font:inherit;cursor:pointer}' +
-    '.oxf-view{margin-top:8px;width:100%;height:320px;border:0;border-radius:10px;overflow:auto}pre.oxf-view{direction:ltr;text-align:left;white-space:pre-wrap;font-size:12px;background:rgba(0,0,0,.25);padding:8px;box-sizing:border-box}iframe.oxf-view{background:#fff}';
+  style.textContent = css;
   document.head.append(style);
 
-  const el = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text != null) n.textContent = text; return n; };
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const ICON = {
+    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+    code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+    data: '<path d="M8 4C6.5 4 6 5 6 6.5v2.2C6 10 5.2 11 4 12c1.2 1 2 2 2 3.3v2.2C6 19 6.5 20 8 20M16 4c1.5 0 2 1 2 2.5v2.2c0 1.3.8 2.3 2 3.3-1.2 1-2 2-2 3.3v2.2c0 1.5-.5 2.5-2 2.5"/>',
+    sheet: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>',
+    web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 2.5-2.5L20 18"/>',
+    sub: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7 11h4M13 11h4M7 15h2M11 15h6"/>'
+  };
+  const iconKey = ext => ({ md: 'doc', txt: 'doc', tex: 'doc', srt: 'sub', json: 'data', xml: 'data', yaml: 'data', yml: 'data', csv: 'sheet', html: 'web', svg: 'image' })[ext] || 'code';
+  const svg = key => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICON[key] || ICON.code; return s; };
+  const DL = '<path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14"/>';
+  const CP = '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M5.5 15.5v-9a2 2 0 0 1 2-2h9"/>';
+  const OK = '<path d="m5 12.5 4.5 4.5L19 7.5"/>';
+  const SH = '<path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>';
+  const X = '<path d="M6 6l12 12M18 6 6 18"/>';
+  const icon = path => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = path; return s; };
+  const iconBtn = (cls, path, label) => { const b = el('button', cls); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(icon(path)); return b; };
 
-  function card(file) {
-    const ext = file.name.split('.').pop().toLowerCase();
+  const sizeText = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
+  function info(file) {
+    const ext = file.name.split('.').pop().toLowerCase(), k = KIND[ext] || ['File', 'فایل', 210];
     /* BOM keeps Persian text readable when Excel opens a CSV. */
     const blob = new Blob([ext === 'csv' ? '\ufeff' + file.text : file.text], { type: EXT[ext] + ';charset=utf-8' });
-    const root = el('div', 'oxf'), bar = el('div', 'oxf-bar');
-    const add = (label, action) => { const b = el('button', '', label); b.type = 'button'; b.onclick = () => action(b); bar.append(b); };
-    add(t('نمایش', 'Preview'), () => {
-      const open = root.querySelector('.oxf-view');
-      if (open) return open.remove();
-      const html = ext === 'html' || ext === 'svg';
-      const view = el(html ? 'iframe' : 'pre', 'oxf-view', html ? null : file.text);
-      /* No allow-same-origin: AI code can never reach the app's data. */
-      if (html) { view.setAttribute('sandbox', 'allow-scripts'); view.srcdoc = file.text; }
-      root.append(view);
-    });
-    add(t('ذخیره', 'Save'), () => {
-      const a = el('a', ''), url = URL.createObjectURL(blob);
-      a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
-    });
-    const share = new File([blob], file.name, { type: blob.type });
-    if (navigator.canShare?.({ files: [share] })) add(t('اشتراک', 'Share'), () => navigator.share({ files: [share] }).catch(() => {}));
-    add(t('کپی', 'Copy'), b => navigator.clipboard?.writeText(file.text).then(() => { b.textContent = t('کپی شد', 'Copied'); }).catch(() => {}));
-    root.append(el('div', 'oxf-name', file.name), el('div', 'oxf-meta', (blob.size / 1024).toFixed(1) + ' KB'), bar);
+    return { ext, kind: fa() ? k[1] : k[0], hue: k[2], blob };
+  }
+  const iconTile = d => { const n = el('div', 'oxf-ic'); n.style.setProperty('--h', d.hue); n.append(svg(iconKey(d.ext))); return n; };
+
+  function save(file, d) {
+    const a = el('a'), url = URL.createObjectURL(d.blob);
+    a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  const canShare = (file, d) => { try { const f = new File([d.blob], file.name, { type: d.blob.type }); return navigator.canShare?.({ files: [f] }) ? f : null; } catch (_) { return null; } };
+  const flash = (btn, ok) => { btn.classList.add('ok'); const old = btn.firstChild; btn.replaceChildren(icon(OK)); setTimeout(() => { btn.classList.remove('ok'); btn.replaceChildren(old); }, 1400); };
+
+  /* Small, safe markdown: every piece of text goes through textContent, never innerHTML. */
+  function inline(parent, s) {
+    const re = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g;
+    let last = 0, m;
+    while ((m = re.exec(s))) {
+      if (m.index > last) parent.append(s.slice(last, m.index));
+      const x = m[0];
+      if (m[1]) parent.append(el('code', '', x.slice(1, -1)));
+      else if (m[2]) parent.append(el('strong', '', x.slice(2, -2)));
+      else if (m[3]) parent.append(el('em', '', x.slice(1, -1)));
+      else { const i = x.indexOf(']('), a = el('a', '', x.slice(1, i)); a.href = x.slice(i + 2, -1); a.target = '_blank'; a.rel = 'noopener noreferrer'; parent.append(a); }
+      last = m.index + x.length;
+    }
+    if (last < s.length) parent.append(s.slice(last));
+  }
+  function markdown(src) {
+    const root = el('div', 'oxv-doc'), lines = src.replace(/\r\n/g, '\n').split('\n');
+    let i = 0, list = null, para = [];
+    const flushP = () => { if (para.length) { const p = el('p'); inline(p, para.join(' ')); root.append(p); para = []; } };
+    const flushL = () => { list = null; };
+    while (i < lines.length) {
+      const line = lines[i];
+      let m;
+      if (/^\s*```/.test(line)) {
+        flushP(); flushL(); const buf = []; i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) buf.push(lines[i++]);
+        root.append(el('pre', '', buf.join('\n'))); i++; continue;
+      }
+      if ((m = /^(#{1,3})\s+(.*)$/.exec(line))) { flushP(); flushL(); const h = el('h' + m[1].length); inline(h, m[2]); root.append(h); }
+      else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flushP(); flushL(); root.append(el('hr')); }
+      else if ((m = /^\s*>\s?(.*)$/.exec(line))) { flushP(); flushL(); const q = el('blockquote'); inline(q, m[1]); root.append(q); }
+      else if ((m = /^\s*([-*+]|\d+[.)])\s+(.*)$/.exec(line))) {
+        flushP(); const tag = /\d/.test(m[1]) ? 'ol' : 'ul';
+        if (!list || list.tagName.toLowerCase() !== tag) { list = el(tag); root.append(list); }
+        const li = el('li'); inline(li, m[2]); list.append(li);
+      } else if (!line.trim()) { flushP(); flushL(); }
+      else { flushL(); para.push(line.trim()); }
+      i++;
+    }
+    flushP();
+    return root;
+  }
+  function csvRows(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === ',' || c === ';' || c === '\t') { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (c !== '\r') cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.slice(0, 500);
+  }
+  function table(text) {
+    const rows = csvRows(text), wrap = el('div', 'oxv-tbl'), tb = el('table');
+    rows.forEach((r, ri) => { const tr = el('tr'); r.forEach(c => tr.append(el(ri ? 'td' : 'th', '', c))); tb.append(tr); });
+    wrap.append(tb); return wrap;
+  }
+  function codeView(text) {
+    const pre = el('div', 'oxv-code'), lines = text.split('\n');
+    lines.slice(0, 5000).forEach((l, n) => { const row = el('div'); row.append(el('i', '', String(n + 1)), el('span', '', l || ' ')); pre.append(row); });
+    return pre;
+  }
+
+  let openView = null;
+  function closeView() { if (!openView) return; const v = openView; openView = null; v.classList.remove('in'); document.removeEventListener('keydown', v._key, true); setTimeout(() => { v.remove(); v._back?.focus?.(); }, 220); }
+
+  function view(file, d, back) {
+    closeView();
+    const rich = ['md', 'html', 'svg', 'csv'].includes(d.ext);
+    const root = el('div', 'oxv'), box = el('div', 'oxv-box'), head = el('div', 'oxv-head'), ttl = el('div', 'oxv-ttl');
+    root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', file.name);
+    const name = el('div', 'oxf-name', file.name), meta = el('div', 'oxf-meta');
+    meta.append(el('bdi', '', d.kind + ' · ' + d.ext.toUpperCase()));
+    ttl.append(name, meta);
+    const bCopy = iconBtn('oxv-btn', CP, t('کپی', 'Copy')), bDl = iconBtn('oxv-btn', DL, t('ذخیره', 'Save')), bClose = iconBtn('oxv-btn', X, t('بستن', 'Close'));
+    const shareFile = canShare(file, d), bShare = shareFile ? iconBtn('oxv-btn', SH, t('اشتراک', 'Share')) : null;
+    head.append(iconTile(d), ttl, bCopy, ...(bShare ? [bShare] : []), bDl, bClose);
+    const body = el('div', 'oxv-body'), foot = el('div', 'oxv-foot');
+    foot.append(el('span', '', sizeText(d.blob.size)), el('span', '', file.text.split('\n').length + ' lines'));
+
+    const show = mode => {
+      body.replaceChildren();
+      if (mode === 'code' || !rich) body.append(codeView(file.text));
+      else if (d.ext === 'md') body.append(markdown(file.text));
+      else if (d.ext === 'csv') body.append(table(file.text));
+      else if (d.ext === 'svg') { const w = el('div', 'oxv-img'), im = el('img'); im.alt = file.name; im.src = URL.createObjectURL(new Blob([file.text], { type: 'image/svg+xml' })); im.onload = () => URL.revokeObjectURL(im.src); w.append(im); body.append(w); }
+      else {
+        /* No allow-same-origin: AI code can never reach the app's data. */
+        const f = el('iframe', 'oxv-frame'); f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = file.name; f.srcdoc = file.text; body.append(f);
+      }
+      body.scrollTop = 0;
+    };
+    box.append(head);
+    if (rich) {
+      const tabs = el('div', 'oxv-tabs'); tabs.setAttribute('role', 'tablist');
+      const mk = (id, label) => { const b = el('button', 'oxv-tab', label); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.m = id; tabs.append(b); return b; };
+      const bs = [mk('preview', t('پیش‌نمایش', 'Preview')), mk('code', t('کد', 'Code'))];
+      const pick = id => { bs.forEach(b => b.setAttribute('aria-selected', String(b.dataset.m === id))); show(id); };
+      bs.forEach(b => { b.onclick = () => pick(b.dataset.m); });
+      box.append(tabs); pick('preview');
+    } else show('code');
+    box.append(body, foot); root.append(box);
+
+    bCopy.onclick = () => navigator.clipboard?.writeText(file.text).then(() => flash(bCopy, true)).catch(() => {});
+    bDl.onclick = () => save(file, d);
+    if (bShare) bShare.onclick = () => navigator.share({ files: [shareFile] }).catch(() => {});
+    bClose.onclick = closeView;
+    root.onclick = e => { if (e.target === root) closeView(); };
+    root._key = e => { if (e.key === 'Escape') { e.stopPropagation(); closeView(); } };
+    root._back = back; document.addEventListener('keydown', root._key, true);
+    document.body.append(root); openView = root;
+    requestAnimationFrame(() => { root.classList.add('in'); bClose.focus({ preventScroll: true }); });
+  }
+
+  function card(file) {
+    const d = info(file), root = el('div', 'oxf');
+    root.tabIndex = 0; root.setAttribute('role', 'button'); root.setAttribute('aria-label', file.name);
+    const tx = el('div', 'oxf-tx'), meta = el('div', 'oxf-meta');
+    meta.append(el('bdi', '', d.kind + ' · ' + d.ext.toUpperCase()), el('span', '', '·'), el('bdi', '', sizeText(d.blob.size)));
+    tx.append(el('div', 'oxf-name', file.name), meta);
+    const dl = iconBtn('oxf-dl', DL, t('ذخیره', 'Save'));
+    dl.onclick = e => { e.stopPropagation(); save(file, d); };
+    root.append(iconTile(d), tx, dl);
+    const open = () => view(file, d, root);
+    root.onclick = open;
+    root.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === root) { e.preventDefault(); open(); } };
     return root;
   }
 
@@ -74,34 +265,13 @@
       if (g.hidden !== hidden) g.hidden = hidden;
     });
     log.querySelectorAll('.obot-msg.bot').forEach(message => {
-      const files = parse(message.dataset.orbitRaw ?? message.dataset.orbitxRenderedRaw ?? message.dataset.src ?? message.textContent);
+      const files = parse(message.dataset.src ?? message.textContent);
       const key = JSON.stringify(files);
       if (message._oxf?.isConnected && message._oxfKey === key) return;
       message._oxf?.remove(); message._oxf = null;
       if (!files.length) return;
-      /* A few models still prepend a stale "I cannot attach files" disclaimer even though
-         they emitted a valid file block. Correct only that contradictory prose; never touch
-         code/preformatted file contents or unrelated parts of the answer. */
-      if (message.dataset.oxfResponseRepaired !== '1') {
-        const walker = document.createTreeWalker(message, NodeFilter.SHOW_TEXT);
-        const nodes = []; let current;
-        while ((current = walker.nextNode())) {
-          if (current.parentElement?.closest('pre,code,script,style,textarea')) continue;
-          nodes.push(current);
-        }
-        const unable = /نمی‌توانم|نمیتونم|نمی\s+توانم|قادر\s+نیستم|امکان\s+ندارم|ناتوان\s+از|cannot|can't|unable\s+to|not\s+able\s+to|can't\s+directly/i;
-        const fileTopic = /فایل|دانلود|پیوست|ضمیمه|ارسال\s+فایل|file|download|attach|attachment/i;
-        for (const node of nodes) {
-          const chunks = node.nodeValue.split(/(?<=[.!؟۔])\s+|\n+/u);
-          const kept = chunks.filter(part => !(unable.test(part) && fileTopic.test(part)));
-          if (kept.length !== chunks.length) node.nodeValue = kept.join(' ');
-        }
-        message.dataset.oxfResponseRepaired = '1';
-      }
       const group = el('div', 'oxf-group'); group.style.display = 'contents';
-      group._owner = message;
-      group.append(el('div', 'oxf-status', t('فایل' + (files.length > 1 ? '‌ها' : '') + ' ساخته شد و به پاسخ پیوست شده است.', 'The file' + (files.length > 1 ? 's are' : ' is') + ' attached and ready to save.')));
-      group.append(...files.map(card));
+      group._owner = message; group.append(...files.map(card));
       message._oxf = group; message._oxfKey = key; message.after(group);
     });
   }
@@ -124,5 +294,5 @@
     }
     return nativeFetch(input, init);
   };
-  window.OrbitFiles = { parse, wants };
+  window.OrbitFiles = { parse, wants, close: closeView };
 })();

@@ -266,12 +266,6 @@ app.get('/healthz', (_req, res) => {
   return res.status(200).json({ ok: true });
 });
 
-// orbitx-file-studio.js appends this block when the user asks for a file.
-const FILE_RULE_MARKER = '\n\n[ORBIT X FILE DELIVERY';
-const isFileRequest = text => String(text).includes(FILE_RULE_MARKER);
-const stripFileRule = text => String(text).split(FILE_RULE_MARKER)[0];
-// Keep the legacy source marker for the v1428 integration regression check: cloudflareWebSearch(message).
-
 function errorDetails(error) {
   const message = String(error?.message || '').replace(/postgres(?:ql)?:\/\/\S+/gi, '[database-url]')
     .replace(/(api[_-]?key|password|secret|token)=([^&\s]+)/gi, '$1=[redacted]')
@@ -1179,7 +1173,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
     if (wantsWebSearch) {
       setProgress('searching');
       try {
-        webSearchResults = await cloudflareWebSearch(stripFileRule(message));
+        webSearchResults = await cloudflareWebSearch(message);
       } catch (error) {
         setProgress('failed');
         const status = Number(error?.status) || 0;
@@ -1304,7 +1298,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
           const options = {
             model: reasoningModel,
             messages: finalMessages,
-            max_completion_tokens: isFileRequest(message) ? 3500 : 1500
+            max_completion_tokens: 1500
           };
           if (wantsDeepThink) options.reasoning_effort = 'high';
           else if (wantsWebSearch) options.reasoning_effort = 'low';
@@ -1349,7 +1343,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       heartbeat.unref?.();
       try {
         const completion = await runCompletion(
-          { model, messages, max_completion_tokens: isFileRequest(message) ? 3500 : 1100, stream: true },
+          { model, messages, max_completion_tokens: 1100, stream: true },
           streamController.signal
         );
         for await (const part of completion) {
@@ -1374,7 +1368,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
         res.off('close', abortOnClose);
       }
     } else {
-      const response = await runCompletion({ model, messages, max_completion_tokens: isFileRequest(message) ? 3500 : 1100 });
+      const response = await runCompletion({ model, messages, max_completion_tokens: 1100 });
       answer = String(response.choices?.[0]?.message?.content || '');
       requestId = response.id || null;
     }
@@ -1618,7 +1612,7 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
     let webSearchResults = [];
     if (wantsWebSearch) {
       try {
-        webSearchResults = await cloudflareWebSearch(stripFileRule(message));
+        webSearchResults = await cloudflareWebSearch(message);
       } catch (error) {
         setProgress('failed');
         const status = Number(error?.status) || 0;
@@ -2084,7 +2078,7 @@ app.post('/api/chat/gemini', geminiChatLimiter, async (req, res) => {
     let webSources = [];
     if (tools.includes('web_search')) {
       try {
-        webSources = await cloudflareWebSearch(stripFileRule(message));
+        webSources = await cloudflareWebSearch(message);
       } catch (error) {
         setProgress('failed');
         console.warn('[ORBIT X] Gemini web search failed:', errorDetails(error));
@@ -2336,7 +2330,7 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
       }
       setProgress('searching');
       try {
-        webSearchResults = await cloudflareWebSearch(stripFileRule(message));
+        webSearchResults = await cloudflareWebSearch(message);
       } catch (error) {
         setProgress('failed');
         console.warn('[ORBIT X] GapGPT web search failed:', {
@@ -2376,7 +2370,7 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
     messages.push({ role: 'user', content: userContent });
 
     const explicitlyDetailed = /(با جزئیات|کامل و جامع|به طور کامل|به‌طور کامل|مفصل|مرحله به مرحله|مرحله‌به‌مرحله|گام به گام|گام‌به‌گام|ریز به ریز|comprehensive|in detail|step[- ]by[- ]step|thorough|full explanation|elaborate)/i.test(message);
-    const maxOutputTokens = isFileRequest(message) ? 4096 : wantsDeepThink || explicitlyDetailed ? 3072 : 1536;
+    const maxOutputTokens = wantsDeepThink || explicitlyDetailed ? 3072 : 1536;
     const requestOptions = {
       model: selectedModel,
       messages,
@@ -2946,18 +2940,12 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       // image placed inside it. orbitx-image-studio.js keeps the image outside the message.
       orbitV1495Html = patchOrbitV1495Images(orbitV1495Html);
 
-      const fileStudioScript = '<script src="/orbitx-file-studio.js?v=1.2.0"></script>';
-      const chatTableDragScript = fileStudioScript + '\n<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
-      if (countOccurrences(orbitV1495Html, 'orbitx-file-studio.js') !== 0 ||
-          countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 0 ||
+      const chatTableDragScript = '<script src="/orbitx-file-studio.js?v=1.0.0"></script>\n<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
+      if (countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 0 ||
           countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X v1495 chat table drag injection point is invalid or duplicated.');
       }
       orbitV1495Html = orbitV1495Html.replace('</body>', chatTableDragScript + '\n</body>');
-      if (countOccurrences(orbitV1495Html, 'orbitx-file-studio.js') !== 1 ||
-          countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 1) {
-        throw new Error('ORBIT X file studio and chat table scripts must each be injected exactly once.');
-      }
 
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
       const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>';

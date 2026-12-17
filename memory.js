@@ -289,7 +289,7 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
   }
   async function saveMessage(userId, conversationId, role, content) {
     // The file-delivery hint added by orbitx-file-studio.js is not part of the chat history.
-    if (role === 'user') content = String(content).split(/\n\n\[ORBIT X file delivery/i)[0];
+    if (role === 'user') content = String(content).split('\n\n[ORBIT X file delivery:')[0];
     return withConversationLock(userId, conversationId, async client => {
       const deleted = await client.query('SELECT 1 FROM orbitx_memory_deleted_conversations WHERE user_id=$1 AND conversation_id=$2', [userId, conversationId]);
       if (deleted.rowCount) { const error = new Error('Conversation has been deleted.'); error.code = 'ORBITX_CONVERSATION_DELETED'; throw error; }
