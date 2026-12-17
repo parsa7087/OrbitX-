@@ -2,18 +2,37 @@
 const express = require('express');
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
-const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 16 * 1024 * 1024;
 const MAX_FILES = 5;
 const MAX_EXTRACTED_CHARS = 140000;
 const MAX_PROMPT_CHARS = 6000;
 const MODEL_DEFAULT = '@cf/google/gemma-4-26b-a4b-it';
 
-const TEXT_EXT = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.css', '.scss', '.py', '.sql', '.yaml', '.yml', '.toml', '.ini', '.log']);
+const TEXT_EXT = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.css', '.scss', '.py', '.sql', '.yaml', '.yml', '.toml', '.ini', '.log', '.tex']);
 const MARKDOWN_EXT = new Set([
   '.pdf', '.jpeg', '.jpg', '.png', '.webp', '.svg', '.gif', '.bmp',
   '.html', '.htm', '.xml', '.xlsx', '.xlsm', '.xlsb', '.xls', '.docx',
-  '.ods', '.odt', '.csv', '.numbers'
+  '.ods', '.odt', '.csv', '.numbers', '.et'
 ]);
+// Formats not currently listed by Cloudflare's dynamic converter are parsed locally,
+// then their extracted text (and available image attachments) are analyzed by Cloudflare AI.
+const LOCAL_PARSER_EXT = new Set(['.pptx', '.odp', '.rtf', '.epub', '.odg']);
+const MIME_BY_EXT = Object.freeze({
+  '.pdf': 'application/pdf',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp', '.svg': 'image/svg+xml',
+  '.html': 'text/html', '.htm': 'text/html', '.xml': 'application/xml', '.csv': 'text/csv',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.xls': 'application/vnd.ms-excel', '.xlsm': 'application/vnd.ms-excel.sheet.macroenabled.12',
+  '.xlsb': 'application/vnd.ms-excel.sheet.binary.macroenabled.12',
+  '.ods': 'application/vnd.oasis.opendocument.spreadsheet', '.odt': 'application/vnd.oasis.opendocument.text',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.odp': 'application/vnd.oasis.opendocument.presentation', '.odg': 'application/vnd.oasis.opendocument.graphics',
+  '.rtf': 'application/rtf', '.epub': 'application/epub+zip', '.tex': 'text/x-tex',
+  '.txt': 'text/plain', '.md': 'text/markdown', '.json': 'application/json',
+  '.numbers': 'application/vnd.apple.numbers'
+});
 const CREATE_MIME = {
   txt: 'text/plain; charset=utf-8',
   md: 'text/markdown; charset=utf-8',
@@ -35,17 +54,20 @@ function cleanName(value, fallback) {
   const name = String(value || fallback || 'orbitx-file').replace(/[\\/\0-\x1f\x7f]/g, '_').replace(/\s+/g, ' ').trim();
   return name.slice(0, 120) || fallback || 'orbitx-file';
 }
-function decodeAttachment(file) {
+function decodeAttachment(file, supportedFormats = new Map()) {
   if (!file || typeof file.data !== 'string') throw Object.assign(new Error('محتوای یکی از فایل‌ها معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_INVALID' });
   const name = cleanName(file.name, 'attachment');
   const ext = extOf(name);
   let type = String(file.type || '').toLowerCase().split(';')[0].trim();
   let encoded = file.data;
   const dataUri = encoded.match(/^data:([^;,]+);base64,([A-Za-z0-9+/]+={0,2})$/i);
+  let uriType = '';
   if (dataUri) {
-    if (!type) type = dataUri[1].toLowerCase();
+    uriType = dataUri[1].toLowerCase();
     encoded = dataUri[2];
   }
+  const genericMime = !type || ['application/octet-stream', 'binary/octet-stream', 'application/x-octet-stream'].includes(type);
+  if (genericMime) type = supportedFormats.get(ext) || MIME_BY_EXT[ext] || uriType || 'application/octet-stream';
   if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded) || encoded.length % 4 !== 0) {
     throw Object.assign(new Error('کدگذاری فایل معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_BASE64' });
   }
@@ -53,23 +75,10 @@ function decodeAttachment(file) {
   if (!buffer.length || buffer.length > MAX_FILE_BYTES || buffer.toString('base64') !== encoded) {
     throw Object.assign(new Error('حجم یا محتوای فایل از محدودهٔ مجاز خارج است.'), { status: 413, code: 'CLOUDFLARE_FILE_SIZE' });
   }
-  if (!type) {
-    const inferred = {
-      '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
-      '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp', '.svg': 'image/svg+xml',
-      '.html': 'text/html', '.htm': 'text/html', '.xml': 'application/xml', '.csv': 'text/csv',
-      '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      '.xls': 'application/vnd.ms-excel', '.xlsm': 'application/vnd.ms-excel.sheet.macroenabled.12',
-      '.xlsb': 'application/vnd.ms-excel.sheet.binary.macroenabled.12',
-      '.ods': 'application/vnd.oasis.opendocument.spreadsheet', '.odt': 'application/vnd.oasis.opendocument.text',
-      '.numbers': 'application/vnd.apple.numbers'
-    };
-    type = inferred[ext] || 'application/octet-stream';
-  }
   const isImage = type.startsWith('image/');
-  if (!TEXT_EXT.has(ext) && !MARKDOWN_EXT.has(ext) && !isImage) {
-    throw Object.assign(new Error('این قالب هنوز برای تحلیل Cloudflare پشتیبانی نشده است: ' + (ext || 'بدون پسوند')), {
+  const dynamicallySupported = supportedFormats.has(ext);
+  if (!TEXT_EXT.has(ext) && !MARKDOWN_EXT.has(ext) && !LOCAL_PARSER_EXT.has(ext) && !dynamicallySupported && !isImage) {
+    throw Object.assign(new Error('این قالب هنوز در مسیر تحلیل فایل پشتیبانی نمی‌شود: ' + (ext || 'بدون پسوند')), {
       status: 415, code: 'CLOUDFLARE_FILE_UNSUPPORTED'
     });
   }
@@ -90,9 +99,13 @@ function mapCloudflareError(status) {
     status: 503, code: 'CLOUDFLARE_FILES_AUTH',
     message: 'توکن Cloudflare برای Workers AI یا Markdown Conversion مجوز لازم را ندارد؛ دسترسی Workers AI را در توکن بررسی کنید.'
   };
-  if (status === 413 || status === 415) return {
+  if (status === 413) return {
     status: 413, code: 'CLOUDFLARE_FILES_LIMIT',
-    message: 'Cloudflare فایل را به دلیل اندازه یا قالب نپذیرفت.'
+    message: 'حجم فایل از حد مجاز Cloudflare بیشتر است.'
+  };
+  if (status === 415) return {
+    status: 415, code: 'CLOUDFLARE_FILE_UNSUPPORTED',
+    message: 'Cloudflare این نوع فایل را برای تبدیل نپذیرفت؛ فرمت یا MIME فایل را بررسی کنید.'
   };
   if (status === 429) return {
     status: 429, code: 'CLOUDFLARE_FILES_QUOTA',
@@ -109,6 +122,85 @@ function createTools(options) {
   const client = options.client || null;
   const model = String(options.model || MODEL_DEFAULT).trim();
   const configured = /^[a-f0-9]{32}$/i.test(accountId) && !!token;
+  let supportedCache = { expiresAt: 0, value: null, pending: null };
+  let officeParserModule = null;
+
+  async function supportedFormats(force = false) {
+    const now = Date.now();
+    if (!force && supportedCache.value && supportedCache.expiresAt > now) return supportedCache.value;
+    if (supportedCache.pending) return supportedCache.pending;
+    if (!configured) return { ok: false, reason: 'not_configured', formats: [], map: new Map() };
+    supportedCache.pending = (async () => {
+      try {
+        const response = await fetch('https://api.cloudflare.com/client/v4/accounts/' + accountId + '/ai/tomarkdown/supported', {
+          headers: { Authorization: 'Bearer ' + token },
+          signal: AbortSignal.timeout(15000)
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.success === false || !Array.isArray(payload.result)) {
+          return {
+            ok: false,
+            reason: response.status === 401 || response.status === 403 ? 'permission' : 'upstream',
+            status: response.status,
+            formats: [],
+            map: new Map()
+          };
+        }
+        const map = new Map();
+        for (const item of payload.result) {
+          const extension = String(item?.extension || '').toLowerCase();
+          const mimeType = String(item?.mimeType || item?.mime_type || '').toLowerCase();
+          if (/^\.[a-z0-9]{1,12}$/.test(extension)) map.set(extension, mimeType);
+        }
+        return { ok: true, formats: [...map.keys()].sort(), map };
+      } catch (error) {
+        return { ok: false, reason: 'upstream', formats: [], map: new Map() };
+      }
+    })();
+    const result = await supportedCache.pending;
+    supportedCache.value = result;
+    supportedCache.expiresAt = Date.now() + (result.ok ? 5 * 60 * 1000 : 30 * 1000);
+    supportedCache.pending = null;
+    return result;
+  }
+
+  async function officeToText(file) {
+    try {
+      if (!officeParserModule) officeParserModule = import('officeparser');
+      const module = await officeParserModule;
+      const parser = module.OfficeParser || module.default?.OfficeParser || module.default;
+      if (!parser || typeof parser.parseOffice !== 'function') {
+        throw new Error('officeparser does not expose parseOffice');
+      }
+      const ast = await parser.parseOffice(file.buffer, {
+        extractAttachments: true,
+        ocr: false,
+        ignoreNotes: false,
+        newlineDelimiter: '\\n\\n'
+      });
+      const body = typeof ast?.toText === 'function' ? String(ast.toText() || '').trim() : '';
+      const extra = [];
+      if (Array.isArray(ast?.attachments)) {
+        for (const attachment of ast.attachments.slice(0, 30)) {
+          if (typeof attachment?.ocrText === 'string' && attachment.ocrText.trim()) {
+            extra.push('[Image text: ' + attachment.ocrText.trim().slice(0, 2000) + ']');
+          } else if (attachment?.chartData) {
+            extra.push('[Chart data: ' + JSON.stringify(attachment.chartData).slice(0, 3000) + ']');
+          }
+        }
+      }
+      const result = [body, ...extra].filter(Boolean).join('\\n\\n');
+      if (!result.trim()) {
+        return '[No readable text was extracted from this file. It may contain only images or unsupported embedded objects.]';
+      }
+      return result;
+    } catch (error) {
+      console.warn('[ORBIT X files] local office parser failed:', { extension: file.ext, name: String(error?.name || 'Error').slice(0, 50) });
+      throw Object.assign(new Error('خواندن ساختار فایل «' + file.ext + '» ناموفق بود. فایل ممکن است خراب، رمزگذاری‌شده یا دارای محتوای ناسازگار باشد.'), {
+        status: 422, code: 'CLOUDFLARE_LOCAL_PARSER_FAILED'
+      });
+    }
+  }
 
   async function convertOne(file) {
     if (!configured) throw Object.assign(new Error('اتصال Cloudflare روی سرور پیکربندی نشده است.'), { status: 503, code: 'CLOUDFLARE_NOT_CONFIGURED' });
@@ -134,13 +226,14 @@ function createTools(options) {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.success === false) {
       const mapped = mapCloudflareError(response.status || 502);
-      console.warn('[ORBIT X files] Cloudflare conversion failed:', { status: response.status, name: file.name, code: payload.errors?.[0]?.code });
+      console.warn('[ORBIT X files] Cloudflare conversion failed:', { status: response.status, extension: file.ext, code: payload.errors?.[0]?.code });
       throw Object.assign(new Error(mapped.message), { status: mapped.status, code: mapped.code });
     }
     const item = Array.isArray(payload.result) ? payload.result[0] : null;
     if (!item || item.format === 'error' || typeof item.data !== 'string') {
-      console.warn('[ORBIT X files] Cloudflare returned an unconvertible file:', { name: file.name, format: item?.format });
-      throw Object.assign(new Error('Cloudflare نتوانست محتوای فایل «' + file.name + '» را استخراج کند.'), { status: 422, code: 'CLOUDFLARE_FILE_EXTRACTION_FAILED' });
+      const reason = String(item?.error || 'محتوای قابل استخراجی برنگرداند.').replace(/[\\r\\n\\t]+/g, ' ').slice(0, 300);
+      console.warn('[ORBIT X files] Cloudflare returned an unconvertible file:', { extension: file.ext, format: item?.format, reason });
+      throw Object.assign(new Error('Cloudflare نتوانست فایل ' + file.ext + ' را تبدیل کند: ' + reason), { status: 422, code: 'CLOUDFLARE_FILE_EXTRACTION_FAILED' });
     }
     return item.data;
   }
@@ -149,9 +242,11 @@ function createTools(options) {
     if (!Array.isArray(rawFiles)) throw Object.assign(new Error('فهرست فایل‌ها معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_LIST' });
     if (rawFiles.length > MAX_FILES) throw Object.assign(new Error('حداکثر پنج فایل در هر درخواست قابل ارسال است.'), { status: 413, code: 'CLOUDFLARE_FILE_COUNT' });
     if (!rawFiles.length) return { text: '', imageParts: [], files: [] };
-    const decoded = rawFiles.map(decodeAttachment);
+    const liveFormats = await supportedFormats();
+    const formatMap = liveFormats.ok ? liveFormats.map : new Map();
+    const decoded = rawFiles.map(file => decodeAttachment(file, formatMap));
     const totalBytes = decoded.reduce((sum, file) => sum + file.buffer.length, 0);
-    if (totalBytes > MAX_TOTAL_BYTES) throw Object.assign(new Error('مجموع حجم فایل‌ها نباید از ۸ مگابایت بیشتر باشد.'), { status: 413, code: 'CLOUDFLARE_FILE_TOTAL_SIZE' });
+    if (totalBytes > MAX_TOTAL_BYTES) throw Object.assign(new Error('مجموع حجم فایل‌ها نباید از ۱۶ مگابایت بیشتر باشد.'), { status: 413, code: 'CLOUDFLARE_FILE_TOTAL_SIZE' });
 
     const imageParts = [];
     const textChunks = [];
@@ -195,16 +290,8 @@ function createTools(options) {
   }
 
   async function checkSupportedFormats() {
-    if (!configured) return { ok: false, reason: 'not_configured', formats: [] };
-    const response = await fetch('https://api.cloudflare.com/client/v4/accounts/' + accountId + '/ai/tomarkdown/supported', {
-      headers: { Authorization: 'Bearer ' + token },
-      signal: AbortSignal.timeout(15000)
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || payload.success === false || !Array.isArray(payload.result)) {
-      return { ok: false, reason: response.status === 401 || response.status === 403 ? 'permission' : 'upstream', status: response.status, formats: [] };
-    }
-    return { ok: true, formats: payload.result.map(x => x.extension).filter(x => typeof x === 'string').sort() };
+    const result = await supportedFormats();
+    return { ok: result.ok, reason: result.reason, status: result.status, formats: result.formats };
   }
 
   async function analyze(rawFiles, prompt, history = []) {
@@ -368,6 +455,7 @@ function mountFiles(app, options = {}) {
 }
 
 mountFiles.decodeAttachment = decodeAttachment;
-mountFiles.isSupportedExtension = ext => TEXT_EXT.has(String(ext).toLowerCase()) || MARKDOWN_EXT.has(String(ext).toLowerCase());
+mountFiles.isSupportedExtension = ext => TEXT_EXT.has(String(ext).toLowerCase()) || MARKDOWN_EXT.has(String(ext).toLowerCase()) || LOCAL_PARSER_EXT.has(String(ext).toLowerCase());
 mountFiles.createTools = createTools;
+mountFiles.mimeForExtension = ext => MIME_BY_EXT[String(ext).toLowerCase()] || '';
 module.exports = mountFiles;
