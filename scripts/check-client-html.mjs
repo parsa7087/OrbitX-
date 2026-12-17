@@ -123,8 +123,10 @@ if(!renderer.includes('const text=String(raw??\'\');el.dataset.orbitRaw=text;') 
    !renderer.includes('el.innerHTML=html;')) {
   throw new Error('Markdown/KaTeX renderer must preserve the raw LaTeX source, preprocess full documents, and scope macros per message before replacing message HTML.');
 }
-if(!renderer.includes("el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:el.textContent||''")) {
-  throw new Error('Renderer rescans must prefer preserved raw Markdown/LaTeX over rendered DOM text.');
+if(!renderer.includes("function isKeptChild(child)") ||
+   !renderer.includes("function messageText(el){return Array.from(el.childNodes||[]).filter(node=>!(node.nodeType===1&&isKeptChild(node))).map(node=>node.textContent||'').join('');}") ||
+   !renderer.includes("el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:messageText(el)")) {
+  throw new Error('Renderer rescans must prefer preserved raw Markdown/LaTeX and exclude preserved media nodes from the raw text fallback.');
 }
 const aiSlotPart=parts[13];
 const serverSource=await readFile(path.join(root,'server.js'),'utf8');
