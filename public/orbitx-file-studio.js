@@ -19,8 +19,8 @@
     .map(m => ({ name: cleanName(m[1]), text: m[2] }))
     .filter(f => Object.hasOwn(EXT, f.name.split('.').pop().toLowerCase()));
 
-  const WANT = /(فایل|خروجی\s+(?:csv|json|html)|\.(?:txt|md|json|csv|html|xml|svg|js|mjs|ts|css|py|sql|yaml|yml|tex|srt)\b|\bfile\b)/i;
-  const VERB = /(بساز|بده|تولید|درست کن|بنویس|ارسال کن|بفرست|تحویل|دانلود|create|make|generate|write|send|export|give)/i;
+  const WANT = /(فایل|خروجی\s+(?:csv|json|html)|\.(?:txt|md|json|csv|html|xml|svg|js|mjs|ts|css|py|sql|yaml|yml|tex|srt)\b|\b(?:file|txt|csv|json|html|svg|xml|yaml|srt)\b)/i;
+  const VERB = /(بساز|بده|بدی|تولید|درست کن|بنویس|ارسال کن|بفرست|تحویل|دانلود|می[\s\u200c]?خوا|create|make|generate|write|send|export|give|need|want)/i;
   const wants = text => WANT.test(text) && VERB.test(text);
   const RULE = '\n\n[ORBIT X FILE DELIVERY — IMPORTANT]\n' +
     'When the user requests a downloadable file, put the complete file content in its own block using exactly this syntax:\n' +
