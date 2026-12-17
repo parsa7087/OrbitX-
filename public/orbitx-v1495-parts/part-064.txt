@@ -525,12 +525,10 @@ sheet.addEventListener('pointermove',e=>{if(y0!==null)sheet.style.transform='tra
 const drop=e=>{if(y0===null)return;const d=e.clientY-y0;y0=null;sheet.style.transition='';d>90?close():sheet.style.transform='';};
 sheet.addEventListener('pointerup',drop);sheet.addEventListener('pointercancel',drop);
 const size=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
-const zoom=(button,image)=>{
- const z=el('div','op-zoom'),parent=image.parentNode,placeholder=document.createComment('orbit-upload-image-origin');
- if(!parent)return;
- parent.insertBefore(placeholder,image);z.append(image);
+const zoom=src=>{
+ const z=el('div','op-zoom'),im=el('img');im.decoding='async';im.alt='';im.src=src;z.append(im);
+ const close=()=>{document.removeEventListener('keydown',onKey,true);z.remove();};
  const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close();}};
- const close=()=>{document.removeEventListener('keydown',onKey,true);if(placeholder.parentNode)placeholder.parentNode.replaceChild(image,placeholder);else button.append(image);z.remove();};
  z.onclick=close;document.body.append(z);document.addEventListener('keydown',onKey,true);
 };
 const openAttachment=file=>{
@@ -546,7 +544,7 @@ const openAttachment=file=>{
  }).catch(()=>{if(popup&&!popup.closed)popup.close();});
 };
 function card(f){const img=/^image\//.test(f.type),c=el('div',img?'op-img':'op-file');c._f=f;
- if(img){const b=el('button'),im=el('img');im.decoding='async';im.src=f.data;im.alt=f.name;b.setAttribute('aria-label',f.name);b.append(im);b.onclick=()=>zoom(b,im);c.append(b);}
+ if(img){const b=el('button'),im=el('img');im.decoding='async';im.src=f.data;im.alt=f.name;b.setAttribute('aria-label',f.name);b.append(im);b.onclick=()=>zoom(f.data);c.append(b);}
  else{const x=(f.name.includes('.')?f.name.split('.').pop():'file').toUpperCase().slice(0,4),k=/PDF/.test(x)?'#f0525f':/XLS|CSV/.test(x)?'#1faf6b':/DOC|TXT|MD/.test(x)?'#3b82f6':/JS|HTML|PY|JSON|CSS/.test(x)?'#8b5cf6':'#64748b';
   const box2=ic(el('i'),'doc');box2.style.background=k;const m=el('span'),n=el('b','',f.name);n.dir='auto';m.append(n,el('small','',x+' · '+size(f.size)));c.append(box2,m);c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-label',f.name);c.onclick=e=>{if(e.target.closest?.('.op-x'))return;openAttachment(f);};c.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target===c){e.preventDefault();openAttachment(f);}};}
  return c;}
