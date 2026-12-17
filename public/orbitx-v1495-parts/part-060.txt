@@ -12,7 +12,7 @@
  return{total:results.length,passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length,results};
 }
 let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};
-const ORBIT_PROVIDER_ENDPOINTS=Object.freeze({gapgpt:'/api/chat/gapgpt',groq:'/api/chat',cloudflare:'/api/chat/cloudflare'});
+const ORBIT_PROVIDER_ENDPOINTS=Object.freeze({gemini:'/api/chat/gemini',gapgpt:'/api/chat/gapgpt',groq:'/api/chat',cloudflare:'/api/chat/cloudflare'});
 function orbitSetRemote(config){const endpoint=String(config?.endpoint||'').trim();if(endpoint&&!Object.values(ORBIT_PROVIDER_ENDPOINTS).includes(endpoint))throw new Error('این مسیر سرویس در سرور ORBIT X مجاز نیست.');ORBIT_REMOTE_CONFIG={endpoint,model:String(config?.model||''),enabled:!!endpoint};return {enabled:!!endpoint,endpoint,note:'اعتبارنامه‌ها فقط در محیط امن سرور نگهداری می‌شوند.'};}
 function orbitPickText(d){
  if(typeof d==='string')return d;
