@@ -10,6 +10,7 @@ import { createMemoryStore } from './memory.js';
 import { consumeGapGPTStream } from './gapgpt-stream.js';
 import { randomUUID } from 'node:crypto';
 import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError, parseCillaModelIds, rankCillaTtsModelIds } from './tts-fallback.js';
+import { createFarsiHooshProvider } from './farsihoosh-tts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -365,6 +366,10 @@ async function discoverCillaTtsModels(apiKey) {
     if (cillaModelDiscoveryCache.pending === pending) cillaModelDiscoveryCache.pending = null;
   }
 }
+
+// FarsiHoosh is the free third Persian TTS provider (Gemini -> Cilla -> FarsiHoosh -> ElevenLabs).
+const farsiHooshTts = createFarsiHooshProvider();
+
 
 
 app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
@@ -813,6 +818,29 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       return res.status(200).send(result.audio);
     }
   
+  }
+  // FarsiHoosh: free third Persian TTS provider, used when Gemini and Cilla are unavailable.
+  if (!res.destroyed && !res.writableEnded && farsiHooshTts.isConfigured()) {
+    const farsiController = new AbortController();
+    const abortFarsiOnClose = () => farsiController.abort();
+    res.once('close', abortFarsiOnClose);
+    let farsiResult = null;
+    try {
+      farsiResult = await farsiHooshTts.synthesize(geminiInput, { signal: farsiController.signal });
+    } finally {
+      res.removeListener('close', abortFarsiOnClose);
+    }
+    if (res.destroyed || res.writableEnded) return;
+    if (farsiResult) {
+      res.set({
+        'Content-Type': farsiResult.mimeType,
+        'Content-Length': String(farsiResult.audio.length),
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff'
+      });
+      return res.status(200).send(farsiResult.audio);
+    }
+    console.warn('[ORBIT X] FarsiHoosh TTS unavailable; trying the configured backup provider.');
   }
   const key = String(process.env.ELEVENLABS_API_KEY || '').trim();
   const voiceId = String(process.env.ELEVENLABS_PERSIAN_VOICE_ID || 'RBEKbcQ62sKk2tsmPsAU').trim();
