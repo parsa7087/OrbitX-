@@ -1358,6 +1358,7 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
   const wantsDeepThink = selectedTools.includes('deep_think');
   const wantsWebSearch = selectedTools.includes('web_search');
   const wantsImageAnalysis = selectedTools.includes('image');
+  const setProgress = trackChatProgress(req, wantsWebSearch ? 'searching' : 'thinking');
   const rawAttachments = Array.isArray(req.body?.attachments) ? req.body.attachments : [];
   let imageParts = [];
   let attachmentText = '';
@@ -1366,6 +1367,7 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
     imageParts = preparedAttachments.imageParts;
     attachmentText = preparedAttachments.text;
   } catch (error) {
+    setProgress('failed');
     return res.status(Number(error?.status) || 415).json({
       error: error?.message || 'خواندن پیوست‌ها ناموفق بود.',
       code: error?.code || 'CLOUDFLARE_ATTACHMENT_FAILED'
@@ -1374,7 +1376,6 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
   if (wantsImageAnalysis && !imageParts.length && !attachmentText) {
     return res.status(400).json({ error: 'برای تحلیل تصویر، ابتدا یک تصویر یا فایل قابل‌خواندن پیوست کنید.', code: 'CLOUDFLARE_IMAGE_REQUIRED' });
   }
-  const setProgress = trackChatProgress(req, wantsWebSearch ? 'searching' : 'thinking');
 
   const rawHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-10) : [];
   const history = [];
