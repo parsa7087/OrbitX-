@@ -1609,6 +1609,127 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
 });
 
 
+
+const CLOUDFLARE_IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+const CLOUDFLARE_IMAGE_DAILY_LIMIT = 10;
+const cloudflareImageLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'برای جلوگیری از مصرف ناخواسته، فعلاً فقط سه درخواست تصویر در هر ۱۵ دقیقه مجاز است.', code: 'CLOUDFLARE_IMAGE_RATE_LIMITED' }
+});
+// One Render instance serves this app. Keep a conservative global daily cap in
+// addition to the per-IP limiter; this reserves only a small part of the free
+// Workers AI allocation for image generation.
+let cloudflareImageDailyState = { day: '', count: 0 };
+
+app.post('/api/images/cloudflare', cloudflareImageLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!cloudflareAccountIdValid || !cloudflareApiToken) {
+    return res.status(503).json({
+      error: 'اتصال تولید تصویر Cloudflare روی سرور پیکربندی نشده است؛ شناسه حساب و توکن Workers AI را در تنظیمات امن Render بررسی کنید.',
+      code: 'CLOUDFLARE_IMAGE_NOT_CONFIGURED'
+    });
+  }
+
+  const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+  if (!prompt) {
+    return res.status(400).json({ error: 'ابتدا توضیح تصویر موردنظر را بنویسید.', code: 'CLOUDFLARE_IMAGE_PROMPT_REQUIRED' });
+  }
+  if (prompt.length > 2048) {
+    return res.status(400).json({ error: 'توضیح تصویر نباید بیشتر از ۲۰۴۸ نویسه باشد.', code: 'CLOUDFLARE_IMAGE_PROMPT_TOO_LONG' });
+  }
+
+  const utcDay = new Date().toISOString().slice(0, 10);
+  if (cloudflareImageDailyState.day !== utcDay) cloudflareImageDailyState = { day: utcDay, count: 0 };
+  if (cloudflareImageDailyState.count >= CLOUDFLARE_IMAGE_DAILY_LIMIT) {
+    return res.status(429).json({
+      error: 'سهمیه محافظتی تولید تصویر ORBIT X برای امروز تمام شده است. این محدودیت برای حفظ مصرف رایگان فعال است؛ فردا دوباره امتحان کنید.',
+      code: 'CLOUDFLARE_IMAGE_DAILY_LIMIT',
+      dailyLimit: CLOUDFLARE_IMAGE_DAILY_LIMIT
+    });
+  }
+
+  // Reserve before calling upstream so simultaneous requests cannot overshoot the cap.
+  cloudflareImageDailyState.count += 1;
+  const remaining = Math.max(0, CLOUDFLARE_IMAGE_DAILY_LIMIT - cloudflareImageDailyState.count);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120000);
+  res.once('close', () => { if (!res.writableEnded) controller.abort(); });
+
+  try {
+    const upstream = await fetch(
+      'https://api.cloudflare.com/client/v4/accounts/' + cloudflareAccountId + '/ai/run/' + CLOUDFLARE_IMAGE_MODEL,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + cloudflareApiToken,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ prompt, steps: 4 }),
+        signal: controller.signal
+      }
+    );
+
+    const contentType = String(upstream.headers.get('content-type') || '').toLowerCase();
+    let imageBase64 = '';
+    let imageMime = 'image/jpeg';
+    let upstreamPayload = null;
+
+    if (contentType.startsWith('image/')) {
+      imageMime = contentType.split(';')[0] || 'image/jpeg';
+      const bytes = Buffer.from(await upstream.arrayBuffer());
+      if (bytes.length > 8 * 1024 * 1024) {
+        return res.status(502).json({ error: 'حجم تصویر برگشتی از حد امن بیشتر است.', code: 'CLOUDFLARE_IMAGE_RESPONSE_TOO_LARGE' });
+      }
+      imageBase64 = bytes.toString('base64');
+    } else {
+      try { upstreamPayload = await upstream.json(); } catch (_) {}
+      imageBase64 = String(upstreamPayload?.result?.image || upstreamPayload?.image || '');
+    }
+
+    if (!upstream.ok || upstreamPayload?.success === false) {
+      const status = upstream.status;
+      console.warn('[ORBIT X] Cloudflare image generation failed:', {
+        status,
+        code: Array.isArray(upstreamPayload?.errors) ? upstreamPayload.errors[0]?.code : undefined
+      });
+      if (status === 401 || status === 403) {
+        return res.status(503).json({ error: 'توکن Cloudflare مجوز Workers AI ندارد یا دسترسی مدل برای حساب فعال نیست.', code: 'CLOUDFLARE_IMAGE_AUTH' });
+      }
+      if (status === 429) {
+        return res.status(429).json({ error: 'سهمیه رایگان روزانه یا ظرفیت موقت Cloudflare تکمیل شده است؛ بعداً دوباره تلاش کنید.', code: 'CLOUDFLARE_IMAGE_QUOTA' });
+      }
+      if (status >= 500) {
+        return res.status(503).json({ error: 'ظرفیت مدل تولید تصویر Cloudflare موقتاً در دسترس نیست.', code: 'CLOUDFLARE_IMAGE_CAPACITY' });
+      }
+      return res.status(502).json({ error: 'Cloudflare درخواست تولید تصویر را نپذیرفت؛ تنظیمات مدل و حساب را بررسی کنید.', code: 'CLOUDFLARE_IMAGE_UPSTREAM_REJECTED' });
+    }
+
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64) || imageBase64.length < 100) {
+      return res.status(502).json({ error: 'مدل Cloudflare تصویر معتبری برنگرداند.', code: 'CLOUDFLARE_IMAGE_EMPTY' });
+    }
+    if (imageBase64.length > 11 * 1024 * 1024) {
+      return res.status(502).json({ error: 'حجم تصویر تولیدشده از حد امن بیشتر است.', code: 'CLOUDFLARE_IMAGE_RESPONSE_TOO_LARGE' });
+    }
+
+    return res.json({
+      image: 'data:' + imageMime + ';base64,' + imageBase64,
+      model: CLOUDFLARE_IMAGE_MODEL,
+      remainingToday: remaining
+    });
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      return res.status(504).json({ error: 'تولید تصویر بیش از زمان مجاز طول کشید؛ دوباره تلاش کنید.', code: 'CLOUDFLARE_IMAGE_TIMEOUT' });
+    }
+    console.warn('[ORBIT X] Cloudflare image request failed:', errorDetails(error));
+    return res.status(502).json({ error: 'ارتباط با سرویس تولید تصویر Cloudflare برقرار نشد.', code: 'CLOUDFLARE_IMAGE_NETWORK' });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
 // Gemini text chat for the first AI slot. The key stays on the server.
 const geminiChatLimiter = rateLimit({
   windowMs: 60 * 1000,
