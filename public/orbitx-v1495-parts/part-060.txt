@@ -73,6 +73,11 @@ async function orbitGenerateImage(prompt) {
   if(!response.ok)throw new Error(String(data?.error||data?.code||('Image generation failed ('+response.status+').')).slice(0,420));
   if(typeof data?.image!=='string'||!/^data:image[/](?:jpeg|png|webp);base64,/.test(data.image))
    throw new Error(lang()==='fa'?'پاسخ Cloudflare تصویر معتبری نداشت.':'Cloudflare returned an invalid image.');
+  // A valid-looking Base64 string is not proof that the browser can decode it.
+  const probe=new Image();probe.decoding='async';probe.src=data.image;
+  try{await probe.decode();}catch(_){throw new Error(lang()==='fa'?'داده از سرور دریافت شد، اما مرورگر نتوانست آن را به تصویر تبدیل کند. قالب تصویر برگشتی را بررسی کنید.':'Image data arrived, but the browser could not decode it. The returned image format is invalid.');}
+  if(!(probe.naturalWidth>0&&probe.naturalHeight>0))throw new Error(lang()==='fa'?'تصویر دریافتی ابعاد معتبر ندارد.':'The received image has invalid dimensions.');
+  data.width=probe.naturalWidth;data.height=probe.naturalHeight;
   return data;
  }catch(error){
   if(error?.name==='AbortError')throw new Error(lang()==='fa'?'ساخت تصویر بیش از زمان مجاز طول کشید؛ دوباره تلاش کن.':'Image generation timed out. Please try again.');

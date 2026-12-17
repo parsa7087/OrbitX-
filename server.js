@@ -1673,20 +1673,19 @@ app.post('/api/images/cloudflare', cloudflareImageLimiter, async (req, res) => {
     );
 
     const contentType = String(upstream.headers.get('content-type') || '').toLowerCase();
-    let imageBase64 = '';
-    let imageMime = 'image/jpeg';
+    let imageBytes = null;
     let upstreamPayload = null;
 
     if (contentType.startsWith('image/')) {
-      imageMime = contentType.split(';')[0] || 'image/jpeg';
-      const bytes = Buffer.from(await upstream.arrayBuffer());
-      if (bytes.length > 8 * 1024 * 1024) {
-        return res.status(502).json({ error: 'حجم تصویر برگشتی از حد امن بیشتر است.', code: 'CLOUDFLARE_IMAGE_RESPONSE_TOO_LARGE' });
-      }
-      imageBase64 = bytes.toString('base64');
+      imageBytes = Buffer.from(await upstream.arrayBuffer());
     } else {
       try { upstreamPayload = await upstream.json(); } catch (_) {}
-      imageBase64 = String(upstreamPayload?.result?.image || upstreamPayload?.image || '');
+      let encoded = String(upstreamPayload?.result?.image || upstreamPayload?.image || '');
+      const dataUri = encoded.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/i);
+      if (dataUri) encoded = dataUri[2];
+      if (/^[A-Za-z0-9+/]+={0,2}$/.test(encoded) && encoded.length >= 100) {
+        imageBytes = Buffer.from(encoded, 'base64');
+      }
     }
 
     if (!upstream.ok || upstreamPayload?.success === false) {
@@ -1707,12 +1706,28 @@ app.post('/api/images/cloudflare', cloudflareImageLimiter, async (req, res) => {
       return res.status(502).json({ error: 'Cloudflare درخواست تولید تصویر را نپذیرفت؛ تنظیمات مدل و حساب را بررسی کنید.', code: 'CLOUDFLARE_IMAGE_UPSTREAM_REJECTED' });
     }
 
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64) || imageBase64.length < 100) {
-      return res.status(502).json({ error: 'مدل Cloudflare تصویر معتبری برنگرداند.', code: 'CLOUDFLARE_IMAGE_EMPTY' });
+    if (!imageBytes || imageBytes.length < 64) {
+      console.warn('[ORBIT X] Cloudflare image response did not contain decodable image bytes:', {
+        contentType,
+        hasResult: !!upstreamPayload?.result,
+        resultType: typeof upstreamPayload?.result?.image
+      });
+      return res.status(502).json({ error: 'پاسخ Cloudflare دادهٔ تصویری قابل‌خواندن نداشت.', code: 'CLOUDFLARE_IMAGE_EMPTY' });
     }
-    if (imageBase64.length > 11 * 1024 * 1024) {
+    if (imageBytes.length > 8 * 1024 * 1024) {
       return res.status(502).json({ error: 'حجم تصویر تولیدشده از حد امن بیشتر است.', code: 'CLOUDFLARE_IMAGE_RESPONSE_TOO_LARGE' });
     }
+
+    // Detect the real file format from its signature. Never label PNG bytes as JPEG.
+    let imageMime = '';
+    if (imageBytes.length >= 8 && imageBytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) imageMime = 'image/png';
+    else if (imageBytes.length >= 3 && imageBytes[0] === 0xff && imageBytes[1] === 0xd8 && imageBytes[2] === 0xff) imageMime = 'image/jpeg';
+    else if (imageBytes.length >= 12 && imageBytes.toString('ascii', 0, 4) === 'RIFF' && imageBytes.toString('ascii', 8, 12) === 'WEBP') imageMime = 'image/webp';
+    if (!imageMime) {
+      console.warn('[ORBIT X] Cloudflare returned an unsupported image signature:', { contentType, header: imageBytes.subarray(0, 12).toString('hex') });
+      return res.status(502).json({ error: 'قالب واقعی تصویر برگشتی از Cloudflare شناخته نشد.', code: 'CLOUDFLARE_IMAGE_FORMAT' });
+    }
+    const imageBase64 = imageBytes.toString('base64');
 
     return res.json({
       image: 'data:' + imageMime + ';base64,' + imageBase64,
