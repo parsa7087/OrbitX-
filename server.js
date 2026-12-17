@@ -2940,7 +2940,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       // image placed inside it. orbitx-image-studio.js keeps the image outside the message.
       orbitV1495Html = patchOrbitV1495Images(orbitV1495Html);
 
-      const fileStudioScript = '<script src="/orbitx-file-studio.js?v=1.0.0"></script>';
+      const fileStudioScript = '<script src="/orbitx-file-studio.js?v=1.1.0"></script>';
       const chatTableDragScript = fileStudioScript + '\n<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-file-studio.js') !== 0 ||
           countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 0 ||
