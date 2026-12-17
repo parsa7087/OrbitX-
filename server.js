@@ -919,7 +919,6 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
 });
 
 app.post('/api/chat', chatLimiter, async (req, res) => {
-  if (!client || !model) return res.status(503).json({ error: 'سرور هنوز کامل پیکربندی نشده است.' });
   const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
   const selectedTools = Array.isArray(req.body?.tools) ? [...new Set(req.body.tools.filter(x => ['web_search', 'deep_think', 'image'].includes(x)))] : [];
   const wantsDeepThink = selectedTools.includes('deep_think');
@@ -996,9 +995,9 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
           'X-Accel-Buffering': 'no'
         });
         if (typeof res.flushHeaders === 'function') res.flushHeaders();
-        res.write(': connected\\n\\n');
-        res.write('data: ' + JSON.stringify({ delta: result.text }) + '\\n\\n');
-        res.write('data: ' + JSON.stringify({ ...payload, done: true }) + '\\n\\n');
+        res.write(': connected\n\n');
+        res.write('data: ' + JSON.stringify({ delta: result.text }) + '\n\n');
+        res.write('data: ' + JSON.stringify({ ...payload, done: true }) + '\n\n');
         return res.end();
       }
       return res.json(payload);
@@ -1015,6 +1014,8 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       });
     }
   }
+
+  if (!client || !model) return res.status(503).json({ error: 'سرور هنوز کامل پیکربندی نشده است.' });
 
   let userId = null, chatHistory = history, memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
