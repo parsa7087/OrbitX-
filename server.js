@@ -2783,13 +2783,6 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       // image placed inside it. orbitx-image-studio.js keeps the image outside the message.
       orbitV1495Html = patchOrbitV1495Images(orbitV1495Html);
 
-      // v1495 uses its bundled renderer, so load the chat-specific table drag controller here.
-      const orbitFilesScript = '<script src="/orbit-files.js"></script>';
-      if (countOccurrences(orbitV1495Html, 'orbit-files.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
-        throw new Error('ORBIT X file-analysis script injection point is invalid or duplicated.');
-      }
-      orbitV1495Html = orbitV1495Html.replace('</body>', orbitFilesScript + '\\n</body>');
-
       const chatTableDragScript = '<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 0 ||
           countOccurrences(orbitV1495Html, '</body>') !== 1) {
