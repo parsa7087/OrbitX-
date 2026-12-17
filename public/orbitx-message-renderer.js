@@ -393,6 +393,9 @@ async function ensure(){
 function render(el,raw,force=false){
  if(!el)return false;
  const text=String(raw??'');el.dataset.orbitRaw=text;
+ // Preserve explicitly marked media nodes across Markdown DOM replacement.
+ const preservedChildren=Array.from(el.children||[]).filter(child=>child.hasAttribute&&child.hasAttribute('data-orbitx-preserve'));
+ const restorePreservedChildren=()=>{for(const child of preservedChildren){if(child.parentNode!==el)el.appendChild(child);}};
  if(!ensureReady()){
   pendingRenders.set(el,{raw:text,force:!!force});
   el.dataset.orbitxRenderState='pending';el.classList.add('ox-markdown-pending');
@@ -406,11 +409,11 @@ function render(el,raw,force=false){
   const prepared=adapter&&typeof adapter.preprocess==='function'?adapter.preprocess(text):text;
   const renderEnv={orbitMathMacros:{},orbitMathCache:new Map(),orbitMathRevision:0};
   const html=md.render(prepared,renderEnv);
-  el.innerHTML=html;el.dataset.orbitxRendered='1';el.dataset.orbitxRenderedRaw=text;
+  el.innerHTML=html;restorePreservedChildren();el.dataset.orbitxRendered='1';el.dataset.orbitxRenderedRaw=text;
   el.dataset.orbitxRenderState='ready';el.classList.remove('ox-markdown-pending');el.classList.add('ox-markdown');
   return true;
  }catch(_){
-  el.textContent=text;el.dataset.orbitxRendered='1';el.dataset.orbitxRenderedRaw=text;el.dataset.orbitxRenderState='fallback';el.classList.remove('ox-markdown');
+  el.textContent=text;restorePreservedChildren();el.dataset.orbitxRendered='1';el.dataset.orbitxRenderedRaw=text;el.dataset.orbitxRenderState='fallback';el.classList.remove('ox-markdown');
   return false;
  }
 }
