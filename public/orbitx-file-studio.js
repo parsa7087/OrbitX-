@@ -146,12 +146,6 @@
   const iconBtn = (cls, path, label) => { const b = el('button', cls); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(icon(path)); return b; };
 
   const sizeText = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
-  const MAX_PREVIEW_CHARS = 512 * 1024;
-  const MAX_CODE_CHARS = 1024 * 1024;
-  const MAX_CODE_LINES = 5000;
-  const MAX_PREVIEW_LINES = 3000;
-  const MAX_CODE_LINE_CHARS = 12000;
-  const CODE_BATCH_SIZE = 80;
   function info(file) {
     const ext = file.name.split('.').pop().toLowerCase(), k = KIND[ext] || ['File', 'فایل', 210];
     /* BOM keeps Persian text readable when Excel opens a CSV. */
@@ -165,7 +159,7 @@
     a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
-  const canShare = (file, d) => { try { const probe = new File([], file.name, { type: d.blob.type }); return !!navigator.canShare?.({ files: [probe] }); } catch (_) { return false; } };
+  const canShare = (file, d) => { try { const f = new File([d.blob], file.name, { type: d.blob.type }); return navigator.canShare?.({ files: [f] }) ? f : null; } catch (_) { return null; } };
   const flash = (btn, ok) => { btn.classList.add('ok'); const old = btn.firstChild; btn.replaceChildren(icon(OK)); setTimeout(() => { btn.classList.remove('ok'); btn.replaceChildren(old); }, 1400); };
 
   /* Small, safe markdown: every piece of text goes through textContent, never innerHTML. */
@@ -229,51 +223,11 @@
     wrap.append(tb); return wrap;
   }
   function codeView(text) {
-    const pre = el('div', 'oxv-code');
-    const end = Math.min(text.length, MAX_CODE_CHARS);
-    let cursor = 0, lineNo = 1;
-    const render = () => {
-      if (!pre.isConnected) return;
-      const fragment = document.createDocumentFragment();
-      let added = 0;
-      while (cursor <= end && lineNo <= MAX_CODE_LINES && added < CODE_BATCH_SIZE) {
-        const next = text.indexOf('\n', cursor);
-        const boundary = next < 0 || next > end ? end : next;
-        const raw = text.slice(cursor, boundary);
-        const shown = raw.length > MAX_CODE_LINE_CHARS ? raw.slice(0, MAX_CODE_LINE_CHARS) + ' …' : raw;
-        const row = el('div');
-        row.append(el('i', '', String(lineNo)), el('span', '', shown || ' '));
-        fragment.append(row);
-        added++;
-        lineNo++;
-        if (boundary >= end) { cursor = end + 1; break; }
-        cursor = boundary + 1;
-      }
-      pre.append(fragment);
-      if (cursor <= end && lineNo <= MAX_CODE_LINES) requestAnimationFrame(render);
-      else if (cursor <= text.length) pre.append(el('div', '', t('… ادامهٔ فایل در کد کامل و دانلود در دسترس است.', '… The remaining content is available in the full code and downloaded file.')));
-    };
-    requestAnimationFrame(render);
+    const pre = el('div', 'oxv-code'), lines = text.split('\n');
+    lines.slice(0, 5000).forEach((l, n) => { const row = el('div'); row.append(el('i', '', String(n + 1)), el('span', '', l || ' ')); pre.append(row); });
     return pre;
   }
 
-  function countLines(text) {
-    let count = 1;
-    const end = Math.min(text.length, MAX_CODE_CHARS);
-    for (let i = 0; i < end; i++) {
-      if (text.charCodeAt(i) === 10 && ++count > MAX_PREVIEW_LINES) return MAX_PREVIEW_LINES + 1;
-    }
-    return count;
-  }
-
-  function largePreviewNotice() {
-    const note = el('div', 'oxv-doc');
-    note.append(el('p', '', t(
-      'برای جلوگیری از قفل‌شدن صفحه، پیش‌نمایش مستقیم این فایل حجیم محدود شده است. تب «کد» و دکمهٔ ذخیره همچنان در دسترس‌اند.',
-      'Direct preview is limited for this large file to keep the page responsive. The Code tab and Save button remain available.'
-    )));
-    return note;
-  }
   let openView = null;
   function closeView() { if (!openView) return; const v = openView; openView = null; v.classList.remove('in'); document.removeEventListener('keydown', v._key, true); setTimeout(() => { v.remove(); v._back?.focus?.(); }, 220); }
 
@@ -286,21 +240,20 @@
     meta.append(el('bdi', '', d.kind + ' · ' + d.ext.toUpperCase()));
     ttl.append(name, meta);
     const bCopy = iconBtn('oxv-btn', CP, t('کپی', 'Copy')), bDl = iconBtn('oxv-btn', DL, t('ذخیره', 'Save')), bClose = iconBtn('oxv-btn', X, t('بستن', 'Close'));
-    const shareAvailable = canShare(file, d), bShare = shareAvailable ? iconBtn('oxv-btn', SH, t('اشتراک', 'Share')) : null;
+    const shareFile = canShare(file, d), bShare = shareFile ? iconBtn('oxv-btn', SH, t('اشتراک', 'Share')) : null;
     head.append(iconTile(d), ttl, bCopy, ...(bShare ? [bShare] : []), bDl, bClose);
     const body = el('div', 'oxv-body'), foot = el('div', 'oxv-foot');
-    foot.append(el('span', '', sizeText(d.blob.size)), el('span', '', (countLines(file.text) > MAX_PREVIEW_LINES ? MAX_PREVIEW_LINES + '+ lines' : countLines(file.text) + ' lines')));
+    foot.append(el('span', '', sizeText(d.blob.size)), el('span', '', file.text.split('\n').length + ' lines'));
 
     const show = mode => {
       body.replaceChildren();
-      if (mode !== 'code' && rich && (file.text.length > MAX_PREVIEW_CHARS || countLines(file.text) > MAX_PREVIEW_LINES)) body.append(largePreviewNotice());
-      else if (mode === 'code' || !rich) body.append(codeView(file.text));
+      if (mode === 'code' || !rich) body.append(codeView(file.text));
       else if (d.ext === 'md') body.append(markdown(file.text));
       else if (d.ext === 'csv') body.append(table(file.text));
       else if (d.ext === 'svg') { const w = el('div', 'oxv-img'), im = el('img'); im.alt = file.name; im.src = URL.createObjectURL(new Blob([file.text], { type: 'image/svg+xml' })); im.onload = () => URL.revokeObjectURL(im.src); w.append(im); body.append(w); }
       else {
         /* No allow-same-origin: AI code can never reach the app's data. */
-        const f = el('iframe', 'oxv-frame'); f.setAttribute('sandbox', ''); f.loading = 'lazy'; f.setAttribute('referrerpolicy', 'no-referrer'); f.title = file.name; f.srcdoc = file.text; body.append(f);
+        const f = el('iframe', 'oxv-frame'); f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = file.name; f.srcdoc = file.text; body.append(f);
       }
       body.scrollTop = 0;
     };
@@ -317,7 +270,7 @@
 
     bCopy.onclick = () => navigator.clipboard?.writeText(file.text).then(() => flash(bCopy, true)).catch(() => {});
     bDl.onclick = () => save(file, d);
-    if (bShare) bShare.onclick = () => { try { const shareFile = new File([d.blob], file.name, { type: d.blob.type }); navigator.share({ files: [shareFile] }).catch(() => {}); } catch (_) {} };
+    if (bShare) bShare.onclick = () => navigator.share({ files: [shareFile] }).catch(() => {});
     bClose.onclick = closeView;
     root.onclick = e => { if (e.target === root) closeView(); };
     root._key = e => { if (e.key === 'Escape') { e.stopPropagation(); closeView(); } };

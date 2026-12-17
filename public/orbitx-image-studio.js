@@ -304,45 +304,21 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
     return node;
   };
 
-  function zoom(view, image, alt) {
-    if (!view?.isConnected || !image?.isConnected || image.parentNode !== view) return;
-    const parent = image.parentNode, placeholder = document.createComment('ORBIT X image preview source');
-    parent.insertBefore(placeholder, image);
-    const layer = document.createElement('div');
-    layer.className = 'oxim-zoom';
-    layer.setAttribute('role', 'dialog');
-    layer.setAttribute('aria-label', alt || t('پیش‌نمایش تصویر', 'Image preview'));
-    layer.tabIndex = -1;
-    layer.append(image);
-    document.body.append(layer);
-    layer.focus();
-    let closed = false;
-    const restore = () => {
-      if (placeholder.parentNode) placeholder.parentNode.replaceChild(image, placeholder);
-      else view.append(image);
-      layer.remove();
-    };
+  function zoom(url, alt) {
+    const layer = document.createElement('div'), image = new Image();
+    layer.className = 'oxim-zoom'; layer.setAttribute('role', 'dialog'); layer.tabIndex = -1;
+    image.src = url; image.alt = alt; layer.append(image);
+    /* Any tap closes. Caught at window level: the app's tab swipe can capture the pointer
+     * near the top of the screen, and the tap must not reach what is behind the image. */
     const close = () => {
-      if (closed) return;
-      closed = true;
+      layer.remove();
       window.removeEventListener('click', onClick, true);
       document.removeEventListener('keydown', onKey, true);
-      if (!calm() && layer.animate) {
-        const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-out' });
-        fade.onfinish = restore;
-      } else restore();
     };
-    const onClick = event => {
-      event.stopImmediatePropagation();
-      event.preventDefault();
-      close();
-    };
-    const onKey = event => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        close();
-      }
-    };
+    const onClick = event => { event.stopImmediatePropagation(); event.preventDefault(); close(); };
+    const onKey = event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } };
+    document.body.append(layer); layer.focus();
+    /* Registered after the opening tap has finished. */
     setTimeout(() => { if (layer.isConnected) window.addEventListener('click', onClick, true); }, 0);
     document.addEventListener('keydown', onKey, true);
   }
@@ -381,7 +357,7 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
     image.src = url;
     view.append(image);
     if (powder) view.append(powder.canvas);
-    view.onclick = () => zoom(view, image, alt);
+    view.onclick = () => zoom(url, alt);
 
     const bar = document.createElement('div');
     bar.className = 'oxim-bar';

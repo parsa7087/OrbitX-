@@ -57,20 +57,20 @@ assert.ok(server.includes('<script defer src="/orbitx-memory-bridge-v1428.js?v=1
 assert.ok(server.includes(`const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.1-upload-nonblocking"></script>';`), 'v1495 page must use the updated non-blocking bridge URL');
 
 
-assert.ok(plus.includes("document.createComment('ORBIT X image preview source')"));
-assert.ok(!plus.includes("im.src=small.src"), 'uploaded image preview must not decode a second image');
-assert.ok(imageStudio.includes('function zoom(view, image, alt)'));
-assert.ok(imageStudio.includes('parent.insertBefore(placeholder, image)'));
-assert.ok(!imageStudio.includes('function zoom(url, alt)'), 'generated image preview must reuse the loaded image');
-assert.ok(studio.includes('const MAX_PREVIEW_CHARS = 512 * 1024'));
-assert.ok(studio.includes('const CODE_BATCH_SIZE = 80'));
-assert.ok(studio.includes('requestAnimationFrame(render)'));
-assert.ok(studio.includes('file.text.length > MAX_PREVIEW_CHARS'));
-assert.ok(studio.includes("setAttribute('sandbox', '')"));
-assert.ok(!studio.includes("setAttribute('sandbox', 'allow-scripts')"));
-assert.ok(!studio.includes('file.text.split('), 'file preview must not split the entire text into a large array');
-assert.ok(studio.includes('new File([], file.name'), 'share capability detection must not copy the full file on preview open');
-assert.ok(server.includes('<script src="/orbitx-image-studio.js?v=1.0.1-reuse-preview"></script>'));
-assert.ok(server.includes('<script src="/orbitx-file-studio.js?v=1.0.4-safe-preview"></script>'));
 
-console.log('[ORBIT X] attachment and preview protections passed: sequential uploads, large-body preservation, image-node reuse, chunked code rendering, bounded rich previews, and scriptless HTML sandbox.');
+assert.match(plus, /const zoom=\(button,image\)=>/);
+assert.match(plus, /b\.onclick=\(\)=>zoom\(b,im\)/);
+assert.match(plus, /const openAttachment=file=>/);
+assert.match(plus, /fetch\(file\.data\)/);
+assert.ok(plus.includes('downloadOnly=/^(html?|xhtml|js|mjs|cjs|svg|xml)$/'));
+assert.match(plus, /URL\.createObjectURL\(blob\)/);
+assert.match(plus, /c\.onclick=e=>\{if\(e\.target\.closest\?\.\('\.op-x'\)\)return;openAttachment\(f\);\}/);
+assert.match(plus, /e\.stopPropagation\(\);c\.classList\.add\('out'\)/);
+assert.doesNotMatch(plus, /document\.addEventListener\('click',e=>\{\s*const b=e\.target\.closest\?\.\('\.op-img>button'\)/);
+assert.doesNotMatch(plus, /im\.src=small\.src/);
+assert.ok(!imageStudio.includes('function zoom(view, image, alt)'), 'AI image preview restored');
+assert.ok(!studio.includes('const MAX_PREVIEW_CHARS'), 'server file preview restored');
+assert.ok(server.includes('<script src="/orbitx-image-studio.js?v=1.0.0"></script>'));
+assert.ok(server.includes('<script src="/orbitx-file-studio.js?v=1.0.3"></script>'));
+
+console.log('[ORBIT X] user-uploaded attachment preview checks passed; AI image and server-file preview engines restored.');
