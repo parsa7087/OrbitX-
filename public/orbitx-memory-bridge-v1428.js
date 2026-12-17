@@ -199,7 +199,7 @@
   const url=typeof input==='string'?input:(input&&input.url)||'';
   const pathname=url.split('?')[0].split('#')[0];
   const method=String(init&&init.method||'GET').toUpperCase();
-  if((pathname==='/api/chat'||pathname==='/api/chat/cloudflare'||pathname==='/api/chat/gapgpt')&&method==='POST'&&init&&typeof init.body==='string'){
+  if((pathname==='/api/chat'||pathname==='/api/chat/cloudflare'||pathname==='/api/chat/gapgpt'||pathname==='/api/chat/gemini')&&method==='POST'&&init&&typeof init.body==='string'){
    let payload;
    try{payload=JSON.parse(init.body);}catch(_){return nativeFetch(input,init);}
    restoreSequence++;
