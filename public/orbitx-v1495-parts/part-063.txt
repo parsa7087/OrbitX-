@@ -261,7 +261,7 @@ window.addEventListener('orbitx:server-conversation-restored',event=>{
   log.querySelectorAll('.obot-msg,.obot-tools,.obx-bar,.obx-fb,.ocx-welcome,.obu-row,.obu-ed').forEach(node=>node.remove());
   normalized.forEach(item=>{
    const node=el('div','obot-msg obot-in '+(item.r==='me'?'me':'bot'));
-   node.dataset.orbitMemoryRestored='1';node.dir='auto';
+   node.dataset.orbitMemoryRestored='1';if(item.r==='me')node.dir='auto';
    if(item.r==='bot'&&window.ORBITXMessageRenderer?.render){
     try{window.ORBITXMessageRenderer.render(node,item.t);}catch(_){node.textContent=item.t;}
    }else node.textContent=item.t;
@@ -997,8 +997,7 @@ const ACTS={
  hearthands:{ms:3000,eyes:[[0,'love']],L:hold(-6,14,38,'flat'),R:hold(6,14,-38,'flat'),head:wig(.15,.85,6,[0,0,0,1,1],[0,-1,0,1.070,1.070]),props:[['heart',.18,.95,[[0,0,6,0,0,0],[.2,0,-18,0,1.200,1],[.35,0,-18,0,.9,1],[.5,0,-18,0,1.150,1],[.65,0,-19,0,.95,1],[1,0,-30,0,.7,0]]],float('heart',.4,.9,-10,-8,-8,-16,.5),float('heart',.52,1,10,-8,8,-16,.45)]},
  bow:{ms:2500,eyes:[[0,'happy']],L:hold(-5,13,30,'flat'),R:hold(5,13,-30,'flat'),head:[[0,0,0,0,1,1],[.3,0,4,0,1.080,.86],[.5,0,4,0,1.080,.86],[.72,0,-1,0,.96,1.050],[.9,0,0,0,1,1]],props:[pop('flower',.2,.95,0,-18,.9)]},
  hug:{ms:2800,eyes:[[0,'happy']],L:[[.14,-19,-2,-42,'open'],[.42,-19,-2,-42],[.58,-4,11,70,'open'],[.86,-5,11,70]],R:[[.14,19,-2,42,'open'],[.42,19,-2,42],[.58,4,12,-70,'open'],[.86,5,12,-70]],head:[[.45,0,0,0,1,1],[.6,0,1,8,1.060,.95],[.75,0,1,-8,1.060,.95],[.9,0,0,0,1,1]],props:[float('heart',.56,1,0,-13,3,-16,.7)]},
- blowkiss:{ms:2500,eyes:[[0,'happy'],[.3,'wink']],R:[[.14,6,10,-30,'flat'],[.34,6,10,-30],[.55,19,-6,55,'open'],[.85,19,-6,55]],head:[[0,0,0,0],[.3,-1,0,-6],[.55,2,-1,9]],props:[['heart',.45,1,[[0,10,2,0,.2,0],[.3,17,-10,-15,.9,1],[.7,12,-22,15,.8,1],[1,16,-30,0,.5,0]]]]},
- thumbsup:{ms:2400,eyes:[[0,''],[.25,'wink']],R:[[.14,16,6,30,'thumb'],[.3,16,-4,-6,'thumb'],[.4,16,-1,0],[.85,16,-2,0]],head:wig(.3,.7,4,[0,0,0],[0,2,0]),props:[pop('spark',.3,.85,21,-13,.8)]},
+ blowkiss:{ms:2500,eyes:[[0,'happy'],[.3,'wink']],R:[[.14,6,10,-30,'flat'],[.34,6,10,-30],[.55,19,-6,55,'open'],[.85,19,-6,55]],head:[[0,0,0,0],[.3,-1,0,-6],[.55,2,-1,9]],props:[['heart',.45,1,[[0,10,2,0,.2,0],[.3,17,-10,-15,.9,1],[.7,12,-22,15,.8,1],[1,16,-30,0,.5,0]]]]}, thumbsup:{ms:2400,eyes:[[0,''],[.25,'wink']],R:[[.14,16,6,30,'thumb'],[.3,16,-4,-6,'thumb'],[.4,16,-1,0],[.85,16,-2,0]],head:wig(.3,.7,4,[0,0,0],[0,2,0]),props:[pop('spark',.3,.85,21,-13,.8)]},
  double:{ms:2500,eyes:[[0,'star']],L:wig(.14,.86,5,[-16,0,-8,'thumb'],[-16,-6,6,'thumb']),R:wig(.14,.86,5,[16,-6,8,'thumb'],[16,0,-6,'thumb']),head:wig(.14,.86,6,[0,0,-6],[0,-2,6]),props:burst('star',5,.3,.45)},
  clap:{ms:2400,eyes:[[0,'happy']],L:wig(.14,.86,11,[-11,8,24,'flat'],[-3,8,28,'flat']),R:wig(.14,.86,11,[11,8,-24,'flat'],[3,8,-28,'flat']),head:wig(.14,.86,11,[0,0,0,1,1],[0,-1.500,0,1.040,.97]),props:[float('spark',.22,.55,-2,4,-12,-14,.6),float('spark',.42,.75,2,4,12,-14,.6),float('spark',.62,.95,0,4,0,-20,.6)]},
  trophy:{ms:3000,eyes:[[0,'star']],L:[[.14,-9,10,20,'fist'],[.35,-7,-15,-10,'fist'],[.85,-7,-15,-10]],R:[[.14,9,10,-20,'fist'],[.35,7,-15,10,'fist'],[.85,7,-15,10]],head:[[.2,0,3,0,1.060,.92],[.4,0,-2,0,.96,1.060],[.55,0,0,0,1,1]],props:[['trophy',.14,.92,[[0,0,8,0,.3,0],[.28,0,-20,0,1.250,1],[.4,0,-19,-8,1.150,1],[.55,0,-20,8,1.150,1],[.85,0,-20,0,1.150,1],[1,0,-26,0,.6,0]]],...burst('confetti',4,.36,.6,26)]},
