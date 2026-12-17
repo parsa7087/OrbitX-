@@ -409,11 +409,10 @@ function open(card){
  v.querySelector('b').textContent=f.name;
  v.querySelector('small').textContent=(size<1048576?Math.max(1,Math.round(size/1024))+' KB':(size/1048576).toFixed(1)+' MB');
  const x=v.querySelector('.oxv-x');x.setAttribute('aria-label',T('بستن','Close'));
- const mid=v.querySelector('.oxv-mid'),bar=v.querySelector('.oxv-bar');let media,imagePlaceholder=null;
+ const mid=v.querySelector('.oxv-mid'),bar=v.querySelector('.oxv-bar');let media;
  if(isImg){
-  media=img||document.createElement('img');media.alt=f.name;
-  if(img&&img.parentNode){imagePlaceholder=document.createComment('orbit-attachment-image-origin');img.parentNode.insertBefore(imagePlaceholder,img);}
-  else media.src=raw;
+  media=document.createElement('img');media.decoding='async';media.alt=f.name;
+  media.src=raw||(img&&img.currentSrc)||(img&&img.src)||'';
   media.onclick=()=>{media.style.transform=media.style.transform?'':'scale(2)'}
  }
  else if(isText){
@@ -457,11 +456,7 @@ function open(card){
  if(card._f&&window.__oxReattach)btn('again',T('پرسش دوباره','Ask again'),()=>{if(!window.__oxReattach(card._f)){note(T('حداکثر ۵ پیوست','Up to 5 attachments'));return false}close()});
  const from=()=>{const a=card.getBoundingClientRect(),b=media.getBoundingClientRect();return b.width?'translate('+(a.left+a.width/2-b.left-b.width/2)+'px,'+(a.top+a.height/2-b.top-b.height/2)+'px) scale('+Math.max(.12,a.width/b.width)+')':'scale(.8)'};
  let closing=false;
- function close(){if(closing)return;closing=true;const done=()=>{
-  if(imagePlaceholder&&imagePlaceholder.parentNode)imagePlaceholder.parentNode.replaceChild(media,imagePlaceholder);
-  else if(img&&card.isConnected&&!img.parentNode){const target=card.querySelector('button');if(target)target.append(img)}
-  v.remove();cur=null;
- };if(still()||!v.animate)return done();
+ function close(){if(closing)return;closing=true;const done=()=>{v.remove();cur=null;};if(still()||!v.animate)return done();
   media.style.transform='';anim(bar,[{opacity:1,translate:'0 0'},{opacity:0,translate:'0 26px'}],{duration:280,easing:'cubic-bezier(.5,0,.8,.4)',fill:'forwards'});anim(x,[{rotate:'0deg',scale:1},{rotate:'90deg',scale:.6}],{duration:320,easing:E,fill:'forwards'});media.animate([{transform:'none',opacity:1},{transform:card.isConnected?from():'scale(.8)',opacity:0}],{duration:360,easing:E,fill:'forwards'});
   v.animate([{opacity:1},{opacity:0}],{duration:360,easing:'ease-in',fill:'forwards'});setTimeout(done,370)}
  x.onclick=close;v.onkeydown=e=>{if(e.key==='Escape')close()};
@@ -471,7 +466,7 @@ function open(card){
  bar.querySelectorAll('button').forEach((b,i)=>{const d=170+i*65;anim(b,[{opacity:0,translate:'0 16px',scale:.7},{opacity:1,translate:'0 0',scale:1}],{duration:560,delay:d,easing:SPR,fill:'backwards'});b.querySelectorAll('path').forEach((p,n)=>draw(p,d+90+n*110))});
  anim(x,[{opacity:0,rotate:'-90deg',scale:.5},{opacity:1,rotate:'0deg',scale:1}],{duration:560,delay:120,easing:SPR,fill:'backwards'});
  v.animate&&!still()&&(v.querySelector('.oxv-bg').animate([{opacity:0},{opacity:1}],{duration:300}),bar.animate([{opacity:0,translate:'0 22px'},{opacity:1,translate:'0 0'}],{duration:460,delay:100,easing:E,fill:'backwards'}));
- requestAnimationFrame(go);
+ if(isImg&&media.decode)media.decode().then(go,go);else requestAnimationFrame(go);
 }
 window.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('#botPanel .op-sent :is(.op-img,.op-file)');if(!c)return;e.preventDefault();e.stopImmediatePropagation();open(c)},true);
 })();
