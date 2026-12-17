@@ -59,8 +59,10 @@ assert.ok(server.includes(`const memoryBridge = '<script src="/orbitx-memory-bri
 
 
 
-assert.match(plus, /const zoom=\(button,image\)=>/);
-assert.match(plus, /b\.onclick=\(\)=>zoom\(b,im\)/);
+/* The picker preview must clone the source into the overlay, never detach the card image. */
+assert.match(plus, /const zoom=src=>\{/);
+assert.match(plus, /b\.onclick=\(\)=>zoom\(f\.data\)/);
+assert.doesNotMatch(plus, /parent\.insertBefore\(placeholder,image\)|z\.append\(image\)/);
 assert.match(plus, /const openAttachment=file=>/);
 assert.match(plus, /fetch\(file\.data\)/);
 assert.ok(plus.includes('downloadOnly=/^(html?|xhtml|js|mjs|cjs|svg|xml)$/'));
@@ -81,9 +83,12 @@ assert.ok(viewerStart >= 0 && viewerEnd > viewerStart, 'sent attachment viewer m
 const viewerHandler = viewer.slice(viewerStart, viewerEnd);
 assert.match(viewerHandler, /const getBlob=\(\)=>/);
 assert.match(viewerHandler, /fetch\(raw\)/);
-assert.match(viewerHandler, /media=img\|\|document\.createElement\('img'\)/);
-assert.match(viewerHandler, /imagePlaceholder/);
-assert.match(viewerHandler, /requestAnimationFrame\(go\)/);
-assert.doesNotMatch(viewerHandler, /blobOf|atob\(|media=new Image\(\)|media\.decode\?/);
+/* The sent-message viewer must keep the original message image in place. */
+assert.match(viewerHandler, /media=document\.createElement\('img'\)/);
+assert.match(viewerHandler, /media\.src=raw/);
+assert.match(viewerHandler, /fetch\(raw\)/);
+assert.match(viewerHandler, /media\.decode\(\)\.then\(go,go\)/);
+assert.match(viewerHandler, /else requestAnimationFrame\(go\)/);
+assert.doesNotMatch(viewerHandler, /blobOf|atob\(|media=new Image\(\)|imagePlaceholder|media=img\|\|/);
 assert.match(viewer, /#botPanel \.op-sent :is\(\.op-img,\.op-file\)/);
 console.log('[ORBIT X] user-uploaded attachment preview checks passed; AI image and server-file preview engines restored.');
