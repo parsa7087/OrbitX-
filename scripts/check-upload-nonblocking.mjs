@@ -52,7 +52,7 @@ assert.equal(updated.history[0].content, longMessage);
 
 assert.match(studio, /init\.body\.length <= 131072/);
 assert.match(server, /express\.json\(\{ limit: '24mb'/);
-assert.match(server, /<script defer src="\\/orbitx-memory-bridge-v1428\\.js\\?v=1\\.5\\.0-tombstone-conversation-rebind"><\\/script>/);
-assert.match(server, /const memoryBridge = '<script src="\\/orbitx-memory-bridge-v1428\\.js\\?v=1\\.5\\.1-upload-nonblocking"><\\/script>'/);
+assert.ok(server.includes('<script defer src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>'), 'legacy v1428 page must retain its embedded bridge URL');
+assert.ok(server.includes(`const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.1-upload-nonblocking"></script>';`), 'v1495 page must use the updated non-blocking bridge URL');
 
 console.log('[ORBIT X] non-blocking attachment upload checks passed: sequential reads, aggregate size guard, lightweight chat-envelope update, 7 MiB body preservation, and bounded file-studio inspection.');
