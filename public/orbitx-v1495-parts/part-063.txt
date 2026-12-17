@@ -229,9 +229,13 @@ window.addEventListener('orbitx:server-conversations-loaded',event=>{
  const remote=Array.isArray(event.detail?.conversations)?event.detail.conversations:[];
  if(!remote.length)return;
  const byId=new Map(store.map(c=>[String(c.id),c]));
+ let idMap={};try{idMap=JSON.parse(localStorage.getItem('orbitx-chat-conversation-map-v1')||'{}')||{};}catch(_){}
+ const localIdOf=new Map(Object.entries(idMap).map(([local,server])=>[String(server),local]));
  remote.forEach(item=>{
-  const cid=String(item?.id||'');
+  let cid=String(item?.id||'');
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cid))return;
+  const local=localIdOf.get(cid);
+  if(local&&local!==cid&&(byId.has(local)||local===String(id))){if(byId.get(cid)&&!byId.get(cid).msgs?.length)byId.delete(cid);cid=local;}
   const existing=byId.get(cid),stamp=Date.parse(item.updated_at||item.created_at)||Date.now();
   if(existing){
    existing.title=existing.title||String(item.title||'');
@@ -254,6 +258,7 @@ window.addEventListener('orbitx:server-conversation-restored',event=>{
  if(!normalized.length)return;
  let current=store.find(c=>String(c.id)===String(id));
  if(!current){current={id,at:Date.now(),title:'',msgs:[]};store.unshift(current);}
+ if(messages().length&&current.msgs.length>=normalized.length){current.server=true;persist();return;}
  current.msgs=normalized;current.at=Date.now();current.server=true;
  persist();
  window.__oxRestoring=true;
@@ -275,6 +280,22 @@ window.addEventListener('orbitx:server-conversation-restored',event=>{
 });
 window.__orbitxCurrentChatId=id;
 label();welcome();
+function showActive(){
+ const c=store.find(x=>String(x.id)===String(id));
+ if(!c||!c.msgs?.length||messages().length||panel.classList.contains('obot-thinking'))return;
+ window.__oxRestoring=true;
+ log.querySelectorAll('.obot-msg,.obot-tools,.obx-bar,.obx-fb,.ocx-welcome').forEach(node=>node.remove());
+ c.msgs.forEach(m=>{
+  const node=el('div','obot-msg obot-in '+(m.r==='me'?'me':'bot'));
+  node.dataset.orbitMemoryRestored='1';if(m.r==='me')node.dir='auto';
+  node.textContent=m.t;if(m.h)node.dataset.t=m.h;if(m.s)node.dataset.websrc=m.s;
+  log.append(node);
+  if(m.r!=='me')log.append(el('div','obot-tools'));
+ });
+ panel.classList.add('obot-started');
+ setTimeout(()=>{window.__oxRestoring=false;log.scrollTop=log.scrollHeight;},60);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',showActive,{once:true});else setTimeout(showActive,0);
 })();
 </script>
 <script id="orbitx-bot-buttons-v1356-js">/*━━ [BOT-028] AI bot & chat │ v1356 │ bot-buttons-v1356-js │ JS 6.1KB ━━*/
@@ -976,8 +997,7 @@ function perform(host,name,opt={}){
   const el=node('g',{},under?R.under:R.over);el.innerHTML=ART.A[art]||ART.A.spark;el.style.display='none';
   return{el,from,to,path:m?path.map(([t,x,y,r,s,o])=>[t,-x,y,-r,s,o]):path};});
  const lift=opt.big?0:Math.max(0,Math.min(34,host.getBoundingClientRect().top-log.getBoundingClientRect().top-40));
- host._act={next:opt.next,g:V,rig:R,dir,props,lift,u:host.offsetWidth/24||1,face:opt.big?null:host.querySelector(':scope>.ov-r')||host,sp:{},last:0,big:!!opt.big,dur:(G.ms||2800)*(opt.slow||1),t0:performance.now()};
- if(!opt.big)host.classList.add('ox-acting');
+ host._act={next:opt.next,g:V,rig:R,dir,props,lift,u:host.offsetWidth/24||1,face:opt.big?null:host.querySelector(':scope>.ov-r')||host,sp:{},last:0,big:!!opt.big,dur:(G.ms||2800)*(opt.slow||1),t0:performance.now()}; if(!opt.big)host.classList.add('ox-acting');
  const A=host._act;
  if(A.big)A.room=cardRoom(A);else{A.box=reach(A,A.u);A.tx=A.ty=0;A.tk=1;refit(host,A);A.cx=A.tx;A.cy=A.ty;A.ck=A.tk;}
  live.add(host);if(!raf)raf=requestAnimationFrame(frame);
