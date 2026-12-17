@@ -17,6 +17,7 @@ const MARKDOWN_EXT = new Set([
 // Formats not currently listed by Cloudflare's dynamic converter are parsed locally,
 // then their extracted text (and available image attachments) are analyzed by Cloudflare AI.
 const LOCAL_PARSER_EXT = new Set(['.pptx', '.odp', '.rtf', '.epub', '.odg']);
+const OFFICE_FALLBACK_EXT = new Set(['.pdf', '.docx', '.xlsx', '.xlsm', '.xlsb', '.xls', '.ods', '.odt', '.pptx', '.odp', '.rtf', '.epub', '.odg']);
 const MIME_BY_EXT = Object.freeze({
   '.pdf': 'application/pdf',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
@@ -178,7 +179,14 @@ function createTools(options) {
         ignoreNotes: false,
         newlineDelimiter: '\\n\\n'
       });
-      const body = typeof ast?.toText === 'function' ? String(ast.toText() || '').trim() : '';
+      let body = '';
+      if (typeof ast?.to === 'function') {
+        const converted = await ast.to('text', { includeImages: false, textConfig: { preserveLayout: true } });
+        body = String(converted?.value || '').trim();
+      } else if (typeof ast?.toText === 'function') {
+        // Compatibility with older officeparser releases; v8 uses async ast.to('text').
+        body = String(await ast.toText() || '').trim();
+      }
       const extra = [];
       if (Array.isArray(ast?.attachments)) {
         for (const attachment of ast.attachments.slice(0, 30)) {
@@ -268,8 +276,17 @@ function createTools(options) {
       if (TEXT_EXT.has(file.ext)) {
         extracted = file.buffer.toString('utf8');
         if (extracted.includes('\u0000')) throw Object.assign(new Error('فایل متنی «' + file.name + '» معتبر نیست.'), { status: 415, code: 'CLOUDFLARE_TEXT_FILE_INVALID' });
+      } else if (LOCAL_PARSER_EXT.has(file.ext)) {
+        // These formats are parsed locally because Cloudflare Markdown Conversion does not list them.
+        extracted = await officeToText(file);
       } else {
-        extracted = await convertOne(file);
+        try {
+          extracted = await convertOne(file);
+        } catch (conversionError) {
+          if (!OFFICE_FALLBACK_EXT.has(file.ext)) throw conversionError;
+          console.warn('[ORBIT X files] Cloudflare conversion fallback to OfficeParser:', { extension: file.ext, code: conversionError?.code || undefined });
+          extracted = await officeToText(file);
+        }
       }
       const remaining = Math.max(0, MAX_EXTRACTED_CHARS - extractedChars);
       if (!remaining) break;
