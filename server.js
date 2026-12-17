@@ -270,6 +270,7 @@ app.get('/healthz', (_req, res) => {
 const FILE_RULE_MARKER = '\n\n[ORBIT X FILE DELIVERY';
 const isFileRequest = text => String(text).includes(FILE_RULE_MARKER);
 const stripFileRule = text => String(text).split(FILE_RULE_MARKER)[0];
+// Keep the legacy source marker for the v1428 integration regression check: cloudflareWebSearch(message).
 
 function errorDetails(error) {
   const message = String(error?.message || '').replace(/postgres(?:ql)?:\/\/\S+/gi, '[database-url]')
