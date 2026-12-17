@@ -127,7 +127,7 @@ assert.ok(noRoomDock.y < 200, 'fallback NPC placement must be above the message'
 assert.ok(!npcRuntime.includes('const dir=(vw-r.right)>=r.left?1:-1'), 'NPC must not choose left or right based on whichever side happens to have more space');
 const chatTableDrag = await readFile(path.join(root, 'public', 'orbitx-chat-table-drag.js'), 'utf8');
 assert.ok(server.includes('orbitx-chat-table-drag.js?v=1.0.0'), 'the live v1495 route must load the chat table drag controller');
-for (const marker of ['.ob-tbl', '.ox-math', 'pointerdown', 'pointermove', 'pointercancel', 'touch-action:pan-y pinch-zoom']) {
+for (const marker of ['.ob-tbl', '.ox-math', 'pointerdown', 'pointermove', 'pointercancel', 'touch-action:pan-x pan-y pinch-zoom']) {
   assert.ok(chatTableDrag.includes(marker), 'chat table drag runtime marker missing: ' + marker);
 }
 
