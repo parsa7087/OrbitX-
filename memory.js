@@ -233,7 +233,8 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
       [userId, terms]
     );
     const [current, oldResult, factsResult] = await Promise.all([recentTask, oldTask, factsTask]);
-    let recent = current.rows.reverse();
+    // Image markers are for the chat UI only; the model does not need them.
+    let recent = current.rows.reverse().map(row => ({ ...row, content: String(row.content).replace(/\s*⟦oximg:[a-z0-9]+⟧/g, '') }));
     if (!recent.length && history.length) {
       const rows = history.slice(-10).filter(item => item && ['user','assistant'].includes(item.role) && typeof item.content === 'string' && item.content.trim())
         .map(item => ({ role: item.role, content: item.content.trim().slice(0,12000) }));

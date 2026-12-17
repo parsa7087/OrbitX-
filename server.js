@@ -1617,12 +1617,56 @@ const cloudflareImageLimiter = rateLimit({
   limit: 3,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  // A rejected or failed generation must not use up the visitor's three attempts.
+  skipFailedRequests: true,
   message: { error: 'برای جلوگیری از مصرف ناخواسته، فعلاً فقط سه درخواست تصویر در هر ۱۵ دقیقه مجاز است.', code: 'CLOUDFLARE_IMAGE_RATE_LIMITED' }
 });
 // One Render instance serves this app. Keep a conservative global daily cap in
 // addition to the per-IP limiter; this reserves only a small part of the free
 // Workers AI allocation for image generation.
 let cloudflareImageDailyState = { day: '', count: 0 };
+
+// FLUX.1 schnell understands English far better than Persian, so translate first.
+// Any failure falls back to the original prompt.
+async function toEnglishImagePrompt(prompt) {
+  if (!cloudflareClient || !/[\u0600-\u06FF]/.test(prompt)) return prompt;
+  try {
+    const completion = await cloudflareClient.chat.completions.create({
+      model: DEFAULT_CLOUDFLARE_TEXT_MODEL,
+      messages: [
+        { role: 'system', content: 'Turn the user text into one English prompt for an image generator. Keep every subject, detail, style and any quoted lettering. Drop request words such as "make me a picture of". Do not add new subjects. Reply with the prompt only.' },
+        { role: 'user', content: prompt }
+      ],
+      max_completion_tokens: 400,
+      temperature: 0.2,
+      chat_template_kwargs: { enable_thinking: false }
+    }, { timeout: 20000, maxRetries: 0 });
+    const english = String(completion.choices?.[0]?.message?.content || '').trim().replace(/^["']+|["']+$/g, '');
+    return english ? english.slice(0, 2048) : prompt;
+  } catch (error) {
+    console.warn('[ORBIT X] image prompt translation failed:', errorDetails(error));
+    return prompt;
+  }
+}
+
+// Save the exchange like a normal chat turn, so it survives a reload. The image itself
+// stays on the device; history keeps the caption and a small marker.
+async function saveImageExchange(req, res, prompt, imageId) {
+  const conversationId = String(req.body?.conversationId || '');
+  if (!memory.enabled || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)) return;
+  const userId = memory.identity(req, res);
+  const caption = (req.body?.language === 'en' ? 'Image created: ' : 'تصویر ساخته شد: ') + prompt.slice(0, 300);
+  let timer = 0;
+  const task = (async () => {
+    await memory.init();
+    await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+    await memory.saveMessage(userId, conversationId, 'user', prompt);
+    await memory.saveMessage(userId, conversationId, 'assistant', caption + ' ⟦oximg:' + imageId + '⟧');
+  })().catch(error => console.warn('[ORBIT X] image history persistence failed:', errorDetails(error)));
+  // A slow database must not hold back a finished image.
+  await Promise.race([task, new Promise(resolve => { timer = setTimeout(resolve, 4000); })]);
+  clearTimeout(timer);
+}
 
 app.post('/api/images/cloudflare', cloudflareImageLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -1653,12 +1697,19 @@ app.post('/api/images/cloudflare', cloudflareImageLimiter, async (req, res) => {
 
   // Reserve before calling upstream so simultaneous requests cannot overshoot the cap.
   cloudflareImageDailyState.count += 1;
+  // Give the daily slot back when no image was delivered.
+  res.once('finish', () => {
+    if (res.statusCode >= 400 && cloudflareImageDailyState.day === utcDay && cloudflareImageDailyState.count > 0) {
+      cloudflareImageDailyState.count -= 1;
+    }
+  });
   const remaining = Math.max(0, CLOUDFLARE_IMAGE_DAILY_LIMIT - cloudflareImageDailyState.count);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120000);
   res.once('close', () => { if (!res.writableEnded) controller.abort(); });
 
   try {
+    const imagePrompt = await toEnglishImagePrompt(prompt);
     const upstream = await fetch(
       'https://api.cloudflare.com/client/v4/accounts/' + cloudflareAccountId + '/ai/run/' + CLOUDFLARE_IMAGE_MODEL,
       {
@@ -1667,7 +1718,7 @@ app.post('/api/images/cloudflare', cloudflareImageLimiter, async (req, res) => {
           Authorization: 'Bearer ' + cloudflareApiToken,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ prompt, steps: 4 }),
+        body: JSON.stringify({ prompt: imagePrompt, steps: 4 }),
         signal: controller.signal
       }
     );
@@ -1735,7 +1786,12 @@ app.post('/api/images/cloudflare', cloudflareImageLimiter, async (req, res) => {
       remainingToday: remaining
     });
 
+    const imageId = randomUUID().replace(/-/g, '').slice(0, 20);
+    // Skip history when the visitor has already left or pressed stop.
+    if (!controller.signal.aborted) await saveImageExchange(req, res, prompt, imageId);
+
     return res.json({
+      imageId,
       image: 'data:' + imageMime + ';base64,' + imageBase64,
       model: CLOUDFLARE_IMAGE_MODEL,
       remainingToday: remaining
@@ -2636,6 +2692,34 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
 });
 
 
+function patchOrbitV1495Images(source) {
+  const swap = (html, find, replacement) => {
+    if (countOccurrences(html, find) !== 1) {
+      throw new Error('ORBIT X v1495 image patch point is invalid: ' + find.slice(0, 60));
+    }
+    return html.replace(find, () => replacement);
+  };
+  const boxStart = source.indexOf('if(generatedImage?.image&&out){const box=');
+  const boxEndMarker = 'box.append(img,save);out.append(box);}';
+  const boxEnd = source.indexOf(boxEndMarker);
+  if (boxStart < 0 || boxEnd < boxStart) throw new Error('ORBIT X v1495 legacy image box was not found.');
+  let html = source.slice(0, boxStart) + source.slice(boxEnd + boxEndMarker.length);
+  html = swap(html,
+    'if(sources.length&&out)out.dataset.websrc=JSON.stringify(sources);busy=false;',
+    'if(sources.length&&out)out.dataset.websrc=JSON.stringify(sources);if(generatedImage?.image&&out)window.OrbitImages?.attach(out,generatedImage,q);busy=false;');
+  html = swap(html,
+    'const extra=window.OrbitPlus?.take()||{attachments:[],tools:[]};',
+    'const extra=window.OrbitPlus?.take()||{attachments:[],tools:[]};window.OrbitImages?.intent(q,extra);');
+  // Chat history must save the image marker together with the caption.
+  html = swap(html,
+    'const textOf=m=>{if(m.dataset&&m.dataset.src!=null)return m.dataset.src;',
+    'const textOf=m=>{if(m.dataset&&m.dataset.orbitRaw)return m.dataset.orbitRaw;if(m.dataset&&m.dataset.src!=null)return m.dataset.src;');
+  // History preview and "copy chat" show the text without the marker.
+  html = swap(html, 'd.textContent=m.t;d.dir=', 'd.textContent=window.OrbitImages?.strip(m.t)??m.t;d.dir=');
+  html = swap(html, "L('من: ','Me: '):'ORBIT AI: ')+m.t)", "L('من: ','Me: '):'ORBIT AI: ')+(window.OrbitImages?.strip(m.t)??m.t))");
+  return swap(html, '</body>', '<script src="/orbitx-image-studio.js?v=1.0.0"></script>\n</body>');
+}
+
 let orbitV1495Html = null;
 const ORBIT_V1495_PART_COUNT = 70;
 app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
@@ -2663,6 +2747,10 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
           !orbitV1495Html.includes('katex')) {
         throw new Error('ORBIT X v1495 client integrity or provider mapping check failed.');
       }
+
+      // Generated images: the bundled formatter rewrites each bot message, which removed an
+      // image placed inside it. orbitx-image-studio.js keeps the image outside the message.
+      orbitV1495Html = patchOrbitV1495Images(orbitV1495Html);
 
       // v1495 uses its bundled renderer, so load the chat-specific table drag controller here.
       const chatTableDragScript = '<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
