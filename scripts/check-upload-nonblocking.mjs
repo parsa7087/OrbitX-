@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('node:fs');
+const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const plus = fs.readFileSync('public/orbitx-v1495-parts/part-064.txt', 'utf8');
@@ -17,15 +18,40 @@ assert.doesNotMatch(plus, /\[\.\.\.i\.files\]\.forEach\(f=>[\s\S]{0,300}new File
 assert.match(memory, /const readJSONStringField=/);
 assert.match(memory, /const appendJSONFields=/);
 const chatStart = memory.indexOf("if((pathname==='/api/chat'");
-const chatEnd = memory.indexOf("return nativeFetch(input,init);", chatStart);
-assert.ok(chatStart >= 0 && chatEnd > chatStart, 'chat fetch bridge must be present');
+const chatEnd = memory.indexOf('\n const deleteConversation', chatStart);
+assert.ok(chatStart >= 0 && chatEnd > chatStart, 'complete chat fetch bridge must be present');
 const chatBranch = memory.slice(chatStart, chatEnd);
 assert.match(chatBranch, /readJSONStringField\(init\.body,'message'\)/);
 assert.match(chatBranch, /appendJSONFields\(init\.body/);
 assert.doesNotMatch(chatBranch, /JSON\.parse\(init\.body\)/);
 assert.doesNotMatch(chatBranch, /JSON\.stringify\(payload\)/);
 
+/* Exercise the two lightweight helpers against a large upload-shaped JSON body. */
+const helperStart = memory.indexOf('const readJSONStringField=');
+const helperEnd = memory.indexOf(' window.fetch=async function', helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart, 'JSON helper declarations must be isolated');
+const helperSource = memory.slice(helperStart, helperEnd) +
+  '\nglobalThis.__readJSONStringField=readJSONStringField;globalThis.__appendJSONFields=appendJSONFields;';
+const helperContext = {};
+vm.runInNewContext(helperSource, helperContext, { timeout: 1000 });
+const longMessage = 'عنوان فارسی با "نقل‌قول" و مسیر C:\\\\folder\\\\file؛ '.repeat(24);
+const largeAttachment = 'A'.repeat(7 * 1024 * 1024);
+const originalBody = JSON.stringify({
+  message: longMessage,
+  attachments: [{ name: 'large.jpg', type: 'image/jpeg', data: 'data:image/jpeg;base64,' + largeAttachment }]
+});
+assert.equal(helperContext.__readJSONStringField(originalBody, 'message'), longMessage);
+const updatedBody = helperContext.__appendJSONFields(originalBody, {
+  history: [{ role: 'user', content: longMessage }],
+  conversationId: '00000000-0000-4000-8000-000000000001'
+});
+const updated = JSON.parse(updatedBody);
+assert.equal(updated.message, longMessage);
+assert.equal(updated.attachments[0].data.length, largeAttachment.length + 'data:image/jpeg;base64,'.length);
+assert.equal(updated.conversationId, '00000000-0000-4000-8000-000000000001');
+assert.equal(updated.history[0].content, longMessage);
+
 assert.match(studio, /init\.body\.length <= 131072/);
 assert.match(server, /express\.json\(\{ limit: '24mb'/);
 
-console.log('[ORBIT X] non-blocking attachment upload checks passed: sequential reads, aggregate size guard, lightweight chat-envelope update, and bounded file-studio inspection.');
+console.log('[ORBIT X] non-blocking attachment upload checks passed: sequential reads, aggregate size guard, lightweight chat-envelope update, 7 MiB body preservation, and bounded file-studio inspection.');
