@@ -75,15 +75,15 @@ assert.ok(server.includes('<script src="/orbitx-image-studio.js?v=1.0.0"></scrip
 assert.ok(server.includes('<script src="/orbitx-file-studio.js?v=1.0.3"></script>'));
 
 /* The sent-message click path is handled by the global viewer in part-066, not part-064. */
-const viewerStart = viewer.indexOf('let cur=null;\\nfunction open(card){');
-const viewerEnd = viewer.indexOf("\\nwindow.addEventListener('click',e=>{const c=e.target.closest", viewerStart);
+const viewerStart = viewer.indexOf('let cur=null;\nfunction open(card){');
+const viewerEnd = viewer.indexOf("\nwindow.addEventListener('click',e=>{const c=e.target.closest", viewerStart);
 assert.ok(viewerStart >= 0 && viewerEnd > viewerStart, 'sent attachment viewer must be isolated');
 const viewerHandler = viewer.slice(viewerStart, viewerEnd);
-assert.match(viewerHandler, /const getBlob=\\(\\)=>/);
-assert.match(viewerHandler, /fetch\\(raw\\)/);
-assert.match(viewerHandler, /media=img\\|\\|document\\.createElement\\('img'\\)/);
+assert.match(viewerHandler, /const getBlob=\(\)=>/);
+assert.match(viewerHandler, /fetch\(raw\)/);
+assert.match(viewerHandler, /media=img\|\|document\.createElement\('img'\)/);
 assert.match(viewerHandler, /imagePlaceholder/);
-assert.match(viewerHandler, /requestAnimationFrame\\(go\\)/);
-assert.doesNotMatch(viewerHandler, /blobOf|atob\\(|media=new Image\\(\\)|media\\.decode\\?/);
-assert.match(viewer, /#botPanel \\.op-sent :is\\(\\.op-img,\\.op-file\\)/);
+assert.match(viewerHandler, /requestAnimationFrame\(go\)/);
+assert.doesNotMatch(viewerHandler, /blobOf|atob\(|media=new Image\(\)|media\.decode\?/);
+assert.match(viewer, /#botPanel \.op-sent :is\(\.op-img,\.op-file\)/);
 console.log('[ORBIT X] user-uploaded attachment preview checks passed; AI image and server-file preview engines restored.');
