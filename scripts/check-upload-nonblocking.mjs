@@ -1,7 +1,6 @@
-'use strict';
-const fs = require('node:fs');
-const vm = require('node:vm');
-const assert = require('node:assert/strict');
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
 
 const plus = fs.readFileSync('public/orbitx-v1495-parts/part-064.txt', 'utf8');
 const memory = fs.readFileSync('public/orbitx-memory-bridge-v1428.js', 'utf8');
