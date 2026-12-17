@@ -92,7 +92,7 @@
         const unable = /نمی‌توانم|نمیتونم|نمی\s+توانم|قادر\s+نیستم|امکان\s+ندارم|ناتوان\s+از|cannot|can't|unable\s+to|not\s+able\s+to|can't\s+directly/i;
         const fileTopic = /فایل|دانلود|پیوست|ضمیمه|ارسال\s+فایل|file|download|attach|attachment/i;
         for (const node of nodes) {
-          const chunks = node.nodeValue.split(/(?<=[.!؟۔])\\s+|\\n+/u);
+          const chunks = node.nodeValue.split(/(?<=[.!؟۔])\s+|\n+/u);
           const kept = chunks.filter(part => !(unable.test(part) && fileTopic.test(part)));
           if (kept.length !== chunks.length) node.nodeValue = kept.join(' ');
         }
