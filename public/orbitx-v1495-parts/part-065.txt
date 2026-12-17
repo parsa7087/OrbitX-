@@ -423,7 +423,7 @@ function unfold(n){if(calm()||!n.animate)return;const h=n.offsetHeight,c='inset(
 function toggle(box,head){const on=box.classList.toggle('open');head.setAttribute('aria-expanded',on);if(on)setTimeout(()=>box.scrollIntoView({block:'nearest',behavior:'smooth'}),430);}
 function mount(host){
  const x=host._x||{attachments:[],tools:[]},has=k=>x.tools.includes(k),files=x.attachments.length;
- let math=false;try{math=!x.tools.length&&!files&&isLikelyMathInput(host._q);}catch(_){}
+ let math=false;try{math=navigator.onLine===false&&!x.tools.length&&!files&&isLikelyMathInput(host._q);}catch(_){}
  const srv=!!window.ORBITAI?.remoteEnabled?.()&&!math;
  const mode=has('web_search')?'web':has('deep_think')?'deep':has('image')?'image':files?'files':'plain';
  const box=el('div','oxt oxt-live'),head=el('button','oxt-head'),label=el('span','oxt-label'),time=el('span','oxt-time'),body=el('div','oxt-body'),wrap=el('div'),list=el('div','oxt-list');
