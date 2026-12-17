@@ -63,6 +63,14 @@
   const style = document.createElement('style');
   style.textContent = `
 .oxim{flex:none;width:min(88%,420px);margin:4px 0 8px;border-radius:20px;overflow:hidden;position:relative;background:rgba(127,127,127,.1);border:1px solid rgba(127,127,127,.2);animation:oxim-in .45s cubic-bezier(.22,1,.36,1) both}
+.oxim-stage{position:relative;width:100%;aspect-ratio:1/1;background:#090c1c}
+.oxim-dust{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;transition:opacity .6s ease}
+.oxim-status{position:absolute;inset-inline:0;bottom:0;padding:26px 14px 14px;text-align:center;font-size:13px;color:#e8e6ff;background:linear-gradient(transparent,rgba(9,12,28,.82));animation:oxim-breathe 2.4s ease-in-out infinite}
+.obot-dots.oxim-hosted{display:none!important}
+.oxim-view{position:relative;overflow:hidden;background:#090c1c}
+.oxim-view.reveal::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.42) 50%,transparent 65%);transform:translateX(-110%);animation:oxim-sweep 1.1s .15s ease-out forwards}
+@keyframes oxim-sweep{to{transform:translateX(110%)}}
+@keyframes oxim-breathe{50%{opacity:.6}}
 .oxim-view{display:block;width:100%;padding:0;margin:0;border:0;background:none;cursor:zoom-in}
 .oxim-view img{display:block;width:100%;height:auto;opacity:0;transition:opacity .35s ease}
 .oxim-view img.on{opacity:1}
@@ -76,8 +84,213 @@
 @keyframes oxim-in{from{opacity:0;transform:translateY(10px) scale(.97)}}
 @keyframes oxim-fade{from{opacity:0}}
 html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:none}
-@media (prefers-reduced-motion:reduce){.oxim,.oxim-zoom{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.oxim,.oxim-zoom,.oxim-status{animation:none}.oxim-view.reveal::after{display:none}}`;
   document.head.append(style);
+
+  /* ---------- powder particles ---------- */
+  const calm = () => document.documentElement.classList.contains('orbitx-reduce-motion') ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const DUST = [[124,108,255],[64,196,255],[72,232,196],[255,184,92],[255,112,176]];
+  const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const ease = p => (p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+
+  /* Grains orbit a glowing core while the server works; assemble() then flies each grain
+   * to its own cell of the finished picture. */
+  function createPowder(cssSize, ratio) {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'oxim-dust';
+    canvas.setAttribute('aria-hidden', 'true');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.max(160, Math.round(cssSize * dpr)), H = Math.max(160, Math.round(W / (ratio || 1)));
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return { canvas, assemble: () => Promise.resolve(), stop() {} };
+
+    const cols = (navigator.hardwareConcurrency || 4) <= 4 ? 56 : 72;
+    const rows = Math.max(24, Math.round(cols * H / W)), count = cols * rows;
+    const cw = W / cols, ch = H / rows, R = Math.min(W, H);
+    const grains = new Array(count);
+    for (let i = 0; i < count; i++) {
+      const ring = i % 3, spread = Math.pow(Math.random(), 1.6) * (Math.random() < .5 ? -1 : 1);
+      const color = DUST[(ring * 2 + (Math.random() * 1.6 | 0)) % DUST.length];
+      grains[i] = {
+        ring,
+        angle: Math.random() * Math.PI * 2,
+        radius: R * (.17 + ring * .1 + spread * .09),
+        speed: (.55 - ring * .12) * (.7 + Math.random() * .6),
+        wobble: Math.random() * Math.PI * 2,
+        size: (Math.random() < .06 ? 2.6 : .7 + Math.random() * 1.1) * dpr,
+        r: color[0], g: color[1], b: color[2],
+        css: 'rgba(' + color.join(',') + ',.62)',
+        x: Math.random() * W, y: Math.random() * H
+      };
+    }
+
+    let frame = 0, last = performance.now(), clock = 0, target = null, done = null, dead = false, shown = false;
+
+    function orbit(grain, dt) {
+      grain.angle += grain.speed * dt;
+      const tilt = -.5 + grain.ring * .52 + Math.sin(clock * .25) * .18;
+      const radius = grain.radius * (1 + .06 * Math.sin(clock * 1.7 + grain.wobble));
+      const ex = Math.cos(grain.angle) * radius * 1.25, ey = Math.sin(grain.angle) * radius * .52;
+      const x = W / 2 + ex * Math.cos(tilt) - ey * Math.sin(tilt) + Math.sin(clock * 2.1 + grain.wobble * 3) * 2.5 * dpr;
+      const y = H / 2 + ex * Math.sin(tilt) + ey * Math.cos(tilt) + Math.cos(clock * 1.8 + grain.wobble * 2) * 2.5 * dpr;
+      const pull = 1 - Math.pow(.06, dt);
+      grain.x += (x - grain.x) * pull; grain.y += (y - grain.y) * pull;
+    }
+
+    function draw(now) {
+      if (dead) return;
+      /* Stop for good once the card has left the page (chat switched or cleared). */
+      if (canvas.isConnected) shown = true; else if (shown) { stop(); return; }
+      frame = requestAnimationFrame(draw);
+      const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now; clock += dt;
+      const t01 = target ? (now - target.start) / 1000 : 0;
+
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(9,12,28,' + (target ? .34 + .66 * clamp01((t01 - 1.5) / .8) : .3) + ')';
+      ctx.fillRect(0, 0, W, H);
+
+      const coreAlpha = target ? 1 - clamp01(t01 / .9) : 1;
+      if (coreAlpha > 0) {
+        const pulse = R * (.2 + .035 * Math.sin(clock * 2.4));
+        const core = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, pulse);
+        core.addColorStop(0, 'rgba(190,180,255,' + .2 * coreAlpha + ')');
+        core.addColorStop(1, 'rgba(90,80,220,0)');
+        ctx.fillStyle = core;
+        ctx.fillRect(W / 2 - pulse, H / 2 - pulse, pulse * 2, pulse * 2);
+      }
+
+      let finished = true;
+      ctx.globalCompositeOperation = target && t01 > .3 ? 'source-over' : 'lighter';
+      for (let i = 0; i < count; i++) {
+        const grain = grains[i];
+        if (!target) {
+          orbit(grain, dt);
+          ctx.fillStyle = grain.css;
+          ctx.fillRect(grain.x, grain.y, grain.size, grain.size);
+          continue;
+        }
+        const p = clamp01((t01 - grain.delay) / grain.duration);
+        if (p < 1) finished = false;
+        if (p === 0) {
+          orbit(grain, dt);
+          grain.fromX = grain.x; grain.fromY = grain.y;
+          ctx.fillStyle = grain.css;
+          ctx.fillRect(grain.x, grain.y, grain.size, grain.size);
+          continue;
+        }
+        const e = ease(p), arc = Math.sin(p * Math.PI) * grain.bend;
+        const dx = grain.tx - grain.fromX, dy = grain.ty - grain.fromY;
+        grain.x = grain.fromX + dx * e - dy * arc;
+        grain.y = grain.fromY + dy * e + dx * arc;
+        const mix = clamp01((p - .25) / .65);
+        const w = grain.size + (cw + 1 - grain.size) * e * e, h = grain.size + (ch + 1 - grain.size) * e * e;
+        ctx.fillStyle = 'rgba(' + (grain.r + (grain.tr - grain.r) * mix | 0) + ',' + (grain.g + (grain.tg - grain.g) * mix | 0) + ',' +
+          (grain.b + (grain.tb - grain.b) * mix | 0) + ',' + (.62 + .38 * mix) + ')';
+        ctx.fillRect(grain.x, grain.y, w, h);
+      }
+
+      if (target && finished && t01 > 2.3 && done) {
+        const resolve = done; done = null;
+        cancelAnimationFrame(frame);
+        resolve();
+      }
+    }
+
+    function assemble(source) {
+      if (dead) return Promise.resolve();
+      let data;
+      try {
+        const sample = document.createElement('canvas');
+        sample.width = cols; sample.height = rows;
+        const sc = sample.getContext('2d', { willReadFrequently: true });
+        sc.drawImage(source, 0, 0, cols, rows);
+        data = sc.getImageData(0, 0, cols, rows).data;
+      } catch (_) { return Promise.resolve(); }
+      /* Grains are handed to cells in random order, so every ring feeds the whole picture. */
+      const order = Array.from({ length: count }, (_, i) => i);
+      for (let i = count - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [order[i], order[j]] = [order[j], order[i]]; }
+      const reach = Math.hypot(cols, rows) / 2;
+      for (let cell = 0; cell < count; cell++) {
+        const grain = grains[order[cell]], col = cell % cols, row = cell / cols | 0;
+        grain.tx = col * cw; grain.ty = row * ch;
+        grain.tr = data[cell * 4]; grain.tg = data[cell * 4 + 1]; grain.tb = data[cell * 4 + 2];
+        grain.fromX = grain.x; grain.fromY = grain.y;
+        /* The picture grows from the centre outwards. */
+        grain.delay = Math.hypot(col - cols / 2, row - rows / 2) / reach * .75 + Math.random() * .3;
+        grain.duration = .85 + Math.random() * .45;
+        grain.bend = (Math.random() - .35) * .55;
+      }
+      return new Promise(resolve => {
+        done = resolve;
+        target = { start: performance.now() };
+        /* A hidden tab pauses animation frames; never keep the picture waiting for them. */
+        setTimeout(() => { if (done) { done = null; resolve(); } }, 4500);
+      });
+    }
+
+    function stop() {
+      dead = true;
+      cancelAnimationFrame(frame);
+      if (done) { const resolve = done; done = null; resolve(); }
+    }
+
+    frame = requestAnimationFrame(draw);
+    return { canvas, assemble, stop };
+  }
+
+  /* ---------- waiting card ---------- */
+  let pending = null;
+  const PHRASES = () => [
+    t('در حال ساخت تصویر…', 'Creating your image…'),
+    t('ذرات رنگ جمع می‌شوند…', 'Gathering colour dust…'),
+    t('شکل‌ها کم‌کم پیدا می‌شوند…', 'Shapes are forming…'),
+    t('کمی دیگر صبر کن…', 'Just a moment longer…')
+  ];
+
+  function dropPending(card) {
+    if (!card) return;
+    clearInterval(card._ticker);
+    card._powder?.stop();
+    card._owner?.classList.remove('oxim-hosted');
+    card._owner = null;
+    card.remove();
+    if (pending === card) pending = null;
+  }
+
+  function showPending() {
+    const dots = [...log.querySelectorAll('.obot-dots:not(.leaving)')].pop();
+    if (!dots) return null;
+    dropPending(pending);
+    const stick = nearBottom();
+    const card = document.createElement('div'), stage = document.createElement('div'), status = document.createElement('div');
+    card.className = 'oxim oxim-making';
+    stage.className = 'oxim-stage';
+    status.className = 'oxim-status';
+    status.setAttribute('role', 'status');
+    const phrases = PHRASES();
+    status.textContent = phrases[0];
+    card._owner = dots;
+    card.append(stage);
+    dots.before(card);
+    card.style.alignSelf = getComputedStyle(dots).alignSelf;
+    if (!calm()) {
+      card._powder = createPowder(stage.clientWidth || 320, 1);
+      stage.append(card._powder.canvas);
+    }
+    stage.append(status);
+    dots.classList.add('oxim-hosted');
+    let step = 0;
+    card._ticker = setInterval(() => {
+      if (!card.isConnected) { clearInterval(card._ticker); return; }
+      step = Math.min(step + 1, phrases.length - 1);
+      status.textContent = phrases[step];
+    }, 3500);
+    pending = card;
+    if (stick) log.scrollTop = log.scrollHeight;
+    return card;
+  }
 
   /* ---------- card ---------- */
   const ICONS = {
@@ -112,8 +325,8 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
 
   const nearBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 160;
 
-  function fill(card, record) {
-    if (!card.isConnected) return;
+  function fill(card, record, powder) {
+    if (!card.isConnected) { powder?.stop(); return; }
     if (!record?.blob) {
       const note = document.createElement('div');
       note.className = 'oxim-missing';
@@ -131,9 +344,19 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
     image.alt = alt; image.decoding = 'async';
     if (record.width && record.height) { image.width = record.width; image.height = record.height; }
     const stick = nearBottom();
-    image.onload = () => { image.classList.add('on'); if (stick) log.scrollTop = log.scrollHeight; };
+    image.onload = () => {
+      if (!powder) { image.classList.add('on'); if (stick) log.scrollTop = log.scrollHeight; return; }
+      powder.assemble(image).then(() => {
+        image.classList.add('on');
+        view.classList.add('reveal');
+        powder.canvas.style.opacity = '0';
+        setTimeout(() => { powder.stop(); powder.canvas.remove(); view.classList.remove('reveal'); }, 1400);
+      });
+    };
+    image.onerror = () => { powder?.stop(); powder?.canvas.remove(); };
     image.src = url;
     view.append(image);
+    if (powder) view.append(powder.canvas);
     view.onclick = () => zoom(url, alt);
 
     const bar = document.createElement('div');
@@ -151,18 +374,31 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
       document.body.append(link); link.click(); link.remove();
     }));
     card.replaceChildren(view, bar);
+
   }
 
-  function mount(message, id, record) {
+  function mount(message, id, record, waiting) {
     if (message._oxim?.isConnected) return;
-    const card = document.createElement('div');
-    card.className = 'oxim';
+    let powder = null;
+    let card = waiting;
+    if (card) {
+      /* The same card carries on, so the grains flow straight into the picture. */
+      clearInterval(card._ticker);
+      card._owner?.classList.remove('oxim-hosted');
+      powder = card._powder || null;
+      card._powder = null;
+      card.classList.remove('oxim-making');
+      if (pending === card) pending = null;
+    } else {
+      card = document.createElement('div');
+      card.className = 'oxim';
+    }
     card._owner = message;
     message._oxim = card;
     message.dataset.oxImg = id;
     message.before(card);
     card.style.alignSelf = getComputedStyle(message).alignSelf;
-    if (record) fill(card, record);
+    if (record) fill(card, record, powder);
     else get(id).then(found => fill(card, found));
   }
 
@@ -193,6 +429,7 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
         if (card.hidden !== hidden) card.hidden = hidden;
         return;
       }
+      if (card.classList.contains('oxim-making')) { dropPending(card); return; }
       if (card._url) URL.revokeObjectURL(card._url);
       if (owner) owner._oxim = null;
       card.remove();
@@ -217,7 +454,15 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
         }
       } catch (_) {}
     }
-    return nativeFetch(input, init);
+    if (url !== '/api/images/cloudflare') return nativeFetch(input, init);
+    let card = null;
+    try { card = showPending(); } catch (error) { console.warn('[ORBIT X] image animation unavailable:', error?.name); }
+    /* Stop button or timeout: take the waiting card away at once. */
+    init?.signal?.addEventListener('abort', () => dropPending(card), { once: true });
+    return nativeFetch(input, init).then(
+      response => { if (!response.ok) dropPending(card); return response; },
+      error => { dropPending(card); throw error; }
+    );
   };
 
   /* "یه عکس گربه بساز" should create an image even without choosing the Image mode. */
@@ -254,7 +499,7 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
     message.dataset.fmt = '1';
     message.dataset.src = caption;
     message.dataset.orbitRaw = caption + ' ⟦oximg:' + id + '⟧';
-    mount(message, id, record);
+    mount(message, id, record, pending?.isConnected ? pending : null);
     put(record);
     requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
   }
