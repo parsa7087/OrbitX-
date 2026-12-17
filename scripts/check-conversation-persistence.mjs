@@ -29,9 +29,9 @@ assert.ok(contextBlock.includes('withConversationLock(userId, conversationId'), 
 assert.ok(contextBlock.includes('if (deleted.rowCount) return { rows: [], skippedDeleted: true }'), 'context fallback must not recreate a deleted chat');
 assert.ok(contextBlock.includes('SELECT role,content FROM orbitx_memory_messages WHERE user_id=$1 AND conversation_id=$2 ORDER BY id DESC LIMIT 10'), 'context fallback must recheck for a concurrent message save after locking');
 assert.equal((server.match(/conversationWasReplaced \? \[\] : history/g)||[]).length,4,
-  'all three AI provider routes must discard stale local history when the server rebinds a deleted ID');
-assert.equal((server.match(/if \(await memory\.isConversationDeleted\(userId, conversationId\)\)/g)||[]).length,3,
-  'all three AI provider routes must check tombstones before context reads and writes');
+  'all four AI provider routes must discard stale local history when the server rebinds a deleted ID');
+assert.equal((server.match(/if \(await memory\.isConversationDeleted\(userId, conversationId\)\)/g)||[]).length,4,
+  'all four AI provider routes must check tombstones before context reads and writes');
 assert.ok(memoryStore.includes('conversationReplaced'), 'bootstrap must provide a fresh server conversation ID after a tombstone');
 assert.ok(memoryStore.includes('isConversationDeleted'), 'the server must be able to detect tombstoned conversation IDs');
 assert.ok(server.includes('memory.isConversationDeleted(userId, conversationId)'), 'conversation restore and chat routes must verify tombstone state');
@@ -98,6 +98,7 @@ assert.ok(bridge.indexOf('await identityReady;') < bridge.indexOf("nativeFetch('
 for (const [index, start] of [
   "app.post('/api/chat', chatLimiter",
   "app.post('/api/chat/cloudflare', cloudflareChatLimiter",
+  "app.post('/api/chat/gemini', geminiChatLimiter",
   "app.post('/api/chat/gapgpt', gapgptChatLimiter"
 ].entries()) {
   const begin = server.indexOf(start);
@@ -112,8 +113,8 @@ for (const [index, start] of [
   assert.ok(!route.includes('void persistenceTask;'), 'route '+index+' must not detach assistant persistence');
   assert.ok(!route.includes('persistenceTimer'), 'route '+index+' must not return before durable writes finish');
 }
-assert.equal((server.match(/const memoryReadyTask = \(async \(\) => \{/g)||[]).length,3,
-  'all three providers must use the durable bootstrap pattern');
+assert.equal((server.match(/const memoryReadyTask = \(async \(\) => \{/g)||[]).length,4,
+  'all four providers must use the durable bootstrap pattern');
 assert.ok(packageJson.scripts.check.includes('scripts/check-conversation-persistence.mjs'),
   'durability regression check must run in the standard check pipeline');
 console.log('Conversation persistence checks passed: identity handshake, tombstone-safe ID rebinding, delete/undo, stale-restore guard, and durable writes across all chat providers.');
