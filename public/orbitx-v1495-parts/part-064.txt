@@ -690,13 +690,37 @@ P.show=(msg,extra)=>{const src=[...panel.querySelectorAll('.op-strip>div')].map(
    a.onfinish=a.oncancel=()=>{c.style.position='';c.style.zIndex='';};};
   if(img&&img.decode)img.decode().then(go,go);else requestAnimationFrame(go);
   setTimeout(go,350);}
-document.addEventListener('click',e=>{const b=e.target.closest?.('.op-img>button');if(!b)return;e.stopImmediatePropagation();
- const small=b.querySelector('img'),z=document.createElement('div'),im=new Image();z.className='op-zoom';z.tabIndex=-1;im.alt=small.alt;z.append(im);
- im.onload=()=>{document.body.append(z);z.focus();const to=im.getBoundingClientRect(),f=[{transform:from(b.getBoundingClientRect(),to),transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}];
-  const d=calm()?0:460;im.animate(f,{duration:d,easing:E});z.animate([{opacity:0},{opacity:1}],{duration:d/2});
-  let shut=false;const bye=()=>{if(shut)return;shut=true;if(b.isConnected)im.animate(f.slice().reverse(),{duration:d*.7,easing:E,fill:'forwards'});z.animate([{opacity:1},{opacity:0}],{duration:d*.7,fill:'forwards'}).onfinish=()=>z.remove();};
-  z.onclick=bye;z.onkeydown=k=>{if(k.key==='Escape')bye();};};
- im.src=small.src;},true);
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('.op-img>button');if(!b)return;e.stopImmediatePropagation();
+ const small=b.querySelector('img');if(!small||b.dataset.oxZoomOpen==='1')return;
+ const parent=small.parentNode;if(!parent)return;
+ b.dataset.oxZoomOpen='1';
+ const sourceRect=b.getBoundingClientRect(),placeholder=document.createComment('ORBIT X image preview source');
+ parent.insertBefore(placeholder,small);
+ const z=document.createElement('div');z.className='op-zoom';z.tabIndex=-1;z.append(small);document.body.append(z);z.focus();
+ const to=small.getBoundingClientRect(),frames=[{transform:from(sourceRect,to),transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}];
+ const d=calm()?0:460;let opening=null;
+ if(d&&small.animate)opening=small.animate(frames,{duration:d,easing:E});
+ if(d&&z.animate)z.animate([{opacity:0},{opacity:1}],{duration:d/2});
+ let shut=false;
+ const restore=()=>{
+  opening?.cancel();
+  if(placeholder.parentNode)placeholder.parentNode.replaceChild(small,placeholder);
+  else if(parent.isConnected)parent.append(small);
+  else b.append(small);
+  delete b.dataset.oxZoomOpen;z.remove();
+ };
+ const onKey=k=>{if(k.key==='Escape'){k.stopPropagation();bye();}};
+ const bye=()=>{
+  if(shut)return;shut=true;document.removeEventListener('keydown',onKey,true);
+  if(!d||calm()||!small.animate){restore();return;}
+  const reverse=small.animate([{transform:'none',transformOrigin:'0 0'},{transform:from(sourceRect,to),transformOrigin:'0 0'}],{duration:d*.7,easing:E,fill:'forwards'});
+  const fade=z.animate([{opacity:1},{opacity:0}],{duration:d*.7,fill:'forwards'});
+  reverse.onfinish=reverse.oncancel=()=>{fade?.cancel();reverse.cancel();restore();};
+ };
+ document.addEventListener('keydown',onKey,true);
+ z.onclick=ev=>{ev.preventDefault();ev.stopPropagation();bye();};
+},true);
 sheet.addEventListener('click',e=>{if(e.target.closest('.ox-mode'))buzz();});
 })();
 </script>
