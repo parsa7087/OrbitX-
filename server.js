@@ -954,6 +954,68 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   }
   let conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId)
     ? req.body.conversationId : randomUUID();
+
+  // File analysis is provider-independent: any selected chat model must route
+  // attachments through Cloudflare Workers AI, then return the normal chat shape.
+  if (rawAttachments.length) {
+    try {
+      setProgress('reading');
+      const result = await cloudflareFileTools.analyze(rawAttachments, message, history);
+      let memoryPersisted = false;
+      if (memory.enabled) {
+        try {
+          const fileUserId = memory.identity(req, res);
+          await memory.init();
+          await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [fileUserId]);
+          if (await memory.isConversationDeleted(fileUserId, conversationId)) {
+            conversationId = randomUUID();
+            res.setHeader('X-ORBITX-Conversation-ID', conversationId);
+            res.setHeader('X-ORBITX-Conversation-Replaced', '1');
+          }
+          await memory.saveMessage(fileUserId, conversationId, 'user', message);
+          await memory.saveMessage(fileUserId, conversationId, 'assistant', result.text);
+          memoryPersisted = true;
+        } catch (memoryError) {
+          console.error('[ORBIT X] file-analysis memory persistence failed:', errorDetails(memoryError));
+        }
+      }
+      const payload = {
+        reply: result.text,
+        model: result.model,
+        provider: 'cloudflare-workers-ai',
+        requestId: null,
+        memory: { persistent: memoryPersisted },
+        fileAnalysis: { provider: 'cloudflare-workers-ai', files: result.files }
+      };
+      setProgress('complete');
+      if (req.body?.stream === true) {
+        res.status(200).set({
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          'Connection': 'keep-alive',
+          'X-Accel-Buffering': 'no'
+        });
+        if (typeof res.flushHeaders === 'function') res.flushHeaders();
+        res.write(': connected\\n\\n');
+        res.write('data: ' + JSON.stringify({ delta: result.text }) + '\\n\\n');
+        res.write('data: ' + JSON.stringify({ ...payload, done: true }) + '\\n\\n');
+        return res.end();
+      }
+      return res.json(payload);
+    } catch (error) {
+      setProgress('failed');
+      const status = Number(error?.status) || 502;
+      console.warn('[ORBIT X] provider-independent file analysis failed:', {
+        status, code: error?.code || undefined, name: String(error?.name || 'Error').slice(0, 50)
+      });
+      return res.status(status).json({
+        error: error?.message || 'تحلیل فایل از طریق Cloudflare ناموفق بود.',
+        code: error?.code || 'CLOUDFLARE_FILE_ANALYSIS_FAILED',
+        provider: 'cloudflare-workers-ai'
+      });
+    }
+  }
+
   let userId = null, chatHistory = history, memoryContext = '';
   let pendingUserSave = Promise.resolve(false);
   let memoryPersisted = false;
