@@ -553,9 +553,28 @@ function wait(n,extra){const k=extra.tools.includes('web_search')?'web_search':e
  const s=k==='web_search'?t('در حال جستجو در وب…','Searching the web…'):k==='image'?t('در حال ساخت تصویر…','Creating image…'):k?t('در حال فکر کردن…','Thinking…'):extra.attachments.length?t('در حال بررسی پیوست‌ها…','Reading attachments…'):'';
  if(s){n.dataset.op=s;n.classList.add('op-wait');}}
 new MutationObserver(window.__oxCo(()=>log.querySelectorAll('.op-sent').forEach(w=>{if(!w._m.isConnected)w.remove();else{const h=!!w._m.closest('.obu-gone');if(w.hidden!==h)w.hidden=h;}}))).observe(log,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
-function picker(accept,capture){const i=el('input');i.type='file';if(accept)i.accept=accept;if(capture)i.capture=capture;else i.multiple=true;
- i.onchange=()=>{note='';[...i.files].forEach(f=>{if(f.size>MB*1048576){note=t('فایل بزرگ‌تر از ۸ مگابایت اضافه نشد ✕','Files over 8 MB were skipped ✕');refresh();return;}
-  const r=new FileReader();r.onload=()=>{if(files.length<MAX)files.push({name:f.name,type:f.type||'application/octet-stream',size:f.size,data:r.result});else note=t('حداکثر ۵ پیوست ✕','Up to 5 attachments ✕');refresh();};r.readAsDataURL(f);});};
+function readAttachmentDataUrl(file){return new Promise((resolve,reject)=>{
+ const reader=new FileReader();
+ reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(new Error('File reader returned no data'));
+ reader.onerror=()=>reject(reader.error||new Error('File could not be read'));
+ reader.onabort=()=>reject(new Error('File reading was cancelled'));
+ try{reader.readAsDataURL(file);}catch(error){reject(error);}
+});}
+async function picker(accept,capture){const i=el('input');i.type='file';if(accept)i.accept=accept;if(capture)i.capture=capture;else i.multiple=true;
+ i.onchange=async()=>{const selected=Array.from(i.files||[]);i.value='';if(!selected.length)return;note='';
+ let totalBytes=files.reduce((sum,file)=>sum+(Number(file.size)||0),0),changed=false;
+ for(const f of selected){
+  if(files.length>=MAX){note=t('حداکثر ۵ پیوست مجاز است ✕','Up to 5 attachments are allowed ✕');break;}
+  if(f.size>MB*1048576){note=t('فایل بزرگ‌تر از ۸ مگابایت اضافه نشد ✕','Files over 8 MB were skipped ✕');continue;}
+  if(totalBytes+f.size>15*1048576){note=t('مجموع حجم پیوست‌ها نمی‌تواند از ۱۵ مگابایت بیشتر باشد ✕','Total attachment size cannot exceed 15 MB ✕');continue;}
+  try{
+   const data=await readAttachmentDataUrl(f);
+   if(files.length>=MAX){note=t('حداکثر ۵ پیوست مجاز است ✕','Up to 5 attachments are allowed ✕');break;}
+   files.push({name:f.name,type:f.type||'application/octet-stream',size:f.size,data});totalBytes+=f.size;changed=true;
+  }catch(error){note=t('خواندن یکی از فایل‌ها ناموفق بود ✕','One of the selected files could not be read ✕');console.warn('[ORBIT X] attachment read failed:',String(error?.name||'Error'));}
+ }
+ if(changed||note)refresh();
+ };
  i.click();}
 const aiHue=s=>{let h=0;for(const c of s)h=(h*31+c.codePointAt(0))%360;return h;};
 function aiBlock(){

@@ -335,7 +335,8 @@
     let pathname = rawUrl;
     try { pathname = new URL(rawUrl, document.baseURI).pathname; } catch (_) {}
     const method = String(init?.method || input?.method || 'GET').toUpperCase();
-    if (method === 'POST' && /^\/api\/chat(?:\/|$)/.test(pathname) && typeof init?.body === 'string') {
+    if (method === 'POST' && /^\/api\/chat(?:\/|$)/.test(pathname) &&
+        typeof init?.body === 'string' && init.body.length <= 131072) {
       try {
         const payload = JSON.parse(init.body);
         if (typeof payload.message === 'string' && payload.message.length <= 6000 &&

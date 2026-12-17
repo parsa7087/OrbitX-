@@ -2858,7 +2858,7 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
         '<script defer src="/vendor/katex/katex.min.js?v=0.19.1"></script>',
         '<script defer src="/orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env"></script>',
         '<script defer src="/orbitx-message-renderer.js?v=2.0.0-advanced-math-persistence"></script>',
-        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>'
+        '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.5.1-upload-nonblocking"></script>'
       ];
       for (const asset of rendererAssets) {
         if (countOccurrences(orbitV1428Html, asset) !== 1) {
@@ -2940,7 +2940,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       // image placed inside it. orbitx-image-studio.js keeps the image outside the message.
       orbitV1495Html = patchOrbitV1495Images(orbitV1495Html);
 
-      const chatTableDragScript = '<script src="/orbitx-file-studio.js?v=1.0.2"></script>\n<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
+      const chatTableDragScript = '<script src="/orbitx-file-studio.js?v=1.0.3"></script>\n<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 0 ||
           countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X v1495 chat table drag injection point is invalid or duplicated.');

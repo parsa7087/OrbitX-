@@ -195,6 +195,33 @@
   const detail=event?.detail||{};
   void restoreConversation(detail.id||window.__orbitxCurrentChatId,detail.history);
  });
+ const readJSONStringField=(source,name)=>{
+  const token=JSON.stringify(name);let at=source.indexOf(token);
+  while(at>=0){
+   let pos=at+token.length;
+   while(pos<source.length&&/\s/.test(source[pos]))pos++;
+   if(source[pos++]!==':'){at=source.indexOf(token,at+token.length);continue;}
+   while(pos<source.length&&/\s/.test(source[pos]))pos++;
+   if(source[pos]!=='"'){at=source.indexOf(token,at+token.length);continue;}
+   const start=pos++;let escaped=false;
+   for(;pos<source.length;pos++){
+    const ch=source[pos];
+    if(escaped){escaped=false;continue;}
+    if(ch==='\\'){escaped=true;continue;}
+    if(ch==='"')break;
+   }
+   if(pos>=source.length)return null;
+   try{return JSON.parse(source.slice(start,pos+1));}catch(_){return null;}
+  }
+  return null;
+ };
+ const appendJSONFields=(source,fields)=>{
+  const body=String(source||'').trim();
+  if(!body.startsWith('{')||!body.endsWith('}'))return source;
+  const inner=body.slice(1,-1).trim();
+  const extra=Object.entries(fields).map(([key,value])=>JSON.stringify(key)+':'+JSON.stringify(value)).join(',');
+  return '{'+inner+(inner?',':'')+extra+'}';
+ };
  window.fetch=async function(input,init){
   const url=typeof input==='string'?input:(input&&input.url)||'';
   const pathname=url.split('?')[0].split('#')[0];
@@ -210,16 +237,18 @@
    return nativeFetch(input,Object.assign({},init,{body:JSON.stringify(payload),credentials:'same-origin'}));
   }
   if((pathname==='/api/chat'||pathname==='/api/chat/cloudflare'||pathname==='/api/chat/gapgpt'||pathname==='/api/chat/gemini')&&method==='POST'&&init&&typeof init.body==='string'){
-   let payload;
-   try{payload=JSON.parse(init.body);}catch(_){return nativeFetch(input,init);}
+   const message=readJSONStringField(init.body,'message');
+   if(typeof message!=='string')return nativeFetch(input,init);
    restoreSequence++;
    await identityReady;
    const requestConversationId=conversationId;
    const requestAppId=appChatId;
-   remember('user',payload.message);
-   payload.history=historyFor(payload.message);
-   payload.conversationId=requestConversationId;
-   const response=await nativeFetch(input,Object.assign({},init,{body:JSON.stringify(payload),credentials:'same-origin'}));
+   remember('user',message);
+   const body=appendJSONFields(init.body,{
+    history:historyFor(message),
+    conversationId:requestConversationId
+   });
+   const response=await nativeFetch(input,Object.assign({},init,{body,credentials:'same-origin'}));
    const reboundId=response.headers?.get?.('X-ORBITX-Conversation-ID')||'';
    if(validUUID(reboundId)){
     deletedIds.add(requestConversationId);writeDeleted(deletedIds);
