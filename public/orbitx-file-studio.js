@@ -19,21 +19,57 @@
     html: ['Web page', 'صفحه وب', 18], svg: ['Image', 'تصویر', 285], css: ['Code', 'کد', 265],
     js: ['Code', 'کد', 50], mjs: ['Code', 'کد', 50], ts: ['Code', 'کد', 215], py: ['Code', 'کد', 205], sql: ['Code', 'کد', 190]
   };
-  /* Four backticks, so ``` blocks inside a file do not end it early. */
-  const BLOCK = /````orbitfile[ \t]+([^\n`]{1,100})\n([\s\S]*?)\n````(?!`)/g;
+  /* Accept the dedicated file transport block and fall back to ordinary code fences
+     only when the preceding user message explicitly requested a file. */
+  const BLOCK = /\x60{4}orbitfile[ \t]+([^\n\x60]{1,100})\r?\n([\s\S]*?)\r?\n\x60{4}(?!\x60)/gi;
+  const FENCED_BLOCK = /(^|\n)(\x60{3,})([^\n\x60]*)\r?\n([\s\S]*?)\r?\n\2[ \t]*(?=\n|$)/g;
+  const LANG_EXT = {
+    javascript: 'js', jsx: 'js', typescript: 'ts', tsx: 'ts', python: 'py',
+    markdown: 'md', text: 'txt', plaintext: 'txt', plain: 'txt',
+    html: 'html', htm: 'html', json: 'json', csv: 'csv', xml: 'xml',
+    svg: 'svg', css: 'css', js: 'js', mjs: 'mjs', ts: 'ts', py: 'py',
+    sql: 'sql', yaml: 'yaml', yml: 'yml', tex: 'tex', srt: 'srt', txt: 'txt', md: 'md'
+  };
   const fa = () => document.documentElement.lang !== 'en';
   const t = (a, b) => (fa() ? a : b);
 
   const cleanName = value => String(value).trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 100);
-  const parse = raw => [...String(raw || '').replace(/\r\n/g, '\n').matchAll(BLOCK)]
-    .map(m => ({ name: cleanName(m[1]), text: m[2] }))
-    .filter(f => Object.hasOwn(EXT, f.name.split('.').pop().toLowerCase()));
+  const fileRecord = (name, text) => {
+    const safeName = cleanName(name);
+    const ext = safeName.split('.').pop().toLowerCase();
+    return Object.hasOwn(EXT, ext) ? { name: safeName, text: String(text ?? '') } : null;
+  };
+  const parse = (raw, allowPlainFences = false) => {
+    const source = String(raw || '').replace(/\r\n/g, '\n');
+    const explicit = [...source.matchAll(BLOCK)].map(m => fileRecord(m[1], m[2])).filter(Boolean);
+    if (explicit.length || !allowPlainFences) return explicit;
+    return [...source.matchAll(FENCED_BLOCK)].map(m => {
+      const tokens = String(m[3] || '').trim().split(/\s+/).filter(Boolean);
+      let name = tokens.find(token => {
+        const ext = token.split('.').pop().toLowerCase();
+        return /\.[a-z0-9]{1,8}$/i.test(token) && Object.hasOwn(EXT, ext);
+      });
+      if (!name && /^orbitfile$/i.test(tokens[0] || '') && tokens[1]) name = tokens[1];
+      if (!name) {
+        const language = String(tokens[0] || '').toLowerCase().replace(/^language-/, '');
+        const ext = LANG_EXT[language] || (Object.hasOwn(EXT, language) ? language : '');
+        if (ext) name = 'index.' + ext;
+      }
+      return name ? fileRecord(name, m[4]) : null;
+    }).filter(Boolean);
+  };
 
-  const WANT = /(فایل|خروجی\s+(?:csv|json|html)|\.(?:txt|md|json|csv|html|xml|svg|js|mjs|ts|css|py|sql|yaml|yml|tex|srt)\b|\bfile\b)/i;
-  const VERB = /(بساز|بده|تولید|درست کن|بنویس|ارسال کن|بفرست|تحویل|دانلود|create|make|generate|write|send|export|give)/i;
-  const wants = text => WANT.test(text) && VERB.test(text);
-  const RULE = '\n\n[ORBIT X file delivery: put each complete requested file in its own block, exactly as\n' +
-    '````orbitfile name.ext\n(full content)\n````\nAllowed extensions: ' + Object.keys(EXT).join(', ') + '. No placeholders.]';
+  const WANT = /(فایل|خروجی|دانلودی|قابل\s+دانلود|\bfile\b|\.(?:txt|md|json|csv|html?|xml|svg|js|mjs|ts|jsx|tsx|css|py|sql|ya?ml|tex|srt)\b|\b(?:txt|md|json|csv|html?|xml|svg|js|mjs|ts|jsx|tsx|css|py|sql|ya?ml|tex|srt)\b)/i;
+  const VERB = /(بساز(?:م|ی|ید)?|بده|بدی|بدید|تولید|درست(?:ش)?\s*کن|ایجاد(?:ش)?\s*کن|ساخت(?:ن|ه)?|بنویس|ارسال(?:ش)?\s*کن|بفرست|تحویل|دانلود|ذخیره|تبدیل(?:ش)?\s*کن|create|make|generate|write|send|export|download|save|convert|turn\s+into|give)/i;
+  const CONVERT_TO_FILE = /(?:فایل|خروجی)(?:ش)?\s*(?:(?:html?|txt|md|json|csv|xml|svg|js|mjs|ts|jsx|tsx|css|py|sql|ya?ml|tex|srt)\s*)?(?:مستقل(?:ش)?\s*)?(?:کن|بکن|درست\s*کن)|\b(?:html?|txt|md|json|csv|xml|svg|js|mjs|ts|jsx|tsx|css|py|sql|ya?ml|tex|srt)\s*(?:مستقل\s*)?(?:کن|بکن)\b/i;
+  const wants = text => {
+    const value = String(text || '');
+    return WANT.test(value) && (VERB.test(value) || CONVERT_TO_FILE.test(value));
+  };
+  const RULE_FENCE = String.fromCharCode(96).repeat(4);
+  const RULE = '\n\n[ORBIT X file delivery: when a downloadable file is requested, put each complete file in its own block, exactly as\n' +
+    RULE_FENCE + 'orbitfile filename.ext\n(full file content)\n' + RULE_FENCE + '\n' +
+    'Allowed extensions: ' + Object.keys(EXT).join(', ') + '. Use a real filename and never use placeholders.]';
 
   const css = `
 .oxf{flex:none;align-self:flex-start;width:min(92%,440px);margin:6px 0 8px;display:flex;align-items:center;gap:12px;padding:10px 12px;box-sizing:border-box;
@@ -258,6 +294,17 @@
     return root;
   }
 
+  function previousUserText(message) {
+    let node = message.previousElementSibling;
+    while (node) {
+      if (node.matches?.('.obot-msg.me')) {
+        return node.dataset.orbitRaw || node.dataset.src || node.textContent || '';
+      }
+      node = node.previousElementSibling;
+    }
+    return '';
+  }
+
   function sweep() {
     log.querySelectorAll('.oxf-group').forEach(g => {
       if (!g._owner.isConnected) { g._owner._oxf = null; g.remove(); return; }
@@ -265,8 +312,8 @@
       if (g.hidden !== hidden) g.hidden = hidden;
     });
     log.querySelectorAll('.obot-msg.bot').forEach(message => {
-      const raw = message.dataset.orbitRaw ?? message.dataset.orbitxRenderedRaw ?? message.dataset.src ?? message.textContent;
-      const files = parse(raw);
+      const raw = message.dataset.orbitRaw || message.dataset.orbitxRenderedRaw || message.dataset.src || message.textContent || '';
+      const files = parse(raw, wants(previousUserText(message)));
       const key = JSON.stringify(files);
       if (message._oxf?.isConnected && message._oxfKey === key) return;
       message._oxf?.remove(); message._oxf = null;
@@ -278,17 +325,21 @@
   }
   let queued = false;
   new MutationObserver(() => { if (!queued) { queued = true; setTimeout(() => { queued = false; sweep(); }, 120); } })
-    .observe(log, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-src'] });
+    .observe(log, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-src', 'data-orbit-raw', 'data-orbitx-rendered-raw'] });
   sweep();
 
   /* Tell the model how to send a file, only when the user asks for one. */
   const nativeFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
-    const url = typeof input === 'string' ? input : input?.url || '';
-    if (/^\/api\/chat(\/|$)/.test(url) && typeof init?.body === 'string') {
+    const rawUrl = typeof input === 'string' ? input : input?.url || '';
+    let pathname = rawUrl;
+    try { pathname = new URL(rawUrl, document.baseURI).pathname; } catch (_) {}
+    const method = String(init?.method || input?.method || 'GET').toUpperCase();
+    if (method === 'POST' && /^\/api\/chat(?:\/|$)/.test(pathname) && typeof init?.body === 'string') {
       try {
         const payload = JSON.parse(init.body);
-        if (typeof payload.message === 'string' && payload.message.length < 4000 && wants(payload.message)) {
+        if (typeof payload.message === 'string' && payload.message.length <= 6000 &&
+            wants(payload.message) && !payload.message.includes('[ORBIT X file delivery:')) {
           init = { ...init, body: JSON.stringify({ ...payload, message: payload.message + RULE }) };
         }
       } catch (_) {}
