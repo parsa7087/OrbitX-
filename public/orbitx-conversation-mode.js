@@ -31,7 +31,7 @@
   const SIZE = 42, N = 5, S = 4.9, BW = 2.8, DOT = 2.8, MAXH = 25;
   const GLYPH = [7, 13, 20, 11, 6];
 
-  const css = \`
+  const css = `
 #botPanel .obot-compose .ob-conv{position:relative;flex:0 0 42px;width:42px;height:42px;margin:0;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;z-index:3;overflow:visible;
  color:var(--bg2,#0b1220);background:var(--text,#f4f7ff);-webkit-tap-highlight-color:transparent;touch-action:manipulation;align-self:center;
  box-shadow:0 6px 16px -8px color-mix(in srgb,#000 70%,transparent),inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent);
@@ -65,7 +65,7 @@ html body #botPanel .obot-compose.ob-vc #obotMic.ob-muted{color:#fff;background:
 #botPanel .obot-mic.ob-muted .ob-slash{stroke-dashoffset:0}
 html.orbitx-reduce-motion #botPanel .obot-compose .ob-conv,html.orbitx-reduce-motion #botPanel .obot-compose .ob-conv *{transition:none!important}
 html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
-@media(prefers-reduced-motion:reduce){#botPanel .obot-compose .ob-conv,#botPanel .obot-compose .ob-conv *{transition:none!important}#botPanel .obot-mic .ob-slash{transition:none}}\`;
+@media(prefers-reduced-motion:reduce){#botPanel .obot-compose .ob-conv,#botPanel .obot-compose .ob-conv *{transition:none!important}#botPanel .obot-mic .ob-slash{transition:none}}`;
   const style = document.createElement('style');
   style.id = 'orbitx-conversation-css';
   style.textContent = css;
