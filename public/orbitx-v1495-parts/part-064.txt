@@ -671,7 +671,7 @@ function open(){sheet.textContent='';sheet.style.transform='';sheet.dir=t('rtl',
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#botPanel .ob8-tool')){e.preventDefault();e.stopImmediatePropagation();open();}},true);
 back.addEventListener('click',e=>{if(e.target===back)close();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
-window.OrbitPlus={show,wait,has:()=>files.length>0,take(){const out={attachments:files,tools:[...tools]};files=[];note='';setTimeout(refresh,0);return out;}};
+window.OrbitPlus={show,wait,render:show,has:()=>files.length>0,take(){const out={attachments:files,tools:[...tools]};files=[];note='';setTimeout(refresh,0);return out;}};
 })();
 </script>
 <script id="orbitx-bot-plus-motion-v1370-js">/*━━ [BOT-035] AI bot & chat │ v1370 │ bot-plus-motion-v1370-js │ JS 3.7KB ━━*/
