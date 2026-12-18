@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 
-assert.ok(server.includes('<script src="/orbitx-conversation-mode.js?v=1.1.0"></script>'), 'the live route must load the conversation-mode button');
-assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v=1.1.0'), 'the button loads after the page scripts');
+assert.ok(server.includes('<script src="/orbitx-conversation-mode.js?v=1.3.0"></script>'), 'the live route must load the conversation-mode button');
+assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v=1.3.0'), 'the button loads after the page scripts');
 /* Placed before the mic so the mic / send / dictation geometry stays untouched. */
 assert.match(source, /mic\.insertAdjacentElement\('beforebegin', btn\)/);
 /* Same wave as the speech-to-text pill: palette, spring physics, level history. */
@@ -31,6 +31,17 @@ assert.match(source, /toggleMute: \(\) => setMuted\(!muted\)/);
 assert.match(source, /muted = false; leaveVoice\(\)/, 'ending a conversation always unmutes and restores the mic');
 assert.match(source, /!panel\.classList\.contains\('active'\)/, 'leaving the bot screen ends the conversation');
 assert.match(source, /Mute microphone/);
+/* Claude-style voice screen: circle reveal from the wave button, state halos, big mute, speaker, end. */
+assert.match(source, /clip-path:circle\(0px at var\(--ox,50%\) var\(--oy,92%\)\)/, 'the screen opens as a circle out of the wave button');
+assert.match(source, /@property --g1/, 'halo colours animate between states');
+assert.match(source, /\.st-speak\{--g1:rgb\(255,150,98\)/);
+assert.match(source, /\.st-listen\.is-muted/);
+assert.match(source, /vs-edge/);
+assert.match(source, /vs-mute/);
+assert.match(source, /setState\(s\)/);
+assert.match(source, /setOutputLevel\(x\)/);
+assert.match(source, /orbitx:conversation-speaker/);
+assert.match(source, /e\.key === 'Escape' && active/);
 /* Appearance step only: no network, no keys, no microphone access. */
 const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 assert.doesNotMatch(code, /getUserMedia|WebSocket|fetch\(|deepgram|apiKey/i);

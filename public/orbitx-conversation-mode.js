@@ -7,10 +7,20 @@
  * tap it to mute (a slash draws across the mic, the wave drops to quiet dots) and tap again to unmute.
  * Dictation is paused for that time, so the mic can never start speech-to-text by accident.
  *
+ * The whole bot screen turns into Claude's voice screen: it opens as a circle growing out of the wave button,
+ * the screen edges and the floor of the page glow with soft halos whose colour and strength follow the state
+ * (listening = blue / violet, thinking = slow violet breathing, AI speaking = warm coral, muted = dim red), and the
+ * big round mute button, speaker and end buttons sit at the bottom exactly like Claude's.
+ *
  * This step is UI only. The speech engine (Deepgram Flux) plugs in later through window.OrbitConversation:
  *   OrbitConversation.setLevel(0..1)   live microphone / voice level; without it a soft demo level plays
  *   OrbitConversation.start() / stop() / isActive()
  *   OrbitConversation.mute() / unmute() / toggleMute() / setMuted(bool) / isMuted()
+ *   OrbitConversation.bindStream(MediaStream|null)   its audio tracks follow the mute switch
+ *   OrbitConversation.setState('listening'|'thinking'|'speaking'|'')   drives the halos; '' = UI preview cycle
+ *   OrbitConversation.setOutputLevel(0..1)   level of the AI's voice while it speaks (halos pulse with it)
+ *   OrbitConversation.setSpeaker(bool) / isSpeakerOn()   the speaker button (AI voice on / off)
+ *   'orbitx:conversation-speaker' CustomEvent, detail { on };  'orbitx:conversation-ui' detail { action: 'settings' }
  *   'orbitx:conversation' CustomEvent on the button, detail { active }
  *   'orbitx:conversation-mute' CustomEvent on the button, detail { muted }  (the engine stops sending audio while muted) */
 (() => {
@@ -53,19 +63,76 @@
 /* During a conversation the button stays put (it ends the conversation) and the mic becomes mute / unmute. */
 #botPanel .obot-compose.ob-vc .ob-conv.on.ob-conv{flex-basis:42px;width:42px;margin-inline-start:0;opacity:1;transform:none;pointer-events:auto;overflow:visible}
 #botPanel .obot-compose.ob-vc textarea{pointer-events:none;opacity:.45;transition:opacity .3s}
-html body #botPanel .obot-compose.ob-vc #obotMic{opacity:1!important;visibility:visible!important;pointer-events:auto!important;scale:1;rotate:0deg;animation:none!important;\
- color:var(--text,#f4f7ff);background:color-mix(in srgb,var(--text,#f4f7ff) 13%,var(--bg2,#0b1220));\
- box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 16%,transparent),0 6px 16px -8px color-mix(in srgb,#000 70%,transparent);\
- transition:background .35s,color .35s,box-shadow .35s,transform .45s cubic-bezier(.34,1.6,.5,1),opacity .2s}
+html body #botPanel .obot-compose.ob-vc .obot-send{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+html body #botPanel .obot-compose.ob-vc #obotMic{--ob-mic-bg:color-mix(in srgb,var(--text,#f4f7ff) 13%,var(--bg2,#0b1220));opacity:1!important;visibility:visible!important;pointer-events:auto!important;scale:1;rotate:0deg;animation:none!important;\
+ border-radius:50%;color:var(--text,#f4f7ff);background:var(--ob-mic-bg);\
+ box-shadow:0 0 0 calc(1.5px + var(--lv,0) * 4px) color-mix(in srgb,var(--a,#65eadb) calc(14% + var(--lv,0) * 40%),transparent),inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 16%,transparent),0 6px 16px -8px color-mix(in srgb,#000 70%,transparent);\
+ transition:border-radius .55s cubic-bezier(.34,1.45,.5,1),background .35s,color .35s,box-shadow .3s,transform .45s cubic-bezier(.34,1.6,.5,1),opacity .2s}
 html body #botPanel .obot-compose.ob-vc #obotMic::before,html body #botPanel .obot-compose.ob-vc #obotMic::after{display:none}
 html body #botPanel .obot-compose.ob-vc #obotMic svg{filter:none;transform:none;transition:none}
-html body #botPanel .obot-compose.ob-vc #obotMic.ob-muted{color:#fff;background:color-mix(in srgb,var(--bad,#ff8299) 72%,#2a0a10);\
+html body #botPanel .obot-compose.ob-vc #obotMic.ob-muted{--ob-mic-bg:color-mix(in srgb,var(--bad,#ff8299) 72%,#2a0a10);color:#fff;background:var(--ob-mic-bg);\
  box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 18%,transparent),0 8px 20px -9px color-mix(in srgb,var(--bad,#ff8299) 80%,transparent)}
-#botPanel .obot-mic .ob-slash{fill:none;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .34s cubic-bezier(.3,.7,.2,1)}
-#botPanel .obot-mic.ob-muted .ob-slash{stroke-dashoffset:0}
+#botPanel .obot-mic .ob-slash,#botPanel .obot-mic .ob-slash-gap{fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .34s cubic-bezier(.3,.7,.2,1)}
+#botPanel .obot-mic .ob-slash-gap{stroke:var(--ob-mic-bg,transparent);stroke-width:5.2}
+#botPanel .obot-mic.ob-muted .ob-slash,#botPanel .obot-mic.ob-muted .ob-slash-gap{stroke-dashoffset:0}
 html.orbitx-reduce-motion #botPanel .obot-compose .ob-conv,html.orbitx-reduce-motion #botPanel .obot-compose .ob-conv *{transition:none!important}
-html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
-@media(prefers-reduced-motion:reduce){#botPanel .obot-compose .ob-conv,#botPanel .obot-compose .ob-conv *{transition:none!important}#botPanel .obot-mic .ob-slash{transition:none}}`;
+html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash,html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash-gap{transition:none}
+@media(prefers-reduced-motion:reduce){#botPanel .obot-compose .ob-conv,#botPanel .obot-compose .ob-conv *{transition:none!important}#botPanel .obot-mic .ob-slash,#botPanel .obot-mic .ob-slash-gap{transition:none}}
+
+/* ───────── the voice screen (Claude-style): halos, big mute button, speaker, end ───────── */
+@property --g1{syntax:'<color>';inherits:true;initial-value:rgb(66,133,244)}
+@property --g2{syntax:'<color>';inherits:true;initial-value:rgb(155,114,203)}
+@property --g3{syntax:'<color>';inherits:true;initial-value:rgb(90,160,255)}
+#botPanel .ob-vs{position:absolute;inset:0;z-index:60;pointer-events:none;direction:ltr;overflow:hidden;-webkit-tap-highlight-color:transparent;
+ --g1:rgb(66,133,244);--g2:rgb(155,114,203);--g3:rgb(90,160,255);--gl:0;--lv:0;
+ clip-path:circle(0px at var(--ox,50%) var(--oy,92%));visibility:hidden;
+ transition:clip-path .55s cubic-bezier(.5,0,.75,0),visibility 0s .55s,--g1 1s,--g2 1s,--g3 1s}
+#botPanel .ob-vs.on{clip-path:circle(160vmax at var(--ox,50%) var(--oy,92%));visibility:visible;
+ transition:clip-path .85s cubic-bezier(.22,.8,.2,1),visibility 0s,--g1 1s,--g2 1s,--g3 1s}
+#botPanel .ob-vs.st-think{--g1:rgb(155,114,203);--g2:rgb(66,133,244);--g3:rgb(155,114,203)}
+#botPanel .ob-vs.st-speak{--g1:rgb(255,150,98);--g2:rgb(217,101,112);--g3:rgb(155,114,203)}
+#botPanel .ob-vs.st-listen.is-muted{--g1:rgb(229,72,77);--g2:rgb(120,38,52);--g3:rgb(229,72,77)}
+#botPanel .ob-vs .vs-stage{position:absolute;left:0;right:0;bottom:0;height:min(46%,360px);pointer-events:auto;
+ background:linear-gradient(to top,var(--bg2,#0b1220) 0,color-mix(in srgb,var(--bg2,#0b1220) 96%,transparent) 55%,transparent 100%)}
+#botPanel .ob-vs .vs-edge{position:absolute;inset:0;
+ box-shadow:inset 0 0 calc(36px + var(--gl) * 54px) -6px color-mix(in srgb,var(--g1) calc(16% + var(--gl) * 34%),transparent),inset 0 -90px 120px -60px color-mix(in srgb,var(--g2) calc(14% + var(--gl) * 28%),transparent)}
+#botPanel .ob-vs .vs-glow{position:absolute;left:0;right:0;bottom:0;height:62%}
+#botPanel .ob-vs .vs-b{position:absolute;bottom:-30%;width:84%;aspect-ratio:1;border-radius:50%;display:block;scale:calc(.78 + var(--gl) * .6);transform-origin:50% 60%;
+ background:radial-gradient(closest-side,color-mix(in srgb,var(--c) calc(34% + var(--gl) * 58%),transparent),transparent)}
+#botPanel .ob-vs .vs-b1{--c:var(--g1);left:8%;animation:vsd1 8s ease-in-out infinite}
+#botPanel .ob-vs .vs-b2{--c:var(--g2);left:-34%;width:76%;animation:vsd2 10.5s ease-in-out infinite}
+#botPanel .ob-vs .vs-b3{--c:var(--g3);right:-34%;width:76%;animation:vsd3 12.5s ease-in-out infinite}
+@keyframes vsd1{0%,100%{translate:-5% 0}50%{translate:5% -4%}}
+@keyframes vsd2{0%,100%{translate:0 2%}50%{translate:14% -5%}}
+@keyframes vsd3{0%,100%{translate:0 -2%}50%{translate:-14% 4%}}
+#botPanel .ob-vs .vs-top{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px;display:flex;gap:6px;pointer-events:auto}
+#botPanel .ob-vs .vs-ctl{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:22px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 26px)}
+#botPanel .ob-vs .vs-row{display:flex;gap:12px;align-items:center}
+#botPanel .ob-vs button{appearance:none;border:0;margin:0;padding:0;display:grid;place-items:center;cursor:pointer;pointer-events:auto;color:#f4f4f2;font:inherit;
+ background:color-mix(in srgb,#fff 11%,transparent);-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+ transition:background .3s,color .3s,box-shadow .25s,opacity .3s,scale .45s cubic-bezier(.34,1.6,.5,1)}
+#botPanel .ob-vs button:active{scale:.9;transition-duration:.3s,.3s,.25s,.3s,.08s}
+#botPanel .ob-vs button:focus-visible{outline:2px solid var(--a,#65eadb);outline-offset:3px}
+#botPanel .ob-vs .vs-sq{width:46px;height:46px;border-radius:18px}
+#botPanel .ob-vs .vs-sq[aria-pressed=true]{background:color-mix(in srgb,#fff 24%,transparent)}
+#botPanel .ob-vs .vs-round{width:44px;height:44px;border-radius:50%}
+#botPanel .ob-vs .vs-end{background:#f4f4f2;color:#141414}
+#botPanel .ob-vs .vs-mute{width:62px;height:62px;border-radius:50%;
+ box-shadow:0 0 0 calc(2px + var(--lv) * 7px) color-mix(in srgb,#fff calc(5% + var(--lv) * 24%),transparent)}
+#botPanel .ob-vs.is-muted .vs-mute{background:#e4474b;color:#fff;box-shadow:0 10px 26px -8px rgba(228,71,75,.75)}
+#botPanel .ob-vs .vs-mute svg{width:30px;height:30px}
+#botPanel .ob-vs .vs-round svg,#botPanel .ob-vs .vs-sq svg{width:24px;height:24px}
+#botPanel .ob-vs svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible;pointer-events:none}
+#botPanel .ob-vs .vs-slash,#botPanel .ob-vs .vs-cut{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset .34s cubic-bezier(.3,.7,.2,1),opacity 0s .34s}
+#botPanel .ob-vs .vs-cut{stroke:#000;stroke-width:5}
+#botPanel .ob-vs.is-muted .vs-mute .vs-slash,#botPanel .ob-vs.is-muted .vs-mute .vs-cut,#botPanel .ob-vs.is-spk-off .vs-spk .vs-slash,#botPanel .ob-vs.is-spk-off .vs-spk .vs-cut{stroke-dashoffset:0;opacity:1;transition:stroke-dashoffset .34s cubic-bezier(.3,.7,.2,1),opacity 0s}
+/* Everything pops in with a spring right after the circle opens, like Claude's voice screen. */
+#botPanel .ob-vs .vs-pop{opacity:0;scale:.5;transition:opacity .2s,scale .25s,background .3s,color .3s,box-shadow .25s}
+#botPanel .ob-vs.on .vs-pop{opacity:1;scale:1;transition:opacity .35s calc(.2s + var(--i,0) * .07s),scale .65s cubic-bezier(.34,1.6,.5,1) calc(.2s + var(--i,0) * .07s),background .3s,color .3s,box-shadow .25s}
+#botPanel .ob-vs.on .vs-pop:active{scale:.9;transition-delay:0s}
+#botPanel.ob-vc-hide-log .obot-log{opacity:0;transition:opacity .35s}
+html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .ob-vs *{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}
+@media(prefers-reduced-motion:reduce){#botPanel .ob-vs,#botPanel .ob-vs *{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}}`;
   const style = document.createElement('style');
   style.id = 'orbitx-conversation-css';
   style.textContent = css;
@@ -98,6 +165,7 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
     btn.setAttribute('aria-label', l);
     btn.title = l;
     if (active) micLabel();
+    vsLabels();
   };
   /* The mic keeps its own label while it is the mute toggle; the page's language hook may rewrite it, so we re-apply. */
   const micLabel = () => {
@@ -115,6 +183,7 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
   };
   const HN = 44;
   const ctx = cv.getContext('2d');
+  let G = 0, gq = -1, engineState = '', stShown = '', stateAt = 0, outExt = 0, outAt = 0, spkOn = true;
   let active = false, muted = false, mm = 0, raf = 0, last = 0, t0 = 0, L = 0, intro = 0, lastHist = 0, hq = -1;
   let hist = new Array(HN).fill(0), h = [], v = [];
   let external = 0, extAt = 0, dpr = 1;
@@ -133,7 +202,7 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
   }
 
   function frame(now) {
-    if (!active && intro < .003 && L < .003 && mm < .003) { raf = 0; ctx.clearRect(0, 0, cv.width, cv.height); return; }
+    if (!active && intro < .003 && L < .003 && mm < .003 && G < .003) { raf = 0; ctx.clearRect(0, 0, cv.width, cv.height); return; }
     raf = requestAnimationFrame(frame);
     if (document.hidden) { last = 0; return; }
     if (!t0) t0 = now;
@@ -146,6 +215,19 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
     L += (raw - L) * (1 - Math.exp(-dt / (raw > L ? 38 : 150)));
     if (now - lastHist >= 46) { lastHist = now; hist.push(L); hist.shift(); }
     intro += ((active ? 1 : 0) - intro) * (1 - Math.exp(-dt / (active ? 300 : 160)));
+
+    /* Halo strength follows who is talking: the user's own level while listening, the AI's voice while it speaks. */
+    const st = voiceState(t);
+    let gt = 0;
+    if (active) {
+      if (st === 'speaking') gt = .2 + .8 * (now - outAt < 400 ? outExt : demoLevel(t + 2.4));
+      else if (st === 'thinking') gt = .24 + .1 * Math.sin(t * 2.2);
+      else gt = muted ? .04 : .14 + L * .86;
+    }
+    G += (gt - G) * (1 - Math.exp(-dt / (gt > G ? 70 : 240)));
+    const gn = Math.round(G * 50);
+    if (gn !== gq) { gq = gn; vs.style.setProperty('--gl', (gn / 50).toFixed(2)); }
+    if (st !== stShown) paintState(st);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, SIZE, SIZE);
@@ -165,14 +247,15 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
       if (hh < .3) continue;
       const act = clamp((hh - DOT) / (MAXH * .55), 0, 1);
       const c = pal(i / (N - 1) * .8 + flow, L * .16 + act * .08);
-      ctx.fillStyle = 'rgba(' + c + ',' + ((.78 + .22 * act) * (1 - .55 * mm)).toFixed(3) + ')';
+      if (mm > .003) for (let k = 0; k < 3; k++) c[k] = c[k] + (150 - c[k]) * mm * .8 | 0;
+      ctx.fillStyle = 'rgba(' + c + ',' + ((.78 + .22 * act) * (1 - .45 * mm)).toFixed(3) + ')';
       const bw = BW * (.9 + .25 * act), x = SIZE / 2 + off * S;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(x - bw / 2, cy - hh / 2, bw, hh, bw / 2); else ctx.rect(x - bw / 2, cy - hh / 2, bw, hh);
       ctx.fill();
     }
     const q = Math.round(L * 40);
-    if (q !== hq) { hq = q; btn.style.setProperty('--lv', (q / 40).toFixed(3)); }
+    if (q !== hq) { hq = q; compose.style.setProperty('--lv', (q / 40).toFixed(3)); vs.style.setProperty('--lv', (q / 40).toFixed(3)); }
   }
   const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
 
@@ -184,7 +267,7 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
 
   /* ───────── the microphone button becomes Claude's mute / unmute toggle ───────── */
   const GUARD = ['pointerdown', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'contextmenu', 'click'];
-  let slash = null, micOrig = null;
+  let slash = null, micOrig = null, stream = null;
   /* Runs before the mic's own handlers (capture on the composer), so dictation never starts while talking. */
   function guard(e) {
     const m = e.target && e.target.closest && e.target.closest('.obot-mic');
@@ -203,7 +286,8 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
     muted = m;
     mic.classList.toggle('ob-muted', m);
     mic.setAttribute('aria-pressed', String(m));
-    micLabel(); popMic(); buzz(m ? [8, 40, 8] : 7); run();
+    if (stream) stream.getAudioTracks().forEach(tr => { tr.enabled = !m; });
+    vsSync(); micLabel(); popMic(); buzz(m ? [8, 40, 8] : 7); run();
     btn.dispatchEvent(new CustomEvent('orbitx:conversation-mute', { bubbles: true, detail: { muted: m } }));
     return muted;
   }
@@ -213,17 +297,17 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
     compose.classList.add('ob-vc');
     const sv = mic.querySelector('svg');
     if (sv && !sv.querySelector('.ob-slash')) {
-      slash = document.createElementNS(NS, 'line');
-      slash.setAttribute('class', 'ob-slash');
-      slash.setAttribute('x1', 4.5);
-      slash.setAttribute('y1', 4.5);
-      slash.setAttribute('x2', 19.5);
-      slash.setAttribute('y2', 19.5);
-      slash.setAttribute('pathLength', 1);
+      slash = document.createElementNS(NS, 'g');
+      ['ob-slash-gap', 'ob-slash'].forEach(c => {
+        const ln = document.createElementNS(NS, 'line');
+        ln.setAttribute('class', c);
+        [['x1', 4.5], ['y1', 4.5], ['x2', 19.5], ['y2', 19.5], ['pathLength', 1]].forEach(a => ln.setAttribute(a[0], a[1]));
+        slash.append(ln);
+      });
       sv.append(slash);
     }
     mic.setAttribute('aria-pressed', 'false');
-    micLabel();
+    micLabel(); popMic();
     GUARD.forEach(ty => compose.addEventListener(ty, guard, true));
     const ae = document.activeElement;
     if (ae && compose.contains(ae) && ae.blur) ae.blur();
@@ -244,12 +328,92 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
   /* Leaving the bot screen ends the conversation, so nothing keeps listening in the background. */
   new MutationObserver(() => { if (active && !panel.classList.contains('active')) set(false); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
 
+  /* ───────── the voice screen: opens as a circle out of the wave button, like Claude's ───────── */
+  const svgi = (inner, extra) => '<svg viewBox="0 0 24 24" aria-hidden="true"' + (extra || '') + '>' + inner + '</svg>';
+  const slashLn = (cls, id) => '<line class="' + cls + '" x1="4.5" y1="4.5" x2="19.5" y2="19.5" pathLength="1"/>';
+  const maskOf = id => '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28"><rect x="-2" y="-2" width="28" height="28" fill="#fff" stroke="none"/>' + slashLn('vs-cut') + '</mask>';
+  const ICO = {
+    transcript: svgi('<path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h6.2L18 7.3v12.2a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5z"/><path d="M13.5 3v3.8c0 .3.2.5.5.5H18"/>'),
+    settings: svgi('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'),
+    mic: svgi(maskOf('vsm-mask') + '<g mask="url(#vsm-mask)"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.2a6.5 6.5 0 0 0 13 0M12 17.7V21M8.8 21h6.4"/></g>' + slashLn('vs-slash')),
+    speaker: svgi(maskOf('vss-mask') + '<g mask="url(#vss-mask)"><path d="M11 5 6.5 9H3.2v6h3.3L11 19z"/><path d="M15 9.4a3.6 3.6 0 0 1 0 5.2M17.9 6.8a7.3 7.3 0 0 1 0 10.4"/></g>' + slashLn('vs-slash')),
+    end: svgi('<path d="M6 6l12 12M18 6 6 18"/>')
+  };
+  const vs = document.createElement('div');
+  vs.className = 'ob-vs st-listen';
+  vs.setAttribute('role', 'group');
+  vs.innerHTML = '<div class="vs-edge"></div><div class="vs-stage"></div>' +
+    '<div class="vs-glow" aria-hidden="true"><i class="vs-b vs-b1"></i><i class="vs-b vs-b2"></i><i class="vs-b vs-b3"></i></div>' +
+    '<div class="vs-top"><button type="button" class="vs-sq vs-pop vs-tr" style="--i:1" aria-pressed="false">' + ICO.transcript + '</button>' +
+    '<button type="button" class="vs-sq vs-pop vs-set" style="--i:2">' + ICO.settings + '</button></div>' +
+    '<div class="vs-ctl"><button type="button" class="vs-mute vs-pop" style="--i:0" aria-pressed="false">' + ICO.mic + '</button>' +
+    '<div class="vs-row"><button type="button" class="vs-round vs-pop vs-spk" style="--i:3">' + ICO.speaker + '</button>' +
+    '<button type="button" class="vs-round vs-end vs-pop" style="--i:4">' + ICO.end + '</button></div></div>';
+  if (getComputedStyle(panel).position === 'static') panel.style.position = 'relative';
+  panel.append(vs);
+  const q1 = s => vs.querySelector(s);
+  const vsMute = q1('.vs-mute'), vsSpk = q1('.vs-spk'), vsTr = q1('.vs-tr');
+  const vsLabels = () => {
+    const set1 = (el, l) => { el.setAttribute('aria-label', l); el.title = l; };
+    set1(vsMute, muted ? T('باز کردن میکروفون', 'Unmute microphone') : T('قطع میکروفون', 'Mute microphone'));
+    set1(q1('.vs-end'), T('پایان مکالمه', 'End conversation'));
+    set1(vsSpk, spkOn ? T('قطع صدای هوش مصنوعی', 'Mute AI voice') : T('پخش صدای هوش مصنوعی', 'Unmute AI voice'));
+    set1(vsTr, T('متن گفتگو', 'Transcript'));
+    set1(q1('.vs-set'), T('تنظیمات مکالمه', 'Conversation settings'));
+    vs.setAttribute('aria-label', T('مکالمهٔ صوتی', 'Voice conversation'));
+  };
+  const vsSync = () => {
+    vs.classList.toggle('is-muted', muted);
+    vs.classList.toggle('is-spk-off', !spkOn);
+    vsMute.setAttribute('aria-pressed', String(muted));
+    vsLabels();
+  };
+  /* Who is talking decides the halo colours: the engine reports it, otherwise a looping preview plays. */
+  function voiceState(t) {
+    if (engineState) return engineState;
+    const c = t % 12.6;
+    return c < 5 ? 'listening' : c < 6.6 ? 'thinking' : 'speaking';
+  }
+  function paintState(st) {
+    stShown = st;
+    vs.classList.toggle('st-listen', st === 'listening');
+    vs.classList.toggle('st-think', st === 'thinking');
+    vs.classList.toggle('st-speak', st === 'speaking');
+  }
+  function showVs(on) {
+    if (on) {
+      const pr = panel.getBoundingClientRect(), br = btn.getBoundingClientRect();
+      vs.style.setProperty('--ox', Math.round(br.left + br.width / 2 - pr.left) + 'px');
+      vs.style.setProperty('--oy', Math.round(br.top + br.height / 2 - pr.top) + 'px');
+      vsSync();
+    } else panel.classList.remove('ob-vc-hide-log');
+    vs.classList.toggle('on', on);
+  }
+  vsMute.addEventListener('click', () => setMuted(!muted));
+  q1('.vs-end').addEventListener('click', () => { buzz(6); set(false); });
+  vsSpk.addEventListener('click', () => setSpeaker(!spkOn));
+  vsTr.addEventListener('click', () => {
+    const hide = !panel.classList.contains('ob-vc-hide-log');
+    panel.classList.toggle('ob-vc-hide-log', hide);
+    vsTr.setAttribute('aria-pressed', String(hide));
+  });
+  q1('.vs-set').addEventListener('click', () => btn.dispatchEvent(new CustomEvent('orbitx:conversation-ui', { bubbles: true, detail: { action: 'settings' } })));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && active) set(false); });
+  function setSpeaker(on) {
+    on = !!on;
+    if (on === spkOn) return spkOn;
+    spkOn = on; vsSync(); buzz(7);
+    btn.dispatchEvent(new CustomEvent('orbitx:conversation-speaker', { bubbles: true, detail: { on } }));
+    return spkOn;
+  }
+
   function set(on) {
     on = !!on;
     if (on === active) return active;
     active = on;
     if (on) { size(); h = []; v = []; hist.fill(0); L = 0; t0 = 0; muted = false; mm = 0; enterVoice(); }
     else { muted = false; leaveVoice(); }
+    showVs(on);
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', String(on));
     label(); pop(); buzz(on ? 9 : 6);
@@ -272,11 +436,20 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash{transition:none}
     isActive: () => active,
     start: () => set(true),
     stop: () => set(false),
+    /* Hand over the live microphone MediaStream: its audio tracks are switched off while muted. */
+    bindStream(ms) {
+      stream = ms && typeof ms.getAudioTracks === 'function' ? ms : null;
+      if (stream && muted) stream.getAudioTracks().forEach(tr => { tr.enabled = false; });
+    },
     isMuted: () => muted,
     mute: () => setMuted(true),
     unmute: () => setMuted(false),
     toggleMute: () => setMuted(!muted),
     setMuted,
+    setState(s) { engineState = ['listening', 'thinking', 'speaking'].includes(s) ? s : ''; stateAt = performance.now(); },
+    setOutputLevel(x) { outExt = clamp(+x || 0, 0, 1); outAt = performance.now(); },
+    setSpeaker,
+    isSpeakerOn: () => spkOn,
     setLevel(x) { external = clamp(+x || 0, 0, 1); extAt = performance.now(); }
   };
 })();
