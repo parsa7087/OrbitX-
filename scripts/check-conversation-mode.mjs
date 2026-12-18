@@ -34,7 +34,9 @@ assert.match(source, /Mute microphone/);
 /* Claude-style voice screen: circle reveal from the wave button, state halos, big mute, speaker, end. */
 assert.match(source, /clip-path:circle\(0px at var\(--ox,50%\) var\(--oy,92%\)\)/, 'the screen opens as a circle out of the wave button');
 assert.match(source, /@property --g1/, 'halo colours animate between states');
-assert.match(source, /\.st-speak\{--g1:rgb\(255,150,98\)/);
+assert.match(source, /\.st-speak\{--g1:rgb\(84,160,255\)/, 'halos are a blue gradient in every state');
+assert.doesNotMatch(source, /vs-set|orbitx:conversation-ui/, 'the settings button is gone');
+assert.match(source, /vs-halo/);
 assert.match(source, /\.st-listen\.is-muted/);
 assert.match(source, /vs-edge/);
 assert.match(source, /vs-mute/);

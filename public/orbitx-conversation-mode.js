@@ -8,8 +8,8 @@
  * Dictation is paused for that time, so the mic can never start speech-to-text by accident.
  *
  * The whole bot screen turns into Claude's voice screen: it opens as a circle growing out of the wave button,
- * the screen edges and the floor of the page glow with soft halos whose colour and strength follow the state
- * (listening = blue / violet, thinking = slow violet breathing, AI speaking = warm coral, muted = dim red), and the
+ * the screen edges and the floor of the page glow with soft blue gradient halos whose shade and strength follow
+ * the state (listening = calm blue, thinking = slow deep-blue breathing, AI speaking = bright light blue), and the
  * big round mute button, speaker and end buttons sit at the bottom exactly like Claude's.
  *
  * This step is UI only. The speech engine (Deepgram Flux) plugs in later through window.OrbitConversation:
@@ -20,7 +20,7 @@
  *   OrbitConversation.setState('listening'|'thinking'|'speaking'|'')   drives the halos; '' = UI preview cycle
  *   OrbitConversation.setOutputLevel(0..1)   level of the AI's voice while it speaks (halos pulse with it)
  *   OrbitConversation.setSpeaker(bool) / isSpeakerOn()   the speaker button (AI voice on / off)
- *   'orbitx:conversation-speaker' CustomEvent, detail { on };  'orbitx:conversation-ui' detail { action: 'settings' }
+ *   'orbitx:conversation-speaker' CustomEvent, detail { on }
  *   'orbitx:conversation' CustomEvent on the button, detail { active }
  *   'orbitx:conversation-mute' CustomEvent on the button, detail { muted }  (the engine stops sending audio while muted) */
 (() => {
@@ -79,58 +79,65 @@ html.orbitx-reduce-motion #botPanel .obot-compose .ob-conv,html.orbitx-reduce-mo
 html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash,html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash-gap{transition:none}
 @media(prefers-reduced-motion:reduce){#botPanel .obot-compose .ob-conv,#botPanel .obot-compose .ob-conv *{transition:none!important}#botPanel .obot-mic .ob-slash,#botPanel .obot-mic .ob-slash-gap{transition:none}}
 
-/* ───────── the voice screen (Claude-style): halos, big mute button, speaker, end ───────── */
-@property --g1{syntax:'<color>';inherits:true;initial-value:rgb(66,133,244)}
-@property --g2{syntax:'<color>';inherits:true;initial-value:rgb(155,114,203)}
-@property --g3{syntax:'<color>';inherits:true;initial-value:rgb(90,160,255)}
+/* ───────── the voice screen (Claude-style): blue halos, big mute button, speaker, end ───────── */
+@property --g1{syntax:'<color>';inherits:true;initial-value:rgb(56,128,255)}
+@property --g2{syntax:'<color>';inherits:true;initial-value:rgb(96,172,255)}
+@property --g3{syntax:'<color>';inherits:true;initial-value:rgb(30,84,222)}
 #botPanel .ob-vs{position:absolute;inset:0;z-index:60;pointer-events:none;direction:ltr;overflow:hidden;-webkit-tap-highlight-color:transparent;
- --g1:rgb(66,133,244);--g2:rgb(155,114,203);--g3:rgb(90,160,255);--gl:0;--lv:0;
+ --g1:rgb(56,128,255);--g2:rgb(96,172,255);--g3:rgb(30,84,222);--gl:0;--lv:0;
  clip-path:circle(0px at var(--ox,50%) var(--oy,92%));visibility:hidden;
- transition:clip-path .55s cubic-bezier(.5,0,.75,0),visibility 0s .55s,--g1 1s,--g2 1s,--g3 1s}
+ transition:clip-path .62s cubic-bezier(.65,0,.35,1),visibility 0s .62s,--g1 1.5s ease,--g2 1.5s ease,--g3 1.5s ease}
 #botPanel .ob-vs.on{clip-path:circle(160vmax at var(--ox,50%) var(--oy,92%));visibility:visible;
- transition:clip-path .85s cubic-bezier(.22,.8,.2,1),visibility 0s,--g1 1s,--g2 1s,--g3 1s}
-#botPanel .ob-vs.st-think{--g1:rgb(155,114,203);--g2:rgb(66,133,244);--g3:rgb(155,114,203)}
-#botPanel .ob-vs.st-speak{--g1:rgb(255,150,98);--g2:rgb(217,101,112);--g3:rgb(155,114,203)}
-#botPanel .ob-vs.st-listen.is-muted{--g1:rgb(229,72,77);--g2:rgb(120,38,52);--g3:rgb(229,72,77)}
-#botPanel .ob-vs .vs-stage{position:absolute;left:0;right:0;bottom:0;height:min(46%,360px);pointer-events:auto;
- background:linear-gradient(to top,var(--bg2,#0b1220) 0,color-mix(in srgb,var(--bg2,#0b1220) 96%,transparent) 55%,transparent 100%)}
-#botPanel .ob-vs .vs-edge{position:absolute;inset:0;
- box-shadow:inset 0 0 calc(36px + var(--gl) * 54px) -6px color-mix(in srgb,var(--g1) calc(16% + var(--gl) * 34%),transparent),inset 0 -90px 120px -60px color-mix(in srgb,var(--g2) calc(14% + var(--gl) * 28%),transparent)}
-#botPanel .ob-vs .vs-glow{position:absolute;left:0;right:0;bottom:0;height:62%}
-#botPanel .ob-vs .vs-b{position:absolute;bottom:-30%;width:84%;aspect-ratio:1;border-radius:50%;display:block;scale:calc(.78 + var(--gl) * .6);transform-origin:50% 60%;
- background:radial-gradient(closest-side,color-mix(in srgb,var(--c) calc(34% + var(--gl) * 58%),transparent),transparent)}
-#botPanel .ob-vs .vs-b1{--c:var(--g1);left:8%;animation:vsd1 8s ease-in-out infinite}
-#botPanel .ob-vs .vs-b2{--c:var(--g2);left:-34%;width:76%;animation:vsd2 10.5s ease-in-out infinite}
-#botPanel .ob-vs .vs-b3{--c:var(--g3);right:-34%;width:76%;animation:vsd3 12.5s ease-in-out infinite}
-@keyframes vsd1{0%,100%{translate:-5% 0}50%{translate:5% -4%}}
-@keyframes vsd2{0%,100%{translate:0 2%}50%{translate:14% -5%}}
-@keyframes vsd3{0%,100%{translate:0 -2%}50%{translate:-14% 4%}}
+ transition:clip-path 1.15s cubic-bezier(.16,1,.3,1),visibility 0s,--g1 1.5s ease,--g2 1.5s ease,--g3 1.5s ease}
+/* One blue family for every state, like Claude: deeper and calmer while thinking, lighter and brighter while it speaks. */
+#botPanel .ob-vs.st-think{--g1:rgb(66,118,238);--g2:rgb(112,150,255);--g3:rgb(38,86,206)}
+#botPanel .ob-vs.st-speak{--g1:rgb(84,160,255);--g2:rgb(152,208,255);--g3:rgb(44,108,250)}
+#botPanel .ob-vs.st-listen.is-muted{--g1:rgb(72,92,146);--g2:rgb(56,72,120);--g3:rgb(72,92,146)}
+#botPanel .ob-vs .vs-stage{position:absolute;left:0;right:0;bottom:0;height:min(46%,360px);pointer-events:auto;opacity:0;
+ background:linear-gradient(to top,var(--bg2,#0b1220) 0,color-mix(in srgb,var(--bg2,#0b1220) 96%,transparent) 55%,transparent 100%);transition:opacity .45s ease}
+#botPanel .ob-vs.on .vs-stage{opacity:1;transition:opacity .9s ease .05s}
+#botPanel .ob-vs .vs-halo{position:absolute;inset:0;opacity:0;transition:opacity .5s ease}
+#botPanel .ob-vs.on .vs-halo{opacity:1;transition:opacity 1.6s cubic-bezier(.3,0,.2,1) .1s}
+#botPanel .ob-vs .vs-edge{position:absolute;inset:0;opacity:calc(.3 + var(--gl) * .7);
+ box-shadow:inset 0 0 72px -8px color-mix(in srgb,var(--g1) 44%,transparent),inset 0 -120px 140px -70px color-mix(in srgb,var(--g2) 40%,transparent)}
+#botPanel .ob-vs .vs-glow{position:absolute;left:0;right:0;bottom:0;height:64%;translate:0 34%;transition:translate .5s ease-in}
+#botPanel .ob-vs.on .vs-glow{translate:0 0;transition:translate 1.7s cubic-bezier(.16,1,.3,1)}
+#botPanel .ob-vs .vs-b{position:absolute;bottom:-34%;width:92%;aspect-ratio:1.45;border-radius:50%;display:block;will-change:translate,rotate,scale,opacity;
+ opacity:calc(.32 + var(--gl) * .68);scale:calc(.8 + var(--gl) * .5);transform-origin:50% 62%;
+ background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 88%,transparent),color-mix(in srgb,var(--c) 34%,transparent) 55%,transparent)}
+#botPanel .ob-vs .vs-b1{--c:var(--g1);left:4%;animation:vsd1 9s ease-in-out infinite}
+#botPanel .ob-vs .vs-b2{--c:var(--g2);left:-40%;width:80%;animation:vsd2 12s ease-in-out infinite}
+#botPanel .ob-vs .vs-b3{--c:var(--g3);right:-40%;width:80%;animation:vsd3 14.5s ease-in-out infinite}
+@keyframes vsd1{0%,100%{translate:-5% 1%;rotate:-3deg}50%{translate:5% -5%;rotate:4deg}}
+@keyframes vsd2{0%,100%{translate:0 3%;rotate:6deg}50%{translate:18% -6%;rotate:-5deg}}
+@keyframes vsd3{0%,100%{translate:0 -2%;rotate:-6deg}50%{translate:-18% 5%;rotate:5deg}}
 #botPanel .ob-vs .vs-top{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px;display:flex;gap:6px;pointer-events:auto}
 #botPanel .ob-vs .vs-ctl{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:22px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 26px)}
 #botPanel .ob-vs .vs-row{display:flex;gap:12px;align-items:center}
 #botPanel .ob-vs button{appearance:none;border:0;margin:0;padding:0;display:grid;place-items:center;cursor:pointer;pointer-events:auto;color:#f4f4f2;font:inherit;
- background:color-mix(in srgb,#fff 11%,transparent);-webkit-tap-highlight-color:transparent;touch-action:manipulation;
- transition:background .3s,color .3s,box-shadow .25s,opacity .3s,scale .45s cubic-bezier(.34,1.6,.5,1)}
-#botPanel .ob-vs button:active{scale:.9;transition-duration:.3s,.3s,.25s,.3s,.08s}
-#botPanel .ob-vs button:focus-visible{outline:2px solid var(--a,#65eadb);outline-offset:3px}
+ background:color-mix(in srgb,#fff 11%,transparent);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#botPanel .ob-vs button:focus-visible{outline:2px solid var(--g2);outline-offset:3px}
 #botPanel .ob-vs .vs-sq{width:46px;height:46px;border-radius:18px}
 #botPanel .ob-vs .vs-sq[aria-pressed=true]{background:color-mix(in srgb,#fff 24%,transparent)}
 #botPanel .ob-vs .vs-round{width:44px;height:44px;border-radius:50%}
 #botPanel .ob-vs .vs-end{background:#f4f4f2;color:#141414}
 #botPanel .ob-vs .vs-mute{width:62px;height:62px;border-radius:50%;
- box-shadow:0 0 0 calc(2px + var(--lv) * 7px) color-mix(in srgb,#fff calc(5% + var(--lv) * 24%),transparent)}
+ box-shadow:0 0 0 calc(2px + var(--lv) * 8px) color-mix(in srgb,var(--g2) calc(10% + var(--lv) * 34%),transparent)}
 #botPanel .ob-vs.is-muted .vs-mute{background:#e4474b;color:#fff;box-shadow:0 10px 26px -8px rgba(228,71,75,.75)}
 #botPanel .ob-vs .vs-mute svg{width:30px;height:30px}
 #botPanel .ob-vs .vs-round svg,#botPanel .ob-vs .vs-sq svg{width:24px;height:24px}
 #botPanel .ob-vs svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible;pointer-events:none}
-#botPanel .ob-vs .vs-slash,#botPanel .ob-vs .vs-cut{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset .34s cubic-bezier(.3,.7,.2,1),opacity 0s .34s}
+#botPanel .ob-vs .vs-slash,#botPanel .ob-vs .vs-cut{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset .5s cubic-bezier(.4,0,.2,1),opacity 0s .5s}
 #botPanel .ob-vs .vs-cut{stroke:#000;stroke-width:5}
-#botPanel .ob-vs.is-muted .vs-mute .vs-slash,#botPanel .ob-vs.is-muted .vs-mute .vs-cut,#botPanel .ob-vs.is-spk-off .vs-spk .vs-slash,#botPanel .ob-vs.is-spk-off .vs-spk .vs-cut{stroke-dashoffset:0;opacity:1;transition:stroke-dashoffset .34s cubic-bezier(.3,.7,.2,1),opacity 0s}
-/* Everything pops in with a spring right after the circle opens, like Claude's voice screen. */
-#botPanel .ob-vs .vs-pop{opacity:0;scale:.5;transition:opacity .2s,scale .25s,background .3s,color .3s,box-shadow .25s}
-#botPanel .ob-vs.on .vs-pop{opacity:1;scale:1;transition:opacity .35s calc(.2s + var(--i,0) * .07s),scale .65s cubic-bezier(.34,1.6,.5,1) calc(.2s + var(--i,0) * .07s),background .3s,color .3s,box-shadow .25s}
-#botPanel .ob-vs.on .vs-pop:active{scale:.9;transition-delay:0s}
-#botPanel.ob-vc-hide-log .obot-log{opacity:0;transition:opacity .35s}
+#botPanel .ob-vs.is-muted .vs-mute .vs-slash,#botPanel .ob-vs.is-muted .vs-mute .vs-cut,#botPanel .ob-vs.is-spk-off .vs-spk .vs-slash,#botPanel .ob-vs.is-spk-off .vs-spk .vs-cut{stroke-dashoffset:0;opacity:1;transition:stroke-dashoffset .5s cubic-bezier(.4,0,.2,1),opacity 0s}
+/* Everything rises and settles one after another with a soft spring, like Claude's voice screen. */
+#botPanel .ob-vs .vs-pop{opacity:0;scale:.6;translate:0 16px;
+ transition:opacity .25s ease,scale .3s ease,translate .3s ease,background .5s cubic-bezier(.4,0,.2,1),color .5s cubic-bezier(.4,0,.2,1),box-shadow .35s ease}
+#botPanel .ob-vs.on .vs-pop{opacity:1;scale:1;translate:0 0;
+ transition:opacity .55s cubic-bezier(.4,0,.2,1) calc(.3s + var(--i,0) * .08s),scale .85s cubic-bezier(.22,1.25,.36,1) calc(.3s + var(--i,0) * .08s),translate .9s cubic-bezier(.16,1,.3,1) calc(.3s + var(--i,0) * .08s),background .5s cubic-bezier(.4,0,.2,1),color .5s cubic-bezier(.4,0,.2,1),box-shadow .35s ease}
+#botPanel .ob-vs.on .vs-pop:active{scale:.93;transition:scale .2s cubic-bezier(.3,0,.3,1),background .5s cubic-bezier(.4,0,.2,1),color .5s cubic-bezier(.4,0,.2,1)}
+#botPanel .obot-log{transition:opacity .5s ease}
+#botPanel.ob-vc-hide-log .obot-log{opacity:0}
 html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .ob-vs *{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}
 @media(prefers-reduced-motion:reduce){#botPanel .ob-vs,#botPanel .ob-vs *{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}}`;
   const style = document.createElement('style');
@@ -224,9 +231,9 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
       else if (st === 'thinking') gt = .24 + .1 * Math.sin(t * 2.2);
       else gt = muted ? .04 : .14 + L * .86;
     }
-    G += (gt - G) * (1 - Math.exp(-dt / (gt > G ? 70 : 240)));
-    const gn = Math.round(G * 50);
-    if (gn !== gq) { gq = gn; vs.style.setProperty('--gl', (gn / 50).toFixed(2)); }
+    G += (gt - G) * (1 - Math.exp(-dt / (gt > G ? 90 : 420)));
+    const gn = Math.round(G * 200);
+    if (gn !== gq) { gq = gn; vs.style.setProperty('--gl', (gn / 200).toFixed(3)); }
     if (st !== stShown) paintState(st);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -287,7 +294,7 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
     mic.classList.toggle('ob-muted', m);
     mic.setAttribute('aria-pressed', String(m));
     if (stream) stream.getAudioTracks().forEach(tr => { tr.enabled = !m; });
-    vsSync(); micLabel(); popMic(); buzz(m ? [8, 40, 8] : 7); run();
+    vsSync(); micLabel(); popMic(); popVs(vsMute); buzz(m ? [8, 40, 8] : 7); run();
     btn.dispatchEvent(new CustomEvent('orbitx:conversation-mute', { bubbles: true, detail: { muted: m } }));
     return muted;
   }
@@ -334,7 +341,6 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
   const maskOf = id => '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28"><rect x="-2" y="-2" width="28" height="28" fill="#fff" stroke="none"/>' + slashLn('vs-cut') + '</mask>';
   const ICO = {
     transcript: svgi('<path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h6.2L18 7.3v12.2a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5z"/><path d="M13.5 3v3.8c0 .3.2.5.5.5H18"/>'),
-    settings: svgi('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'),
     mic: svgi(maskOf('vsm-mask') + '<g mask="url(#vsm-mask)"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.2a6.5 6.5 0 0 0 13 0M12 17.7V21M8.8 21h6.4"/></g>' + slashLn('vs-slash')),
     speaker: svgi(maskOf('vss-mask') + '<g mask="url(#vss-mask)"><path d="M11 5 6.5 9H3.2v6h3.3L11 19z"/><path d="M15 9.4a3.6 3.6 0 0 1 0 5.2M17.9 6.8a7.3 7.3 0 0 1 0 10.4"/></g>' + slashLn('vs-slash')),
     end: svgi('<path d="M6 6l12 12M18 6 6 18"/>')
@@ -342,16 +348,20 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
   const vs = document.createElement('div');
   vs.className = 'ob-vs st-listen';
   vs.setAttribute('role', 'group');
-  vs.innerHTML = '<div class="vs-edge"></div><div class="vs-stage"></div>' +
-    '<div class="vs-glow" aria-hidden="true"><i class="vs-b vs-b1"></i><i class="vs-b vs-b2"></i><i class="vs-b vs-b3"></i></div>' +
+  vs.innerHTML = '<div class="vs-stage"></div>' +
+    '<div class="vs-halo" aria-hidden="true"><div class="vs-edge"></div><div class="vs-glow"><i class="vs-b vs-b1"></i><i class="vs-b vs-b2"></i><i class="vs-b vs-b3"></i></div></div>' +
     '<div class="vs-top"><button type="button" class="vs-sq vs-pop vs-tr" style="--i:1" aria-pressed="false">' + ICO.transcript + '</button>' +
-    '<button type="button" class="vs-sq vs-pop vs-set" style="--i:2">' + ICO.settings + '</button></div>' +
+    '</div>' +
     '<div class="vs-ctl"><button type="button" class="vs-mute vs-pop" style="--i:0" aria-pressed="false">' + ICO.mic + '</button>' +
     '<div class="vs-row"><button type="button" class="vs-round vs-pop vs-spk" style="--i:3">' + ICO.speaker + '</button>' +
     '<button type="button" class="vs-round vs-end vs-pop" style="--i:4">' + ICO.end + '</button></div></div>';
   if (getComputedStyle(panel).position === 'static') panel.style.position = 'relative';
   panel.append(vs);
   const q1 = s => vs.querySelector(s);
+  const popVs = el => {
+    if (still() || !el.animate) return;
+    try { el.animate([{ scale: 1 }, { scale: .9, offset: .28 }, { scale: 1.05, offset: .68 }, { scale: 1 }], { duration: 560, easing: 'cubic-bezier(.22,1.2,.36,1)' }); } catch (_) {}
+  };
   const vsMute = q1('.vs-mute'), vsSpk = q1('.vs-spk'), vsTr = q1('.vs-tr');
   const vsLabels = () => {
     const set1 = (el, l) => { el.setAttribute('aria-label', l); el.title = l; };
@@ -359,7 +369,6 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
     set1(q1('.vs-end'), T('پایان مکالمه', 'End conversation'));
     set1(vsSpk, spkOn ? T('قطع صدای هوش مصنوعی', 'Mute AI voice') : T('پخش صدای هوش مصنوعی', 'Unmute AI voice'));
     set1(vsTr, T('متن گفتگو', 'Transcript'));
-    set1(q1('.vs-set'), T('تنظیمات مکالمه', 'Conversation settings'));
     vs.setAttribute('aria-label', T('مکالمهٔ صوتی', 'Voice conversation'));
   };
   const vsSync = () => {
@@ -397,12 +406,11 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
     panel.classList.toggle('ob-vc-hide-log', hide);
     vsTr.setAttribute('aria-pressed', String(hide));
   });
-  q1('.vs-set').addEventListener('click', () => btn.dispatchEvent(new CustomEvent('orbitx:conversation-ui', { bubbles: true, detail: { action: 'settings' } })));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && active) set(false); });
   function setSpeaker(on) {
     on = !!on;
     if (on === spkOn) return spkOn;
-    spkOn = on; vsSync(); buzz(7);
+    spkOn = on; vsSync(); popVs(vsSpk); buzz(7);
     btn.dispatchEvent(new CustomEvent('orbitx:conversation-speaker', { bubbles: true, detail: { on } }));
     return spkOn;
   }
