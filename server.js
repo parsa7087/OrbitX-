@@ -2950,6 +2950,9 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       // Keeps sent attachments visible after refresh; must load after the page scripts.
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-attachment-store.js?v=1.0.0"></script>\n</body>');
 
+      // Conversation-mode button (appearance step); loads after the page scripts so the composer exists.
+      orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=1.0.0"></script>\n</body>');
+
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
       const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.1-upload-nonblocking"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-memory-bridge-v1428.js') !== 0) {
