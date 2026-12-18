@@ -759,7 +759,7 @@ const OPEN={duration:700,easing:SOFT},SHUT={duration:720,easing:SOFT},NUDGE={dur
 const reduced=()=>root.classList.contains('orbitx-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse=()=>matchMedia('(pointer:coarse)').matches;
 const vh=()=>vv?vv.height:innerHeight,vt=()=>vv?vv.offsetTop:0;
-let base=Math.max(innerHeight,vh()),kb=false,shellH=0,confirmed=false,hardware=false,anims=[],fades=[],commit=null,ghosts=[],endT=0,fadeT=0,checkT=0,stableT=0,dueAt=0,sy=0;
+let coldUntil=0,base=Math.max(innerHeight,vh()),kb=false,shellH=0,confirmed=false,hardware=false,anims=[],fades=[],commit=null,ghosts=[],endT=0,fadeT=0,checkT=0,stableT=0,dueAt=0,sy=0;
 const key=()=>'orbitx-kb-h-'+(innerWidth>base?'l':'p');
 const memory={};
 const known=()=>{if(hardware)return 0;let h=memory[key()];if(!h)try{h=+localStorage.getItem(key());}catch(_){}return h>120&&h<base*.65?h:0;};
@@ -882,7 +882,9 @@ function onVV(){
  if(lost>100){
   confirmed=true;clearTimeout(checkT);clearTimeout(stableT);
   const take=()=>{if(document.activeElement!==input)return;const h=vh(),lost=base-h;if(lost>100){learn(Math.round(lost));open(h);}};
-  if(!kb||h<=shellH+2)take();else stableT=setTimeout(take,130);
+  /* First open on this device: the keyboard height is unknown and the viewport resizes in several steps.
+    Wait until it stops changing so the chat (and any sent file/photo card) moves once, not once per step. */
+  if(Date.now()<coldUntil)stableT=setTimeout(take,110);else if(!kb||h<=shellH+2)take();else stableT=setTimeout(take,130);
  }
  else if(kb&&confirmed&&lost<=60){close(true);try{input.blur();}catch(_){}} 
 }
@@ -891,6 +893,7 @@ function begin(){
  if(!eligible())return;
  if(!kb)base=Math.max(innerHeight,vh(),base);
  const k=estimate();
+ if(!kb&&!k)coldUntil=Date.now()+2200;
  if(!kb&&k&&base-vh()<=100){
   confirmed=false;open(base-k);
   clearTimeout(checkT);checkT=setTimeout(()=>{if(kb&&!confirmed){hardware=true;close(true);}},1100);
