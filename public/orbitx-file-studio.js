@@ -88,13 +88,16 @@
 .oxf-dl{flex:none;width:38px;height:38px;border-radius:10px;border:1px solid var(--line,rgba(127,127,127,.28));background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;padding:0;transition:background .18s,border-color .18s}
 .oxf-dl:hover{background:color-mix(in srgb,var(--a,#65eadb) 14%,transparent);border-color:color-mix(in srgb,var(--a,#65eadb) 45%,var(--line,#2a3a50))}
 .oxf-dl svg,.oxv-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.oxv{position:fixed;inset:0;z-index:2147483000;display:flex;justify-content:flex-end;align-items:flex-end;background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .2s}
-.oxv.in{opacity:1}
-.oxv-box{width:100%;height:min(88dvh,100%);max-height:100%;display:flex;flex-direction:column;background:var(--bg2,#0e1522);color:var(--text,#f5f8ff);border:1px solid var(--line,#2a3a50);
- border-radius:20px 20px 0 0;overflow:hidden;transform:translateY(24px);transition:transform .28s cubic-bezier(.16,1,.3,1);box-shadow:0 -12px 40px rgba(0,0,0,.45)}
-.oxv.in .oxv-box{transform:none}
-@media(min-width:900px){.oxv{align-items:stretch}.oxv-box{width:min(46vw,680px);height:100%;border-radius:0;border-width:0;border-inline-start-width:1px;transform:translateX(30px)}
- html[dir=rtl] .oxv{justify-content:flex-start}html[dir=rtl] .oxv-box{transform:translateX(-30px)}.oxv.in .oxv-box{transform:none}}
+.oxv{position:fixed;inset:0;z-index:2147483000;display:flex;justify-content:flex-end;align-items:flex-end;overscroll-behavior:contain}
+.oxv-scrim{position:absolute;inset:0;background:rgba(0,0,0,.5);will-change:opacity}
+.oxv[data-closing]{pointer-events:none}
+.oxv-box{position:relative;width:100%;height:min(88dvh,100%);max-height:100%;display:flex;flex-direction:column;background:var(--bg2,#0e1522);color:var(--text,#f5f8ff);border:1px solid var(--line,#2a3a50);
+ border-radius:20px 20px 0 0;overflow:hidden;will-change:transform;box-shadow:0 -12px 40px rgba(0,0,0,.45)}
+.oxv-grab{flex:none;display:flex;justify-content:center;padding:8px 0 2px;background:var(--panel,#111b2a);touch-action:none;cursor:grab}
+.oxv-grab i{width:38px;height:4px;border-radius:99px;background:var(--muted,#8fa1bb);opacity:.45}
+.oxv-head{touch-action:none}
+@media(min-width:900px){.oxv{align-items:stretch}.oxv-box{width:min(46vw,680px);height:100%;border-radius:0;border-width:0;border-inline-start-width:1px}
+ html[dir=rtl] .oxv{justify-content:flex-start}.oxv-grab{display:none}}
 .oxv-head{flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line,#2a3a50);background:var(--panel,#111b2a)}
 .oxv-head .oxf-ic{width:36px;height:36px;border-radius:9px}.oxv-head .oxf-ic svg{width:18px;height:18px}
 .oxv-ttl{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -120,7 +123,7 @@
 .oxv-frame{display:block;width:100%;height:100%;min-height:60dvh;border:0;background:#fff}
 .oxv-img{display:grid;place-items:center;padding:16px;min-height:100%;box-sizing:border-box;background:repeating-conic-gradient(rgba(127,127,127,.18) 0 25%,transparent 0 50%) 0 0/20px 20px}.oxv-img img{max-width:100%;max-height:70dvh}
 .oxv-foot{flex:none;padding:6px 14px;font-size:11px;color:var(--muted,#8fa1bb);border-top:1px solid var(--line,#2a3a50);display:flex;justify-content:space-between;gap:8px;direction:ltr}
-@media(prefers-reduced-motion:reduce){.oxv,.oxv-box,.oxf{transition:none}}`;
+@media(prefers-reduced-motion:reduce){.oxf{transition:none}}`;
   const style = document.createElement('style');
   style.textContent = css;
   document.head.append(style);
@@ -222,19 +225,93 @@
     rows.forEach((r, ri) => { const tr = el('tr'); r.forEach(c => tr.append(el(ri ? 'td' : 'th', '', c))); tb.append(tr); });
     wrap.append(tb); return wrap;
   }
-  function codeView(text) {
-    const pre = el('div', 'oxv-code'), lines = text.split('\n');
-    lines.slice(0, 5000).forEach((l, n) => { const row = el('div'); row.append(el('i', '', String(n + 1)), el('span', '', l || ' ')); pre.append(row); });
+  function codeView(text, owner) {
+    const pre = el('div', 'oxv-code'), lines = text.split('\n').slice(0, 5000);
+    const row = (l, n) => { const r = el('div'); r.append(el('i', '', String(n + 1)), el('span', '', l || ' ')); return r; };
+    const FIRST = 160;
+    lines.slice(0, FIRST).forEach((l, n) => pre.append(row(l, n)));
+    if (lines.length > FIRST) {
+      let at = FIRST;
+      const more = () => {
+        if (!pre.isConnected || (owner && owner._gone)) return;
+        const frag = document.createDocumentFragment();
+        for (const end = Math.min(lines.length, at + 400); at < end; at++) frag.append(row(lines[at], at));
+        pre.append(frag);
+        if (at < lines.length) setTimeout(more, 16);
+      };
+      setTimeout(more, still() ? 0 : 520);
+    }
     return pre;
   }
 
+  /* Motion: the panel rises from the bottom like Claude's file view (side panel on wide screens),
+     a scrim fades in, the content follows a beat later; close reverses it, and a swipe down on the
+     handle or header dismisses it. Everything is transform/opacity on the compositor. */
+  const EASE_OUT = 'cubic-bezier(.32,.72,0,1)', EASE_IN = 'cubic-bezier(.4,0,.2,1)';
+  const still = () => document.documentElement.classList.contains('orbitx-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wide = () => matchMedia('(min-width:900px)').matches;
+  const offscreen = () => (wide() ? 'translateX(' + (document.documentElement.dir === 'rtl' ? -100 : 100) + '%)' : 'translateY(100%)');
+
   let openView = null;
-  function closeView() { if (!openView) return; const v = openView; openView = null; v.classList.remove('in'); document.removeEventListener('keydown', v._key, true); setTimeout(() => { v.remove(); v._back?.focus?.(); }, 220); }
+  /* Always ends with the layer removed, whatever happened to the animation, so it can never block taps. */
+  function removeView(v, restoreFocus) {
+    if (!v || v._gone) return;
+    v._gone = true; clearTimeout(v._t);
+    document.removeEventListener('keydown', v._key, true);
+    v.remove();
+    if (openView === v) openView = null;
+    if (restoreFocus) v._back?.focus?.({ preventScroll: true });
+  }
+  function closeView() {
+    const v = openView; if (!v || v._gone || v._closing) return;
+    v._closing = true; v.setAttribute('data-closing', '');
+    const box = v._box, scrim = v._scrim;
+    if (still() || !box?.animate) return removeView(v, true);
+    const dur = wide() ? 260 : 300, dy = v._dy || 0;
+    const from = dy ? 'translateY(' + dy + 'px)' : 'none';
+    const op = Math.max(0, Math.min(1, parseFloat(scrim.style.opacity || '1')));
+    try {
+      box.getAnimations().forEach(x => x.cancel());
+      const a = box.animate([{ transform: from }, { transform: offscreen() }], { duration: dur, easing: EASE_IN, fill: 'forwards' });
+      scrim.animate([{ opacity: op }, { opacity: 0 }], { duration: dur, easing: 'ease-out', fill: 'forwards' });
+      a.onfinish = a.oncancel = () => removeView(v, true);
+      v._t = setTimeout(() => removeView(v, true), dur + 400);
+    } catch (_) { removeView(v, true); }
+  }
+
+  function dragToDismiss(v, box, scrim, zones) {
+    let id = null, y0 = 0, lastY = 0, lastT = 0, vel = 0, dy = 0;
+    const down = e => {
+      if (wide() || v._closing || id !== null || e.target.closest('button') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      id = e.pointerId; y0 = lastY = e.clientY; lastT = performance.now(); vel = 0; dy = 0;
+      try { e.currentTarget.setPointerCapture(id); } catch (_) {}
+      box.getAnimations().forEach(x => x.cancel());
+    };
+    const move = e => {
+      if (e.pointerId !== id) return;
+      const now = performance.now(); vel = (e.clientY - lastY) / Math.max(1, now - lastT); lastY = e.clientY; lastT = now;
+      dy = Math.max(0, e.clientY - y0); v._dy = dy;
+      box.style.transform = 'translateY(' + dy + 'px)';
+      scrim.style.opacity = String(Math.max(0, 1 - dy / (box.offsetHeight || 600)));
+    };
+    const up = e => {
+      if (e.pointerId !== id) return;
+      id = null;
+      if (e.type !== 'pointercancel' && (dy > 110 || (vel > .55 && dy > 16))) return closeView();
+      const was = dy, op = parseFloat(scrim.style.opacity || '1'); dy = 0; v._dy = 0;
+      box.style.transform = ''; scrim.style.opacity = '';
+      if (was > 0 && !still()) {
+        box.animate([{ transform: 'translateY(' + was + 'px)' }, { transform: 'none' }], { duration: 360, easing: EASE_OUT });
+        scrim.animate([{ opacity: op }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+      }
+    };
+    zones.forEach(z => { z.addEventListener('pointerdown', down); z.addEventListener('pointermove', move); z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up); });
+  }
 
   function view(file, d, back) {
-    closeView();
+    if (openView) removeView(openView, false);
     const rich = ['md', 'html', 'svg', 'csv'].includes(d.ext);
-    const root = el('div', 'oxv'), box = el('div', 'oxv-box'), head = el('div', 'oxv-head'), ttl = el('div', 'oxv-ttl');
+    const root = el('div', 'oxv'), scrim = el('div', 'oxv-scrim'), box = el('div', 'oxv-box'), grab = el('div', 'oxv-grab'), head = el('div', 'oxv-head'), ttl = el('div', 'oxv-ttl');
     root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', file.name);
     const name = el('div', 'oxf-name', file.name), meta = el('div', 'oxf-meta');
     meta.append(el('bdi', '', d.kind + ' · ' + d.ext.toUpperCase()));
@@ -245,9 +322,9 @@
     const body = el('div', 'oxv-body'), foot = el('div', 'oxv-foot');
     foot.append(el('span', '', sizeText(d.blob.size)), el('span', '', file.text.split('\n').length + ' lines'));
 
-    const show = mode => {
+    const show = (mode, animate) => {
       body.replaceChildren();
-      if (mode === 'code' || !rich) body.append(codeView(file.text));
+      if (mode === 'code' || !rich) body.append(codeView(file.text, root));
       else if (d.ext === 'md') body.append(markdown(file.text));
       else if (d.ext === 'csv') body.append(table(file.text));
       else if (d.ext === 'svg') { const w = el('div', 'oxv-img'), im = el('img'); im.alt = file.name; im.src = URL.createObjectURL(new Blob([file.text], { type: 'image/svg+xml' })); im.onload = () => URL.revokeObjectURL(im.src); w.append(im); body.append(w); }
@@ -256,27 +333,36 @@
         const f = el('iframe', 'oxv-frame'); f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = file.name; f.srcdoc = file.text; body.append(f);
       }
       body.scrollTop = 0;
+      if (animate && !still() && body.animate) body.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
     };
-    box.append(head);
+    grab.append(el('i'));
+    box.append(grab, head);
     if (rich) {
       const tabs = el('div', 'oxv-tabs'); tabs.setAttribute('role', 'tablist');
       const mk = (id, label) => { const b = el('button', 'oxv-tab', label); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.m = id; tabs.append(b); return b; };
       const bs = [mk('preview', t('پیش‌نمایش', 'Preview')), mk('code', t('کد', 'Code'))];
-      const pick = id => { bs.forEach(b => b.setAttribute('aria-selected', String(b.dataset.m === id))); show(id); };
+      const pick = id => { bs.forEach(b => b.setAttribute('aria-selected', String(b.dataset.m === id))); show(id, true); };
       bs.forEach(b => { b.onclick = () => pick(b.dataset.m); });
-      box.append(tabs); pick('preview');
+      box.append(tabs); bs.forEach(b => b.setAttribute('aria-selected', String(b.dataset.m === 'preview'))); show('preview');
     } else show('code');
-    box.append(body, foot); root.append(box);
+    box.append(body, foot); root.append(scrim, box);
+    root._box = box; root._scrim = scrim; root._dy = 0;
 
     bCopy.onclick = () => navigator.clipboard?.writeText(file.text).then(() => flash(bCopy, true)).catch(() => {});
     bDl.onclick = () => save(file, d);
     if (bShare) bShare.onclick = () => navigator.share({ files: [shareFile] }).catch(() => {});
     bClose.onclick = closeView;
-    root.onclick = e => { if (e.target === root) closeView(); };
+    root.onclick = e => { if (e.target === root || e.target === scrim) closeView(); };
     root._key = e => { if (e.key === 'Escape') { e.stopPropagation(); closeView(); } };
     root._back = back; document.addEventListener('keydown', root._key, true);
     document.body.append(root); openView = root;
-    requestAnimationFrame(() => { root.classList.add('in'); bClose.focus({ preventScroll: true }); });
+    bClose.focus({ preventScroll: true });
+    dragToDismiss(root, box, scrim, [grab, head]);
+    if (!still() && box.animate) {
+      box.animate([{ transform: offscreen() }, { transform: 'none' }], { duration: wide() ? 380 : 440, easing: EASE_OUT });
+      scrim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+      body.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 140, easing: 'ease-out', fill: 'backwards' });
+    }
   }
 
   function card(file) {
