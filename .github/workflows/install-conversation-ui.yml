@@ -11,6 +11,8 @@ jobs:
   install-and-verify:
     runs-on: ubuntu-latest
     steps:
+      - name: Initialize SHA-256 git object format for this repository
+        run: git init --object-format=sha256 "$GITHUB_WORKSPACE"
       - name: Checkout staging branch
         uses: actions/checkout@v4
         with:
