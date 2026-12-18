@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError, parseCillaModelIds, rankCillaTtsModelIds } from './tts-fallback.js';
 import { createFarsiHooshProvider } from './farsihoosh-tts.js';
 import mountFiles from './files.cjs';
+import { createFluxConversation } from './deepgram-flux.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -477,6 +478,11 @@ const farsiHooshTts = createFarsiHooshProvider();
 
 
 
+const fluxConversationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false,
+  message: { error: 'Too many conversation requests. Try again shortly.', code: 'CONVERSATION_RATE_LIMITED' }
+});
+createFluxConversation().mount(app, fluxConversationLimiter);
 app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
   // Gemini is the primary Persian TTS provider. On quota, rate-limit, timeout,
   // network, or invalid-audio failures, continue to the configured Cilla fallback.
@@ -2952,6 +2958,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
 
       // Conversation-mode button (appearance step); loads after the page scripts so the composer exists.
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=1.3.0"></script>\n</body>');
+      orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-engine.js?v=1.0.0"></script>\n</body>');
 
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
       const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.1-upload-nonblocking"></script>';
