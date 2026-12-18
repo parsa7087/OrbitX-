@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 
-assert.ok(server.includes('<script src="/orbitx-conversation-mode.js?v=1.3.0"></script>'), 'the live route must load the conversation-mode button');
-assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v=1.3.0'), 'the button loads after the page scripts');
+assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=1\.3\.\d+"><\/script>/, 'the live route must load the conversation-mode button');
+assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v='), 'the button loads after the page scripts');
 /* Placed before the mic so the mic / send / dictation geometry stays untouched. */
 assert.match(source, /mic\.insertAdjacentElement\('beforebegin', btn\)/);
 /* Same wave as the speech-to-text pill: palette, spring physics, level history. */
@@ -44,6 +44,19 @@ assert.match(source, /setState\(s\)/);
 assert.match(source, /setOutputLevel\(x\)/);
 assert.match(source, /orbitx:conversation-speaker/);
 assert.match(source, /e\.key === 'Escape' && active/);
+/* First open is smooth: keyboard closes first, layers are pre-painted, composer restyle waits until covered. */
+assert.match(source, /function settle\(cb\)/, 'the screen opens only after the keyboard has finished resizing the page');
+assert.match(source, /function warm\(\)/);
+assert.match(source, /\.ob-vs\.warm\{visibility:visible;clip-path:none;opacity:\.003/);
+assert.match(source, /function applyVc\(delay\)/);
+assert.doesNotMatch(source, /micOrig = \{[^}]*\};\s*compose\.classList\.add\('ob-vc'\)/, 'the composer restyle is not applied at the tap');
+/* The mic flies to the big mute button at the bottom and back (FLIP ghost), always cleaned up. */
+assert.match(source, /function flyMic\(dir, tcx, tcy\)/);
+assert.match(source, /function endFlight\(keepAway\)/);
+assert.match(source, /ob-mic-away/);
+assert.match(source, /vs-await/);
+assert.match(source, /move\.onfinish = done/);
+assert.match(source, /setTimeout\(done, dur \+ delay \+ 250\)/, 'a fallback timer always removes the ghost');
 /* Appearance step only: no network, no keys, no microphone access. */
 const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 assert.doesNotMatch(code, /getUserMedia|WebSocket|fetch\(|deepgram|apiKey/i);
