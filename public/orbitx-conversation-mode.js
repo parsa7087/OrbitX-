@@ -139,7 +139,21 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash,html.orbitx-reduce-motio
 #botPanel .obot-log{transition:opacity .5s ease}
 #botPanel.ob-vc-hide-log .obot-log{opacity:0}
 html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .ob-vs *{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}
-@media(prefers-reduced-motion:reduce){#botPanel .ob-vs,#botPanel .ob-vs *{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}}`;
+@media(prefers-reduced-motion:reduce){#botPanel .ob-vs,#botPanel .ob-vs *{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}}
+/* First-open smoothness: the heavy layers are painted once in the background (.warm, invisible) and the blobs only move while the screen is on. */
+#botPanel .ob-vs:not(.on):not(.warm) .vs-b{animation-play-state:paused}
+#botPanel .ob-vs.warm{visibility:visible;clip-path:none;opacity:.003;pointer-events:none;transition:none!important}
+#botPanel .ob-vs.warm *{transition:none!important;pointer-events:none!important}
+#botPanel .ob-vs.warm .vs-stage,#botPanel .ob-vs.warm .vs-halo{opacity:1}
+/* The microphone flies from the composer to the big mute button at the bottom (and back), like Claude's. */
+#botPanel .ob-vs .vs-mute.vs-await{visibility:hidden}
+html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot-compose.ob-vc.ob-mic-away #obotMic{visibility:hidden!important}
+#botPanel .ob-gh{position:absolute;z-index:70;pointer-events:none;border-radius:50%;display:grid;place-items:center;will-change:transform;transform-origin:50% 50%;direction:ltr}
+#botPanel .ob-gh i{position:absolute;inset:0;display:block}
+#botPanel .ob-gh .gh-to{border-radius:50%;background:color-mix(in srgb,#fff 11%,transparent)}
+#botPanel .ob-gh.gh-muted .gh-to{background:#e4474b}
+#botPanel .ob-gh svg{position:relative;width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+#botPanel .ob-gh .vs-slash,#botPanel .ob-gh .vs-cut{display:none}`;
   const style = document.createElement('style');
   style.id = 'orbitx-conversation-css';
   style.textContent = css;
@@ -275,6 +289,27 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
   /* ───────── the microphone button becomes Claude's mute / unmute toggle ───────── */
   const GUARD = ['pointerdown', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'contextmenu', 'click'];
   let slash = null, micOrig = null, stream = null;
+  let micLook = null, flight = null, composeAnim = null, vcTimer = 0, openTok = 0, warmed = false, settleRaf = 0;
+  const FLY = 'cubic-bezier(.32,.72,0,1)';
+  const vv = () => window.visualViewport;
+  const kbIsOpen = () => {
+    const ae = document.activeElement;
+    if (ae && compose.contains(ae) && /^(TEXTAREA|INPUT)$/.test(ae.tagName)) return true;
+    const v = vv();
+    return !!v && window.innerHeight - v.height > 120;
+  };
+  /* The keyboard is closed first and the screen opens only after the page has stopped resizing, so nothing jumps under the animation. */
+  function settle(cb) {
+    cancelAnimationFrame(settleRaf);
+    const v = vv(), t0 = performance.now();
+    let hh = v ? v.height : innerHeight, since = t0;
+    const step = now => {
+      const h2 = v ? v.height : innerHeight;
+      if (Math.abs(h2 - hh) > .5) { hh = h2; since = now; }
+      if (now - since >= 140 || now - t0 >= 520) { settleRaf = 0; cb(); } else settleRaf = requestAnimationFrame(step);
+    };
+    settleRaf = requestAnimationFrame(step);
+  }
   /* Runs before the mic's own handlers (capture on the composer), so dictation never starts while talking. */
   function guard(e) {
     const m = e.target && e.target.closest && e.target.closest('.obot-mic');
@@ -301,7 +336,7 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
   function enterVoice() {
     try { const c = window.orbitxVoiceCtl; if (c && c.state && c.state() !== 'idle' && window.orbitxVoiceCancel) window.orbitxVoiceCancel(); } catch (_) {}
     micOrig = { l: mic.getAttribute('aria-label'), t: mic.title };
-    compose.classList.add('ob-vc');
+    captureLook();
     const sv = mic.querySelector('svg');
     if (sv && !sv.querySelector('.ob-slash')) {
       slash = document.createElementNS(NS, 'g');
@@ -319,8 +354,15 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
     const ae = document.activeElement;
     if (ae && compose.contains(ae) && ae.blur) ae.blur();
   }
+  /* The composer's voice-mode restyle is applied only once the voice screen covers it, so it never flashes. */
+  function applyVc(delay) {
+    clearTimeout(vcTimer);
+    if (!delay || btn.offsetWidth < 10) compose.classList.add('ob-vc');
+    else vcTimer = setTimeout(() => { if (active) compose.classList.add('ob-vc'); }, delay);
+  }
   function leaveVoice() {
     GUARD.forEach(ty => compose.removeEventListener(ty, guard, true));
+    clearTimeout(vcTimer);
     compose.classList.remove('ob-vc');
     mic.classList.remove('ob-muted');
     mic.removeAttribute('aria-pressed');
@@ -333,7 +375,7 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
   }
   new MutationObserver(() => { if (active) micLabel(); }).observe(mic, { attributes: true, attributeFilter: ['aria-label', 'title'] });
   /* Leaving the bot screen ends the conversation, so nothing keeps listening in the background. */
-  new MutationObserver(() => { if (active && !panel.classList.contains('active')) set(false); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { if (active && !panel.classList.contains('active')) set(false); else if (!active) warm(); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
 
   /* ───────── the voice screen: opens as a circle out of the wave button, like Claude's ───────── */
   const svgi = (inner, extra) => '<svg viewBox="0 0 24 24" aria-hidden="true"' + (extra || '') + '>' + inner + '</svg>';
@@ -389,14 +431,93 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
     vs.classList.toggle('st-think', st === 'thinking');
     vs.classList.toggle('st-speak', st === 'speaking');
   }
+  function captureLook() {
+    const cs = getComputedStyle(mic), sv = mic.querySelector('svg');
+    micLook = { bi: cs.backgroundImage, bc: cs.backgroundColor, bs: cs.boxShadow, col: cs.color, br: cs.borderRadius, icon: sv ? sv.getBoundingClientRect().width : 0 };
+  }
+  function endFlight(keepAway) {
+    const f = flight;
+    flight = null;
+    if (f) { clearTimeout(f.tm); try { f.anim.cancel(); } catch (_) {} f.el.remove(); }
+    vsMute.classList.remove('vs-await');
+    if (!keepAway) compose.classList.remove('ob-mic-away');
+  }
+  /* FLIP flight of a mic "ghost" between the composer mic and the big mute button. dir: 'in' | 'out'. */
+  function flyMic(dir, tcx, tcy) {
+    endFlight(dir === 'in');
+    if (!micLook) captureLook();
+    if (still() || !panel.animate) { if (dir === 'in') compose.classList.add('ob-mic-away'); else compose.classList.remove('ob-mic-away'); return; }
+    const pr = panel.getBoundingClientRect(), mr = mic.getBoundingClientRect();
+    const W = vsMute.offsetWidth || 62, s0 = (mr.width || 42) / W;
+    /* The composer may still be sliding (its own fade animation); measure the mic where it will come to rest. */
+    const tl = (getComputedStyle(compose).translate || '').split(' '), lift = tl.length > 1 ? parseFloat(tl[1]) || 0 : 0;
+    const dx = mr.left + mr.width / 2 - tcx, dy = mr.top + mr.height / 2 - lift - tcy;
+    const el = document.createElement('div');
+    el.className = 'ob-gh' + (muted ? ' gh-muted' : '');
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'left:' + (tcx - W / 2 - pr.left) + 'px;top:' + (tcy - W / 2 - pr.top) + 'px;width:' + W + 'px;height:' + W + 'px;color:' + micLook.col;
+    const from = document.createElement('i'), to = document.createElement('i');
+    from.className = 'gh-from'; to.className = 'gh-to';
+    const px = parseFloat(micLook.br);
+    from.style.cssText = 'background-image:' + micLook.bi + ';background-color:' + micLook.bc + ';box-shadow:' + micLook.bs + ';border-radius:' + (/%/.test(micLook.br) || !px ? '50%' : (px / s0).toFixed(1) + 'px');
+    el.append(from, to);
+    el.insertAdjacentHTML('beforeend', ICO.mic.replace(/vsm-mask/g, 'vsg-mask'));
+    const ico = el.querySelector('svg');
+    if (micLook.icon) ico.style.width = ico.style.height = Math.round(micLook.icon / s0) + 'px';
+    panel.append(el);
+    vsMute.classList.add('vs-await');
+    compose.classList.add('ob-mic-away');
+    const near = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + s0.toFixed(4) + ')', far = 'none';
+    const inn = dir === 'in', dur = inn ? 780 : 640, delay = inn ? 90 : 0;
+    const move = el.animate(inn ? [{ transform: near }, { transform: far }] : [{ transform: far }, { transform: near }], { duration: dur, delay, easing: FLY, fill: 'both' });
+    from.animate(inn ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dur * .6, delay: delay + (inn ? 0 : dur * .4), easing: 'ease', fill: 'both' });
+    to.animate(inn ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: dur * .6, delay: delay + (inn ? 0 : dur * .4), easing: 'ease', fill: 'both' });
+    const done = () => { if (flight && flight.el === el) endFlight(inn); };
+    flight = { el, anim: move, tm: setTimeout(done, dur + delay + 250) };
+    move.onfinish = done;
+  }
+  const composeFade = on => {
+    try { composeAnim && composeAnim.cancel(); } catch (_) {}
+    composeAnim = null;
+    if (still() || !compose.animate) return;
+    const a = compose.animate(on ? [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 14px' }] : [{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }],
+      { duration: on ? 360 : 460, delay: on ? 110 : 240, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
+    composeAnim = a;
+    if (!on) { const clr = () => { if (composeAnim === a) { try { a.cancel(); } catch (_) {} composeAnim = null; } }; a.onfinish = clr; setTimeout(clr, 1100); }
+  };
   function showVs(on) {
     if (on) {
       const pr = panel.getBoundingClientRect(), br = btn.getBoundingClientRect();
       vs.style.setProperty('--ox', Math.round(br.left + br.width / 2 - pr.left) + 'px');
       vs.style.setProperty('--oy', Math.round(br.top + br.height / 2 - pr.top) + 'px');
+      vs.classList.remove('warm');
       vsSync();
-    } else panel.classList.remove('ob-vc-hide-log');
+      /* The mute button's resting spot, read before the entrance transforms start (they are still at their start values). */
+      const tr = vsMute.getBoundingClientRect();
+      const cx = tr.left + tr.width / 2, cy = tr.top + tr.height / 2 - (vs.classList.contains('on') ? 0 : 16);
+      flyMic('in', cx, cy);
+      composeFade(true);
+      applyVc(still() ? 0 : 700);
+    } else {
+      panel.classList.remove('ob-vc-hide-log');
+      if (vs.classList.contains('on')) {
+        const tr = vsMute.getBoundingClientRect();
+        flyMic('out', tr.left + tr.width / 2, tr.top + tr.height / 2);
+        composeFade(false);
+      } else { endFlight(); try { composeAnim && composeAnim.cancel(); } catch (_) {} composeAnim = null; }
+    }
     vs.classList.toggle('on', on);
+  }
+  /* Paint the heavy glow layers once while idle, invisibly, so the first real opening has nothing left to compile. */
+  function warm() {
+    if (warmed || active || !panel.classList.contains('active') || !panel.offsetParent) return;
+    warmed = true;
+    const go = () => {
+      if (active) return;
+      vs.classList.add('warm');
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => vs.classList.remove('warm'))));
+    };
+    (window.requestIdleCallback || (f => setTimeout(f, 400)))(go, { timeout: 1500 });
   }
   vsMute.addEventListener('click', () => setMuted(!muted));
   q1('.vs-end').addEventListener('click', () => { buzz(6); set(false); });
@@ -419,9 +540,18 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
     on = !!on;
     if (on === active) return active;
     active = on;
-    if (on) { size(); h = []; v = []; hist.fill(0); L = 0; t0 = 0; muted = false; mm = 0; enterVoice(); }
-    else { muted = false; leaveVoice(); }
-    showVs(on);
+    const tok = ++openTok;
+    cancelAnimationFrame(settleRaf);
+    if (on) {
+      size(); h = []; v = []; hist.fill(0); L = 0; t0 = 0; muted = false; mm = 0;
+      const kb = kbIsOpen();
+      enterVoice();
+      if (kb) settle(() => { if (tok === openTok && active) showVs(true); });
+      else showVs(true);
+    } else {
+      muted = false; leaveVoice();
+      showVs(false);
+    }
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', String(on));
     label(); pop(); buzz(on ? 9 : 6);
@@ -431,6 +561,8 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
   }
   btn.addEventListener('click', e => { e.preventDefault(); set(!active); });
   window.addEventListener('resize', () => { if (active) size(); });
+  panel.addEventListener('pointerenter', warm, { once: true, passive: true });
+  warm();
   new MutationObserver(label).observe(root, { attributes: true, attributeFilter: ['lang'] });
   label();
 
