@@ -1146,10 +1146,6 @@ async function tryElevenLabsTts(req, res, speechText) {
       });
       return res.status(200).send(audio);
     } catch (error) {
-      console.error('[ORBIT X] Persian TTS request failed:', {
-        name: String(error?.name || 'Error').slice(0, 40),
-        code: error?.code ? String(error.code).slice(0, 40) : undefined
-      });
       console.warn('[ORBIT X] ElevenLabs Persian TTS request failed; continuing fallback chain:', {
         name: String(error?.name || 'Error').slice(0, 40),
         code: error?.code ? String(error.code).slice(0, 40) : undefined
@@ -1174,6 +1170,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
   }
 
   const providerOrder = normalizeTtsProviderOrder(process.env.TTS_PROVIDER_ORDER);
+  console.info('[ORBIT X] Persian TTS provider priority:', { providerOrder });
   for (const providerName of providerOrder) {
     if (res.destroyed || res.writableEnded || res.headersSent) return;
     const runProvider = TTS_PROVIDER_HANDLERS[providerName];
