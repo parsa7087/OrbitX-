@@ -7,10 +7,12 @@ if (!OC || !panel || window.OrbitConversationEngine) return;
 const log = panel.querySelector('.obot-log');
 const T = (fa, en) => document.documentElement.lang === 'en' ? en : fa;
 const S = {
-  wanted: false, starting: false, session: null, sdk: null, generation: 0,
+  wanted: false, starting: false, session: null, sdk: null, generation: 0, attempt: 0,
   muted: false, previewing: false, speaker: true, meter: 0, seen: new Map(),
-  suppress: false, pendingVoice: false
+  suppress: false, pendingVoice: false, reconnectTimer: 0, reconnectAttempts: 0, stableTimer: 0
 };
+const RECONNECT_DELAYS = [800, 1700, 3400];
+const MAX_RECONNECT_ATTEMPTS = RECONNECT_DELAYS.length;
 
 function toast(message) {
   let el = panel.querySelector('.ob-voice-toast');
@@ -70,7 +72,7 @@ function loadSdk() {
   if (sdkPromise) return sdkPromise;
   sdkPromise = (async () => {
     let last;
-    for (const url of ['https://esm.sh/@elevenlabs/client@1.0.0', 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.0.0/+esm']) {
+    for (const url of ['https://esm.sh/@elevenlabs/client@1.44.0', 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.44.0/+esm']) {
       try {
         const module = await import(url);
         if (module?.Conversation?.startSession) {
@@ -191,9 +193,82 @@ function startMeter(session) {
   }, 90);
 }
 
+function clearReconnectTimer() {
+  if (S.reconnectTimer) window.clearTimeout(S.reconnectTimer);
+  S.reconnectTimer = 0;
+}
+function clearStableTimer() {
+  if (S.stableTimer) window.clearTimeout(S.stableTimer);
+  S.stableTimer = 0;
+}
+function finishVoiceSession(generation, message) {
+  if (generation !== S.generation) return;
+  clearReconnectTimer();
+  clearStableTimer();
+  S.generation++;
+  S.wanted = false;
+  S.starting = false;
+  S.session = null;
+  S.reconnectAttempts = 0;
+  S.previewing = false;
+  stopMeter();
+  setState('');
+  if (message) toast(message);
+  closeUi();
+}
+function canRetryStart(error) {
+  const code = String(error?.code || error?.name || '');
+  const permanent = new Set([
+    'NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError', 'SecurityError',
+    'VOICE_NOT_CONFIGURED', 'VOICE_TOKEN_FAILED', 'VOICE_TOKEN_RATE_LIMITED',
+    'VOICE_ORIGIN_FORBIDDEN', 'VOICE_ENGINE_NOT_READY', 'VOICE_KEY_INVALID'
+  ]);
+  return !permanent.has(code);
+}
+function scheduleReconnect(generation, details) {
+  if (generation !== S.generation || !S.wanted || S.reconnectTimer) return;
+  const reason = String(details?.reason || 'unknown').toLowerCase();
+  if (reason === 'user') {
+    finishVoiceSession(generation, '');
+    return;
+  }
+  if (reason === 'agent') {
+    finishVoiceSession(generation, T('مکالمه صوتی توسط سرویس پایان یافت.', 'The voice session was ended by the service.'));
+    return;
+  }
+
+  S.session = null;
+  S.starting = false;
+  clearStableTimer();
+  stopMeter();
+  setState('thinking');
+  if (S.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+    finishVoiceSession(generation, T(
+      'اتصال صوتی پایدار نماند. اتصال اینترنت را بررسی کن و دوباره شروع کن.',
+      'The voice connection could not be restored. Check your connection and try again.'
+    ));
+    return;
+  }
+
+  const attempt = ++S.reconnectAttempts;
+  const delay = RECONNECT_DELAYS[attempt - 1];
+  if (attempt === 1) {
+    toast(T('ارتباط صوتی ناپایدار شد؛ در حال تلاش برای اتصال مجدد…', 'Voice connection dropped briefly. Reconnecting…'));
+  }
+  S.reconnectTimer = window.setTimeout(() => {
+    S.reconnectTimer = 0;
+    if (generation !== S.generation || !S.wanted || S.starting || S.session) return;
+    void start({ retry: true });
+  }, delay);
+}
+
 async function stop() {
   S.wanted = false;
   S.generation++;
+  S.attempt++;
+  clearReconnectTimer();
+  clearStableTimer();
+  S.reconnectAttempts = 0;
   const session = S.session;
   S.session = null;
   S.starting = false;
@@ -217,11 +292,21 @@ function explain(error) {
   return T('شروع مکالمه زنده ممکن نشد. دوباره تلاش کن.', 'Could not start live conversation. Try again.');
 }
 
-async function start() {
-  if (S.wanted || S.starting || S.session) return;
-  S.wanted = true;
+async function start(options = {}) {
+  const retry = options?.retry === true;
+  if (S.starting || S.session || (!retry && S.wanted)) return;
+  if (!retry) {
+    clearReconnectTimer();
+    clearStableTimer();
+    S.reconnectAttempts = 0;
+    S.wanted = true;
+    S.generation++;
+  }
+  if (!S.wanted) return;
   S.starting = true;
-  const generation = ++S.generation;
+  const generation = S.generation;
+  const attemptId = ++S.attempt;
+  let disconnectHandled = false;
   S.muted = !!OC.isMuted?.();
   S.speaker = OC.isSpeakerOn ? !!OC.isSpeakerOn() : true;
   setState('thinking');
@@ -240,41 +325,45 @@ async function start() {
       } else throw error;
     }
     const module = await modulePromise;
-    if (generation !== S.generation || !S.wanted) return;
+    if (generation !== S.generation || attemptId !== S.attempt || !S.wanted) return;
 
     const session = await module.Conversation.startSession({
       conversationToken: token,
       connectionType: 'webrtc',
       onConnect: () => {
-        if (generation !== S.generation) return;
+        if (generation !== S.generation || attemptId !== S.attempt) return;
         S.starting = false;
         setState('listening');
       },
-      onDisconnect: () => {
-        if (generation !== S.generation) return;
-        S.session = null;
-        S.starting = false;
-        S.wanted = false;
-        stopMeter();
-        setState('');
-        toast(T('ارتباط مکالمه صوتی قطع شد.', 'Live voice connection ended.'));
-        closeUi();
+      onDisconnect: details => {
+        if (generation !== S.generation || attemptId !== S.attempt || disconnectHandled) return;
+        disconnectHandled = true;
+        const reason = String(details?.reason || 'unknown').slice(0, 24);
+        const contextType = String(details?.context?.type || '').slice(0, 48);
+        const closeCode = Number(details?.closeCode) || undefined;
+        console.warn('[ORBIT X] voice session disconnected:', { reason, contextType, closeCode });
+        scheduleReconnect(generation, details);
       },
-      onError: error => {
-        if (generation === S.generation) {
-          console.warn('[ORBIT X] voice browser error:', String(error?.name || 'Error').slice(0, 50));
-          toast(explain(error));
-        }
+      onError: (message, context) => {
+        if (generation !== S.generation || attemptId !== S.attempt) return;
+        const detail = String(message || context?.message || 'Unknown voice error').slice(0, 120);
+        console.warn('[ORBIT X] voice browser error:', detail);
       },
       onMessage: addMessage,
       onModeChange: modeEvent => {
-        if (generation !== S.generation) return;
+        if (generation !== S.generation || attemptId !== S.attempt) return;
         const mode = String(modeEvent?.mode || modeEvent || '').toLowerCase();
         setState(mode === 'speaking' ? 'speaking' : mode === 'thinking' ? 'thinking' : 'listening');
+      },
+      onStatusChange: statusEvent => {
+        if (generation !== S.generation || attemptId !== S.attempt) return;
+        const status = String(statusEvent?.status || '').toLowerCase();
+        if (status === 'connecting' || status === 'disconnecting') setState('thinking');
+        else if (status === 'connected') setState('listening');
       }
     });
 
-    if (generation !== S.generation || !S.wanted) {
+    if (generation !== S.generation || attemptId !== S.attempt || !S.wanted || disconnectHandled) {
       try { await session.endSession(); } catch (_) {}
       return;
     }
@@ -282,22 +371,39 @@ async function start() {
     S.starting = false;
     await applyMic();
     await applySpeaker();
+    if (generation !== S.generation || attemptId !== S.attempt || !S.wanted || disconnectHandled || S.session !== session) {
+      try { await session.endSession(); } catch (_) {}
+      return;
+    }
     startMeter(session);
     setState('listening');
+    clearStableTimer();
+    if (S.reconnectAttempts > 0) {
+      S.stableTimer = window.setTimeout(() => {
+        if (generation === S.generation && attemptId === S.attempt && S.session === session) {
+          S.reconnectAttempts = 0;
+        }
+      }, 30000);
+    }
   } catch (error) {
-    if (generation !== S.generation) return;
+    if (generation !== S.generation || attemptId !== S.attempt || !S.wanted) return;
     S.starting = false;
-    S.wanted = false;
     stopMeter();
     console.warn('[ORBIT X] voice start failed:', String(error?.code || error?.name || 'Error').slice(0, 60));
-    toast(explain(error));
-    closeUi();
+    if (canRetryStart(error)) {
+      scheduleReconnect(generation, { reason: 'error' });
+    } else {
+      finishVoiceSession(generation, explain(error));
+    }
   }
 }
-
 async function restartForVoice() {
   if (!OC.isActive()) return;
   const generation = ++S.generation;
+  S.attempt++;
+  clearReconnectTimer();
+  clearStableTimer();
+  S.reconnectAttempts = 0;
   const current = S.session;
   S.session = null;
   S.wanted = false;
@@ -357,7 +463,7 @@ if (voiceSheet && window.MutationObserver) {
 
 window.addEventListener('pagehide', () => { void stop(); }, { once: true });
 window.OrbitConversationEngine = {
-  version: '1.1.0',
+  version: '1.2.0',
   state: () => !S.wanted ? 'idle' : S.session ? 'connected' : 'connecting',
   isRunning: () => S.wanted || !!S.session,
   stop
