@@ -110,7 +110,7 @@ export function parseCillaModelIds(payload) {
 }
 
 export function rankCillaTtsModelIds(discoveredIds, preferredModel) {
-  const preferred = safeField(preferredModel)?.toLowerCase() || 'cilla-mini-v2';
+  const preferred = safeField(preferredModel)?.toLowerCase() || 'cilla-lite-v2';
   const discovered = [...new Set((Array.isArray(discoveredIds) ? discoveredIds : [])
     .map(value => safeField(value)?.toLowerCase() || '')
     .filter(id => /^cilla-(?:mini|lite)(?:-v[0-9]+)?$/.test(id)))];
