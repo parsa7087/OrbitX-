@@ -3133,10 +3133,10 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-attachment-store.js?v=1.0.0"></script>\n</body>');
 
       // Conversation-mode button (appearance step); loads after the page scripts so the composer exists.
-      orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=1.3.0"></script>\n</body>');
+      orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=1.3.1"></script>\n</body>');
 
       // Add ElevenLabs realtime transport to the current conversation panel without creating a second UI.
-      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.0.1"></script>';
+      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.1.0"></script>';
       if (countOccurrences(orbitV1495Html, 'orbit-voice.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X voice client injection point is invalid or duplicated.');
       }
@@ -3226,30 +3226,196 @@ async function handleOrbitVoiceTranscript(transcript,signal,session){
     try{await session.sendResponse('در دریافت پاسخ مشکلی پیش آمد. لطفاً دوباره بگویید.');}catch(_){}
   }
 }
-async function attachOrbitVoiceEngine(httpServer){
-  const apiKey=String(process.env.ELEVENLABS_API_KEY||'').trim();
-  const engineId=String(process.env.ELEVENLABS_SPEECH_ENGINE_ID||'').trim();
+const ORBIT_VOICE_DEFINITIONS = [
+  { key: 'sara', name: 'Sara', env: 'ELEVENLABS_VOICE_SARA' },
+  { key: 'myriam', name: 'Myriam', env: 'ELEVENLABS_VOICE_MYRIAM' },
+  { key: 'javid', name: 'Javid', env: 'ELEVENLABS_VOICE_JAVID' },
+  { key: 'kasra', name: 'Kasra', env: 'ELEVENLABS_VOICE_KASRA' }
+];
+const orbitVoiceProfiles = new Map();
+let orbitVoiceProfilesReady = Promise.resolve(false);
+
+async function elevenLabsSpeechEngineRequest(apiKey, route, method = 'GET', body = undefined) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 18000);
+  try {
+    const response = await fetch('https://api.elevenlabs.io' + route, {
+      method,
+      headers: {
+        'xi-api-key': apiKey,
+        ...(body ? { 'Content-Type': 'application/json' } : {})
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: controller.signal
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const detail = payload?.detail && typeof payload.detail === 'object' ? payload.detail : {};
+      const error = new Error(String(detail.message || payload?.message || 'ElevenLabs Speech Engine request failed'));
+      error.status = response.status;
+      error.providerCode = String(detail.code || '').slice(0, 80);
+      throw error;
+    }
+    return payload;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function orbitVoiceWebSocketTarget(baseConfig, key) {
+  const base = String(process.env.PUBLIC_WS_URL || baseConfig?.speech_engine?.ws_url || '').trim();
+  if (!base) throw new Error('PUBLIC_WS_URL is not configured for voice profiles.');
+  const url = new URL(base);
+  if (url.protocol !== 'wss:' || url.username || url.password || url.search || url.hash) {
+    throw new Error('PUBLIC_WS_URL must be a clean secure WebSocket URL.');
+  }
+  const route = '/ws/voices/' + key;
+  url.pathname = route;
+  return { url: url.href, path: route };
+}
+
+async function ensureOrbitVoiceProfile(apiKey, baseConfig, key, voiceId) {
+  if (!memory.enabled || !memory.pool) throw new Error('Persistent memory database is required to store voice engine IDs.');
+  await memory.init();
+  await memory.pool.query(
+    'CREATE TABLE IF NOT EXISTS orbitx_voice_engine_profiles (' +
+    'voice_key text PRIMARY KEY, engine_id text NOT NULL UNIQUE, voice_id text NOT NULL, ' +
+    'websocket_path text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())'
+  );
+  const target = orbitVoiceWebSocketTarget(baseConfig, key);
+  const db = await memory.pool.connect();
+  let profile = null;
+  try {
+    await db.query('BEGIN');
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', ['orbitx-voice-engine:' + key]);
+    const current = await db.query(
+      'SELECT engine_id, voice_id, websocket_path FROM orbitx_voice_engine_profiles WHERE voice_key=$1',
+      [key]
+    );
+    let engineId = current.rowCount ? String(current.rows[0].engine_id || '') : '';
+    const needsCreate = !/^seng_[A-Za-z0-9]+$/.test(engineId);
+    if (needsCreate) {
+      const requestBody = {
+        name: 'ORBIT X Live Voice - ' + key,
+        speech_engine: { ...(baseConfig.speech_engine || {}), ws_url: target.url },
+        ...(baseConfig.asr ? { asr: baseConfig.asr } : {}),
+        tts: { ...(baseConfig.tts || {}), voice_id: voiceId },
+        ...(baseConfig.turn ? { turn: baseConfig.turn } : {}),
+        ...(baseConfig.vad ? { vad: baseConfig.vad } : {}),
+        ...(baseConfig.conversation ? { conversation: baseConfig.conversation } : {}),
+        ...(baseConfig.privacy ? { privacy: baseConfig.privacy } : {}),
+        ...(baseConfig.call_limits ? { call_limits: baseConfig.call_limits } : {}),
+        ...(baseConfig.auth ? { auth: baseConfig.auth } : {}),
+        language: baseConfig.language || 'fa',
+        ...(Number.isFinite(Number(baseConfig.cascade_timeout_seconds))
+          ? { cascade_timeout_seconds: Number(baseConfig.cascade_timeout_seconds) }
+          : {}),
+        tags: [...new Set([...(Array.isArray(baseConfig.tags) ? baseConfig.tags : []), 'orbitx', 'voice-' + key])]
+      };
+      const created = await elevenLabsSpeechEngineRequest(apiKey, '/v1/speech-engine', 'POST', requestBody);
+      engineId = String(created?.speech_engine_id || '').trim();
+      if (!/^seng_[A-Za-z0-9]+$/.test(engineId)) throw new Error('ElevenLabs returned an invalid Speech Engine ID.');
+      await db.query(
+        'INSERT INTO orbitx_voice_engine_profiles(voice_key,engine_id,voice_id,websocket_path) ' +
+        'VALUES($1,$2,$3,$4) ON CONFLICT(voice_key) DO UPDATE SET engine_id=EXCLUDED.engine_id,' +
+        'voice_id=EXCLUDED.voice_id,websocket_path=EXCLUDED.websocket_path,updated_at=now()',
+        [key, engineId, voiceId, target.path]
+      );
+    } else {
+      const oldVoiceId = String(current.rows[0].voice_id || '');
+      const oldPath = String(current.rows[0].websocket_path || '');
+      if (oldVoiceId !== voiceId || oldPath !== target.path) {
+        await elevenLabsSpeechEngineRequest(apiKey, '/v1/speech-engine/' + encodeURIComponent(engineId), 'PATCH', {
+          speech_engine: { ...(baseConfig.speech_engine || {}), ws_url: target.url },
+          tts: { ...(baseConfig.tts || {}), voice_id: voiceId }
+        });
+        await db.query(
+          'UPDATE orbitx_voice_engine_profiles SET voice_id=$2,websocket_path=$3,updated_at=now() WHERE voice_key=$1',
+          [key, voiceId, target.path]
+        );
+      } else {
+        /* Confirm a persisted ID still exists before trying to attach it. */
+        await elevenLabsSpeechEngineRequest(apiKey, '/v1/speech-engine/' + encodeURIComponent(engineId));
+      }
+    }
+    await db.query('COMMIT');
+    profile = { key, engineId, voiceId, wsPath: target.path };
+  } catch (error) {
+    try { await db.query('ROLLBACK'); } catch (_) {}
+    throw error;
+  } finally {
+    db.release();
+  }
+  return profile;
+}
+
+function orbitVoiceSessionCallbacks() {
+  return {
+    debug: false,
+    onTranscript: handleOrbitVoiceTranscript,
+    onClose: session => voiceContexts.delete(String(session?.conversationId || '')),
+    onDisconnect: session => voiceContexts.delete(String(session?.conversationId || '')),
+    onError: error => console.warn('[ORBIT X] ElevenLabs Speech Engine error:', errorDetails(error))
+  };
+}
+
+async function attachOrbitVoiceEngine(httpServer) {
+  const apiKey = String(process.env.ELEVENLABS_API_KEY || '').trim();
+  const engineId = String(process.env.ELEVENLABS_SPEECH_ENGINE_ID || '').trim();
   voiceRouter.setRuntimeReady(false);
-  if(!apiKey||!/^seng_[A-Za-z0-9]+$/.test(engineId)){
+  voiceRouter.setVoiceProfileResolver(async key => {
+    await orbitVoiceProfilesReady;
+    return orbitVoiceProfiles.get(key) || null;
+  });
+  if (!apiKey || !/^seng_[A-Za-z0-9]+$/.test(engineId)) {
     voiceRouter.setRuntimeUnavailable();
     console.info('[ORBIT X] ElevenLabs Speech Engine is not configured; voice remains disabled.');
     return;
   }
-  try{
-    const elevenlabs=new ElevenLabsClient({apiKey,maxRetries:1});
-    const engine=await elevenlabs.speechEngine.get(engineId);
-    await engine.attach(httpServer,'/ws',{
-      debug:false,
-      onTranscript:handleOrbitVoiceTranscript,
-      onClose:session=>voiceContexts.delete(String(session?.conversationId||'')),
-      onDisconnect:session=>voiceContexts.delete(String(session?.conversationId||'')),
-      onError:error=>console.warn('[ORBIT X] ElevenLabs Speech Engine error:',errorDetails(error))
-    });
+  try {
+    const elevenlabs = new ElevenLabsClient({ apiKey, maxRetries: 1 });
+    const baseConfig = await elevenLabsSpeechEngineRequest(apiKey, '/v1/speech-engine/' + encodeURIComponent(engineId));
+    const baseEngine = await elevenlabs.speechEngine.get(engineId);
+    await baseEngine.attach(httpServer, '/ws', orbitVoiceSessionCallbacks());
     voiceRouter.setRuntimeReady(true);
-    console.info('[ORBIT X] ElevenLabs Speech Engine attached at /ws.');
-  }catch(error){
+    console.info('[ORBIT X] ElevenLabs default Speech Engine attached at /ws.');
+
+    /* Each voice gets its own Speech Engine resource and WebSocket path. This avoids
+       mutating one shared engine's TTS voice while other visitors may be in a call. */
+    orbitVoiceProfilesReady = (async () => {
+      if (!memory.enabled || !memory.pool) {
+        console.warn('[ORBIT X] voice switching is unavailable because persistent profile storage is not configured.');
+        return false;
+      }
+      const configured = ORBIT_VOICE_DEFINITIONS.filter(definition => {
+        const value = String(process.env[definition.env] || '').trim();
+        return /^[A-Za-z0-9_-]{10,100}$/.test(value);
+      });
+      const outcomes = await Promise.allSettled(configured.map(async definition => {
+        const voiceId = String(process.env[definition.env]).trim();
+        const profile = await ensureOrbitVoiceProfile(apiKey, baseConfig, definition.key, voiceId);
+        const engine = await elevenlabs.speechEngine.get(profile.engineId);
+        await engine.attach(httpServer, profile.wsPath, orbitVoiceSessionCallbacks());
+        orbitVoiceProfiles.set(definition.key, profile);
+        console.info('[ORBIT X] voice profile attached:', definition.key);
+        return profile;
+      }));
+      for (let index = 0; index < outcomes.length; index++) {
+        const outcome = outcomes[index];
+        if (outcome.status === 'rejected') {
+          const key = configured[index]?.key || 'unknown';
+          console.warn('[ORBIT X] voice profile could not be prepared:', key, errorDetails(outcome.reason));
+        }
+      }
+      return configured.length > 0 && [...orbitVoiceProfiles.keys()].length > 0;
+    })().catch(error => {
+      console.warn('[ORBIT X] voice profile setup failed; the default voice remains available:', errorDetails(error));
+      return false;
+    });
+    void orbitVoiceProfilesReady;
+  } catch (error) {
     voiceRouter.setRuntimeUnavailable();
-    console.error('[ORBIT X] ElevenLabs Speech Engine attach failed:',errorDetails(error));
+    console.error('[ORBIT X] ElevenLabs Speech Engine attach failed:', errorDetails(error));
   }
 }
 
