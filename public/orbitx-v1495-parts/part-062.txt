@@ -84,6 +84,22 @@ function speechText(msg){
   .replace(/[ \t]{2,}/g,' ')
   .trim();
 }
+function splitSpeechText(value,limit=4500){
+ let rest=String(value||'').trim(),out=[];
+ while(rest.length>limit){
+  const windowText=rest.slice(0,limit+1);
+  let cut=0,match;
+  const sentence=/[.!?؟。؛\n](?:[ \t]+|\n|$)/g;
+  while((match=sentence.exec(windowText)))cut=sentence.lastIndex;
+  if(cut<Math.floor(limit*.55))cut=windowText.lastIndexOf(' ');
+  if(cut<Math.floor(limit*.55))cut=limit;
+  const piece=rest.slice(0,cut).trim();
+  if(piece)out.push(piece);
+  rest=rest.slice(cut).trim();
+ }
+ if(rest)out.push(rest);
+ return out;
+}
 const A={
  copy(b,bar,msg){copyText(text(msg)).then(()=>{b.classList.add('done');flash(b,T().copied);setTimeout(()=>b.classList.remove('done'),1600);}).catch(()=>{});},
  like(b,bar,msg){const on=!b.classList.contains('on');setRx(bar,on?'like':'');if(on){burst(b,8);flash(b,T().liked);rec('like',null,msg);}},
@@ -93,10 +109,13 @@ const A={
   stopSpeak();
   const t=speechText(msg);
   if(!t)return;
+  if(t.length>30000){flash(b,document.documentElement.lang==='en'?'This response is too long to read at once.':'متن پاسخ برای خواندن صوتی بیش از حد طولانی است.');return;}
+  const chunks=splitSpeechText(t);
+  if(!chunks.length)return;
   const generation=ttsGeneration;
   const controller=new AbortController();
   ttsController=controller;
-  const timeoutId=setTimeout(()=>controller.abort(),120000);
+  const timeoutId=setTimeout(()=>controller.abort(),Math.min(600000,120000*chunks.length));
   ttsTimeoutId=timeoutId;
   let context=null,resumePromise=Promise.resolve();
   try{
@@ -115,54 +134,85 @@ const A={
    player.preload='auto';
    player.playsInline=true;
    ttsAudio=player;
-   player.onended=()=>{if(generation===ttsGeneration&&cur===b)stopSpeak();};
-   player.onerror=()=>{if(generation===ttsGeneration&&cur===b){stopSpeak();flash(b,'پخش صوت ناموفق بود');}};
-   await player.play();
+   await new Promise((resolve,reject)=>{
+    let settled=false;
+    const finish=error=>{
+     if(settled)return;
+     settled=true;
+     player.onended=null;player.onerror=null;
+     if(ttsAudio===player)ttsAudio=null;
+     if(ttsAudioUrl===url){try{URL.revokeObjectURL(url);}catch(_){}ttsAudioUrl=null;}
+     if(ttsPlaybackResolve===cancelPlayback)ttsPlaybackResolve=null;
+     if(error)reject(error);else resolve();
+    };
+    const cancelPlayback=()=>finish();
+    ttsPlaybackResolve=cancelPlayback;
+    player.onended=()=>finish();
+    player.onerror=()=>finish(new Error('Audio playback failed'));
+    Promise.resolve(player.play()).catch(finish);
+   });
+  };
+  const playWithBuffer=async decoded=>{
+   await resumePromise;
+   if(generation!==ttsGeneration||cur!==b)return;
+   await new Promise(resolve=>{
+    const source=context.createBufferSource();
+    source.buffer=decoded;
+    source.connect(context.destination);
+    ttsSource=source;
+    let settled=false;
+    const finish=()=>{
+     if(settled)return;
+     settled=true;
+     source.onended=null;
+     if(ttsSource===source)ttsSource=null;
+     if(ttsPlaybackResolve===cancelPlayback)ttsPlaybackResolve=null;
+     resolve();
+    };
+    const cancelPlayback=()=>finish();
+    ttsPlaybackResolve=cancelPlayback;
+    source.onended=finish;
+    source.start(0);
+   });
   };
   (async()=>{
    try{
-    const response=await fetch('/api/tts/persian',{
-     method:'POST',
-     headers:{'Content-Type':'application/json','X-TTS-Session':ttsSessionId},
-     body:JSON.stringify({text:t,stream:false}),
-     signal:controller.signal,
-     cache:'no-store',
-     credentials:'same-origin'
-    });
-    if(!response.ok){
-     let payload={};try{payload=await response.json();}catch(_){}
-     const code=String(payload.code||'').slice(0,48);
-     const message=String(payload.error||('TTS request failed ('+response.status+')')).slice(0,180);
-     throw new Error((code?code+': ':'')+message);
-    }
-    const mimeType=String(response.headers.get('content-type')||'audio/mpeg').split(';')[0].trim().toLowerCase();
-    if(!mimeType.startsWith('audio/'))throw new Error('Invalid audio response');
-    const audioData=await response.arrayBuffer();
-    if(!audioData.byteLength||audioData.byteLength>8*1024*1024)throw new Error('Invalid audio length');
-    if(generation!==ttsGeneration||cur!==b)return;
-    let decoded=null;
-    if(context){
-     try{
-      await resumePromise;
-      decoded=await context.decodeAudioData(audioData.slice(0));
-     }catch(_){
-      const failedContext=context;
-      context=null;
-      if(ttsContext===failedContext)ttsContext=null;
-      try{await failedContext.close();}catch(_){}
+    for(let i=0;i<chunks.length;i++){
+     if(generation!==ttsGeneration||cur!==b)return;
+     const response=await fetch('/api/tts/persian',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-TTS-Session':ttsSessionId},
+      body:JSON.stringify({text:chunks[i],stream:false}),
+      signal:controller.signal,
+      cache:'no-store',
+      credentials:'same-origin'
+     });
+     if(!response.ok){
+      let payload={};try{payload=await response.json();}catch(_){}
+      const code=String(payload.code||'').slice(0,48);
+      const message=String(payload.error||('TTS request failed ('+response.status+')')).slice(0,180);
+      throw new Error((code?code+': ':'')+message);
      }
+     const mimeType=String(response.headers.get('content-type')||'audio/mpeg').split(';')[0].trim().toLowerCase();
+     if(!mimeType.startsWith('audio/'))throw new Error('Invalid audio response');
+     const audioData=await response.arrayBuffer();
+     if(!audioData.byteLength||audioData.byteLength>8*1024*1024)throw new Error('Invalid audio length');
+     if(generation!==ttsGeneration||cur!==b)return;
+     let decoded=null;
+     if(context){
+      try{await resumePromise;decoded=await context.decodeAudioData(audioData.slice(0));}
+      catch(_){
+       const failedContext=context;
+       context=null;
+       if(ttsContext===failedContext)ttsContext=null;
+       try{await failedContext.close();}catch(_){}
+      }
+     }
+     if(generation!==ttsGeneration||cur!==b)return;
+     if(decoded&&context)await playWithBuffer(decoded);
+     else await playWithAudioElement(audioData,mimeType);
     }
-    if(generation!==ttsGeneration||cur!==b)return;
-    if(decoded&&context){
-     const source=context.createBufferSource();
-     source.buffer=decoded;
-     source.connect(context.destination);
-     ttsSource=source;
-     source.onended=()=>{if(generation===ttsGeneration&&cur===b)stopSpeak();};
-     source.start(0);
-    }else{
-     await playWithAudioElement(audioData,mimeType);
-    }
+    if(generation===ttsGeneration&&cur===b)stopSpeak();
    }catch(error){
     if(error&&error.name==='AbortError'){
      if(generation===ttsGeneration&&cur===b){stopSpeak();flash(b,'زمان ساخت صوت طولانی شد؛ دوباره تلاش کن');}
@@ -191,7 +241,7 @@ const ttsSessionId=(()=>{
  try{if(window.crypto&&window.crypto.randomUUID)return window.crypto.randomUUID();}catch(_){}
  return 'tts-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2);
 })();
-let cur=null,ttsGeneration=0,ttsController=null,ttsAudio=null,ttsAudioUrl=null,ttsContext=null,ttsSource=null,ttsTimeoutId=null;
+let cur=null,ttsGeneration=0,ttsController=null,ttsAudio=null,ttsAudioUrl=null,ttsContext=null,ttsSource=null,ttsTimeoutId=null,ttsPlaybackResolve=null;
 window.__oxStopSpeak=stopSpeak;
 function stopSpeak(){
  ttsGeneration++;
@@ -202,6 +252,7 @@ function stopSpeak(){
  if(ttsAudioUrl){try{URL.revokeObjectURL(ttsAudioUrl);}catch(_){}ttsAudioUrl=null;}
  if(ttsContext){const ctx=ttsContext;ttsContext=null;try{void ctx.close().catch(()=>{});}catch(_){}}
  if(ttsTimeoutId){clearTimeout(ttsTimeoutId);ttsTimeoutId=null;}
+ if(ttsPlaybackResolve){const finish=ttsPlaybackResolve;ttsPlaybackResolve=null;try{finish();}catch(_){}}
  if(cur){cur.classList.remove('speaking');cur.removeAttribute('aria-busy');cur=null;}
 }
 function closeFb(bar,now){const fb=bar._fb;if(!fb)return;bar._fb=null;clearTimeout(fb._t);if(now){fb.remove();return;}fb.classList.remove('open');setTimeout(()=>fb.remove(),720);}
