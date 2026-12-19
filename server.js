@@ -219,8 +219,44 @@ app.post('/api/voice/setup', voiceSetupLimiter, async (req,res)=>{
     let payload=null;try{payload=await upstream.json();}catch(_){}
     const engineId=String(payload?.speech_engine_id||'').trim();
     if(!upstream.ok||!/^seng_[A-Za-z0-9]+$/.test(engineId)){
-      console.warn('[ORBIT X] ElevenLabs Speech Engine creation failed:',{status:upstream.status});
-      return res.status(502).json({error:upstream.status===401||upstream.status===403?'ElevenLabs کلید API یا مجوزهای آن را نپذیرفت.':'ساخت Speech Engine ناموفق بود؛ مجوزها و تنظیمات حساب را بررسی کنید.',code:'ELEVENLABS_ENGINE_CREATE_FAILED',providerStatus:upstream.status});
+      const detail=payload?.detail&&typeof payload.detail==='object'?payload.detail:{};
+      const providerCode=String(detail.code||detail.status||'').trim().slice(0,80);
+      const providerMessage=String(detail.message||'').trim().slice(0,240);
+      const requestId=String(detail.request_id||'').trim().slice(0,100);
+      const diagnostic=[providerCode,providerMessage].filter(Boolean).join(' ');
+      const missingConvaiWrite=/missing[ _-]*permissions?|permission[^.]{0,100}convai_write|convai_write[^.]{0,100}permission/i.test(diagnostic);
+      const invalidKey=/invalid_api_key|invalid api key/i.test(diagnostic);
+      let publicCode='ELEVENLABS_ENGINE_CREATE_FAILED';
+      let publicError='ساخت Speech Engine ناموفق بود. جزئیات مجوز یا تنظیمات حساب ElevenLabs را بررسی کنید.';
+      if(upstream.status===401&&missingConvaiWrite){
+        publicCode='ELEVENLABS_CONVAI_WRITE_REQUIRED';
+        publicError='کلید API دریافت شده، اما مجوز Conversational AI با دسترسی نوشتن (convai_write) را ندارد. در تنظیمات همان API Key این دسترسی را فعال و دوباره تلاش کنید.';
+      }else if(upstream.status===401&&invalidKey){
+        publicCode='ELEVENLABS_API_KEY_INVALID';
+        publicError='ElevenLabs کلید API را نامعتبر تشخیص داد. مقدار کامل کلید محرمانه (نه Key ID و نه چهار نویسهٔ انتهایی) را در Render جایگزین کنید.';
+      }else if(upstream.status===401){
+        publicCode='ELEVENLABS_AUTHENTICATION_FAILED';
+        publicError='ElevenLabs درخواست را با HTTP 401 رد کرد. این پاسخ می‌تواند ناشی از کلید نامعتبر/ناقص یا نبود مجوز لازم باشد؛ در API Key دسترسی convai_write را بررسی کنید و مطمئن شوید کلید کامل و فعال در Render ذخیره شده است.';
+      }else if(upstream.status===403){
+        publicCode='ELEVENLABS_PERMISSION_DENIED';
+        publicError='کلید به این عملیات دسترسی ندارد. مجوز Conversational AI با دسترسی نوشتن (convai_write) و محدودیت IP را بررسی کنید.';
+      }else if(upstream.status===402){
+        publicCode='ELEVENLABS_PAYMENT_REQUIRED';
+        publicError='حساب ElevenLabs برای این عملیات به اعتبار یا دسترسی پرداختی نیاز دارد.';
+      }
+      console.warn('[ORBIT X] ElevenLabs Speech Engine creation failed:',{
+        status:upstream.status,
+        providerCode:providerCode||undefined,
+        providerMessage:providerMessage||undefined,
+        requestId:requestId||undefined
+      });
+      return res.status(502).json({
+        error:publicError,
+        code:publicCode,
+        providerStatus:upstream.status,
+        providerCode:providerCode||undefined,
+        requestId:requestId||undefined
+      });
     }
     voiceSetupCreated=true;
     return res.status(201).json({ok:true,speechEngineId:engineId,voiceId,model:'eleven_v4_turbo',websocket:ws.href,next:'شناسه را در Render با نام ELEVENLABS_SPEECH_ENGINE_ID ذخیره و سپس ELEVENLABS_SETUP_SECRET را حذف کنید.'});
