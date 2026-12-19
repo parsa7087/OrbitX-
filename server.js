@@ -2178,6 +2178,8 @@ app.post('/api/images/cloudflare', cloudflareImageLimiter, async (req, res) => {
 });
 
 // Gemini text chat for the first AI slot. The key stays on the server.
+const GEMINI_CHAT_TIMEOUT_MS = 5 * 60 * 1000;
+
 const geminiChatLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 20,
@@ -2280,7 +2282,7 @@ app.post('/api/chat/gemini', geminiChatLimiter, async (req, res) => {
         contents,
         generationConfig: { maxOutputTokens: tools.includes('deep_think') ? 8192 : 4096 }
       }),
-      signal: AbortSignal.timeout(tools.length || imageParts.length ? 40000 : 25000)
+      signal: AbortSignal.timeout(GEMINI_CHAT_TIMEOUT_MS)
     });
     const payload = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
