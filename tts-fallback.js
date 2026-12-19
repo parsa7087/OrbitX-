@@ -134,3 +134,25 @@ export function rankCillaTtsModelIds(discoveredIds, preferredModel) {
   ];
   return [...new Set(candidates.filter(id => /^cilla-(?:mini|lite)(?:-v[0-9]+)?$/.test(id)))].slice(0, 4);
 }
+
+
+// Canonical Persian TTS fallback order. Unknown names are ignored and
+// omitted providers are appended so a bad setting cannot disable all fallbacks.
+const DEFAULT_TTS_PROVIDER_ORDER = Object.freeze([
+  'gemini', 'cilla', 'farsihoosh', 'elevenlabs'
+]);
+
+export function normalizeTtsProviderOrder(value) {
+  const aliases = new Map([
+    ['gemini', 'gemini'], ['google', 'gemini'], ['google-gemini', 'gemini'],
+    ['cilla', 'cilla'], ['oncilla', 'cilla'],
+    ['farsihoosh', 'farsihoosh'], ['farsi-hoosh', 'farsihoosh'], ['farsi_hoosh', 'farsihoosh'],
+    ['elevenlabs', 'elevenlabs'], ['eleven-labs', 'elevenlabs'], ['eleven_labs', 'elevenlabs']
+  ]);
+  const requested = String(value || '')
+    .toLowerCase()
+    .split(/[\\s,;>→|]+/)
+    .map(token => aliases.get(token.trim()))
+    .filter(Boolean);
+  return [...new Set([...requested, ...DEFAULT_TTS_PROVIDER_ORDER])];
+}
