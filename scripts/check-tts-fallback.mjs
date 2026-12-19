@@ -94,6 +94,8 @@ assert.ok(reader.includes('ttsPlaybackResolve'), 'cancelling playback must settl
 assert.ok(reader.includes('if(t.length>30000)'), 'very large messages must be stopped before excessive provider requests');
 
 assert.ok(reader.includes("node.querySelector('.katex-mathml math')"), 'read-aloud must prefer MathML when converting formulas to speech');
+assert.ok(reader.includes('function plainMathSpeech(value)'), 'plain inline equations must be spoken with natural operator words');
+assert.ok(reader.includes("clone.querySelectorAll('.ob-m')"), 'plain math spans must be normalized before they are sent to TTS');
 const readerSpeak = reader.slice(reader.indexOf('speak(b,bar,msg){'), reader.indexOf('redo(b,bar,msg)'));
 assert.ok(!readerSpeak.includes('const t=text(msg);'), 'read-aloud must not send the raw Markdown source to TTS');
 const geminiPosition = ttsRoute.indexOf('const geminiKey');
