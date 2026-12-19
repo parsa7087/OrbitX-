@@ -7,28 +7,27 @@
  * tap it to mute (a slash draws across the mic, the wave drops to quiet dots) and tap again to unmute.
  * Dictation is paused for that time, so the mic can never start speech-to-text by accident.
  *
- * The whole bot screen turns into Claude's voice screen: it opens as a circle growing out of the wave button,
- * the screen edges and the floor of the page glow with soft blue gradient halos whose shade and strength follow
- * the state (listening = calm blue, thinking = slow deep-blue breathing, AI speaking = bright light blue), and the
- * big round mute button, speaker and end buttons sit at the bottom exactly like Claude's.
- *
  * This step is UI only. The speech engine (Deepgram Flux) plugs in later through window.OrbitConversation:
  *   OrbitConversation.setLevel(0..1)   live microphone / voice level; without it a soft demo level plays
  *   OrbitConversation.start() / stop() / isActive()
  *   OrbitConversation.mute() / unmute() / toggleMute() / setMuted(bool) / isMuted()
  *   OrbitConversation.bindStream(MediaStream|null)   its audio tracks follow the mute switch
+ *
+ * There is no full-screen voice screen: everything happens inside the bot composer (wave button + mic / mute
+ * button) and never covers the viewport. While a conversation is on:
+ *   - soft light halos rise from the bottom of the bot panel and follow the voice: listening = calm blue (follows the
+ *     mic level), thinking = slow deep-blue breathing, speaking = bright light blue (follows the AI voice level);
+ *   - a voice chip floats above the composer; tapping it opens a bottom sheet with the voices (a highlight glides
+ *     from voice to voice, the check draws itself, the chip name rolls, the halos bloom, a sample plays).
  *   OrbitConversation.setState('listening'|'thinking'|'speaking'|'')   drives the halos; '' = UI preview cycle
  *   OrbitConversation.setOutputLevel(0..1)   level of the AI's voice while it speaks (halos pulse with it)
- *   OrbitConversation.setSpeaker(bool) / isSpeakerOn()   the speaker button (AI voice on / off)
- *   'orbitx:conversation-speaker' CustomEvent, detail { on }
- *   Voice settings (the sliders button at the top of the voice screen opens a bottom sheet with the voice list):
- *   OrbitConversation.setVoices([{ id, name, desc, descEn, preview }])   fills the list (preview = audio URL played on tap)
+ *   OrbitConversation.setSpeaker(bool) / isSpeakerOn()   + 'orbitx:conversation-speaker' { on }
+ *   OrbitConversation.setVoices([{ id, name, desc, descEn, preview }])   preview = sample audio URL played on tap
  *   OrbitConversation.setVoicesState('loading'|'ready'|'error')   skeleton rows / retry row
- *   OrbitConversation.getVoice() / setVoice(id)   the chosen voice id (remembered on this device)
- *   OrbitConversation.openSettings() / closeSettings()
- *   'orbitx:conversation-voice' CustomEvent, detail { id, voice, user, changed }
- *   'orbitx:conversation-voices-retry' CustomEvent (the retry row was tapped)
- *   'orbitx:conversation-preview' CustomEvent, detail { playing }  (a voice sample starts / stops)
+ *   OrbitConversation.getVoice() / setVoice(id)   remembered on this device
+ *   OrbitConversation.openSettings() / closeSettings()   the voice sheet
+ *   'orbitx:conversation-voice' { id, voice, user, changed }, 'orbitx:conversation-voices-retry',
+ *   'orbitx:conversation-preview' { playing }   (the engine mutes the mic while a sample plays)
  *   'orbitx:conversation' CustomEvent on the button, detail { active }
  *   'orbitx:conversation-mute' CustomEvent on the button, detail { muted }  (the engine stops sending audio while muted) */
 (() => {
@@ -86,145 +85,81 @@ html body #botPanel .obot-compose.ob-vc #obotMic.ob-muted{--ob-mic-bg:color-mix(
 html.orbitx-reduce-motion #botPanel .obot-compose .ob-conv,html.orbitx-reduce-motion #botPanel .obot-compose .ob-conv *{transition:none!important}
 html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash,html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash-gap{transition:none}
 @media(prefers-reduced-motion:reduce){#botPanel .obot-compose .ob-conv,#botPanel .obot-compose .ob-conv *{transition:none!important}#botPanel .obot-mic .ob-slash,#botPanel .obot-mic .ob-slash-gap{transition:none}}
-
-/* ───────── the voice screen (Claude-style): blue halos, big mute button, speaker, end ───────── */
-@property --g1{syntax:'<color>';inherits:true;initial-value:rgb(56,128,255)}
-@property --g2{syntax:'<color>';inherits:true;initial-value:rgb(96,172,255)}
-@property --g3{syntax:'<color>';inherits:true;initial-value:rgb(30,84,222)}
-html.orbitx-conversation-open,html.orbitx-conversation-open body{overflow:hidden!important;overscroll-behavior:none!important}
-html.orbitx-conversation-open #botPanel>.gm-stage-aura{display:none!important;opacity:0!important}
-#botPanel .ob-vs{position:fixed;inset:0;z-index:2147482000;pointer-events:auto;direction:ltr;overflow:hidden;isolation:isolate;background:color-mix(in srgb,var(--bg2,#0b1220) 94%,#050a14 6%);-webkit-tap-highlight-color:transparent;
- --g1:rgb(56,128,255);--g2:rgb(96,172,255);--g3:rgb(30,84,222);--gl:0;--lv:0;
- clip-path:circle(0px at var(--ox,50%) var(--oy,92%));visibility:hidden;
- transition:clip-path .62s cubic-bezier(.65,0,.35,1),visibility 0s .62s,--g1 1.5s ease,--g2 1.5s ease,--g3 1.5s ease}
-#botPanel .ob-vs.on{clip-path:circle(160vmax at var(--ox,50%) var(--oy,92%));visibility:visible;
- transition:clip-path 1.15s cubic-bezier(.16,1,.3,1),visibility 0s,--g1 1.5s ease,--g2 1.5s ease,--g3 1.5s ease}
-/* One blue family for every state, like Claude: deeper and calmer while thinking, lighter and brighter while it speaks. */
-#botPanel .ob-vs.st-think{--g1:rgb(66,118,238);--g2:rgb(112,150,255);--g3:rgb(38,86,206)}
-#botPanel .ob-vs.st-speak{--g1:rgb(84,160,255);--g2:rgb(152,208,255);--g3:rgb(44,108,250)}
-#botPanel .ob-vs.st-listen.is-muted{--g1:rgb(72,92,146);--g2:rgb(56,72,120);--g3:rgb(72,92,146)}
-#botPanel .ob-vs .vs-stage{position:absolute;left:0;right:0;bottom:0;height:min(46%,360px);pointer-events:auto;opacity:0;
- background:linear-gradient(to top,var(--bg2,#0b1220) 0,color-mix(in srgb,var(--bg2,#0b1220) 96%,transparent) 55%,transparent 100%);transition:opacity .45s ease}
-#botPanel .ob-vs.on .vs-stage{opacity:1;transition:opacity .9s ease .05s}
-#botPanel .ob-vs .vs-halo{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .5s ease}
-#botPanel .ob-vs.on .vs-halo{opacity:1;transition:opacity 1.6s cubic-bezier(.3,0,.2,1) .1s}
-#botPanel .ob-vs .vs-edge{position:absolute;inset:0;opacity:calc(.3 + var(--gl) * .7);
- box-shadow:inset 0 0 72px -8px color-mix(in srgb,var(--g1) 44%,transparent),inset 0 -120px 140px -70px color-mix(in srgb,var(--g2) 40%,transparent)}
-#botPanel .ob-vs .vs-glow{position:absolute;left:0;right:0;bottom:0;height:64%;translate:0 34%;transition:translate .5s ease-in}
-#botPanel .ob-vs.on .vs-glow{translate:0 0;transition:translate 1.7s cubic-bezier(.16,1,.3,1)}
-#botPanel .ob-vs .vs-b{position:absolute;bottom:-34%;width:92%;aspect-ratio:1.45;border-radius:50%;display:block;will-change:translate,rotate,scale,opacity;
- opacity:calc(.32 + var(--gl) * .68);scale:calc(.8 + var(--gl) * .5);transform-origin:50% 62%;
- background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 88%,transparent),color-mix(in srgb,var(--c) 34%,transparent) 55%,transparent)}
-#botPanel .ob-vs .vs-b1{--c:var(--g1);left:4%;animation:vsd1 9s ease-in-out infinite}
-#botPanel .ob-vs .vs-b2{--c:var(--g2);left:-40%;width:80%;animation:vsd2 12s ease-in-out infinite}
-#botPanel .ob-vs .vs-b3{--c:var(--g3);right:-40%;width:80%;animation:vsd3 14.5s ease-in-out infinite}
-@keyframes vsd1{0%,100%{translate:-5% 1%;rotate:-3deg}50%{translate:5% -5%;rotate:4deg}}
-@keyframes vsd2{0%,100%{translate:0 3%;rotate:6deg}50%{translate:18% -6%;rotate:-5deg}}
-@keyframes vsd3{0%,100%{translate:0 -2%;rotate:-6deg}50%{translate:-18% 5%;rotate:5deg}}
-#botPanel .ob-vs .vs-top{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);right:14px;display:flex;gap:6px;pointer-events:auto}
-#botPanel .ob-vs .vs-ctl{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:22px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 26px)}
-#botPanel .ob-vs .vs-row{display:flex;gap:12px;align-items:center}
-#botPanel .ob-vs button{appearance:none;border:0;margin:0;padding:0;display:grid;place-items:center;cursor:pointer;pointer-events:auto;color:#f4f4f2;font:inherit;
- background:color-mix(in srgb,#fff 11%,transparent);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-#botPanel .ob-vs button:focus-visible{outline:2px solid var(--g2);outline-offset:3px}
-#botPanel .ob-vs .vs-sq{width:46px;height:46px;border-radius:18px}
-#botPanel .ob-vs .vs-sq[aria-pressed=true]{background:color-mix(in srgb,#fff 24%,transparent)}
-#botPanel .ob-vs .vs-round{width:44px;height:44px;border-radius:50%}
-#botPanel .ob-vs .vs-end{background:#f4f4f2;color:#141414}
-#botPanel .ob-vs .vs-mute{width:62px;height:62px;border-radius:50%;
- box-shadow:0 0 0 calc(2px + var(--lv) * 8px) color-mix(in srgb,var(--g2) calc(10% + var(--lv) * 34%),transparent)}
-#botPanel .ob-vs.is-muted .vs-mute{background:#e4474b;color:#fff;box-shadow:0 10px 26px -8px rgba(228,71,75,.75)}
-#botPanel .ob-vs .vs-mute svg{width:30px;height:30px}
-#botPanel .ob-vs .vs-round svg,#botPanel .ob-vs .vs-sq svg{width:24px;height:24px}
-#botPanel .ob-vs svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible;pointer-events:none}
-#botPanel .ob-vs .vs-slash,#botPanel .ob-vs .vs-cut{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;transition:stroke-dashoffset .5s cubic-bezier(.4,0,.2,1),opacity 0s .5s}
-#botPanel .ob-vs .vs-cut{stroke:#000;stroke-width:5}
-#botPanel .ob-vs.is-muted .vs-mute .vs-slash,#botPanel .ob-vs.is-muted .vs-mute .vs-cut,#botPanel .ob-vs.is-spk-off .vs-spk .vs-slash,#botPanel .ob-vs.is-spk-off .vs-spk .vs-cut{stroke-dashoffset:0;opacity:1;transition:stroke-dashoffset .5s cubic-bezier(.4,0,.2,1),opacity 0s}
-/* Everything rises and settles one after another with a soft spring, like Claude's voice screen. */
-#botPanel .ob-vs .vs-pop{opacity:0;scale:.6;translate:0 16px;
- transition:opacity .25s ease,scale .3s ease,translate .3s ease,background .5s cubic-bezier(.4,0,.2,1),color .5s cubic-bezier(.4,0,.2,1),box-shadow .35s ease}
-#botPanel .ob-vs.on .vs-pop{opacity:1;scale:1;translate:0 0;
- transition:opacity .55s cubic-bezier(.4,0,.2,1) calc(.3s + var(--i,0) * .08s),scale .85s cubic-bezier(.22,1.25,.36,1) calc(.3s + var(--i,0) * .08s),translate .9s cubic-bezier(.16,1,.3,1) calc(.3s + var(--i,0) * .08s),background .5s cubic-bezier(.4,0,.2,1),color .5s cubic-bezier(.4,0,.2,1),box-shadow .35s ease}
-#botPanel .ob-vs.on .vs-pop:active{scale:.93;transition:scale .2s cubic-bezier(.3,0,.3,1),background .5s cubic-bezier(.4,0,.2,1),color .5s cubic-bezier(.4,0,.2,1)}
-#botPanel .obot-log{transition:opacity .5s ease}
-#botPanel.ob-vc-hide-log .obot-log{opacity:0}
-html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .ob-vs *{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}
-@media(prefers-reduced-motion:reduce){#botPanel .ob-vs,#botPanel .ob-vs *{transition-duration:.01s!important;transition-delay:0s!important;animation:none!important}}
-/* First-open smoothness: the heavy layers are painted once in the background (.warm, invisible) and the blobs only move while the screen is on. */
-#botPanel .ob-vs:not(.on):not(.warm) .vs-b{animation-play-state:paused}
-#botPanel .ob-vs.warm{visibility:visible;clip-path:none;opacity:.003;pointer-events:none;transition:none!important}
-#botPanel .ob-vs.warm *{transition:none!important;pointer-events:none!important}
-#botPanel .ob-vs.warm .vs-stage,#botPanel .ob-vs.warm .vs-halo{opacity:1}
-/* The microphone flies from the composer to the big mute button at the bottom (and back), like Claude's. */
-#botPanel .ob-vs .vs-mute.vs-await{visibility:hidden}
-html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot-compose.ob-vc.ob-mic-away #obotMic{visibility:hidden!important}
-#botPanel .ob-gh{position:fixed;z-index:2147482001;pointer-events:none;border-radius:50%;display:grid;place-items:center;will-change:transform;transform-origin:50% 50%;direction:ltr}
-#botPanel .ob-gh i{position:absolute;inset:0;display:block}
-#botPanel .ob-gh .gh-to{border-radius:50%;background:color-mix(in srgb,#fff 11%,transparent)}
-#botPanel .ob-gh.gh-muted .gh-to{background:#e4474b}
-#botPanel .ob-gh svg{position:relative;width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
-#botPanel .ob-gh .vs-slash,#botPanel .ob-gh .vs-cut{display:none}
-/* ───────── voice settings: sliders button + bottom sheet with the voice list (Claude-style) ───────── */
-#botPanel .ob-vs .vs-sheet-bd{position:absolute;inset:0;z-index:5;background:rgba(3,5,12,.58);opacity:0;visibility:hidden;pointer-events:none;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);transition:opacity .38s ease,visibility 0s .38s}
-#botPanel .ob-vs.sheet-open .vs-sheet-bd{opacity:var(--sp,1);visibility:visible;pointer-events:auto;transition:opacity .5s ease,visibility 0s}
-#botPanel .ob-vs.drag.sheet-open .vs-sheet-bd,#botPanel .ob-vs.drag.sheet-open .vs-sheet{transition:none!important}
-#botPanel .ob-vs .vs-sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;z-index:6;max-height:min(76%,540px);display:flex;flex-direction:column;unicode-bidi:isolate;
- border-radius:30px 30px 0 0;color:#f4f4f2;outline:0;pointer-events:none;visibility:hidden;
- background:color-mix(in srgb,#fff 8%,var(--bg2,#0b1220));
- box-shadow:0 -24px 64px -24px rgba(0,0,0,.7),inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent);
- transform:translateY(calc(100% + 28px));transition:transform .46s cubic-bezier(.5,0,.75,0),visibility 0s .46s}
-#botPanel .ob-vs.sheet-open .vs-sheet{transform:translateY(var(--dy,0px));visibility:visible;pointer-events:auto;transition:transform .72s cubic-bezier(.16,1,.3,1),visibility 0s}
-#botPanel .ob-vs .vs-grab{flex:none;display:grid;place-items:center;height:24px;cursor:grab;touch-action:none}
-#botPanel .ob-vs .vs-grab i{display:block;width:38px;height:4.5px;border-radius:3px;background:color-mix(in srgb,#fff 26%,transparent)}
-#botPanel .ob-vs .vs-sh-head{flex:none;display:grid;grid-template-columns:36px 1fr 36px;align-items:center;padding:0 14px 8px;touch-action:none}
-#botPanel .ob-vs .vs-sh-title{grid-column:2;margin:0;text-align:center;font:inherit;font-size:17px;font-weight:600;letter-spacing:.1px}
-#botPanel .ob-vs .vs-sh-x{grid-column:3;width:36px;height:36px;border-radius:50%}
-#botPanel .ob-vs .vs-sh-x svg{width:18px;height:18px}
-#botPanel .ob-vs .vs-sh-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 18px);scrollbar-width:none}
-#botPanel .ob-vs .vs-sh-body::-webkit-scrollbar{display:none}
-#botPanel .ob-vs .vs-sh-cap{padding:6px 14px 8px;font-size:13px;color:rgba(244,244,242,.55)}
-#botPanel .ob-vs .vs-vlist{display:flex;flex-direction:column;gap:2px}
-#botPanel .ob-vs .vs-v{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 14px;border-radius:20px;background:transparent;color:inherit;text-align:start;
- opacity:0;translate:0 14px;transition:opacity .2s ease,translate .2s ease,background .35s cubic-bezier(.4,0,.2,1),scale .25s cubic-bezier(.3,0,.3,1)}
-#botPanel .ob-vs.sheet-open .vs-v{opacity:1;translate:0 0;transition:opacity .5s cubic-bezier(.4,0,.2,1) calc(.16s + var(--i,0) * .05s),translate .8s cubic-bezier(.16,1,.3,1) calc(.16s + var(--i,0) * .05s),background .35s cubic-bezier(.4,0,.2,1),scale .25s cubic-bezier(.3,0,.3,1)}
-#botPanel .ob-vs.sheet-open .vs-v:active{scale:.975}
-#botPanel .ob-vs .vs-v{position:relative;z-index:1}
-#botPanel .ob-vs .vs-vlist{position:relative}
-#botPanel .ob-vs .vs-pill{position:absolute;left:0;right:0;top:0;z-index:0;height:var(--ph,0px);transform:translateY(var(--py,0px));border-radius:20px;pointer-events:none;
- background:color-mix(in srgb,#fff 11%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 7%,transparent);opacity:0;
- transition:transform .62s cubic-bezier(.22,1.12,.36,1),height .5s cubic-bezier(.22,1.12,.36,1),opacity .25s ease}
-#botPanel .ob-vs.sheet-open .vs-pill{opacity:1;transition:transform .62s cubic-bezier(.22,1.12,.36,1),height .5s cubic-bezier(.22,1.12,.36,1),opacity .55s ease .3s}
-#botPanel .ob-vs .vs-pill.jump{transition:none!important}
-#botPanel .ob-vs .vs-v-txt b{transition:color .35s ease}
-#botPanel .ob-vs .vs-v:not(.sel) .vs-v-txt b{color:rgba(244,244,242,.86)}
-@media(hover:hover){#botPanel .ob-vs.sheet-open .vs-v:not(.sel):hover{background:color-mix(in srgb,#fff 5%,transparent)}}
-#botPanel .ob-vs .vs-v-txt{display:flex;flex-direction:column;gap:3px;min-width:0;align-items:flex-start;text-align:start}
-#botPanel .ob-vs .vs-v-txt b{font-size:16.5px;font-weight:600;line-height:1.4}
-#botPanel .ob-vs .vs-v-txt small{font-size:13.5px;line-height:1.5;color:rgba(244,244,242,.58)}
-#botPanel .ob-vs .vs-v-mark{flex:none;display:grid;place-items:center;width:28px;height:28px;color:var(--g2)}
-#botPanel .ob-vs .vs-v-mark>*{grid-area:1/1}
-#botPanel .ob-vs .vs-v-mark svg{width:22px;height:22px;stroke-width:2.2;transition:opacity .2s}
-#botPanel .ob-vs .vs-v-mark svg path{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .42s cubic-bezier(.4,0,.2,1) .05s}
-#botPanel .ob-vs .vs-v.sel .vs-v-mark svg path{stroke-dashoffset:0}
-#botPanel .ob-vs .vs-v.playing .vs-v-mark svg{opacity:0}
-#botPanel .ob-vs .vs-eq{display:flex;align-items:center;gap:3px;height:18px;opacity:0;scale:.7;transition:opacity .2s ease,scale .3s ease}
-#botPanel .ob-vs .vs-eq i{display:block;width:3px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.3);animation:vseq .9s ease-in-out infinite;animation-play-state:paused}
-#botPanel .ob-vs .vs-eq i:nth-child(2){animation-delay:-.3s}
-#botPanel .ob-vs .vs-eq i:nth-child(3){animation-delay:-.6s}
-#botPanel .ob-vs .vs-eq i:nth-child(4){animation-delay:-.15s}
-#botPanel .ob-vs .vs-v.playing .vs-eq{opacity:1;scale:1}
-#botPanel .ob-vs .vs-v.playing .vs-eq i{animation-play-state:running}
-@keyframes vseq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
-#botPanel .ob-vs .vs-v.vs-sk{pointer-events:none}
-#botPanel .ob-vs .vs-sk b,#botPanel .ob-vs .vs-sk small{display:block;border-radius:8px;background:linear-gradient(90deg,rgba(255,255,255,.07),rgba(255,255,255,.16),rgba(255,255,255,.07));background-size:200% 100%;animation:vssk 1.3s linear infinite}
-#botPanel .ob-vs .vs-sk b{width:96px;height:16px}
-#botPanel .ob-vs .vs-sk small{width:150px;height:12px}
-@keyframes vssk{to{background-position:-200% 0}}
-#botPanel .ob-vs .vs-vmsg{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 16px 8px;text-align:center;font-size:14px;color:rgba(244,244,242,.62)}
-#botPanel .ob-vs .vs-retry{padding:10px 20px;border-radius:999px;font-size:14px}`;
+/* ── light halos: live inside the composer, behind its buttons, clipped by the bot panel (nothing covers the viewport) ── */
+#botPanel .obot-compose .ob-halo{--hl:0;--hv:0;--hc1:58,118,246;--hc2:104,150,255;--hc3:72,186,255;position:absolute;left:-6px;right:-6px;bottom:-4px;height:min(430px,76vh);pointer-events:none;z-index:-1;opacity:var(--hv);visibility:hidden;contain:strict}
+#botPanel .obot-compose .ob-halo.on{visibility:visible}
+#botPanel .obot-compose .ob-halo i{position:absolute;display:block;pointer-events:none;will-change:transform,opacity}
+#botPanel .obot-compose .hh-floor{left:-18%;right:-18%;bottom:-30%;height:100%;transform-origin:50% 100%;
+ background:radial-gradient(52% 60% at 50% 100%,rgba(var(--hc1),1) 0,rgba(var(--hc1),.66) 30%,rgba(var(--hc1),.26) 56%,rgba(var(--hc1),.07) 74%,transparent 88%);
+ transform:scale(calc(.86 + var(--hl) * .38),calc(.6 + var(--hl) * .62));opacity:calc(.62 + var(--hl) * .38)}
+#botPanel .obot-compose .hh-core{left:4%;right:4%;bottom:-10%;height:42%;transform-origin:50% 100%;
+ background:radial-gradient(50% 100% at 50% 100%,rgba(var(--hc3),1) 0,rgba(var(--hc3),.55) 42%,transparent 78%);
+ transform:scale(calc(.8 + var(--hl) * .3),calc(.55 + var(--hl) * 1.05));opacity:calc(.5 + var(--hl) * .5)}
+#botPanel .obot-compose .hh-a,#botPanel .obot-compose .hh-b{bottom:-42%;width:92%;height:86%;transform-origin:50% 100%;
+ transform:scale(calc(.72 + var(--hl) * .5),calc(.42 + var(--hl) * .8));opacity:calc(.32 + var(--hl) * .58)}
+#botPanel .obot-compose .hh-a{left:-34%;background:radial-gradient(50% 52% at 50% 100%,rgba(var(--hc2),.95),rgba(var(--hc2),.34) 48%,transparent 78%);animation:obHdA 9s ease-in-out infinite alternate}
+#botPanel .obot-compose .hh-b{right:-34%;background:radial-gradient(50% 52% at 50% 100%,rgba(var(--hc3),.9),rgba(var(--hc3),.3) 48%,transparent 78%);animation:obHdB 12s ease-in-out infinite alternate}
+#botPanel .obot-compose .hh-el,#botPanel .obot-compose .hh-er{bottom:0;width:48%;height:94%;transform:scaleY(calc(.4 + var(--hl) * .82));opacity:calc(.36 + var(--hl) * .64)}
+#botPanel .obot-compose .hh-el{left:-8%;transform-origin:0 100%;background:radial-gradient(100% 66% at 0 100%,rgba(var(--hc2),.8),rgba(var(--hc2),.28) 46%,transparent 76%)}
+#botPanel .obot-compose .hh-er{right:-8%;transform-origin:100% 100%;background:radial-gradient(100% 66% at 100% 100%,rgba(var(--hc3),.76),rgba(var(--hc3),.26) 46%,transparent 76%)}
+#botPanel .obot-compose .hh-ring{left:50%;bottom:0;width:150%;aspect-ratio:1;translate:-50% 50%;border-radius:50%;opacity:0;
+ background:radial-gradient(closest-side,transparent 56%,rgba(190,220,255,.55) 78%,rgba(190,220,255,.0) 100%)}
+@keyframes obHdA{0%{translate:-8% 0}100%{translate:34% -3%}}
+@keyframes obHdB{0%{translate:6% -2%}100%{translate:-36% 0}}
+/* ── voice chip (above the composer) ── */
+#botPanel .obot-compose .ob-vchip{position:absolute;left:50%;bottom:calc(100% + 14px);translate:-50% 0;z-index:4;display:flex;align-items:center;gap:9px;height:36px;padding:0 13px 0 11px;margin:0;border:0;border-radius:18px;
+ font:inherit;font-size:13px;font-weight:600;line-height:1;color:var(--text,#f4f7ff);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;white-space:nowrap;
+ background:color-mix(in srgb,var(--bg2,#0b1220) 78%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 15%,transparent),0 10px 26px -12px rgba(0,0,0,.75);
+ opacity:0;scale:.82;pointer-events:none;visibility:hidden;transition:opacity .28s ease,scale .5s cubic-bezier(.34,1.5,.5,1),visibility 0s .5s,background .3s}
+#botPanel .obot-compose .ob-vchip.show{opacity:1;scale:1;pointer-events:auto;visibility:visible;transition-delay:0s}
+#botPanel .obot-compose .ob-vchip:active{scale:.94}
+#botPanel .obot-compose .ob-vchip svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.62;flex:none}
+#botPanel .obot-compose .ob-vname{position:relative;display:grid;overflow:hidden;height:18px;align-items:center}
+#botPanel .obot-compose .ob-vname>span{grid-area:1/1;line-height:18px}
+#botPanel .obot-compose .ob-vdot,#botPanel .obot-compose .ob-vorb{flex:none;border-radius:50%;background:radial-gradient(circle at 32% 26%,hsl(var(--vh,215) 95% 84%),hsl(var(--vh,215) 88% 62%) 54%,hsl(calc(var(--vh,215) + 30) 80% 42%))}
+#botPanel .obot-compose .ob-vdot{width:18px;height:18px;box-shadow:0 0 0 calc(1px + var(--lv,0) * 3px) color-mix(in srgb,hsl(var(--vh,215) 95% 70%) 40%,transparent)}
+/* ── voice sheet ── */
+#botPanel .obot-compose .ob-vwrap{--pbh:560px;position:absolute;left:-6px;right:-6px;bottom:0;height:var(--pbh);z-index:6;pointer-events:none;overflow:hidden;border-radius:0 0 22px 22px}
+#botPanel .obot-compose .ob-vwrap[hidden]{display:none}
+#botPanel .obot-compose .ob-vwrap.open{pointer-events:auto}
+#botPanel .obot-compose .ob-vbd{position:absolute;inset:0;background:rgba(3,7,15,.62);opacity:0}
+#botPanel .obot-compose .ob-vsheet{position:absolute;left:6px;right:6px;bottom:0;max-height:calc(var(--pbh) - 36px);display:flex;flex-direction:column;padding:8px 14px 16px;border-radius:26px 26px 20px 20px;color:var(--text,#f4f7ff);
+ background:linear-gradient(180deg,color-mix(in srgb,var(--bg2,#0b1220) 92%,#fff 3%),var(--bg2,#0b1220));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 9%,transparent),0 -22px 60px -18px rgba(0,0,0,.8);touch-action:none}
+#botPanel .obot-compose .ob-vgrab{align-self:center;width:38px;height:4.5px;margin:2px 0 10px;border-radius:3px;background:color-mix(in srgb,var(--text,#f4f7ff) 24%,transparent)}
+#botPanel .obot-compose .ob-vhead{display:flex;flex-direction:column;gap:3px;padding:2px 6px 12px}
+#botPanel .obot-compose .ob-vhead b{font-size:17px;font-weight:700}
+#botPanel .obot-compose .ob-vhead small{font-size:12.5px;color:var(--muted,#8fa1bb)}
+#botPanel .obot-compose .ob-vlist{position:relative;display:flex;flex-direction:column;gap:2px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#botPanel .obot-compose .ob-vpill{position:absolute;left:0;right:0;top:0;height:0;border-radius:18px;pointer-events:none;
+ background:color-mix(in srgb,var(--text,#f4f7ff) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 11%,transparent)}
+#botPanel .obot-compose .ob-vrow{position:relative;display:flex;align-items:center;gap:14px;min-height:62px;padding:8px 12px;margin:0;border:0;border-radius:18px;background:none;font:inherit;color:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:scale .35s cubic-bezier(.34,1.5,.5,1)}
+#botPanel .obot-compose .ob-vrow:active{scale:.975}
+#botPanel .obot-compose .ob-vrow:focus-visible{outline:2px solid color-mix(in srgb,var(--a,#65eadb) 70%,transparent);outline-offset:-2px}
+#botPanel .obot-compose .ob-vorb{position:relative;width:38px;height:38px;transition:scale .5s cubic-bezier(.34,1.5,.5,1),box-shadow .4s}
+#botPanel .obot-compose .ob-vrow[aria-checked=true] .ob-vorb{scale:1.07;box-shadow:0 0 0 3px color-mix(in srgb,hsl(var(--vh,215) 95% 70%) 30%,transparent),0 8px 20px -6px hsl(var(--vh,215) 90% 55%/.7)}
+#botPanel .obot-compose .ob-vtxt{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+#botPanel .obot-compose .ob-vtxt b{font-size:15.5px;font-weight:650;line-height:1.1}
+#botPanel .obot-compose .ob-vtxt small{font-size:12.5px;line-height:1.2;color:var(--muted,#8fa1bb);transition:color .3s}
+#botPanel .obot-compose .ob-vrow[aria-checked=true] small{color:color-mix(in srgb,var(--text,#f4f7ff) 70%,transparent)}
+#botPanel .obot-compose .ob-veq{display:flex;align-items:center;gap:2.5px;height:18px;opacity:0;transition:opacity .25s}
+#botPanel .obot-compose .ob-veq i{display:block;width:3px;height:6px;border-radius:2px;background:hsl(var(--vh,215) 95% 74%);transform-origin:50% 50%}
+#botPanel .obot-compose .ob-vrow.playing .ob-veq{opacity:1}
+#botPanel .obot-compose .ob-vrow.playing .ob-veq i{animation:obEq .7s ease-in-out infinite alternate}
+#botPanel .obot-compose .ob-vrow.playing .ob-veq i:nth-child(2){animation-delay:-.25s;animation-duration:.55s}
+#botPanel .obot-compose .ob-vrow.playing .ob-veq i:nth-child(3){animation-delay:-.45s;animation-duration:.82s}
+@keyframes obEq{0%{scale:1 .5}100%{scale:1 2.7}}
+#botPanel .obot-compose .ob-vchk{flex:none;width:22px;height:22px;fill:none;stroke:hsl(var(--vh,215) 95% 76%);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#botPanel .obot-compose .ob-vchk path{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .4s cubic-bezier(.5,0,.2,1)}
+#botPanel .obot-compose .ob-vrow[aria-checked=true] .ob-vchk path{stroke-dashoffset:0;transition-delay:.08s}
+#botPanel .obot-compose .ob-vsk{height:62px;border-radius:18px;background:linear-gradient(100deg,transparent 20%,color-mix(in srgb,var(--text,#f4f7ff) 9%,transparent) 50%,transparent 80%) 0 0/220% 100%,color-mix(in srgb,var(--text,#f4f7ff) 5%,transparent);animation:obSk 1.3s linear infinite}
+@keyframes obSk{from{background-position:120% 0,0 0}to{background-position:-120% 0,0 0}}
+#botPanel .obot-compose .ob-verr{display:flex;align-items:center;justify-content:center;min-height:62px;border:0;border-radius:18px;background:color-mix(in srgb,var(--bad,#ff8299) 14%,transparent);color:inherit;font:inherit;font-size:14px;cursor:pointer}
+html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-motion #botPanel .obot-compose .ob-vrow *,html.orbitx-reduce-motion #botPanel .obot-compose .ob-vchip{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){#botPanel .obot-compose .ob-halo i,#botPanel .obot-compose .ob-vrow *,#botPanel .obot-compose .ob-vchip{animation:none!important;transition:none!important}}
+`;
   const style = document.createElement('style');
   style.id = 'orbitx-conversation-css';
-  style.textContent = css.replaceAll('#botPanel .ob-vs', 'body > .ob-vs').replaceAll('#botPanel .ob-gh', 'body > .ob-gh');
+  style.textContent = css;
   document.head.append(style);
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -254,7 +189,6 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
     btn.setAttribute('aria-label', l);
     btn.title = l;
     if (active) micLabel();
-    vsLabels();
   };
   /* The mic keeps its own label while it is the mute toggle; the page's language hook may rewrite it, so we re-apply. */
   const micLabel = () => {
@@ -272,8 +206,7 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
   };
   const HN = 44;
   const ctx = cv.getContext('2d');
-  let G = 0, gq = -1, engineState = '', stShown = '', stateAt = 0, outExt = 0, outAt = 0, spkOn = true;
-  let active = false, muted = false, mm = 0, raf = 0, last = 0, t0 = 0, L = 0, intro = 0, lastHist = 0, hq = -1;
+  let active = false, muted = false, mm = 0, hv = 0, hl = 0, raf = 0, last = 0, t0 = 0, L = 0, intro = 0, lastHist = 0, hq = -1;
   let hist = new Array(HN).fill(0), h = [], v = [];
   let external = 0, extAt = 0, dpr = 1;
 
@@ -291,7 +224,7 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
   }
 
   function frame(now) {
-    if (!active && intro < .003 && L < .003 && mm < .003 && G < .003) { raf = 0; ctx.clearRect(0, 0, cv.width, cv.height); return; }
+    if (!active && intro < .003 && L < .003 && mm < .003 && hv < .003 && hl < .003) { raf = 0; ctx.clearRect(0, 0, cv.width, cv.height); return; }
     raf = requestAnimationFrame(frame);
     if (document.hidden) { last = 0; return; }
     if (!t0) t0 = now;
@@ -304,19 +237,7 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
     L += (raw - L) * (1 - Math.exp(-dt / (raw > L ? 38 : 150)));
     if (now - lastHist >= 46) { lastHist = now; hist.push(L); hist.shift(); }
     intro += ((active ? 1 : 0) - intro) * (1 - Math.exp(-dt / (active ? 300 : 160)));
-
-    /* Halo strength follows who is talking: the user's own level while listening, the AI's voice while it speaks. */
-    const st = voiceState(t);
-    let gt = 0;
-    if (active) {
-      if (st === 'speaking') gt = .2 + .8 * (now - outAt < 400 ? outExt : demoLevel(t + 2.4));
-      else if (st === 'thinking') gt = .24 + .1 * Math.sin(t * 2.2);
-      else gt = muted ? .04 : .14 + L * .86;
-    }
-    G += (gt - G) * (1 - Math.exp(-dt / (gt > G ? 90 : 420)));
-    const gn = Math.round(G * 200);
-    if (gn !== gq) { gq = gn; vs.style.setProperty('--gl', (gn / 200).toFixed(3)); }
-    if (st !== stShown) paintState(st);
+    haloStep(now, t, dt);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, SIZE, SIZE);
@@ -344,7 +265,7 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
       ctx.fill();
     }
     const q = Math.round(L * 40);
-    if (q !== hq) { hq = q; compose.style.setProperty('--lv', (q / 40).toFixed(3)); vs.style.setProperty('--lv', (q / 40).toFixed(3)); }
+    if (q !== hq) { hq = q; compose.style.setProperty('--lv', (q / 40).toFixed(3)); }
   }
   const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
 
@@ -357,27 +278,6 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
   /* ───────── the microphone button becomes Claude's mute / unmute toggle ───────── */
   const GUARD = ['pointerdown', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'contextmenu', 'click'];
   let slash = null, micOrig = null, stream = null;
-  let micLook = null, flight = null, composeAnim = null, vcTimer = 0, openTok = 0, warmed = false, settleRaf = 0, scrollUnlockTimer = 0;
-  const FLY = 'cubic-bezier(.32,.72,0,1)';
-  const vv = () => window.visualViewport;
-  const kbIsOpen = () => {
-    const ae = document.activeElement;
-    if (ae && compose.contains(ae) && /^(TEXTAREA|INPUT)$/.test(ae.tagName)) return true;
-    const v = vv();
-    return !!v && window.innerHeight - v.height > 120;
-  };
-  /* The keyboard is closed first and the screen opens only after the page has stopped resizing, so nothing jumps under the animation. */
-  function settle(cb) {
-    cancelAnimationFrame(settleRaf);
-    const v = vv(), t0 = performance.now();
-    let hh = v ? v.height : innerHeight, since = t0;
-    const step = now => {
-      const h2 = v ? v.height : innerHeight;
-      if (Math.abs(h2 - hh) > .5) { hh = h2; since = now; }
-      if (now - since >= 140 || now - t0 >= 520) { settleRaf = 0; cb(); } else settleRaf = requestAnimationFrame(step);
-    };
-    settleRaf = requestAnimationFrame(step);
-  }
   /* Runs before the mic's own handlers (capture on the composer), so dictation never starts while talking. */
   function guard(e) {
     const m = e.target && e.target.closest && e.target.closest('.obot-mic');
@@ -397,14 +297,14 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
     mic.classList.toggle('ob-muted', m);
     mic.setAttribute('aria-pressed', String(m));
     if (stream) stream.getAudioTracks().forEach(tr => { tr.enabled = !m; });
-    vsSync(); micLabel(); popMic(); popVs(vsMute); buzz(m ? [8, 40, 8] : 7); run();
+    micLabel(); popMic(); buzz(m ? [8, 40, 8] : 7); run();
     btn.dispatchEvent(new CustomEvent('orbitx:conversation-mute', { bubbles: true, detail: { muted: m } }));
     return muted;
   }
   function enterVoice() {
     try { const c = window.orbitxVoiceCtl; if (c && c.state && c.state() !== 'idle' && window.orbitxVoiceCancel) window.orbitxVoiceCancel(); } catch (_) {}
     micOrig = { l: mic.getAttribute('aria-label'), t: mic.title };
-    captureLook();
+    compose.classList.add('ob-vc');
     const sv = mic.querySelector('svg');
     if (sv && !sv.querySelector('.ob-slash')) {
       slash = document.createElementNS(NS, 'g');
@@ -422,15 +322,8 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
     const ae = document.activeElement;
     if (ae && compose.contains(ae) && ae.blur) ae.blur();
   }
-  /* The composer's voice-mode restyle is applied only once the voice screen covers it, so it never flashes. */
-  function applyVc(delay) {
-    clearTimeout(vcTimer);
-    if (!delay || btn.offsetWidth < 10) compose.classList.add('ob-vc');
-    else vcTimer = setTimeout(() => { if (active) compose.classList.add('ob-vc'); }, delay);
-  }
   function leaveVoice() {
     GUARD.forEach(ty => compose.removeEventListener(ty, guard, true));
-    clearTimeout(vcTimer);
     compose.classList.remove('ob-vc');
     mic.classList.remove('ob-muted');
     mic.removeAttribute('aria-pressed');
@@ -443,395 +336,14 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
   }
   new MutationObserver(() => { if (active) micLabel(); }).observe(mic, { attributes: true, attributeFilter: ['aria-label', 'title'] });
   /* Leaving the bot screen ends the conversation, so nothing keeps listening in the background. */
-  new MutationObserver(() => { if (active && !panel.classList.contains('active')) set(false); else if (!active) warm(); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
-
-  /* ───────── the voice screen: opens as a circle out of the wave button, like Claude's ───────── */
-  const svgi = (inner, extra) => '<svg viewBox="0 0 24 24" aria-hidden="true"' + (extra || '') + '>' + inner + '</svg>';
-  const slashLn = (cls, id) => '<line class="' + cls + '" x1="4.5" y1="4.5" x2="19.5" y2="19.5" pathLength="1"/>';
-  const maskOf = id => '<mask id="' + id + '" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28"><rect x="-2" y="-2" width="28" height="28" fill="#fff" stroke="none"/>' + slashLn('vs-cut') + '</mask>';
-  const ICO = {
-    transcript: svgi('<path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h6.2L18 7.3v12.2a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19.5z"/><path d="M13.5 3v3.8c0 .3.2.5.5.5H18"/>'),
-    mic: svgi(maskOf('vsm-mask') + '<g mask="url(#vsm-mask)"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11.2a6.5 6.5 0 0 0 13 0M12 17.7V21M8.8 21h6.4"/></g>' + slashLn('vs-slash')),
-    speaker: svgi(maskOf('vss-mask') + '<g mask="url(#vss-mask)"><path d="M11 5 6.5 9H3.2v6h3.3L11 19z"/><path d="M15 9.4a3.6 3.6 0 0 1 0 5.2M17.9 6.8a7.3 7.3 0 0 1 0 10.4"/></g>' + slashLn('vs-slash')),
-    end: svgi('<path d="M6 6l12 12M18 6 6 18"/>'),
-    settings: svgi('<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/>'),
-    check: svgi('<path d="M5 12.5 10 17.5 19 7" pathLength="1"/>')
-  };
-  const vs = document.createElement('div');
-  vs.className = 'ob-vs st-listen';
-  vs.setAttribute('role', 'group');
-  vs.innerHTML = '<div class="vs-stage"></div>' +
-    '<div class="vs-halo" aria-hidden="true"><div class="vs-edge"></div><div class="vs-glow"><i class="vs-b vs-b1"></i><i class="vs-b vs-b2"></i><i class="vs-b vs-b3"></i></div></div>' +
-    '<div class="vs-top"><button type="button" class="vs-sq vs-pop vs-tr" style="--i:1" aria-pressed="false">' + ICO.transcript + '</button>' +
-    '<button type="button" class="vs-sq vs-pop vs-cfg" style="--i:2" aria-haspopup="dialog" aria-expanded="false">' + ICO.settings + '</button>' +
-    '</div>' +
-    '<div class="vs-ctl"><button type="button" class="vs-mute vs-pop" style="--i:0" aria-pressed="false">' + ICO.mic + '</button>' +
-    '<div class="vs-row"><button type="button" class="vs-round vs-pop vs-spk" style="--i:3">' + ICO.speaker + '</button>' +
-    '<button type="button" class="vs-round vs-end vs-pop" style="--i:4">' + ICO.end + '</button></div></div>' +
-    '<div class="vs-sheet-bd"></div>' +
-    '<div class="vs-sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="vs-grab" aria-hidden="true"><i></i></div>' +
-    '<div class="vs-sh-head"><h2 class="vs-sh-title"></h2><button type="button" class="vs-sh-x">' + ICO.end + '</button></div>' +
-    '<div class="vs-sh-body"><div class="vs-sh-cap"></div><div class="vs-vlist" role="radiogroup"></div></div></div>';
-  /* The voice surface is a body-level portal: it must cover the viewport, not only #botPanel. */
-  document.body.append(vs);
-  const q1 = s => vs.querySelector(s);
-  const popVs = el => {
-    if (still() || !el.animate) return;
-    try { el.animate([{ scale: 1 }, { scale: .9, offset: .28 }, { scale: 1.05, offset: .68 }, { scale: 1 }], { duration: 560, easing: 'cubic-bezier(.22,1.2,.36,1)' }); } catch (_) {}
-  };
-  const vsMute = q1('.vs-mute'), vsSpk = q1('.vs-spk'), vsTr = q1('.vs-tr'), vsCfg = q1('.vs-cfg');
-  const sheet = q1('.vs-sheet'), sheetBd = q1('.vs-sheet-bd'), vList = q1('.vs-vlist');
-  const VKEY = 'orbitx:conversation-voice';
-  /* The four ORBIT X voices. The names are fixed, so the sheet is complete from the first frame;
-     the engine only adds the sample URLs through setVoices(). */
-  const BASE = [
-    { id: 'sara', name: 'Sara', desc: 'صدای زنانه', descEn: 'Female voice', preview: '' },
-    { id: 'myriam', name: 'Myriam', desc: 'صدای زنانه', descEn: 'Female voice', preview: '' },
-    { id: 'javid', name: 'Javid', desc: 'صدای مردانه', descEn: 'Male voice', preview: '' },
-    { id: 'kasra', name: 'Kasra', desc: 'صدای مردانه', descEn: 'Male voice', preview: '' }
-  ];
-  let voices = BASE.slice(), voiceId = '', voicesState = 'ready', sheetOpen = false, preview = null, drag = null;
-  try { voiceId = localStorage.getItem(VKEY) || ''; } catch (_) {}
-  if (!BASE.some(v => v.id === voiceId)) voiceId = BASE[0].id;
-  const vsLabels = () => {
-    const set1 = (el, l) => { el.setAttribute('aria-label', l); el.title = l; };
-    set1(vsMute, muted ? T('باز کردن میکروفون', 'Unmute microphone') : T('قطع میکروفون', 'Mute microphone'));
-    set1(q1('.vs-end'), T('پایان مکالمه', 'End conversation'));
-    set1(vsSpk, spkOn ? T('قطع صدای هوش مصنوعی', 'Mute AI voice') : T('پخش صدای هوش مصنوعی', 'Unmute AI voice'));
-    set1(vsTr, T('متن گفتگو', 'Transcript'));
-    set1(vsCfg, T('تنظیمات صدا', 'Voice settings'));
-    set1(q1('.vs-sh-x'), T('بستن', 'Close'));
-    paintSheetText();
-    vs.setAttribute('aria-label', T('مکالمهٔ صوتی', 'Voice conversation'));
-  };
-  const vsSync = () => {
-    vs.classList.toggle('is-muted', muted);
-    vs.classList.toggle('is-spk-off', !spkOn);
-    vsMute.setAttribute('aria-pressed', String(muted));
-    vsLabels();
-  };
-  /* Who is talking decides the halo colours: the engine reports it, otherwise a looping preview plays. */
-  function voiceState(t) {
-    if (engineState) return engineState;
-    const c = t % 12.6;
-    return c < 5 ? 'listening' : c < 6.6 ? 'thinking' : 'speaking';
-  }
-  function paintState(st) {
-    stShown = st;
-    vs.classList.toggle('st-listen', st === 'listening');
-    vs.classList.toggle('st-think', st === 'thinking');
-    vs.classList.toggle('st-speak', st === 'speaking');
-  }
-  function captureLook() {
-    const cs = getComputedStyle(mic), sv = mic.querySelector('svg');
-    micLook = { bi: cs.backgroundImage, bc: cs.backgroundColor, bs: cs.boxShadow, col: cs.color, br: cs.borderRadius, icon: sv ? sv.getBoundingClientRect().width : 0 };
-  }
-  function endFlight(keepAway) {
-    const f = flight;
-    flight = null;
-    if (f) { clearTimeout(f.tm); try { f.anim.cancel(); } catch (_) {} f.el.remove(); }
-    vsMute.classList.remove('vs-await');
-    if (!keepAway) compose.classList.remove('ob-mic-away');
-  }
-  /* FLIP flight of a mic "ghost" between the composer mic and the big mute button. dir: 'in' | 'out'. */
-  function flyMic(dir, tcx, tcy) {
-    endFlight(dir === 'in');
-    if (!micLook) captureLook();
-    if (still() || !panel.animate) { if (dir === 'in') compose.classList.add('ob-mic-away'); else compose.classList.remove('ob-mic-away'); return; }
-    const mr = mic.getBoundingClientRect();
-    const W = vsMute.offsetWidth || 62, s0 = (mr.width || 42) / W;
-    /* The composer may still be sliding (its own fade animation); measure the mic where it will come to rest. */
-    const tl = (getComputedStyle(compose).translate || '').split(' '), lift = tl.length > 1 ? parseFloat(tl[1]) || 0 : 0;
-    const dx = mr.left + mr.width / 2 - tcx, dy = mr.top + mr.height / 2 - lift - tcy;
-    const el = document.createElement('div');
-    el.className = 'ob-gh' + (muted ? ' gh-muted' : '');
-    el.setAttribute('aria-hidden', 'true');
-    el.style.cssText = 'left:' + (tcx - W / 2) + 'px;top:' + (tcy - W / 2) + 'px;width:' + W + 'px;height:' + W + 'px;color:' + micLook.col;
-    const from = document.createElement('i'), to = document.createElement('i');
-    from.className = 'gh-from'; to.className = 'gh-to';
-    const px = parseFloat(micLook.br);
-    from.style.cssText = 'background-image:' + micLook.bi + ';background-color:' + micLook.bc + ';box-shadow:' + micLook.bs + ';border-radius:' + (/%/.test(micLook.br) || !px ? '50%' : (px / s0).toFixed(1) + 'px');
-    el.append(from, to);
-    el.insertAdjacentHTML('beforeend', ICO.mic.replace(/vsm-mask/g, 'vsg-mask'));
-    const ico = el.querySelector('svg');
-    if (micLook.icon) ico.style.width = ico.style.height = Math.round(micLook.icon / s0) + 'px';
-    document.body.append(el);
-    vsMute.classList.add('vs-await');
-    compose.classList.add('ob-mic-away');
-    const near = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + s0.toFixed(4) + ')', far = 'none';
-    const inn = dir === 'in', dur = inn ? 780 : 640, delay = inn ? 90 : 0;
-    const move = el.animate(inn ? [{ transform: near }, { transform: far }] : [{ transform: far }, { transform: near }], { duration: dur, delay, easing: FLY, fill: 'both' });
-    from.animate(inn ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: dur * .6, delay: delay + (inn ? 0 : dur * .4), easing: 'ease', fill: 'both' });
-    to.animate(inn ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: dur * .6, delay: delay + (inn ? 0 : dur * .4), easing: 'ease', fill: 'both' });
-    const done = () => { if (flight && flight.el === el) endFlight(inn); };
-    flight = { el, anim: move, tm: setTimeout(done, dur + delay + 250) };
-    move.onfinish = done;
-  }
-  const composeFade = on => {
-    try { composeAnim && composeAnim.cancel(); } catch (_) {}
-    composeAnim = null;
-    if (still() || !compose.animate) return;
-    const a = compose.animate(on ? [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 14px' }] : [{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }],
-      { duration: on ? 360 : 460, delay: on ? 110 : 240, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' });
-    composeAnim = a;
-    if (!on) { const clr = () => { if (composeAnim === a) { try { a.cancel(); } catch (_) {} composeAnim = null; } }; a.onfinish = clr; setTimeout(clr, 1100); }
-  };
-  function showVs(on) {
-    if (on) {
-      const br = btn.getBoundingClientRect();
-      vs.style.setProperty('--ox', Math.round(br.left + br.width / 2) + 'px');
-      vs.style.setProperty('--oy', Math.round(br.top + br.height / 2) + 'px');
-      vs.classList.remove('warm');
-      vsSync();
-      /* The mute button's resting spot, read before the entrance transforms start (they are still at their start values). */
-      const tr = vsMute.getBoundingClientRect();
-      const cx = tr.left + tr.width / 2, cy = tr.top + tr.height / 2 - (vs.classList.contains('on') ? 0 : 16);
-      flyMic('in', cx, cy);
-      composeFade(true);
-      applyVc(still() ? 0 : 700);
-    } else {
-      panel.classList.remove('ob-vc-hide-log');
-      if (vs.classList.contains('on')) {
-        const tr = vsMute.getBoundingClientRect();
-        flyMic('out', tr.left + tr.width / 2, tr.top + tr.height / 2);
-        composeFade(false);
-      } else { endFlight(); try { composeAnim && composeAnim.cancel(); } catch (_) {} composeAnim = null; }
-    }
-    vs.classList.toggle('on', on);
-  }
-  /* Paint the heavy glow layers once while idle, invisibly, so the first real opening has nothing left to compile. */
-  function warm() {
-    if (warmed || active || !panel.classList.contains('active') || !panel.offsetParent) return;
-    warmed = true;
-    const go = () => {
-      if (active) return;
-      vs.classList.add('warm');
-      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => vs.classList.remove('warm'))));
-    };
-    (window.requestIdleCallback || (f => setTimeout(f, 400)))(go, { timeout: 1500 });
-  }
-  vsMute.addEventListener('click', () => setMuted(!muted));
-  q1('.vs-end').addEventListener('click', () => { buzz(6); set(false); });
-  vsSpk.addEventListener('click', () => setSpeaker(!spkOn));
-  vsTr.addEventListener('click', () => {
-    const hide = !panel.classList.contains('ob-vc-hide-log');
-    panel.classList.toggle('ob-vc-hide-log', hide);
-    vsTr.setAttribute('aria-pressed', String(hide));
-  });
-  /* ───────── voice settings sheet ───────── */
-  const pickDesc = v => (isEn() && v.descEn) || v.desc || '';
-  function paintSheetText() {
-    sheet.setAttribute('dir', isEn() ? 'ltr' : 'rtl');
-    sheet.setAttribute('aria-label', T('تنظیمات صدا', 'Voice settings'));
-    q1('.vs-sh-title').textContent = T('تنظیمات صدا', 'Voice settings');
-    q1('.vs-sh-cap').textContent = T('صدای دستیار را انتخاب کنید', 'Choose a voice');
-    vList.querySelectorAll('.vs-v[data-id]').forEach(r => {
-      const v = voices.find(x => x.id === r.dataset.id), sm1 = r.querySelector('small');
-      if (v && sm1) sm1.textContent = pickDesc(v);
-    });
-    placePill(false);
-    const msg = vList.querySelector('.vs-vmsg');
-    if (msg) { msg.firstChild.textContent = T('صداها بارگذاری نشد.', 'Couldn’t load voices.'); msg.querySelector('button').textContent = T('تلاش دوباره', 'Try again'); }
-  }
-  /* One highlight glides from voice to voice (soft spring), instead of each row lighting up on its own. */
-  function placePill(anim) {
-    const pill = vList.querySelector('.vs-pill'), r = vList.querySelector('.vs-v.sel');
-    if (!pill || !r || !r.offsetHeight) return;
-    if (!anim) pill.classList.add('jump');
-    pill.style.setProperty('--py', r.offsetTop + 'px');
-    pill.style.setProperty('--ph', r.offsetHeight + 'px');
-    if (!anim) { void pill.offsetWidth; pill.classList.remove('jump'); }
-  }
-  function paintSelection(anim) {
-    vList.querySelectorAll('.vs-v[data-id]').forEach(r => {
-      const on = r.dataset.id === voiceId;
-      r.classList.toggle('sel', on);
-      r.setAttribute('aria-checked', String(on));
-    });
-    placePill(anim !== false && !still());
-  }
-  function renderVoices() {
-    vList.textContent = '';
-    if (!voices.length && voicesState !== 'error') {
-      for (let i = 0; i < 4; i++) {
-        const r = document.createElement('div');
-        r.className = 'vs-v vs-sk';
-        r.style.setProperty('--i', i);
-        r.innerHTML = '<span class="vs-v-txt"><b></b><small></small></span>';
-        vList.append(r);
-      }
-      return;
-    }
-    const pill = document.createElement('i');
-    pill.className = 'vs-pill'; pill.setAttribute('aria-hidden', 'true');
-    vList.append(pill);
-    voices.forEach((v, i) => {
-      const b = document.createElement('button'), tx = document.createElement('span'), nm = document.createElement('b'), ds = document.createElement('small'), mk = document.createElement('span');
-      b.type = 'button'; b.className = 'vs-v'; b.dataset.id = v.id; b.setAttribute('role', 'radio');
-      b.style.setProperty('--i', i);
-      tx.className = 'vs-v-txt'; nm.textContent = v.name; ds.textContent = pickDesc(v); tx.append(nm, ds);
-      mk.className = 'vs-v-mark'; mk.innerHTML = ICO.check + '<span class="vs-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
-      b.append(tx, mk);
-      vList.append(b);
-    });
-    if (voicesState === 'error') {
-      const m = document.createElement('div'), rt = document.createElement('button');
-      m.className = 'vs-vmsg'; rt.type = 'button'; rt.className = 'vs-retry';
-      m.append(document.createTextNode(''), rt);
-      rt.addEventListener('click', () => { setVoicesState('loading'); btn.dispatchEvent(new CustomEvent('orbitx:conversation-voices-retry', { bubbles: true })); });
-      vList.append(m);
-    }
-    paintSelection(false); paintSheetText();
-  }
-  /* The engine mutes the microphone while a sample plays, so the assistant never answers its own preview. */
-  const previewEvt = playing => btn.dispatchEvent(new CustomEvent('orbitx:conversation-preview', { bubbles: true, detail: { playing } }));
-  function stopPreview() {
-    const was = !!preview;
-    if (preview) { try { preview.pause(); } catch (_) {} preview = null; }
-    vList.querySelectorAll('.playing').forEach(e => e.classList.remove('playing'));
-    if (was) previewEvt(false);
-  }
-  function playPreview(v, row) {
-    stopPreview();
-    if (!v.preview) return;
-    const a = new Audio(v.preview);
-    preview = a;
-    row.classList.add('playing');
-    previewEvt(true);
-    const end = () => { if (preview === a) stopPreview(); };
-    a.addEventListener('ended', end); a.addEventListener('error', end);
-    const p = a.play();
-    if (p && p.catch) p.catch(end);
-  }
-  function pickVoice(id, user) {
-    const v = voices.find(x => x.id === id);
-    if (!v) return false;
-    const changed = id !== voiceId;
-    voiceId = id;
-    if (user) { try { localStorage.setItem(VKEY, id); } catch (_) {} }
-    paintSelection(true);
-    if (changed) btn.dispatchEvent(new CustomEvent('orbitx:conversation-voice', { bubbles: true, detail: { id, voice: v, user: !!user, changed } }));
-    return true;
-  }
-  function setVoices(list) {
-    voices = (Array.isArray(list) ? list : []).filter(v => v && v.id != null && v.name).map(v => ({
-      id: String(v.id), name: String(v.name), desc: String(v.desc || ''), descEn: String(v.descEn || ''), preview: v.preview ? String(v.preview) : ''
-    }));
-    if (voices.length && !voices.some(v => v.id === voiceId)) voiceId = voices[0].id;
-    if (voices.length && voicesState === 'loading') voicesState = 'ready';
-    stopPreview(); renderVoices();
-  }
-  function setVoicesState(s) {
-    voicesState = s === 'error' || s === 'ready' ? s : 'loading';
-    renderVoices();
-  }
-  function openSheet() {
-    if (sheetOpen || !active) return;
-    sheetOpen = true;
-    paintSheetText(); paintSelection(false);
-    vs.style.removeProperty('--sp'); sheet.style.removeProperty('--dy');
-    vs.classList.add('sheet-open');
-    vsCfg.setAttribute('aria-expanded', 'true');
-    buzz(6);
-    setTimeout(() => {
-      if (!sheetOpen) return;
-      const sel = vList.querySelector('.vs-v.sel');
-      if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
-      try { (sel || sheet).focus({ preventScroll: true }); } catch (_) {}
-    }, 120);
-  }
-  function closeSheet(refocus) {
-    if (!sheetOpen) return;
-    sheetOpen = false; drag = null;
-    stopPreview();
-    vs.classList.remove('sheet-open', 'drag');
-    vs.style.removeProperty('--sp'); sheet.style.removeProperty('--dy');
-    vsCfg.setAttribute('aria-expanded', 'false');
-    if (refocus) { try { vsCfg.focus({ preventScroll: true }); } catch (_) {} }
-  }
-  vsCfg.addEventListener('click', () => { popVs(vsCfg); sheetOpen ? closeSheet() : openSheet(); });
-  sheetBd.addEventListener('click', () => closeSheet(true));
-  q1('.vs-sh-x').addEventListener('click', () => closeSheet(true));
-  vList.addEventListener('click', e => {
-    const r = e.target.closest('.vs-v[data-id]');
-    if (!r) return;
-    const v = voices.find(x => x.id === r.dataset.id);
-    if (!v) return;
-    buzz(6);
-    if (r.classList.contains('playing')) { stopPreview(); return; }
-    pickVoice(v.id, true);
-    playPreview(v, r);
-  });
-  vList.addEventListener('keydown', e => {
-    const k = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
-    if (!k) return;
-    const rows = [...vList.querySelectorAll('.vs-v[data-id]')], i = rows.indexOf(document.activeElement);
-    if (!rows.length) return;
-    e.preventDefault();
-    rows[clamp((i < 0 ? 0 : i + k), 0, rows.length - 1)].focus();
-  });
-  /* Drag the handle / title down to dismiss, like a native sheet. */
-  const dragDown = e => {
-    if (!sheetOpen || (e.target.closest && e.target.closest('.vs-sh-x'))) return;
-    drag = { y: e.clientY, t: performance.now(), dy: 0 };
-    vs.classList.add('drag');
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
-  };
-  const dragMove = e => {
-    if (!drag) return;
-    drag.dy = Math.max(0, e.clientY - drag.y);
-    sheet.style.setProperty('--dy', drag.dy + 'px');
-    vs.style.setProperty('--sp', clamp(1 - drag.dy / Math.max(1, sheet.offsetHeight), 0, 1).toFixed(3));
-  };
-  const dragUp = () => {
-    if (!drag) return;
-    const d = drag, speed = d.dy / Math.max(1, performance.now() - d.t);
-    drag = null;
-    vs.classList.remove('drag');
-    if (d.dy > sheet.offsetHeight * .3 || speed > .6) closeSheet(true);
-    else { sheet.style.setProperty('--dy', '0px'); vs.style.removeProperty('--sp'); }
-  };
-  [q1('.vs-grab'), q1('.vs-sh-head')].forEach(el => {
-    el.addEventListener('pointerdown', dragDown);
-    el.addEventListener('pointermove', dragMove);
-    el.addEventListener('pointerup', dragUp);
-    el.addEventListener('pointercancel', dragUp);
-  });
-  renderVoices();
-  if (window.ResizeObserver) new ResizeObserver(() => placePill(false)).observe(vList);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && active) { if (sheetOpen) closeSheet(true); else set(false); } });
-  function setSpeaker(on) {
-    on = !!on;
-    if (on === spkOn) return spkOn;
-    spkOn = on; vsSync(); popVs(vsSpk); buzz(7);
-    btn.dispatchEvent(new CustomEvent('orbitx:conversation-speaker', { bubbles: true, detail: { on } }));
-    return spkOn;
-  }
+  new MutationObserver(() => { if (active && !panel.classList.contains('active')) set(false); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
 
   function set(on) {
     on = !!on;
     if (on === active) return active;
     active = on;
-    clearTimeout(scrollUnlockTimer);
-    scrollUnlockTimer = 0;
-    if (on) root.classList.add('orbitx-conversation-open');
-    const tok = ++openTok;
-    cancelAnimationFrame(settleRaf);
-    if (on) {
-      size(); h = []; v = []; hist.fill(0); L = 0; t0 = 0; muted = false; mm = 0;
-      const kb = kbIsOpen();
-      enterVoice();
-      if (kb) settle(() => { if (tok === openTok && active) showVs(true); });
-      else showVs(true);
-    } else {
-      closeSheet();
-      muted = false; leaveVoice();
-      showVs(false);
-      scrollUnlockTimer = setTimeout(() => {
-        scrollUnlockTimer = 0;
-        if (!active) root.classList.remove('orbitx-conversation-open');
-      }, 850);
-    }
+    if (on) { size(); h = []; v = []; hist.fill(0); L = 0; t0 = 0; muted = false; mm = 0; kick = 0; enterVoice(); setTimeout(() => { if (active && !sheetOpen) chip.classList.add('show'); }, still() ? 0 : 320); }
+    else { closeSheet(false); stopPreview(); chip.classList.remove('show'); muted = false; leaveVoice(); }
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', String(on));
     label(); pop(); buzz(on ? 9 : 6);
@@ -841,14 +353,325 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
   }
   btn.addEventListener('click', e => { e.preventDefault(); set(!active); });
   window.addEventListener('resize', () => { if (active) size(); });
-  panel.addEventListener('pointerenter', warm, { once: true, passive: true });
-  warm();
   new MutationObserver(label).observe(root, { attributes: true, attributeFilter: ['lang'] });
   label();
 
   /* Appears with the same spring the other composer buttons use. */
   if (!still() && btn.animate) {
     try { btn.animate([{ opacity: 0, scale: .55 }, { opacity: 1, scale: 1 }], { duration: 560, delay: 140, easing: 'cubic-bezier(.34,1.5,.5,1)', fill: 'backwards' }); } catch (_) {}
+  }
+
+  /* ───────── voices, light halos and the voice sheet: all of it lives inside the bot composer ───────── */
+  const VKEY = 'orbitx:conversation-voice';
+  const BASE = [
+    { id: 'sara', name: 'Sara', desc: 'صدای زنانه', descEn: 'Female voice', preview: '' },
+    { id: 'myriam', name: 'Myriam', desc: 'صدای زنانه', descEn: 'Female voice', preview: '' },
+    { id: 'javid', name: 'Javid', desc: 'صدای مردانه', descEn: 'Male voice', preview: '' },
+    { id: 'kasra', name: 'Kasra', desc: 'صدای مردانه', descEn: 'Male voice', preview: '' }
+  ];
+  let voices = BASE.slice(), voiceId = '', voicesState = 'ready', spkOn = true, engineState = '', outExt = 0, outAt = 0;
+  let wL = 1, wT = 0, wS = 0, kick = 0, sampleUntil = 0, hlq = -1, hvq = -1, hcs = '', sheetOpen = false, preview = null, sampleTimer = 0, closeTok = 0, drag = null;
+  try { voiceId = localStorage.getItem(VKEY) || ''; } catch (_) {}
+  if (!BASE.some(v => v.id === voiceId)) voiceId = BASE[0].id;
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const EASE = 'cubic-bezier(.32,.72,0,1)';
+  const HUES = { sara: 262, myriam: 322, javid: 208, kasra: 168 };
+  const hueOf = id => { if (HUES[id] != null) return HUES[id]; let x = 0; for (const c of String(id)) x = (x * 31 + c.charCodeAt(0)) % 360; return 160 + (x % 180); };
+  const curVoice = () => voices.find(v => v.id === voiceId) || voices[0] || BASE[0];
+  const vdesc = v => (isEn() && v.descEn) || v.desc || '';
+
+  /* — halos — */
+  const halo = el('div', 'ob-halo');
+  halo.setAttribute('aria-hidden', 'true');
+  ['hh-floor', 'hh-core', 'hh-a', 'hh-b', 'hh-el', 'hh-er', 'hh-ring'].forEach(c => halo.append(el('i', c)));
+  compose.append(halo);
+  /* listening = calm blue, thinking = slow deep-blue breathing, speaking = bright light blue (three glows each) */
+  const HC = {
+    listening: [[58, 118, 246], [104, 150, 255], [72, 186, 255]],
+    thinking: [[44, 40, 186], [92, 54, 202], [40, 66, 206]],
+    speaking: [[128, 208, 255], [196, 242, 255], [150, 186, 255]]
+  };
+  function curState(t, now) {
+    if (sampleUntil > now) return 'speaking';
+    if (engineState) return engineState;
+    const c = t % 9.6;
+    return c < 3.4 ? 'listening' : c < 5.6 ? 'thinking' : 'speaking';
+  }
+  function haloStep(now, t, dt) {
+    const st = curState(t, now), calm = still(), k = 1 - Math.exp(-dt / 360);
+    wL += ((st === 'listening' ? 1 : 0) - wL) * k;
+    wT += ((st === 'thinking' ? 1 : 0) - wT) * k;
+    wS += ((st === 'speaking' ? 1 : 0) - wS) * k;
+    let tg;
+    if (st === 'thinking') tg = calm ? .26 : .24 + .15 * Math.sin(t * 1.5);
+    else if (st === 'speaking') tg = Math.min(1, 1.12 * (now - outAt < 400 ? outExt : (calm ? .4 : demoLevel(t * .85 + 4.2))) + .06);
+    else tg = muted ? 0 : L;
+    tg = clamp(tg + kick * .5, 0, 1);
+    hl += (tg - hl) * (1 - Math.exp(-dt / (tg > hl ? 50 : 240)));
+    kick *= Math.exp(-dt / 520);
+    hv += ((active ? 1 : 0) - hv) * (1 - Math.exp(-dt / (active ? 520 : 380)));
+    const dim = 1 - .62 * mm * wL, ws = (wL + wT + wS) || 1, dull = mm * wL * .8, wh = kick * .32;
+    const cols = [0, 1, 2].map(i => [0, 1, 2].map(j => {
+      let x = (HC.listening[i][j] * wL + HC.thinking[i][j] * wT + HC.speaking[i][j] * wS) / ws;
+      x += (118 - x) * dull;
+      return Math.round(x + (255 - x) * wh);
+    }).join(',')).join('|');
+    const q = Math.round(hl * 90);
+    if (q !== hlq) { hlq = q; halo.style.setProperty('--hl', (q / 90).toFixed(3)); }
+    const vq = Math.round(hv * dim * 100);
+    if (vq !== hvq) { hvq = vq; halo.style.setProperty('--hv', (vq / 100).toFixed(2)); halo.classList.toggle('on', vq > 0); }
+    if (cols !== hcs) { hcs = cols; cols.split('|').forEach((c, i) => halo.style.setProperty('--hc' + (i + 1), c)); }
+  }
+  function bloom() {
+    kick = 1; run();
+    if (still()) return;
+    const ring = halo.querySelector('.hh-ring');
+    try { ring.animate([{ opacity: .85, scale: .18 }, { opacity: .5, scale: .8, offset: .45 }, { opacity: 0, scale: 1.5 }], { duration: 980, easing: 'cubic-bezier(.2,.7,.3,1)' }); } catch (_) {}
+  }
+
+  /* — the voice chip: current voice, tap to open the list — */
+  const chip = el('button', 'ob-vchip');
+  chip.type = 'button';
+  chip.setAttribute('aria-haspopup', 'dialog');
+  chip.innerHTML = '<span class="ob-vdot"></span><span class="ob-vname"><span></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5 12 8.5l6 6"/></svg>';
+  const nameBox = chip.querySelector('.ob-vname');
+  const setHue = () => chip.style.setProperty('--vh', hueOf(curVoice().id));
+  function paintChip(animate, dir) {
+    const v = curVoice(), old = nameBox.firstElementChild;
+    chip.setAttribute('aria-label', T('صدا: ', 'Voice: ') + v.name);
+    chip.title = T('تغییر صدا', 'Change voice');
+    setHue();
+    if (old && old.textContent === v.name) return;
+    if (!animate || still() || !nameBox.animate) { old.textContent = v.name; return; }
+    const w0 = chip.offsetWidth, nu = el('span'), up = dir !== 'down';
+    nu.textContent = v.name;
+    nameBox.append(nu);
+    const w1 = Math.round(chip.offsetWidth - old.offsetWidth + nu.offsetWidth);
+    const o = { duration: 460, easing: EASE, fill: 'both' };
+    try {
+      old.animate([{ translate: '0 0', opacity: 1 }, { translate: '0 ' + (up ? -110 : 110) + '%', opacity: 0 }], o);
+      nu.animate([{ translate: '0 ' + (up ? 110 : -110) + '%', opacity: 0 }, { translate: '0 0', opacity: 1 }], o).finished.then(() => { old.remove(); nu.getAnimations().forEach(a => a.cancel()); }, () => old.remove());
+      chip.animate([{ width: w0 + 'px' }, { width: w1 + 'px' }], { duration: 460, easing: EASE });
+    } catch (_) { old.textContent = v.name; nu.remove(); }
+  }
+  nameBox.firstElementChild.textContent = curVoice().name;
+  paintChip(false);
+  compose.append(chip);
+
+  /* — the sheet — */
+  const wrap = el('div', 'ob-vwrap');
+  wrap.hidden = true;
+  const bd = el('div', 'ob-vbd');
+  const sheet = el('div', 'ob-vsheet');
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.innerHTML = '<div class="ob-vgrab"></div><div class="ob-vhead"><b></b><small></small></div>';
+  const list = el('div', 'ob-vlist');
+  list.setAttribute('role', 'radiogroup');
+  const pill = el('i', 'ob-vpill');
+  sheet.append(list);
+  wrap.append(bd, sheet);
+  compose.append(wrap);
+  const headB = sheet.querySelector('.ob-vhead b'), headS = sheet.querySelector('.ob-vhead small');
+  const paintSheetText = () => {
+    headB.textContent = T('صدای دستیار', 'Assistant voice');
+    headS.textContent = T('صدایی را انتخاب کن تا نمونه‌اش را بشنوی', 'Pick a voice to hear a sample');
+    sheet.setAttribute('aria-label', headB.textContent);
+    list.setAttribute('aria-label', headB.textContent);
+  };
+  function placePill(anim) {
+    const r = list.querySelector('.ob-vrow[aria-checked=true]');
+    if (!r) { pill.style.height = '0px'; return; }
+    pill.style.transition = anim && !still() ? 'translate .55s cubic-bezier(.34,1.32,.5,1),height .45s ' + EASE : 'none';
+    pill.style.height = r.offsetHeight + 'px';
+    pill.style.translate = '0 ' + r.offsetTop + 'px';
+  }
+  function paintSelection(anim) {
+    list.querySelectorAll('.ob-vrow').forEach(r => {
+      const on = r.dataset.id === voiceId;
+      r.setAttribute('aria-checked', String(on));
+      r.tabIndex = on ? 0 : -1;
+    });
+    placePill(anim);
+  }
+  function renderVoices() {
+    list.textContent = '';
+    list.append(pill);
+    paintSheetText();
+    if (voicesState === 'loading') {
+      for (let i = 0; i < 4; i++) list.append(el('div', 'ob-vsk'));
+      pill.style.height = '0px';
+      return;
+    }
+    if (voicesState === 'error' || !voices.length) {
+      const b = el('button', 'ob-verr', T('بارگذاری صداها انجام نشد، دوباره تلاش کن', 'Could not load voices, tap to retry'));
+      b.type = 'button';
+      b.addEventListener('click', () => btn.dispatchEvent(new CustomEvent('orbitx:conversation-voices-retry', { bubbles: true })));
+      list.append(b);
+      pill.style.height = '0px';
+      return;
+    }
+    voices.forEach(v => {
+      const r = el('button', 'ob-vrow');
+      r.type = 'button';
+      r.dataset.id = v.id;
+      r.setAttribute('role', 'radio');
+      r.style.setProperty('--vh', hueOf(v.id));
+      r.innerHTML = '<span class="ob-vorb"></span><span class="ob-vtxt"><b></b><small></small></span><span class="ob-veq"><i></i><i></i><i></i></span>' +
+        '<svg class="ob-vchk" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5 10 17.5 19 7"/></svg>';
+      r.querySelector('b').textContent = v.name;
+      r.querySelector('small').textContent = vdesc(v);
+      list.append(r);
+    });
+    paintSelection(false);
+  }
+  const previewEvt = playing => btn.dispatchEvent(new CustomEvent('orbitx:conversation-preview', { bubbles: true, detail: { playing } }));
+  function stopPreview() {
+    const was = !!preview;
+    clearTimeout(sampleTimer);
+    sampleTimer = 0; sampleUntil = 0;
+    if (preview) { try { preview.pause(); } catch (_) {} preview = null; }
+    list.querySelectorAll('.playing').forEach(e => e.classList.remove('playing'));
+    if (was) previewEvt(false);
+  }
+  /* A sample plays the real audio when the engine gave a URL; without one it is a short visual sample (halos speak, bars dance). */
+  function playSample(v, row) {
+    stopPreview();
+    if (row) row.classList.add('playing');
+    if (v.preview) {
+      const a = new Audio(v.preview);
+      preview = a;
+      sampleUntil = Infinity;
+      previewEvt(true);
+      const end = () => { if (preview === a) stopPreview(); };
+      a.addEventListener('ended', end); a.addEventListener('error', end);
+      const p = a.play();
+      if (p && p.catch) p.catch(end);
+    } else {
+      sampleUntil = performance.now() + 1800;
+      sampleTimer = setTimeout(stopPreview, 1800);
+    }
+    run();
+  }
+  function pickVoice(id, user) {
+    const v = voices.find(x => x.id === id);
+    if (!v) return false;
+    const changed = id !== voiceId, oi = voices.findIndex(x => x.id === voiceId), ni = voices.indexOf(v);
+    voiceId = id;
+    if (user) { try { localStorage.setItem(VKEY, id); } catch (_) {} }
+    paintSelection(true);
+    paintChip(true, ni < oi ? 'down' : 'up');
+    if (changed) {
+      if (active) { bloom(); buzz(8); }
+      btn.dispatchEvent(new CustomEvent('orbitx:conversation-voice', { bubbles: true, detail: { id, voice: v, user: !!user, changed } }));
+    }
+    return true;
+  }
+  function setVoices(listIn) {
+    voices = (Array.isArray(listIn) ? listIn : []).filter(v => v && v.id != null && v.name).map(v => ({
+      id: String(v.id), name: String(v.name), desc: String(v.desc || ''), descEn: String(v.descEn || ''), preview: v.preview ? String(v.preview) : ''
+    }));
+    if (voices.length && !voices.some(v => v.id === voiceId)) voiceId = voices[0].id;
+    if (voices.length && voicesState === 'loading') voicesState = 'ready';
+    stopPreview(); renderVoices(); paintChip(false);
+  }
+  function setVoicesState(st) {
+    voicesState = st === 'error' || st === 'ready' ? st : 'loading';
+    renderVoices();
+  }
+  function openSheet() {
+    if (!active || sheetOpen) return;
+    sheetOpen = true; closeTok++;
+    const host = compose.parentElement;
+    wrap.style.setProperty('--pbh', Math.max(320, (host && host.clientHeight) || 560) + 'px');
+    wrap.hidden = false;
+    renderVoices();
+    wrap.classList.add('open');
+    chip.classList.remove('show');
+    sheet.style.translate = '';
+    if (!still() && sheet.animate) {
+      try {
+        sheet.animate([{ translate: '0 105%' }, { translate: '0 0' }], { duration: 560, easing: EASE });
+        bd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out', fill: 'forwards' });
+        [...list.querySelectorAll('.ob-vrow')].forEach((r, i) => r.animate([{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { duration: 480, delay: 120 + i * 45, easing: EASE, fill: 'backwards' }));
+      } catch (_) {}
+    } else bd.style.opacity = 1;
+    placePill(false);
+    buzz(6);
+    const f = list.querySelector('.ob-vrow[aria-checked=true]') || list.querySelector('.ob-vrow,.ob-verr');
+    setTimeout(() => { if (sheetOpen && f && f.focus) f.focus({ preventScroll: true }); }, 260);
+  }
+  function closeSheet(refocus) {
+    if (!sheetOpen) return;
+    sheetOpen = false;
+    stopPreview();
+    const tok = ++closeTok;
+    wrap.classList.remove('open');
+    const done = () => { if (tok !== closeTok) return; wrap.hidden = true; bd.style.opacity = ''; sheet.style.translate = ''; };
+    if (active) chip.classList.add('show');
+    if (still() || !sheet.animate) done();
+    else {
+      try {
+        const from = drag ? drag.y : 0;
+        sheet.animate([{ translate: '0 ' + from + 'px' }, { translate: '0 105%' }], { duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.then(done, done);
+        bd.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+      } catch (_) { done(); }
+    }
+    drag = null;
+    if (refocus && chip.focus) chip.focus({ preventScroll: true });
+  }
+  chip.addEventListener('click', () => { sheetOpen ? closeSheet(true) : openSheet(); });
+  bd.addEventListener('click', () => closeSheet(true));
+  list.addEventListener('click', e => {
+    const r = e.target.closest && e.target.closest('.ob-vrow');
+    if (!r) return;
+    const v = voices.find(x => x.id === r.dataset.id);
+    if (!v) return;
+    pickVoice(v.id, true);
+    playSample(v, r);
+  });
+  list.addEventListener('keydown', e => {
+    const rows = [...list.querySelectorAll('.ob-vrow')], i = rows.indexOf(document.activeElement);
+    if (i < 0) return;
+    const n = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : -1;
+    if (n < 0) return;
+    e.preventDefault();
+    rows[(n + rows.length) % rows.length].focus();
+  });
+  /* Drag the handle / title down to dismiss, like a native sheet. */
+  const dragZone = e => e.target.closest && e.target.closest('.ob-vgrab,.ob-vhead');
+  sheet.addEventListener('pointerdown', e => {
+    if (!dragZone(e)) return;
+    drag = { id: e.pointerId, y0: e.clientY, y: 0, v: 0, ly: e.clientY, lt: performance.now() };
+    try { sheet.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  sheet.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = e.clientY - drag.y0, now = performance.now();
+    drag.y = dy > 0 ? dy : dy / 5;
+    drag.v = (e.clientY - drag.ly) / Math.max(1, now - drag.lt); drag.ly = e.clientY; drag.lt = now;
+    sheet.style.translate = '0 ' + drag.y + 'px';
+    bd.style.opacity = String(clamp(1 - drag.y / 420, .25, 1));
+  });
+  const dragEnd = e => {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    const d = drag;
+    if (d.y > 90 || d.v > .6) { closeSheet(true); return; }
+    drag = null;
+    try { sheet.animate([{ translate: '0 ' + d.y + 'px' }, { translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.34,1.4,.5,1)' }); } catch (_) {}
+    sheet.style.translate = ''; bd.style.opacity = 1;
+  };
+  sheet.addEventListener('pointerup', dragEnd);
+  sheet.addEventListener('pointercancel', dragEnd);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen) { e.preventDefault(); closeSheet(true); } });
+  new MutationObserver(() => { paintChip(false); if (sheetOpen) renderVoices(); else paintSheetText(); }).observe(root, { attributes: true, attributeFilter: ['lang'] });
+  paintSheetText();
+  function setSpeaker(on) {
+    on = !!on;
+    if (on === spkOn) return spkOn;
+    spkOn = on;
+    btn.dispatchEvent(new CustomEvent('orbitx:conversation-speaker', { bubbles: true, detail: { on } }));
+    return spkOn;
   }
 
   window.OrbitConversation = {
@@ -861,21 +684,21 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
       stream = ms && typeof ms.getAudioTracks === 'function' ? ms : null;
       if (stream && muted) stream.getAudioTracks().forEach(tr => { tr.enabled = false; });
     },
-    isMuted: () => muted,
-    mute: () => setMuted(true),
-    unmute: () => setMuted(false),
-    toggleMute: () => setMuted(!muted),
-    setMuted,
-    setState(s) { engineState = ['listening', 'thinking', 'speaking'].includes(s) ? s : ''; stateAt = performance.now(); },
+    setState(st) { engineState = ['listening', 'thinking', 'speaking'].includes(st) ? st : ''; run(); },
     setOutputLevel(x) { outExt = clamp(+x || 0, 0, 1); outAt = performance.now(); },
     setSpeaker,
     isSpeakerOn: () => spkOn,
-    setLevel(x) { external = clamp(+x || 0, 0, 1); extAt = performance.now(); },
     setVoices,
     setVoicesState,
     getVoice: () => voiceId,
     setVoice: id => pickVoice(String(id), true),
     openSettings: openSheet,
-    closeSettings: () => closeSheet(true)
+    closeSettings: () => closeSheet(true),
+    isMuted: () => muted,
+    mute: () => setMuted(true),
+    unmute: () => setMuted(false),
+    toggleMute: () => setMuted(!muted),
+    setMuted,
+    setLevel(x) { external = clamp(+x || 0, 0, 1); extAt = performance.now(); }
   };
 })();
