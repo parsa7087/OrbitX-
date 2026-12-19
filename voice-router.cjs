@@ -1,73 +1,227 @@
 'use strict';
-const express=require('express');
-const rateLimitModule=require('express-rate-limit');
-const rateLimit=rateLimitModule.rateLimit||rateLimitModule;
-const router=express.Router();
-let runtimeReady=false,runtimeFailed=false,tokenIssuedHandler=null;
-const runtimeWaiters=new Set();
-function resolveRuntimeWaiters(ready){
-  for(const finish of [...runtimeWaiters])finish(ready);
+const express = require('express');
+const rateLimitModule = require('express-rate-limit');
+const rateLimit = rateLimitModule.rateLimit || rateLimitModule;
+const router = express.Router();
+
+let runtimeReady = false;
+let runtimeFailed = false;
+let tokenIssuedHandler = null;
+let voiceProfileResolver = null;
+const runtimeWaiters = new Set();
+
+function resolveRuntimeWaiters(ready) {
+  for (const finish of [...runtimeWaiters]) finish(ready);
 }
-function waitForRuntimeReady(timeoutMs){
-  if(runtimeReady)return Promise.resolve(true);
-  if(runtimeFailed)return Promise.resolve(false);
-  return new Promise(resolve=>{
-    let settled=false,timer;
-    const finish=ready=>{
-      if(settled)return;
-      settled=true;
+
+function waitForRuntimeReady(timeoutMs) {
+  if (runtimeReady) return Promise.resolve(true);
+  if (runtimeFailed) return Promise.resolve(false);
+  return new Promise(resolve => {
+    let settled = false;
+    let timer;
+    const finish = ready => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       runtimeWaiters.delete(finish);
-      resolve(ready===true);
+      resolve(ready === true);
     };
     runtimeWaiters.add(finish);
-    timer=setTimeout(()=>finish(runtimeReady),timeoutMs);
+    timer = setTimeout(() => finish(runtimeReady), timeoutMs);
   });
 }
-const limiter=rateLimit({windowMs:60000,limit:12,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'تعداد درخواست‌های اتصال صوتی زیاد است. کمی بعد تلاش کنید.',code:'VOICE_TOKEN_RATE_LIMITED'}});
-function originAllowed(req){
-  if(String(req.get('sec-fetch-site')||'').toLowerCase()==='cross-site')return false;
-  const origin=String(req.get('origin')||'').trim();if(!origin)return true;
-  const allow=new Set(String(process.env.VOICE_ALLOWED_ORIGINS||'https://orbit-x-ai.onrender.com').split(',').map(x=>x.trim()).filter(Boolean));
+
+const limiter = rateLimit({
+  windowMs: 60000,
+  limit: 12,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'تعداد درخواست‌های اتصال صوتی زیاد است. کمی بعد تلاش کنید.', code: 'VOICE_TOKEN_RATE_LIMITED' }
+});
+const voicesLimiter = rateLimit({
+  windowMs: 60000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'درخواست فهرست صداها زیاد است. کمی بعد تلاش کنید.', code: 'VOICE_LIST_RATE_LIMITED' }
+});
+
+const VOICES = [
+  { id: 'sara', name: 'Sara', desc: 'صدای زنانه', descEn: 'Female voice' },
+  { id: 'myriam', name: 'Myriam', desc: 'صدای زنانه', descEn: 'Female voice' },
+  { id: 'javid', name: 'Javid', desc: 'صدای مردانه', descEn: 'Male voice' },
+  { id: 'kasra', name: 'Kasra', desc: 'صدای مردانه', descEn: 'Male voice' }
+];
+
+const previewCache = new Map();
+const PREVIEW_TTL_MS = 60 * 60 * 1000;
+
+function originAllowed(req) {
+  if (String(req.get('sec-fetch-site') || '').toLowerCase() === 'cross-site') return false;
+  const origin = String(req.get('origin') || '').trim();
+  if (!origin) return true;
+  const allow = new Set(String(process.env.VOICE_ALLOWED_ORIGINS || 'https://orbit-x-ai.onrender.com')
+    .split(',').map(x => x.trim()).filter(Boolean));
   return allow.has(origin);
 }
-router.setRuntimeReady=value=>{
-  runtimeReady=value===true;
-  if(runtimeReady){
-    runtimeFailed=false;
+
+async function resolveVoiceProfile(key) {
+  if (typeof voiceProfileResolver !== 'function') return null;
+  try {
+    const profile = await voiceProfileResolver(key);
+    if (!profile || !/^seng_[A-Za-z0-9]+$/.test(String(profile.engineId || ''))) return null;
+    return profile;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function previewFor(voiceId) {
+  const hit = previewCache.get(voiceId);
+  if (hit && Date.now() - hit.at < PREVIEW_TTL_MS) return hit.url;
+  const apiKey = String(process.env.ELEVENLABS_API_KEY || '').trim();
+  if (!apiKey) return '';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const response = await fetch('https://api.elevenlabs.io/v1/voices/' + encodeURIComponent(voiceId), {
+      headers: { 'xi-api-key': apiKey },
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      previewCache.set(voiceId, { at: Date.now(), url: '' });
+      return '';
+    }
+    const body = await response.json();
+    const url = typeof body?.preview_url === 'string' ? body.preview_url : '';
+    previewCache.set(voiceId, { at: Date.now(), url });
+    return url;
+  } catch (_) {
+    return '';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+router.setRuntimeReady = value => {
+  runtimeReady = value === true;
+  if (runtimeReady) {
+    runtimeFailed = false;
     resolveRuntimeWaiters(true);
   }
 };
-router.setRuntimeUnavailable=()=>{
-  runtimeReady=false;
-  runtimeFailed=true;
+router.setRuntimeUnavailable = () => {
+  runtimeReady = false;
+  runtimeFailed = true;
   resolveRuntimeWaiters(false);
 };
-router.setTokenIssuedHandler=fn=>{tokenIssuedHandler=typeof fn==='function'?fn:null;};
-router.get('/status',(_req,res)=>{res.set('Cache-Control','no-store');res.json({enabled:runtimeReady,mode:'speech_engine'});});
-router.get('/token',limiter,async(req,res)=>{
-  res.set('Cache-Control','no-store');res.set('Vary','Origin');
-  if(!originAllowed(req))return res.status(403).json({error:'درخواست اتصال صوتی از مبدأ مجاز ارسال نشده است.',code:'VOICE_ORIGIN_FORBIDDEN'});
-  if(!runtimeReady){
-    const ready=await waitForRuntimeReady(12000);
-    if(!ready)return res.status(503).json({error:'سرویس مکالمه زنده هنوز روی سرور آماده نیست.',code:'VOICE_NOT_CONFIGURED'});
-  }
-  const key=String(process.env.ELEVENLABS_API_KEY||'').trim(),id=String(process.env.ELEVENLABS_SPEECH_ENGINE_ID||'').trim();
-  if(!key||!/^seng_[A-Za-z0-9]+$/.test(id))return res.status(503).json({error:'تنظیمات ElevenLabs در سرور کامل نیست.',code:'VOICE_NOT_CONFIGURED'});
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
-  try{
-    const query=new URLSearchParams({agent_id:id});
-    const up=await fetch('https://api.elevenlabs.io/v1/convai/conversation/token?'+query,{headers:{'xi-api-key':key},signal:controller.signal});
-    let data=null;try{data=await up.json();}catch(_){}
-    if(!up.ok||typeof data?.token!=='string'||!data.token){
-      console.warn('[ORBIT X] ElevenLabs WebRTC token failed:',{status:up.status});
-      return res.status(502).json({error:up.status===401||up.status===403?'ElevenLabs کلید API یا مجوز دریافت توکن را نپذیرفت.':'ElevenLabs نتوانست اتصال مکالمه را آماده کند.',code:'VOICE_TOKEN_FAILED'});
-    }
-    if(tokenIssuedHandler){try{await tokenIssuedHandler(req,res,data);}catch(error){console.warn('[ORBIT X] voice context setup failed:',String(error?.name||'Error').slice(0,50));}}
-    return res.json({token:data.token});
-  }catch(error){
-    console.warn('[ORBIT X] ElevenLabs token request failed:',error?.name==='AbortError'?'timeout':String(error?.name||'Error').slice(0,50));
-    return res.status(502).json({error:error?.name==='AbortError'?'دریافت توکن مکالمه بیش از حد طول کشید.':'ارتباط با ElevenLabs برقرار نشد.',code:'VOICE_TOKEN_UNREACHABLE'});
-  }finally{clearTimeout(timer);}
+router.setTokenIssuedHandler = fn => {
+  tokenIssuedHandler = typeof fn === 'function' ? fn : null;
+};
+router.setVoiceProfileResolver = fn => {
+  voiceProfileResolver = typeof fn === 'function' ? fn : null;
+};
+
+router.get('/status', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ enabled: runtimeReady, mode: 'speech_engine' });
 });
-module.exports=router;
+
+/* The browser gets only stable voice keys, availability and public preview URLs.
+   Engine IDs and the ElevenLabs API key remain on the server. */
+router.get('/voices', voicesLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!originAllowed(req)) return res.status(403).json({ error: 'Origin not allowed', code: 'VOICE_ORIGIN_FORBIDDEN' });
+  try {
+    const voices = await Promise.all(VOICES.map(async voice => {
+      const suffix = voice.id.toUpperCase();
+      const voiceId = String(process.env['ELEVENLABS_VOICE_' + suffix] || '').trim();
+      const suppliedPreview = String(process.env['ELEVENLABS_PREVIEW_' + suffix] || '').trim();
+      const profile = voiceId ? await resolveVoiceProfile(voice.id) : null;
+      const preview = suppliedPreview || (voiceId ? await previewFor(voiceId) : '');
+      return {
+        id: voice.id,
+        name: voice.name,
+        desc: voice.desc,
+        descEn: voice.descEn,
+        preview,
+        available: !!profile,
+        configured: !!voiceId
+      };
+    }));
+    return res.json({ voices });
+  } catch (_) {
+    return res.status(502).json({ error: 'Could not load voices.', code: 'VOICE_LIST_FAILED' });
+  }
+});
+
+/* A voice key selects a dedicated Speech Engine resource. No client-supplied
+   engine IDs or raw Voice IDs are accepted. Omitting voice preserves the
+   original, already-working default Speech Engine. */
+router.get('/token', limiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Vary', 'Origin');
+  if (!originAllowed(req)) {
+    return res.status(403).json({ error: 'درخواست اتصال صوتی از مبدأ مجاز ارسال نشده است.', code: 'VOICE_ORIGIN_FORBIDDEN' });
+  }
+  if (!runtimeReady) {
+    const ready = await waitForRuntimeReady(12000);
+    if (!ready) return res.status(503).json({ error: 'سرویس مکالمه زنده هنوز روی سرور آماده نیست.', code: 'VOICE_NOT_CONFIGURED' });
+  }
+
+  const apiKey = String(process.env.ELEVENLABS_API_KEY || '').trim();
+  const defaultEngineId = String(process.env.ELEVENLABS_SPEECH_ENGINE_ID || '').trim();
+  if (!apiKey || !/^seng_[A-Za-z0-9]+$/.test(defaultEngineId)) {
+    return res.status(503).json({ error: 'تنظیمات ElevenLabs در سرور کامل نیست.', code: 'VOICE_NOT_CONFIGURED' });
+  }
+
+  const requestedVoice = String(req.query?.voice || '').trim().toLowerCase();
+  let engineId = defaultEngineId;
+  if (requestedVoice) {
+    if (!VOICES.some(voice => voice.id === requestedVoice)) {
+      return res.status(400).json({ error: 'شناسه صدای درخواستی معتبر نیست.', code: 'VOICE_KEY_INVALID' });
+    }
+    const profile = await resolveVoiceProfile(requestedVoice);
+    if (!profile) {
+      return res.status(503).json({ error: 'موتور این صدا هنوز آماده نشده است.', code: 'VOICE_ENGINE_NOT_READY' });
+    }
+    engineId = profile.engineId;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const query = new URLSearchParams({ agent_id: engineId });
+    const upstream = await fetch('https://api.elevenlabs.io/v1/convai/conversation/token?' + query, {
+      headers: { 'xi-api-key': apiKey },
+      signal: controller.signal
+    });
+    let data = null;
+    try { data = await upstream.json(); } catch (_) {}
+    if (!upstream.ok || typeof data?.token !== 'string' || !data.token) {
+      console.warn('[ORBIT X] ElevenLabs WebRTC token failed:', { status: upstream.status });
+      return res.status(502).json({
+        error: upstream.status === 401 || upstream.status === 403
+          ? 'ElevenLabs کلید API یا مجوز دریافت توکن را نپذیرفت.'
+          : 'ElevenLabs نتوانست اتصال مکالمه را آماده کند.',
+        code: 'VOICE_TOKEN_FAILED'
+      });
+    }
+    if (tokenIssuedHandler) {
+      try { await tokenIssuedHandler(req, res, data); }
+      catch (_) { console.warn('[ORBIT X] voice context setup failed.'); }
+    }
+    return res.json({ token: data.token });
+  } catch (error) {
+    console.warn('[ORBIT X] ElevenLabs token request failed:', error?.name === 'AbortError' ? 'timeout' : 'network_error');
+    return res.status(502).json({
+      error: error?.name === 'AbortError' ? 'دریافت توکن مکالمه بیش از حد طول کشید.' : 'ارتباط با ElevenLabs برقرار نشد.',
+      code: 'VOICE_TOKEN_UNREACHABLE'
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
+module.exports = router;
