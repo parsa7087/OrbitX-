@@ -57,7 +57,7 @@ assert.ok(ttsButtonRuntime.includes("ORDER.filter(a=>a!=='speak'||('fetch' in wi
 for (const marker of [
   "fetch('/api/tts/persian'",
   "'X-TTS-Session':ttsSessionId",
-  "JSON.stringify({text:t,stream:false})",
+  "JSON.stringify({text:chunks[i],stream:false})",
   "response.arrayBuffer()",
   "URL.revokeObjectURL",
   "ttsController.abort()",
@@ -65,6 +65,12 @@ for (const marker of [
 ]) {
   assert.ok(ttsPlaybackRuntime.includes(marker), 'server-backed TTS playback/cancellation marker missing: ' + marker);
 }
+assert.ok(ttsPlaybackRuntime.includes('function speechText(msg)'), 'read-aloud must extract the visible rendered message, not raw Markdown');
+assert.ok(ttsPlaybackRuntime.includes('function plainMathSpeech(value)'), 'inline formulas must be normalized for speech');
+assert.ok(ttsPlaybackRuntime.includes('function splitSpeechText(value,limit=4500)'), 'long responses must be split below the backend text limit');
+assert.ok(ttsPlaybackRuntime.includes('await playWithBuffer(decoded)'), 'audio segments must play sequentially without overlap');
+assert.ok(ttsPlaybackRuntime.includes('await playWithAudioElement(audioData,mimeType)'), 'fallback audio segments must also play sequentially');
+assert.ok(ttsPlaybackRuntime.includes('ttsPlaybackResolve'), 'cancelling read-aloud must settle the currently playing segment');
 assert.ok(!ttsPlaybackRuntime.includes('new SpeechSynthesisUtterance'),
   'v1495 must not use browser-native speech in place of Gemini/Cilla');
 assert.ok(!ttsPlaybackRuntime.includes('speechSynthesis.speak('),
