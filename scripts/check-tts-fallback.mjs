@@ -91,7 +91,7 @@ assert.ok(ttsImplementation.includes("https://api.oncillaai.com/v1/audio/speech"
 
 assert.ok(server.includes("https://generativelanguage.googleapis.com/v1beta/interactions"), 'Gemini TTS must use the official Interactions endpoint');
 assert.ok(server.includes("'x-goog-api-key': geminiKey"), 'Gemini Developer API key must be sent in the documented header');
-assert.ok(ttsRoute.includes('generation_config: { speech_config: [{ voice: geminiVoiceName }] }'), 'Gemini TTS voice configuration is missing');
+assert.ok(ttsImplementation.includes('generation_config: { speech_config: [{ voice: geminiVoiceName }] }'), 'Gemini TTS voice configuration is missing');
 assert.ok(server.includes('upstreamGoogleStatus'), 'Gemini authentication diagnostics must include safe Google status details');
 assert.ok(server.includes('https://api.oncillaai.com/v1/models'), 'Cilla available-model discovery is missing');
 assert.ok(ttsImplementation.includes('rankCillaTtsModelIds(discoveredCillaModels, preferredCillaModel)'), 'Cilla model IDs must be selected from discovered provider models');
@@ -120,7 +120,7 @@ assert.ok(!readerSpeak.includes('const t=text(msg);'), 'read-aloud must not send
 assert.ok(server.includes('normalizeTtsProviderOrder(process.env.TTS_PROVIDER_ORDER)'), 'Render TTS_PROVIDER_ORDER must drive the runtime priority');
 assert.ok(server.includes('for (const providerName of providerOrder)'), 'TTS providers must be attempted in normalized configured order');
 assert.ok(server.includes('TTS_PROVIDER_HANDLERS[providerName]'), 'all configured provider names must resolve to actual provider handlers');
-assert.ok(server.includes("const DEFAULT_TTS_PROVIDER_ORDER = Object.freeze([\n  'gemini', 'cilla', 'farsihoosh', 'elevenlabs'"), 'default provider priority must remain Gemini -> Cilla -> FarsiHoosh -> ElevenLabs');
+assert.deepEqual(normalizeTtsProviderOrder(''), ['gemini', 'cilla', 'farsihoosh', 'elevenlabs'], 'default provider priority must remain Gemini -> Cilla -> FarsiHoosh -> ElevenLabs');
 assert.ok(server.includes(": 'cilla-lite-v2'"), 'invalid Cilla model configuration must still fall back to Lite v2');
 
 console.log('ORBIT X TTS fallback checks passed: minute/day cooldowns, no Gemini 429 retries, Cilla fallback diagnostics, credential and user-text redaction.');
