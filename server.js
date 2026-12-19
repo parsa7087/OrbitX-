@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { readFile } from 'node:fs/promises';
 import { createMemoryStore } from './memory.js';
 import { consumeGapGPTStream } from './gapgpt-stream.js';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createServer } from 'node:http';
+import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
+import voiceRouter from './voice-router.cjs';
 import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError, parseCillaModelIds, rankCillaTtsModelIds } from './tts-fallback.js';
 import { createFarsiHooshProvider } from './farsihoosh-tts.js';
 import mountFiles from './files.cjs';
@@ -97,6 +100,31 @@ const gapgptClient = gapgptApiKey
 
 const memory = createMemoryStore({ databaseUrl: process.env.DATABASE_URL || '', secret: process.env.MEMORY_SECRET || '' });
 
+const voiceContexts = new Map();
+const VOICE_CONTEXT_TTL_MS = 2 * 60 * 60 * 1000;
+const voiceTurnBudget = new Map();
+voiceRouter.setTokenIssuedHandler((req,res,tokenPayload)=>{
+  const elevenId=String(tokenPayload?.conversation_id||'').trim();
+  if(!elevenId||elevenId.length>160)return;
+  let userId=null,cookieHeader=String(req.get('cookie')||'');
+  if(memory.enabled){
+    userId=memory.identity(req,res);
+    const raw=res.getHeader('Set-Cookie');
+    const first=Array.isArray(raw)?raw[0]:raw;
+    const pair=first?String(first).split(';')[0]:'';
+    if(pair){
+      const name=pair.slice(0,pair.indexOf('=')+1);
+      if(!cookieHeader.split(';').map(x=>x.trim()).some(x=>x.startsWith(name)))cookieHeader=[cookieHeader,pair].filter(Boolean).join('; ');
+    }
+  }
+  const supplied=String(req.query?.conversationId||'');
+  const appConversationId=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(supplied)?supplied:randomUUID();
+  const now=Date.now();
+  if(voiceContexts.size>500)for(const [id,value] of voiceContexts)if(!value||value.expiresAt<now)voiceContexts.delete(id);
+  voiceContexts.set(elevenId,{userId,cookieHeader,ip:String(req.ip||req.socket?.remoteAddress||'unknown').slice(0,100),appConversationId,expiresAt:now+VOICE_CONTEXT_TTL_MS});
+});
+
+
 const chatProgress = new Map();
 function trackChatProgress(req, initialPhase = 'thinking') {
   const requestId = String(req.get('x-orbit-request-id') || '');
@@ -144,15 +172,77 @@ app.use(compression({ threshold: 1024, level: 6 }));
 // Mount the file-analysis endpoint before the global JSON parser; files.cjs owns its bounded parser.
 const cloudflareFileTools = mountFiles(app, { client: cloudflareClient, accountId: cloudflareAccountId, apiToken: cloudflareApiToken, model: cloudflareTextModel });
 app.use(express.json({ limit: '24mb', strict: true }));
+
+app.use('/api/voice', voiceRouter);
+
+const voiceSetupLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, limit: 3, standardHeaders: 'draft-8', legacyHeaders: false,
+  message: { error: 'تعداد دفعات راه‌اندازی صوتی زیاد است؛ بعداً دوباره تلاش کنید.', code: 'VOICE_SETUP_RATE_LIMITED' }
+});
+let voiceSetupCreated = false;
+app.post('/api/voice/setup', voiceSetupLimiter, async (req,res)=>{
+  res.set('Cache-Control','no-store');
+  const secret=String(process.env.ELEVENLABS_SETUP_SECRET||'');
+  const supplied=String(req.get('x-orbit-voice-setup')||'');
+  if(!secret||secret.length<24)return res.status(404).json({error:'راه‌اندازی اولیه صوتی روی سرور فعال نیست.',code:'VOICE_SETUP_DISABLED'});
+  const expected=Buffer.from(secret),provided=Buffer.from(supplied);
+  if(expected.length!==provided.length||!timingSafeEqual(expected,provided))return res.status(403).json({error:'کد راه‌اندازی معتبر نیست.',code:'VOICE_SETUP_FORBIDDEN'});
+  const origin=String(req.get('origin')||'');
+  const localOrigin=req.protocol+'://'+req.get('host');
+  if(origin&&origin!==localOrigin)return res.status(403).json({error:'درخواست از مبدأ مجاز ارسال نشده است.',code:'VOICE_SETUP_ORIGIN'});
+  if(req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'درخواست بین‌سایتی مجاز نیست.',code:'VOICE_SETUP_ORIGIN'});
+  if(process.env.ELEVENLABS_SPEECH_ENGINE_ID||voiceSetupCreated)return res.status(409).json({error:'موتور صوتی قبلاً ساخته شده است؛ شناسه موجود را در Render تنظیم کنید.',code:'VOICE_ENGINE_EXISTS'});
+  const apiKey=String(process.env.ELEVENLABS_API_KEY||'').trim();
+  if(!apiKey)return res.status(503).json({error:'ELEVENLABS_API_KEY در Render تنظیم نشده است.',code:'ELEVENLABS_NOT_CONFIGURED'});
+  let ws;
+  try{ws=new URL(String(process.env.PUBLIC_WS_URL||'wss://orbit-x-ai.onrender.com/ws').trim());}
+  catch(_){return res.status(400).json({error:'آدرس WebSocket در Render معتبر نیست.',code:'VOICE_WS_URL_INVALID'});}
+  if(ws.protocol!=='wss:'||ws.pathname!=='/ws'||ws.search||ws.hash||ws.username||ws.password)return res.status(400).json({error:'PUBLIC_WS_URL باید آدرس wss امن با مسیر دقیق /ws باشد.',code:'VOICE_WS_URL_INVALID'});
+  const voiceId=String(process.env.ELEVENLABS_TTS_VOICE_ID||'RBEKbcQ62sKk2tsmPsAU').trim();
+  if(!/^[A-Za-z0-9_-]{10,100}$/.test(voiceId))return res.status(400).json({error:'شناسه صدای فارسی معتبر نیست.',code:'VOICE_ID_INVALID'});
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  try{
+    const upstream=await fetch('https://api.elevenlabs.io/v1/speech-engine',{
+      method:'POST',headers:{'xi-api-key':apiKey,'Content-Type':'application/json'},
+      body:JSON.stringify({
+        name:'ORBIT X Persian Live Voice',
+        speech_engine:{ws_url:ws.href},
+        asr:{provider:'elevenlabs',quality:'high',user_input_audio_format:'pcm_16000'},
+        tts:{model_id:'eleven_v4_turbo',voice_id:voiceId,agent_output_audio_format:'pcm_16000',optimize_streaming_latency:2,stability:0.5,similarity_boost:0.8,speed:1},
+        turn:{turn_eagerness:'normal'},
+        conversation:{max_duration_seconds:600,client_events:['audio','interruption','agent_response','user_transcript']},
+        privacy:{record_voice:false},
+        auth:{enable_auth:true},
+        language:'fa'
+      }),signal:controller.signal
+    });
+    let payload=null;try{payload=await upstream.json();}catch(_){}
+    const engineId=String(payload?.speech_engine_id||'').trim();
+    if(!upstream.ok||!/^seng_[A-Za-z0-9]+$/.test(engineId)){
+      console.warn('[ORBIT X] ElevenLabs Speech Engine creation failed:',{status:upstream.status});
+      return res.status(502).json({error:upstream.status===401||upstream.status===403?'ElevenLabs کلید API یا مجوزهای آن را نپذیرفت.':'ساخت Speech Engine ناموفق بود؛ مجوزها و تنظیمات حساب را بررسی کنید.',code:'ELEVENLABS_ENGINE_CREATE_FAILED',providerStatus:upstream.status});
+    }
+    voiceSetupCreated=true;
+    return res.status(201).json({ok:true,speechEngineId:engineId,voiceId,model:'eleven_v4_turbo',websocket:ws.href,next:'شناسه را در Render با نام ELEVENLABS_SPEECH_ENGINE_ID ذخیره و سپس ELEVENLABS_SETUP_SECRET را حذف کنید.'});
+  }catch(error){
+    const timedOut=error?.name==='AbortError';
+    console.warn('[ORBIT X] ElevenLabs Speech Engine setup failed:',timedOut?'timeout':String(error?.name||'Error').slice(0,50));
+    return res.status(502).json({error:timedOut?'درخواست ساخت موتور صوتی بیش از حد طول کشید.':'ارتباط با ElevenLabs برقرار نشد.',code:'ELEVENLABS_SETUP_UNREACHABLE'});
+  }finally{clearTimeout(timer);}
+});
+
 app.use('/vendor/katex', express.static(path.join(__dirname, 'node_modules', 'katex', 'dist'), { maxAge: '7d', immutable: true }));
 app.use('/vendor/markdown-it', express.static(path.join(__dirname, 'node_modules', 'markdown-it', 'dist', 'browser'), { maxAge: '7d', immutable: true }));
+
+const voiceInternalRequestSecret = randomUUID();
 
 const chatLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 24,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { error: 'تعداد درخواست‌ها در این بازه زیاد شده است. کمی بعد دوباره تلاش کنید.' }
+  message: { error: 'تعداد درخواست‌ها در این بازه زیاد شده است. کمی بعد دوباره تلاش کنید.' },
+  skip: req => req.get('x-orbit-voice-internal') === voiceInternalRequestSecret
 });
 
 const chatFileLimiter = rateLimit({
@@ -160,7 +250,8 @@ const chatFileLimiter = rateLimit({
   limit: 8,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { error: 'تعداد درخواست‌های تحلیل فایل زیاد است؛ کمی بعد تلاش کنید.', code: 'CLOUDFLARE_FILES_RATE_LIMIT' }
+  message: { error: 'تعداد درخواست‌های تحلیل فایل زیاد است؛ کمی بعد تلاش کنید.', code: 'CLOUDFLARE_FILES_RATE_LIMIT' },
+  skip: req => req.get('x-orbit-voice-internal') === voiceInternalRequestSecret
 });
 
 // Attachments are deliberately independent of the selected chat provider.
@@ -2953,6 +3044,13 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       // Conversation-mode button (appearance step); loads after the page scripts so the composer exists.
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=1.3.0"></script>\n</body>');
 
+      // Add ElevenLabs realtime transport to the current conversation panel without creating a second UI.
+      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.0.0"></script>';
+      if (countOccurrences(orbitV1495Html, 'orbit-voice.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
+        throw new Error('ORBIT X voice client injection point is invalid or duplicated.');
+      }
+      orbitV1495Html = orbitV1495Html.replace('</body>', orbitVoiceScript + '\n</body>');
+
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
       const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.1-upload-nonblocking"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-memory-bridge-v1428.js') !== 0) {
@@ -2973,7 +3071,99 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use((_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
-app.listen(port, '0.0.0.0', () => {
+
+async function* orbitVoiceChatStream(body){
+  if(!body)throw new Error('Empty ORBIT X voice stream.');
+  const reader=body.getReader(),decoder=new TextDecoder();let buffer='';
+  try{
+    while(true){
+      const {value,done}=await reader.read();
+      buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
+      let n;
+      while((n=buffer.indexOf('\n'))>=0){
+        const line=buffer.slice(0,n).replace(/\r$/,'');buffer=buffer.slice(n+1);
+        if(!line.startsWith('data:'))continue;
+        const raw=line.slice(5).trim();if(!raw||raw==='[DONE]')continue;
+        let item;try{item=JSON.parse(raw);}catch(_){continue;}
+        if(item?.error)throw new Error('ORBIT X response stream error.');
+        if(typeof item?.delta==='string'&&item.delta)yield {choices:[{delta:{content:item.delta}}]};
+      }
+      if(done)break;
+    }
+  }finally{try{reader.releaseLock();}catch(_){}}
+}
+function allowOrbitVoiceTurn(context){
+  const key=String(context?.userId||context?.ip||'anonymous').slice(0,140),now=Date.now();
+  let item=voiceTurnBudget.get(key);
+  if(!item||now-item.startedAt>=900000){item={startedAt:now,count:0};voiceTurnBudget.set(key,item);}
+  if(item.count>=60)return false;
+  item.count++;
+  if(voiceTurnBudget.size>1000)for(const [id,value] of voiceTurnBudget)if(now-value.startedAt>=900000)voiceTurnBudget.delete(id);
+  return true;
+}
+async function handleOrbitVoiceTranscript(transcript,signal,session){
+  if(signal?.aborted||!session?.isOpen)return;
+  const messages=(Array.isArray(transcript)?transcript:[]).slice(-40).map(item=>{
+    const role=String(item?.role||'').toLowerCase();
+    const mapped=role==='agent'||role==='assistant'?'assistant':role==='user'?'user':'';
+    const content=String(item?.content||item?.text||'').trim().slice(0,5000);
+    return mapped&&content?{role:mapped,content}:null;
+  }).filter(Boolean);
+  let current=-1;for(let i=messages.length-1;i>=0;i--)if(messages[i].role==='user'){current=i;break;}
+  if(current<0)return;
+  const message=messages[current].content;
+  const context=voiceContexts.get(String(session.conversationId||''))||null;
+  if(context)context.expiresAt=Date.now()+VOICE_CONTEXT_TTL_MS;
+  if(!allowOrbitVoiceTurn(context)){if(!signal?.aborted&&session.isOpen)await session.sendResponse('برای جلوگیری از مصرف ناخواسته، سقف موقت مکالمه فعال شده است. کمی بعد دوباره تلاش کنید.');return;}
+  const headers={'Content-Type':'application/json','X-ORBIT-VOICE-INTERNAL':voiceInternalRequestSecret};
+  if(context?.cookieHeader)headers.Cookie=context.cookieHeader;
+  try{
+    const response=await fetch('http://127.0.0.1:'+port+'/api/chat',{
+      method:'POST',headers,body:JSON.stringify({
+        message,history:messages.slice(0,current).slice(-12),
+        conversationId:context?.appConversationId||randomUUID(),stream:true
+      }),signal
+    });
+    if(!response.ok||!response.body){
+      if(!signal?.aborted&&session.isOpen)await session.sendResponse(response.status===429?'ظرفیت پاسخ‌گویی فعلاً تکمیل شده است. کمی بعد دوباره تلاش کنید.':'موتور هوش مصنوعی ORBIT X موقتاً پاسخ‌گو نیست. دوباره تلاش کنید.');
+      return;
+    }
+    await session.sendResponse(orbitVoiceChatStream(response.body));
+  }catch(error){
+    if(signal?.aborted||error?.name==='AbortError'||!session.isOpen)return;
+    console.warn('[ORBIT X] live voice response failed:',{name:String(error?.name||'Error').slice(0,50),status:Number(error?.status)||undefined});
+    try{await session.sendResponse('در دریافت پاسخ مشکلی پیش آمد. لطفاً دوباره بگویید.');}catch(_){}
+  }
+}
+async function attachOrbitVoiceEngine(httpServer){
+  const apiKey=String(process.env.ELEVENLABS_API_KEY||'').trim();
+  const engineId=String(process.env.ELEVENLABS_SPEECH_ENGINE_ID||'').trim();
+  voiceRouter.setRuntimeReady(false);
+  if(!apiKey||!/^seng_[A-Za-z0-9]+$/.test(engineId)){
+    console.info('[ORBIT X] ElevenLabs Speech Engine is not configured; voice remains disabled.');
+    return;
+  }
+  try{
+    const elevenlabs=new ElevenLabsClient({apiKey,maxRetries:1});
+    const engine=await elevenlabs.speechEngine.get(engineId);
+    await engine.attach(httpServer,'/ws',{
+      debug:false,
+      onTranscript:handleOrbitVoiceTranscript,
+      onClose:session=>voiceContexts.delete(String(session?.conversationId||'')),
+      onDisconnect:session=>voiceContexts.delete(String(session?.conversationId||'')),
+      onError:error=>console.warn('[ORBIT X] ElevenLabs Speech Engine error:',errorDetails(error))
+    });
+    voiceRouter.setRuntimeReady(true);
+    console.info('[ORBIT X] ElevenLabs Speech Engine attached at /ws.');
+  }catch(error){
+    voiceRouter.setRuntimeReady(false);
+    console.error('[ORBIT X] ElevenLabs Speech Engine attach failed:',errorDetails(error));
+  }
+}
+
+
+const httpServer = createServer(app);
+httpServer.listen(port, '0.0.0.0', () => {
   console.log(`[ORBIT X] web server listening on ${port}; provider: ${provider}; AI configured: ${!!client}`);
 
   // Build and cache the final client page before the first visitor requests it.
@@ -3012,3 +3202,5 @@ app.listen(port, '0.0.0.0', () => {
       .catch(error => console.warn('[ORBIT X] v1495 warm-up skipped:', errorDetails(error)));
   });
 });
+
+void attachOrbitVoiceEngine(httpServer);

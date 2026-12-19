@@ -298,7 +298,7 @@
   if(document.hidden)snapshotAndSave();
   else window.ORBITXMessageRenderer?.refresh?.();
  });
- window.ORBITAI_CHAT_MEMORY={count:()=>memory.length,remember:(role,content)=>remember(role,content),recent:()=>memory.slice(-MAX).map(item=>({...item})),deleteConversation,restoreDeletedConversation,clear};
+ window.ORBITAI_CHAT_MEMORY={ready:identityReady,conversationId:()=>conversationId,count:()=>memory.length,remember:(role,content)=>remember(role,content),recent:()=>memory.slice(-MAX).map(item=>({...item})),deleteConversation,restoreDeletedConversation,clear};
  void (async()=>{
   await identityReady;
   await loadServerConversations();
