@@ -21,6 +21,8 @@ assert.match(server, /ELEVENLABS_CONVAI_WRITE_REQUIRED/);
 assert.match(server, /convai_write/);
 assert.match(server, /orbitx_voice_engine_profiles/);
 assert.match(server, /function orbitVoiceWebSocketUrl/);
+assert.match(server, /\^\\/ws\(\?:\\/voices\\\/[a-z0-9_-\]\+\)\?\$\/i/);
+assert.ok(server.includes("orbitVoiceWebSocketUrl(baseConfig, '/ws/voices/' + key)"));
 assert.match(server, /orbitVoiceWebSocketUrl\(baseConfig, '\/ws'\)/);
 assert.match(server, /remoteConfig\?\.speech_engine\?\.ws_url/);
 assert.match(server, /remoteWsUrl !== target\.url/);

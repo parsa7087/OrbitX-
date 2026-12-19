@@ -3269,7 +3269,7 @@ function orbitVoiceWebSocketUrl(baseConfig, route) {
   if (url.protocol !== 'wss:' || url.username || url.password || url.search || url.hash) {
     throw new Error('PUBLIC_WS_URL must be a clean secure WebSocket URL.');
   }
-  if (!/^\/ws(?:\/[a-z0-9_-]+)?$/i.test(route)) {
+  if (!/^\/ws(?:\/voices\/[a-z0-9_-]+)?$/i.test(route)) {
     throw new Error('Speech Engine WebSocket route is invalid.');
   }
   url.pathname = route;
