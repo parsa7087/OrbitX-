@@ -24,13 +24,31 @@ function addMessage(props){
 }
 const setState=mode=>{try{OC.setState(mode||'');}catch(_){}};
 function closeUi(){if(!OC.isActive())return;S.suppress=true;try{OC.stop();}catch(_){}S.suppress=false;}
-async function loadSdk(){
- if(S.sdk)return S.sdk;
- let last;
- for(const url of ['https://esm.sh/@elevenlabs/client@1.0.0','https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.0.0/+esm']){
-  try{const m=await import(url);if(m?.Conversation?.startSession){S.sdk=m;return m;}}catch(e){last=e;}
- }
- throw last||new Error('SDK_NOT_AVAILABLE');
+let sdkPromise=null;
+function loadSdk(){
+ if(S.sdk)return Promise.resolve(S.sdk);
+ if(sdkPromise)return sdkPromise;
+ sdkPromise=(async()=>{
+  let last;
+  for(const url of ['https://esm.sh/@elevenlabs/client@1.0.0','https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.0.0/+esm']){
+   try{const m=await import(url);if(m?.Conversation?.startSession){S.sdk=m;return m;}}catch(e){last=e;}
+  }
+  throw last||new Error('SDK_NOT_AVAILABLE');
+ })().catch(error=>{sdkPromise=null;throw error;});
+ return sdkPromise;
+}
+function warmVoiceTransport(){
+ try{
+  for(const origin of ['https://esm.sh','https://cdn.jsdelivr.net','https://api.elevenlabs.io']){
+   if(document.head.querySelector('link[rel="preconnect"][href="'+origin+'"]'))continue;
+   const link=document.createElement('link');
+   link.rel='preconnect';link.href=origin;link.crossOrigin='anonymous';
+   document.head.appendChild(link);
+  }
+ }catch(_){}
+ const warm=()=>{void loadSdk().catch(()=>{});};
+ if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(warm,{timeout:1200});
+ else window.setTimeout(warm,180);
 }
 async function token(){
  const mem=window.ORBITAI_CHAT_MEMORY;if(mem?.ready?.then)await mem.ready.catch(()=>false);
@@ -74,8 +92,7 @@ async function start(){
  S.muted=!!OC.isMuted?.();S.speaker=OC.isSpeakerOn?!!OC.isSpeakerOn():true;setState('thinking');
  try{
   if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Object.assign(new Error('secure_context_required'),{code:'secure_context_required'});
-  const status=await fetch('/api/voice/status',{credentials:'same-origin',cache:'no-store'}),st=await status.json().catch(()=>({}));
-  if(!status.ok||st.enabled!==true)throw Object.assign(new Error('VOICE_NOT_CONFIGURED'),{code:'VOICE_NOT_CONFIGURED'});
+  // The token endpoint is authoritative for readiness; avoid a serial status round-trip.
   const [m,t]=await Promise.all([loadSdk(),token()]);if(gen!==S.generation||!S.wanted)return;
   const conv=await m.Conversation.startSession({
    conversationToken:t,connectionType:'webrtc',
@@ -96,6 +113,7 @@ document.addEventListener('orbitx:conversation',e=>{if(S.suppress)return;if(e.de
 document.addEventListener('orbitx:conversation-mute',e=>{S.muted=!!e.detail?.muted;void applyMute();});
 document.addEventListener('orbitx:conversation-speaker',e=>{S.speaker=!!e.detail?.on;void applySpeaker();if(!S.speaker)try{OC.setOutputLevel(0);}catch(_){}});
 window.addEventListener('pagehide',()=>{void stop();},{once:true});
-window.OrbitConversationEngine={version:'1.0.0',state:()=>!S.wanted?'idle':S.session?'connected':'connecting',isRunning:()=>S.wanted||!!S.session,stop};
+window.OrbitConversationEngine={version:'1.0.1',state:()=>!S.wanted?'idle':S.session?'connected':'connecting',isRunning:()=>S.wanted||!!S.session,stop};
+warmVoiceTransport();
 if(OC.isActive())void start();
 })();
