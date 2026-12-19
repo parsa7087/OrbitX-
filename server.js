@@ -3277,11 +3277,6 @@ function orbitVoiceWebSocketTarget(baseConfig, key) {
 async function ensureOrbitVoiceProfile(apiKey, baseConfig, key, voiceId) {
   if (!memory.enabled || !memory.pool) throw new Error('Persistent memory database is required to store voice engine IDs.');
   await memory.init();
-  await memory.pool.query(
-    'CREATE TABLE IF NOT EXISTS orbitx_voice_engine_profiles (' +
-    'voice_key text PRIMARY KEY, engine_id text NOT NULL UNIQUE, voice_id text NOT NULL, ' +
-    'websocket_path text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())'
-  );
   const target = orbitVoiceWebSocketTarget(baseConfig, key);
   const db = await memory.pool.connect();
   let profile = null;
@@ -3387,6 +3382,12 @@ async function attachOrbitVoiceEngine(httpServer) {
         console.warn('[ORBIT X] voice switching is unavailable because persistent profile storage is not configured.');
         return false;
       }
+      await memory.init();
+      await memory.pool.query(
+        'CREATE TABLE IF NOT EXISTS orbitx_voice_engine_profiles (' +
+        'voice_key text PRIMARY KEY, engine_id text NOT NULL UNIQUE, voice_id text NOT NULL, ' +
+        'websocket_path text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())'
+      );
       const configured = ORBIT_VOICE_DEFINITIONS.filter(definition => {
         const value = String(process.env[definition.env] || '').trim();
         return /^[A-Za-z0-9_-]{10,100}$/.test(value);
