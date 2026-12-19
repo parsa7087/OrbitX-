@@ -741,7 +741,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Invalid Persian speech text.', code: 'TTS_BAD_REQUEST' });
     }
   
-    const configuredCillaModel = String(process.env.CILLA_TTS_MODEL || 'cilla-mini-v2').trim().toLowerCase();
+    const configuredCillaModel = String(process.env.CILLA_TTS_MODEL || 'cilla-lite-v2').trim().toLowerCase();
     const preferredCillaModel = /^cilla-(?:mini|lite)(?:-v[0-9]+)?$/.test(configuredCillaModel)
       ? configuredCillaModel
       : 'cilla-mini-v2';
