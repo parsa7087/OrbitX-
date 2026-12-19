@@ -49,12 +49,12 @@ assert.deepEqual(
   ['cilla-mini', 'cilla-lite-v2']
 );
 assert.deepEqual(
-  rankCillaTtsModelIds(['cilla-lite-v2', 'cilla-mini-v2'], 'cilla-mini-v2'),
-  ['cilla-mini-v2', 'cilla-lite-v2']
+  rankCillaTtsModelIds(['cilla-mini-v2', 'cilla-lite-v2'], 'cilla-lite-v2'),
+  ['cilla-lite-v2', 'cilla-mini-v2']
 );
 assert.deepEqual(
-  rankCillaTtsModelIds([], 'cilla-mini-v2').slice(0, 2),
-  ['cilla-mini-v2', 'cilla-mini']
+  rankCillaTtsModelIds([], 'cilla-lite-v2').slice(0, 2),
+  ['cilla-lite-v2', 'cilla-lite']
 );
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
@@ -77,5 +77,21 @@ assert.ok(server.includes('upstreamGoogleStatus'), 'Gemini authentication diagno
 assert.ok(server.includes('https://api.oncillaai.com/v1/models'), 'Cilla available-model discovery is missing');
 assert.ok(server.includes('rankCillaTtsModelIds(discoveredCillaModels, preferredCillaModel)'), 'Cilla model IDs must be selected from discovered provider models');
 assert.ok(server.includes("diagnostic.messageClass === 'model' && modelIndex + 1 < cillaModelCandidates.length"), 'Cilla model mismatch must try the next discovered compatible model');
+
+
+assert.ok(server.includes("process.env.CILLA_TTS_MODEL || 'cilla-lite-v2'"), 'Cilla Lite v2 must be the quality-first TTS default');
+const reader = await readFile(new URL('../public/orbitx-v1495-parts/part-062.txt', import.meta.url), 'utf8');
+const richRenderer = await readFile(new URL('../public/orbitx-v1495-parts/part-060.txt', import.meta.url), 'utf8');
+assert.ok(richRenderer.includes('el.dataset.src=raw'), 'test fixture must retain the original Markdown source used by the rich renderer');
+assert.ok(reader.includes('function speechText(msg)'), 'reader must extract speech from the rendered message rather than the stored Markdown source');
+assert.ok(reader.includes('const t=speechText(msg);'), 'read-aloud action must use the visible rendered-text extractor');
+assert.ok(reader.includes("node.querySelector('.katex-mathml math')"), 'read-aloud must prefer MathML when converting formulas to speech');
+const readerSpeak = reader.slice(reader.indexOf('speak(b,bar,msg){'), reader.indexOf('redo(b,bar,msg)'));
+assert.ok(!readerSpeak.includes('const t=text(msg);'), 'read-aloud must not send the raw Markdown source to TTS');
+const geminiPosition = ttsRoute.indexOf('const geminiKey');
+const cillaPosition = ttsRoute.indexOf('const cillaApiKey');
+const farsiHooshPosition = ttsRoute.indexOf('farsiHooshTts.isConfigured()');
+const elevenLabsPosition = ttsRoute.indexOf("process.env.ELEVENLABS_API_KEY");
+assert.ok(geminiPosition >= 0 && geminiPosition < cillaPosition && cillaPosition < farsiHooshPosition && farsiHooshPosition < elevenLabsPosition, 'Persian TTS provider priority must remain Gemini -> Cilla -> FarsiHoosh -> ElevenLabs');
 
 console.log('ORBIT X TTS fallback checks passed: minute/day cooldowns, no Gemini 429 retries, Cilla fallback diagnostics, credential and user-text redaction.');
