@@ -8,6 +8,82 @@ function relast(){const all=log.querySelectorAll('.obx-bar');all.forEach((b,i)=>
 function orphans(){log.querySelectorAll('.obx-bar').forEach(b=>{if(!b._m.isConnected){closeFb(b);b.remove();}});relast();}
 function attach(msg,row){if(!msg.isConnected||msg._bar)return;const bar=build(msg);msg._bar=bar;(row.isConnected?row:msg).after(bar);
  const took=row.querySelector('.obot-took');if(took)bar.append(took);relast();}
+function speechText(msg){
+ const english=document.documentElement.lang==='en';
+ const operators={
+  '+':english?' plus ':' به‌علاوه ',
+  '-':english?' minus ':' منهای ',
+  '−':english?' minus ':' منهای ',
+  '×':english?' times ':' ضربدر ',
+  '⋅':english?' times ':' ضربدر ',
+  '*':english?' times ':' ضربدر ',
+  '÷':english?' divided by ':' تقسیم بر ',
+  '/':english?' divided by ':' تقسیم بر ',
+  '=':english?' equals ':' مساوی ',
+  '≠':english?' is not equal to ':' نامساوی ',
+  '<':english?' is less than ':' کوچک‌تر از ',
+  '>':english?' is greater than ':' بزرگ‌تر از ',
+  '≤':english?' is less than or equal to ':' کوچک‌تر یا مساوی با ',
+  '≥':english?' is greater than or equal to ':' بزرگ‌تر یا مساوی با ',
+  '≈':english?' is approximately equal to ':' تقریباً برابر با ',
+  '±':english?' plus or minus ':' مثبت و منفی ',
+  '∞':english?' infinity ':' بی‌نهایت ',
+  'π':english?' pi ':' پی ',
+  'θ':english?' theta ':' تتا ',
+  'α':english?' alpha ':' آلفا ',
+  'β':english?' beta ':' بتا ',
+  'γ':english?' gamma ':' گاما ',
+  'Δ':english?' delta ':' دلتا ',
+  '∑':english?' sum ':' مجموع ',
+  '∫':english?' integral ':' انتگرال ',
+  '√':english?' square root ':' رادیکال '
+ };
+ const mathSpeech=node=>{
+  if(!node)return '';
+  if(node.nodeType===3)return String(node.nodeValue||'').trim();
+  if(node.nodeType!==1)return '';
+  const tag=String(node.localName||node.tagName||'').toLowerCase();
+  if(tag==='annotation'||tag==='annotation-xml'||tag==='mspace'||tag==='none')return '';
+  const children=Array.from(node.children||[]);
+  const part=i=>mathSpeech(children[i]);
+  if(tag==='mfrac')return english?' '+part(0)+' divided by '+part(1)+' ':' '+part(0)+' تقسیم بر '+part(1)+' ';
+  if(tag==='msup'){
+   const power=part(1);
+   if(power==='2')return english?' '+part(0)+' squared ':' '+part(0)+' به توان دو ';
+   if(power==='3')return english?' '+part(0)+' cubed ':' '+part(0)+' به توان سه ';
+   return english?' '+part(0)+' to the power of '+power+' ':' '+part(0)+' به توان '+power+' ';
+  }
+  if(tag==='msub')return english?' '+part(0)+' subscript '+part(1)+' ':' '+part(0)+' زیرنویس '+part(1)+' ';
+  if(tag==='msubsup')return english?' '+part(0)+' subscript '+part(1)+' to the power of '+part(2)+' ':' '+part(0)+' زیرنویس '+part(1)+' به توان '+part(2)+' ';
+  if(tag==='msqrt')return english?' square root of '+children.map(mathSpeech).join(' ')+' ':' رادیکال '+children.map(mathSpeech).join(' ')+' ';
+  if(tag==='mroot')return english?' '+part(1)+' root of '+part(0)+' ':' ریشه '+part(1)+' امِ '+part(0)+' ';
+  if(tag==='mover'||tag==='munder'||tag==='munderover')return children.map(mathSpeech).join(' ');
+  if(tag==='mo'){
+   const raw=String(node.textContent||'').trim();
+   return operators[raw]||(' '+raw+' ');
+  }
+  if(['mi','mn','mtext','ms'].includes(tag)){
+   const raw=String(node.textContent||'').trim();
+   return operators[raw]||raw;
+  }
+  return children.map(mathSpeech).filter(Boolean).join(' ');
+ };
+ const clone=msg.cloneNode(true);
+ clone.querySelectorAll('.gx-caret,.obot-fx,.obx-bar,.obot-tools,.ox-bar,button,[hidden],[aria-hidden="true"],script,style').forEach(node=>node.remove());
+ clone.querySelectorAll('.ox-math').forEach(node=>{
+  const math=node.querySelector('.katex-mathml math')||node.querySelector('math');
+  const spoken=math?mathSpeech(math):(node.textContent||'');
+  node.replaceWith(document.createTextNode(' '+spoken+' '));
+ });
+ clone.querySelectorAll('br').forEach(node=>node.replaceWith(document.createTextNode('\n')));
+ clone.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,tr').forEach(node=>node.append(document.createTextNode('\n')));
+ return String(clone.textContent||'')
+  .replace(/\u00a0/g,' ')
+  .replace(/[ \t]+\n/g,'\n')
+  .replace(/\n{3,}/g,'\n\n')
+  .replace(/[ \t]{2,}/g,' ')
+  .trim();
+}
 const A={
  copy(b,bar,msg){copyText(text(msg)).then(()=>{b.classList.add('done');flash(b,T().copied);setTimeout(()=>b.classList.remove('done'),1600);}).catch(()=>{});},
  like(b,bar,msg){const on=!b.classList.contains('on');setRx(bar,on?'like':'');if(on){burst(b,8);flash(b,T().liked);rec('like',null,msg);}},
@@ -15,7 +91,7 @@ const A={
  speak(b,bar,msg){
   if(cur===b){stopSpeak();return;}
   stopSpeak();
-  const t=text(msg);
+  const t=speechText(msg);
   if(!t)return;
   const generation=ttsGeneration;
   const controller=new AbortController();
