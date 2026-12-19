@@ -85,6 +85,14 @@ const richRenderer = await readFile(new URL('../public/orbitx-v1495-parts/part-0
 assert.ok(richRenderer.includes('el.dataset.src=raw'), 'test fixture must retain the original Markdown source used by the rich renderer');
 assert.ok(reader.includes('function speechText(msg)'), 'reader must extract speech from the rendered message rather than the stored Markdown source');
 assert.ok(reader.includes('const t=speechText(msg);'), 'read-aloud action must use the visible rendered-text extractor');
+assert.ok(reader.includes('function splitSpeechText(value,limit=4500)'), 'long responses must be split below the server TTS character limit');
+assert.ok(reader.includes('for(let i=0;i<chunks.length;i++)'), 'speech chunks must be requested and played sequentially');
+assert.ok(reader.includes('body:JSON.stringify({text:chunks[i],stream:false})'), 'each TTS request must contain only one bounded speech chunk');
+assert.ok(reader.includes('await playWithBuffer(decoded)'), 'decoded audio chunks must finish playing before the next chunk starts');
+assert.ok(reader.includes('await playWithAudioElement(audioData,mimeType)'), 'fallback audio-element playback must also be sequential');
+assert.ok(reader.includes('ttsPlaybackResolve'), 'cancelling playback must settle the active chunk promise');
+assert.ok(reader.includes('if(t.length>30000)'), 'very large messages must be stopped before excessive provider requests');
+
 assert.ok(reader.includes("node.querySelector('.katex-mathml math')"), 'read-aloud must prefer MathML when converting formulas to speech');
 const readerSpeak = reader.slice(reader.indexOf('speak(b,bar,msg){'), reader.indexOf('redo(b,bar,msg)'));
 assert.ok(!readerSpeak.includes('const t=text(msg);'), 'read-aloud must not send the raw Markdown source to TTS');
