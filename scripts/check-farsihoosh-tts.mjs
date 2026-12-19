@@ -4,6 +4,7 @@ import {
   createFarsiHooshProvider, splitFarsiHooshText, isLikelyMp3, stripId3v2, farsiHooshCooldownMs,
   FARSIHOOSH_ENDPOINT, FARSIHOOSH_MAX_CHUNK_CHARS
 } from '../farsihoosh-tts.js';
+import { normalizeTtsProviderOrder } from '../tts-fallback.js';
 
 const quiet = { warn() {}, info() {} };
 const mp3 = (tag = 0) => { const b = Buffer.alloc(600, tag); b[0] = 0xff; b[1] = 0xfb; return b; };
@@ -100,8 +101,27 @@ assert.ok(logs.length && !logs.join('').includes('TESTKEY') && !logs.join('').in
 // --- wiring in server.js ---
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const route = server.slice(server.indexOf("app.post('/api/tts/persian'"), server.indexOf("app.post('/api/chat', chatLimiter"));
-const iGemini = route.indexOf('Gemini is the primary'), iCilla = route.indexOf('Cilla is the secondary');
-const iFarsi = route.indexOf('farsiHooshTts.synthesize'), iEleven = route.indexOf('ELEVENLABS_API_KEY');
-assert.ok(iGemini >= 0 && iGemini < iCilla && iCilla < iFarsi && iFarsi < iEleven, 'provider order must be Gemini -> Cilla -> FarsiHoosh -> ElevenLabs');
+assert.deepEqual(
+  normalizeTtsProviderOrder(''),
+  ['gemini', 'cilla', 'farsihoosh', 'elevenlabs'],
+  'default provider order must be Gemini -> Cilla -> FarsiHoosh -> ElevenLabs'
+);
+assert.deepEqual(
+  normalizeTtsProviderOrder('Cilla > Gemini > ElevenLabs'),
+  ['cilla', 'gemini', 'elevenlabs', 'farsihoosh'],
+  'a configured provider order must override the default priority'
+);
+assert.ok(server.includes('normalizeTtsProviderOrder(process.env.TTS_PROVIDER_ORDER)'), 'Render provider-order configuration must be used at runtime');
+assert.ok(server.includes('for (const providerName of providerOrder)'), 'the dispatcher must attempt providers in the configured order');
+assert.ok(server.includes('TTS_PROVIDER_HANDLERS[providerName]'), 'the dispatcher must resolve configured names to provider handlers');
+const handlerStart = server.indexOf('const TTS_PROVIDER_HANDLERS = Object.freeze({');
+const handlerEnd = server.indexOf('});', handlerStart);
+assert.ok(handlerStart >= 0 && handlerEnd > handlerStart, 'TTS provider handler registry must exist');
+const handlerRegistry = server.slice(handlerStart, handlerEnd);
+const providerPositions = ['gemini:', 'cilla:', 'farsihoosh:', 'elevenlabs:'].map(name => handlerRegistry.indexOf(name));
+assert.ok(providerPositions.every(position => position >= 0), 'all four Persian TTS providers must be registered');
+assert.ok(providerPositions.every((position, index) => index === 0 || providerPositions[index - 1] < position), 'default provider registry order must be Gemini -> Cilla -> FarsiHoosh -> ElevenLabs');
+assert.ok(server.includes('farsiHooshTts.synthesize(speechText'), 'FarsiHoosh must receive the current rendered speech text');
+assert.ok(route.includes('normalizeTtsProviderOrder(process.env.TTS_PROVIDER_ORDER)'), 'the registered TTS route must use the runtime priority');
 assert.ok(!server.includes('FARSIHOOSH_API_KEY'), 'the API key must only be read inside farsihoosh-tts.js');
 console.log('FarsiHoosh TTS checks passed: chunking, MP3 joining, cooldowns, abort, redaction, provider order.');
