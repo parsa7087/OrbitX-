@@ -91,7 +91,9 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash,html.orbitx-reduce-motio
 @property --g1{syntax:'<color>';inherits:true;initial-value:rgb(56,128,255)}
 @property --g2{syntax:'<color>';inherits:true;initial-value:rgb(96,172,255)}
 @property --g3{syntax:'<color>';inherits:true;initial-value:rgb(30,84,222)}
-#botPanel .ob-vs{position:absolute;inset:0;z-index:60;pointer-events:none;direction:ltr;overflow:hidden;-webkit-tap-highlight-color:transparent;
+html.orbitx-conversation-open,html.orbitx-conversation-open body{overflow:hidden!important;overscroll-behavior:none!important}
+html.orbitx-conversation-open #botPanel>.gm-stage-aura{display:none!important;opacity:0!important}
+#botPanel .ob-vs{position:fixed;inset:0;z-index:2147482000;pointer-events:auto;direction:ltr;overflow:hidden;isolation:isolate;background:color-mix(in srgb,var(--bg2,#0b1220) 94%,#050a14 6%);-webkit-tap-highlight-color:transparent;
  --g1:rgb(56,128,255);--g2:rgb(96,172,255);--g3:rgb(30,84,222);--gl:0;--lv:0;
  clip-path:circle(0px at var(--ox,50%) var(--oy,92%));visibility:hidden;
  transition:clip-path .62s cubic-bezier(.65,0,.35,1),visibility 0s .62s,--g1 1.5s ease,--g2 1.5s ease,--g3 1.5s ease}
@@ -104,7 +106,7 @@ html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash,html.orbitx-reduce-motio
 #botPanel .ob-vs .vs-stage{position:absolute;left:0;right:0;bottom:0;height:min(46%,360px);pointer-events:auto;opacity:0;
  background:linear-gradient(to top,var(--bg2,#0b1220) 0,color-mix(in srgb,var(--bg2,#0b1220) 96%,transparent) 55%,transparent 100%);transition:opacity .45s ease}
 #botPanel .ob-vs.on .vs-stage{opacity:1;transition:opacity .9s ease .05s}
-#botPanel .ob-vs .vs-halo{position:absolute;inset:0;opacity:0;transition:opacity .5s ease}
+#botPanel .ob-vs .vs-halo{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .5s ease}
 #botPanel .ob-vs.on .vs-halo{opacity:1;transition:opacity 1.6s cubic-bezier(.3,0,.2,1) .1s}
 #botPanel .ob-vs .vs-edge{position:absolute;inset:0;opacity:calc(.3 + var(--gl) * .7);
  box-shadow:inset 0 0 72px -8px color-mix(in srgb,var(--g1) 44%,transparent),inset 0 -120px 140px -70px color-mix(in srgb,var(--g2) 40%,transparent)}
@@ -156,7 +158,7 @@ html.orbitx-reduce-motion #botPanel .ob-vs,html.orbitx-reduce-motion #botPanel .
 /* The microphone flies from the composer to the big mute button at the bottom (and back), like Claude's. */
 #botPanel .ob-vs .vs-mute.vs-await{visibility:hidden}
 html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot-compose.ob-vc.ob-mic-away #obotMic{visibility:hidden!important}
-#botPanel .ob-gh{position:absolute;z-index:70;pointer-events:none;border-radius:50%;display:grid;place-items:center;will-change:transform;transform-origin:50% 50%;direction:ltr}
+#botPanel .ob-gh{position:fixed;z-index:2147482001;pointer-events:none;border-radius:50%;display:grid;place-items:center;will-change:transform;transform-origin:50% 50%;direction:ltr}
 #botPanel .ob-gh i{position:absolute;inset:0;display:block}
 #botPanel .ob-gh .gh-to{border-radius:50%;background:color-mix(in srgb,#fff 11%,transparent)}
 #botPanel .ob-gh.gh-muted .gh-to{background:#e4474b}
@@ -222,7 +224,7 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
 #botPanel .ob-vs .vs-retry{padding:10px 20px;border-radius:999px;font-size:14px}`;
   const style = document.createElement('style');
   style.id = 'orbitx-conversation-css';
-  style.textContent = css;
+  style.textContent = css.replaceAll('#botPanel .ob-vs', 'body > .ob-vs').replaceAll('#botPanel .ob-gh', 'body > .ob-gh');
   document.head.append(style);
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -355,7 +357,7 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
   /* ───────── the microphone button becomes Claude's mute / unmute toggle ───────── */
   const GUARD = ['pointerdown', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'contextmenu', 'click'];
   let slash = null, micOrig = null, stream = null;
-  let micLook = null, flight = null, composeAnim = null, vcTimer = 0, openTok = 0, warmed = false, settleRaf = 0;
+  let micLook = null, flight = null, composeAnim = null, vcTimer = 0, openTok = 0, warmed = false, settleRaf = 0, scrollUnlockTimer = 0;
   const FLY = 'cubic-bezier(.32,.72,0,1)';
   const vv = () => window.visualViewport;
   const kbIsOpen = () => {
@@ -470,8 +472,8 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
     '<div class="vs-sheet" role="dialog" aria-modal="true" tabindex="-1"><div class="vs-grab" aria-hidden="true"><i></i></div>' +
     '<div class="vs-sh-head"><h2 class="vs-sh-title"></h2><button type="button" class="vs-sh-x">' + ICO.end + '</button></div>' +
     '<div class="vs-sh-body"><div class="vs-sh-cap"></div><div class="vs-vlist" role="radiogroup"></div></div></div>';
-  if (getComputedStyle(panel).position === 'static') panel.style.position = 'relative';
-  panel.append(vs);
+  /* The voice surface is a body-level portal: it must cover the viewport, not only #botPanel. */
+  document.body.append(vs);
   const q1 = s => vs.querySelector(s);
   const popVs = el => {
     if (still() || !el.animate) return;
@@ -536,7 +538,7 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
     endFlight(dir === 'in');
     if (!micLook) captureLook();
     if (still() || !panel.animate) { if (dir === 'in') compose.classList.add('ob-mic-away'); else compose.classList.remove('ob-mic-away'); return; }
-    const pr = panel.getBoundingClientRect(), mr = mic.getBoundingClientRect();
+    const mr = mic.getBoundingClientRect();
     const W = vsMute.offsetWidth || 62, s0 = (mr.width || 42) / W;
     /* The composer may still be sliding (its own fade animation); measure the mic where it will come to rest. */
     const tl = (getComputedStyle(compose).translate || '').split(' '), lift = tl.length > 1 ? parseFloat(tl[1]) || 0 : 0;
@@ -544,7 +546,7 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
     const el = document.createElement('div');
     el.className = 'ob-gh' + (muted ? ' gh-muted' : '');
     el.setAttribute('aria-hidden', 'true');
-    el.style.cssText = 'left:' + (tcx - W / 2 - pr.left) + 'px;top:' + (tcy - W / 2 - pr.top) + 'px;width:' + W + 'px;height:' + W + 'px;color:' + micLook.col;
+    el.style.cssText = 'left:' + (tcx - W / 2) + 'px;top:' + (tcy - W / 2) + 'px;width:' + W + 'px;height:' + W + 'px;color:' + micLook.col;
     const from = document.createElement('i'), to = document.createElement('i');
     from.className = 'gh-from'; to.className = 'gh-to';
     const px = parseFloat(micLook.br);
@@ -553,7 +555,7 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
     el.insertAdjacentHTML('beforeend', ICO.mic.replace(/vsm-mask/g, 'vsg-mask'));
     const ico = el.querySelector('svg');
     if (micLook.icon) ico.style.width = ico.style.height = Math.round(micLook.icon / s0) + 'px';
-    panel.append(el);
+    document.body.append(el);
     vsMute.classList.add('vs-await');
     compose.classList.add('ob-mic-away');
     const near = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + s0.toFixed(4) + ')', far = 'none';
@@ -576,9 +578,9 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
   };
   function showVs(on) {
     if (on) {
-      const pr = panel.getBoundingClientRect(), br = btn.getBoundingClientRect();
-      vs.style.setProperty('--ox', Math.round(br.left + br.width / 2 - pr.left) + 'px');
-      vs.style.setProperty('--oy', Math.round(br.top + br.height / 2 - pr.top) + 'px');
+      const br = btn.getBoundingClientRect();
+      vs.style.setProperty('--ox', Math.round(br.left + br.width / 2) + 'px');
+      vs.style.setProperty('--oy', Math.round(br.top + br.height / 2) + 'px');
       vs.classList.remove('warm');
       vsSync();
       /* The mute button's resting spot, read before the entrance transforms start (they are still at their start values). */
@@ -810,6 +812,9 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
     on = !!on;
     if (on === active) return active;
     active = on;
+    clearTimeout(scrollUnlockTimer);
+    scrollUnlockTimer = 0;
+    if (on) root.classList.add('orbitx-conversation-open');
     const tok = ++openTok;
     cancelAnimationFrame(settleRaf);
     if (on) {
@@ -822,6 +827,10 @@ html body #botPanel .obot-compose.ob-mic-away #obotMic,html body #botPanel .obot
       closeSheet();
       muted = false; leaveVoice();
       showVs(false);
+      scrollUnlockTimer = setTimeout(() => {
+        scrollUnlockTimer = 0;
+        if (!active) root.classList.remove('orbitx-conversation-open');
+      }, 850);
     }
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', String(on));
