@@ -10,19 +10,18 @@ assert.ok(routeStart >= 0, 'Gemini chat route must exist.');
 assert.ok(routeEnd > routeStart, 'Gemini route boundary must exist.');
 
 const geminiRoute = server.slice(routeStart, routeEnd);
-assert.match(
-  server,
-  /const GEMINI_CHAT_TIMEOUT_MS\\s*=\\s*5\\s*\\*\\s*60\\s*\\*\\s*1000\\s*;/,
+assert.equal(
+  server.split('const GEMINI_CHAT_TIMEOUT_MS = 5 * 60 * 1000;').length - 1,
+  1,
   'Gemini timeout must be exactly five minutes.'
 );
 assert.equal(
-  (geminiRoute.match(/AbortSignal\\.timeout/g) || []).length,
+  geminiRoute.split('AbortSignal.timeout(').length - 1,
   1,
   'Gemini route must use one explicit upstream timeout.'
 );
-assert.match(
-  geminiRoute,
-  /signal:\\s*AbortSignal\\.timeout\\(GEMINI_CHAT_TIMEOUT_MS\\)/,
+assert.ok(
+  geminiRoute.includes('signal: AbortSignal.timeout(GEMINI_CHAT_TIMEOUT_MS)'),
   'Gemini generation must use the five-minute timeout for normal, tool and image requests.'
 );
 assert.ok(
