@@ -68,8 +68,26 @@ function speechText(msg){
   }
   return children.map(mathSpeech).filter(Boolean).join(' ');
  };
+function plainMathSpeech(value){
+ const english=document.documentElement.lang==='en';
+ let s=String(value||'').trim();
+ s=s.replace(/([A-Za-z\u0600-\u06FF0-9۰-۹٠-٩])\s*\^\s*([0-9۰-۹٠-٩]+)/g,(_,base,power)=>{
+  const n=String(power).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  if(n==='2')return base+(english?' squared ':' به توان دو ');
+  if(n==='3')return base+(english?' cubed ':' به توان سه ');
+  return base+(english?' to the power of ':' به توان ')+power+' ';
+ });
+ s=s.replace(/([A-Za-z0-9])²/g,(_,base)=>base+(english?' squared ':' به توان دو '));
+ s=s.replace(/([A-Za-z0-9])³/g,(_,base)=>base+(english?' cubed ':' به توان سه '));
+ const words=english
+  ?[['×|⋅|\\*',' times '],['÷|/',' divided by '],['\\+',' plus '],['−|-',' minus '],['≤',' is less than or equal to '],['≥',' is greater than or equal to '],['≠',' is not equal to '],['=',' equals '],['√',' square root of '],['π',' pi '],['∞',' infinity ']]
+  :[['×|⋅|\\*',' ضربدر '],['÷|/',' تقسیم بر '],['\\+',' به‌علاوه '],['−|-',' منهای '],['≤',' کوچک‌تر یا مساوی با '],['≥',' بزرگ‌تر یا مساوی با '],['≠',' نامساوی '],['=',' مساوی '],['√',' رادیکال '],['π',' پی '],['∞',' بی‌نهایت ']];
+ for(const [pattern,replacement] of words)s=s.replace(new RegExp(pattern,'g'),replacement);
+ return s.replace(/\s+/g,' ').trim();
+}
  const clone=msg.cloneNode(true);
  clone.querySelectorAll('.gx-caret,.obot-fx,.obx-bar,.obot-tools,.ox-bar,button,[hidden],[aria-hidden="true"],script,style').forEach(node=>node.remove());
+ clone.querySelectorAll('.ob-m').forEach(node=>node.replaceWith(document.createTextNode(' '+plainMathSpeech(node.textContent)+' ')));
  clone.querySelectorAll('.ox-math').forEach(node=>{
   const math=node.querySelector('.katex-mathml math')||node.querySelector('math');
   const spoken=math?mathSpeech(math):(node.textContent||'');
