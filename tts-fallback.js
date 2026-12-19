@@ -151,7 +151,7 @@ export function normalizeTtsProviderOrder(value) {
   ]);
   const requested = String(value || '')
     .toLowerCase()
-    .split(/[\\s,;>→|]+/)
+    .split(/[,;>→|\s]+/)
     .map(token => aliases.get(token.trim()))
     .filter(Boolean);
   return [...new Set([...requested, ...DEFAULT_TTS_PROVIDER_ORDER])];
