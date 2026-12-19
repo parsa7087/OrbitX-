@@ -5,8 +5,26 @@ import {
   parseTtsRetryAfterMs,
   sanitizeCillaProviderError,
   parseCillaModelIds,
-  rankCillaTtsModelIds
+  rankCillaTtsModelIds,
+  normalizeTtsProviderOrder
 } from '../tts-fallback.js';
+
+assert.deepEqual(
+  normalizeTtsProviderOrder('gemini,cilla,farsihoosh,elevenlabs'),
+  ['gemini', 'cilla', 'farsihoosh', 'elevenlabs']
+);
+assert.deepEqual(
+  normalizeTtsProviderOrder('Cilla > Gemini > ElevenLabs'),
+  ['cilla', 'gemini', 'elevenlabs', 'farsihoosh']
+);
+assert.deepEqual(
+  normalizeTtsProviderOrder('oncilla, cilla, unknown, google'),
+  ['cilla', 'gemini', 'farsihoosh', 'elevenlabs']
+);
+assert.deepEqual(
+  normalizeTtsProviderOrder(''),
+  ['gemini', 'cilla', 'farsihoosh', 'elevenlabs']
+);
 
 const minuteLimit = 'Rate limit exceeded (limit: 3 requests per minute on Free Tier). Please retry in 30s.';
 const dailyLimit = 'Rate limit exceeded (limit: 10 requests per day on Free Tier). Please retry in 1h15m3s.';
@@ -58,24 +76,25 @@ assert.deepEqual(
 );
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
+const ttsImplementation = server.slice(server.indexOf('async function tryGeminiTts'), server.indexOf("app.post('/api/chat', chatLimiter"));
 const ttsRoute = server.slice(server.indexOf("app.post('/api/tts/persian'"), server.indexOf("app.post('/api/chat', chatLimiter"));
-assert.ok(ttsRoute.includes('geminiTtsCooldownUntil > Date.now()'), 'Gemini cooldown gate is missing');
-assert.ok(ttsRoute.includes('if (upstreamStatus === 429)'), 'Gemini 429 must activate cooldown');
-assert.ok(ttsRoute.includes("if (![500, 502, 503, 504].includes(upstreamStatus) || attempt === 2) break;"), 'Gemini retries must be limited to transient 5xx failures');
-assert.ok(!ttsRoute.includes('upstreamStatus === 429 &&'), 'Gemini 429 must never be retried');
-assert.ok(ttsRoute.includes('sanitizeCillaProviderError'), 'Cilla provider diagnostics are missing');
-assert.ok(ttsRoute.includes("protocol: 'openai-compatible'"), 'Active Cilla protocol diagnostic is missing');
-assert.ok(ttsRoute.includes('const apiVoiceCandidates = [...new Set([apiVoiceName, voiceId].filter(Boolean))]'), 'Cilla must try the documented display voice and normalized ID');
-assert.ok(ttsRoute.includes("diagnostic.messageClass === 'voice' && voiceIndex + 1 < apiVoiceCandidates.length"), 'Cilla voice errors must trigger only one normalized-ID retry');
-assert.ok(ttsRoute.includes('voice: selectedVoice'), 'Cilla must use the currently selected voice candidate');
-assert.ok(ttsRoute.includes("https://api.oncillaai.com/v1/audio/speech"), 'Cilla OpenAI-compatible endpoint is missing');
+assert.ok(ttsImplementation.includes('geminiTtsCooldownUntil > Date.now()'), 'Gemini cooldown gate is missing');
+assert.ok(ttsImplementation.includes('if (upstreamStatus === 429)'), 'Gemini 429 must activate cooldown');
+assert.ok(ttsImplementation.includes("if (![500, 502, 503, 504].includes(upstreamStatus) || attempt === 2) break;"), 'Gemini retries must be limited to transient 5xx failures');
+assert.ok(!ttsImplementation.includes('upstreamStatus === 429 &&'), 'Gemini 429 must never be retried');
+assert.ok(ttsImplementation.includes('sanitizeCillaProviderError'), 'Cilla provider diagnostics are missing');
+assert.ok(ttsImplementation.includes("protocol: 'openai-compatible'"), 'Active Cilla protocol diagnostic is missing');
+assert.ok(ttsImplementation.includes('const apiVoiceCandidates = [...new Set([apiVoiceName, voiceId].filter(Boolean))]'), 'Cilla must try the documented display voice and normalized ID');
+assert.ok(ttsImplementation.includes("diagnostic.messageClass === 'voice' && voiceIndex + 1 < apiVoiceCandidates.length"), 'Cilla voice errors must trigger only one normalized-ID retry');
+assert.ok(ttsImplementation.includes('voice: selectedVoice'), 'Cilla must use the currently selected voice candidate');
+assert.ok(ttsImplementation.includes("https://api.oncillaai.com/v1/audio/speech"), 'Cilla OpenAI-compatible endpoint is missing');
 
 assert.ok(server.includes("https://generativelanguage.googleapis.com/v1beta/interactions"), 'Gemini TTS must use the official Interactions endpoint');
 assert.ok(server.includes("'x-goog-api-key': geminiKey"), 'Gemini Developer API key must be sent in the documented header');
 assert.ok(ttsRoute.includes('generation_config: { speech_config: [{ voice: geminiVoiceName }] }'), 'Gemini TTS voice configuration is missing');
 assert.ok(server.includes('upstreamGoogleStatus'), 'Gemini authentication diagnostics must include safe Google status details');
 assert.ok(server.includes('https://api.oncillaai.com/v1/models'), 'Cilla available-model discovery is missing');
-assert.ok(server.includes('rankCillaTtsModelIds(discoveredCillaModels, preferredCillaModel)'), 'Cilla model IDs must be selected from discovered provider models');
+assert.ok(ttsImplementation.includes('rankCillaTtsModelIds(discoveredCillaModels, preferredCillaModel)'), 'Cilla model IDs must be selected from discovered provider models');
 assert.ok(server.includes("diagnostic.messageClass === 'model' && modelIndex + 1 < cillaModelCandidates.length"), 'Cilla model mismatch must try the next discovered compatible model');
 
 
@@ -98,10 +117,10 @@ assert.ok(reader.includes('function plainMathSpeech(value)'), 'plain inline equa
 assert.ok(reader.includes("clone.querySelectorAll('.ob-m')"), 'plain math spans must be normalized before they are sent to TTS');
 const readerSpeak = reader.slice(reader.indexOf('speak(b,bar,msg){'), reader.indexOf('redo(b,bar,msg)'));
 assert.ok(!readerSpeak.includes('const t=text(msg);'), 'read-aloud must not send the raw Markdown source to TTS');
-const geminiPosition = ttsRoute.indexOf('const geminiKey');
-const cillaPosition = ttsRoute.indexOf('const cillaApiKey');
-const farsiHooshPosition = ttsRoute.indexOf('farsiHooshTts.isConfigured()');
-const elevenLabsPosition = ttsRoute.indexOf("process.env.ELEVENLABS_API_KEY");
-assert.ok(geminiPosition >= 0 && geminiPosition < cillaPosition && cillaPosition < farsiHooshPosition && farsiHooshPosition < elevenLabsPosition, 'Persian TTS provider priority must remain Gemini -> Cilla -> FarsiHoosh -> ElevenLabs');
+assert.ok(server.includes('normalizeTtsProviderOrder(process.env.TTS_PROVIDER_ORDER)'), 'Render TTS_PROVIDER_ORDER must drive the runtime priority');
+assert.ok(server.includes('for (const providerName of providerOrder)'), 'TTS providers must be attempted in normalized configured order');
+assert.ok(server.includes('TTS_PROVIDER_HANDLERS[providerName]'), 'all configured provider names must resolve to actual provider handlers');
+assert.ok(server.includes("const DEFAULT_TTS_PROVIDER_ORDER = Object.freeze([\n  'gemini', 'cilla', 'farsihoosh', 'elevenlabs'"), 'default provider priority must remain Gemini -> Cilla -> FarsiHoosh -> ElevenLabs');
+assert.ok(server.includes(": 'cilla-lite-v2'"), 'invalid Cilla model configuration must still fall back to Lite v2');
 
 console.log('ORBIT X TTS fallback checks passed: minute/day cooldowns, no Gemini 429 retries, Cilla fallback diagnostics, credential and user-text redaction.');
