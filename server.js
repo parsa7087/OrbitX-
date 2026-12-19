@@ -3231,6 +3231,7 @@ async function attachOrbitVoiceEngine(httpServer){
   const engineId=String(process.env.ELEVENLABS_SPEECH_ENGINE_ID||'').trim();
   voiceRouter.setRuntimeReady(false);
   if(!apiKey||!/^seng_[A-Za-z0-9]+$/.test(engineId)){
+    voiceRouter.setRuntimeUnavailable();
     console.info('[ORBIT X] ElevenLabs Speech Engine is not configured; voice remains disabled.');
     return;
   }
@@ -3247,7 +3248,7 @@ async function attachOrbitVoiceEngine(httpServer){
     voiceRouter.setRuntimeReady(true);
     console.info('[ORBIT X] ElevenLabs Speech Engine attached at /ws.');
   }catch(error){
-    voiceRouter.setRuntimeReady(false);
+    voiceRouter.setRuntimeUnavailable();
     console.error('[ORBIT X] ElevenLabs Speech Engine attach failed:',errorDetails(error));
   }
 }
