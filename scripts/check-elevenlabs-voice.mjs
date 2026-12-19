@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+const validSpeechEngineRoute = /^\/ws(?:\/voices\/[a-z0-9_-]+)?$/i;
+for (const route of ['/ws', '/ws/voices/sara', '/ws/voices/myriam', '/ws/voices/javid', '/ws/voices/kasra']) {
+  assert.equal(validSpeechEngineRoute.test(route), true, 'Expected valid Speech Engine route: ' + route);
+}
+assert.equal(validSpeechEngineRoute.test('/ws/voices/sara/extra'), false);
+
 const [server, router, client, setup, packageJson, memory] = await Promise.all([
   readFile(new URL('../server.js', import.meta.url), 'utf8'),
   readFile(new URL('../voice-router.cjs', import.meta.url), 'utf8'),
@@ -21,7 +27,7 @@ assert.match(server, /ELEVENLABS_CONVAI_WRITE_REQUIRED/);
 assert.match(server, /convai_write/);
 assert.match(server, /orbitx_voice_engine_profiles/);
 assert.match(server, /function orbitVoiceWebSocketUrl/);
-assert.match(server, /\^\\/ws\(\?:\\/voices\\\/[a-z0-9_-\]\+\)\?\$\/i/);
+assert.ok(server.includes("if (!/^\\/ws(?:\\/voices\\/[a-z0-9_-]+)?$/i.test(route))"));
 assert.ok(server.includes("orbitVoiceWebSocketUrl(baseConfig, '/ws/voices/' + key)"));
 assert.match(server, /orbitVoiceWebSocketUrl\(baseConfig, '\/ws'\)/);
 assert.match(server, /remoteConfig\?\.speech_engine\?\.ws_url/);
