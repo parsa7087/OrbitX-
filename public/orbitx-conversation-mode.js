@@ -132,7 +132,7 @@ html.orbitx-reduce-motion .ob-dock,html.orbitx-reduce-motion .ob-db,html.orbitx-
 .ob-vdot,.ob-vorb{flex:none;border-radius:50%;background:radial-gradient(circle at 32% 26%,hsl(var(--vh,215) 95% 84%),hsl(var(--vh,215) 88% 62%) 54%,hsl(calc(var(--vh,215) + 30) 80% 42%))}
 .ob-vdot{width:18px;height:18px;box-shadow:0 0 0 calc(1px + var(--lv,0) * 3px) color-mix(in srgb,hsl(var(--vh,215) 95% 70%) 40%,transparent)}
 /* ── voice sheet ── */
-.ob-vwrap{position:fixed;inset:0;z-index:9100;pointer-events:none;overflow:hidden}
+.ob-vwrap{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:inherit;z-index:9100;pointer-events:none;overflow:hidden}
 .ob-vwrap[hidden]{display:none}
 .ob-vwrap.open{pointer-events:auto}
 .ob-vbd{position:absolute;inset:0;background:rgba(3,7,15,.62);opacity:0}
@@ -365,7 +365,12 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
     dock.classList.remove('show');
   }
   /* Leaving the bot screen ends the conversation, so nothing keeps listening in the background. */
-  new MutationObserver(() => { if (active && !panel.classList.contains('active')) set(false); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+  let offT = 0;
+  new MutationObserver(() => {
+    if (!active) return;
+    if (panel.classList.contains('active')) { clearTimeout(offT); offT = 0; return; }
+    if (!offT) offT = setTimeout(() => { offT = 0; if (active && !panel.classList.contains('active')) set(false); }, 450);
+  }).observe(panel, { attributes: true, attributeFilter: ['class'] });
 
   function set(on) {
     on = !!on;
@@ -490,6 +495,7 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
   /* — the sheet — */
   const wrap = el('div', 'ob-vwrap');
   wrap.hidden = true;
+  if ('popover' in wrap) wrap.popover = 'manual';
   const bd = el('div', 'ob-vbd');
   const sheet = el('div', 'ob-vsheet');
   sheet.setAttribute('role', 'dialog');
@@ -501,6 +507,9 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
   sheet.append(list);
   wrap.append(bd, sheet);
   document.body.append(wrap);
+  /* The floating UI sits outside #botPanel; keep its taps and focus from reaching the page's own outside-click handlers. */
+  ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'focusin', 'focusout'].forEach(ty =>
+    [wrap, dock, chip].forEach(n => n.addEventListener(ty, e => e.stopPropagation())));
   const headB = sheet.querySelector('.ob-vhead b'), headS = sheet.querySelector('.ob-vhead small');
   const paintSheetText = () => {
     headB.textContent = T('صدای دستیار', 'Assistant voice');
@@ -612,6 +621,7 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
     if (!active || sheetOpen) return;
     sheetOpen = true; closeTok++;
     wrap.hidden = false;
+    try { if (wrap.showPopover && !wrap.matches(':popover-open')) wrap.showPopover(); } catch (_) {}
     renderVoices();
     wrap.classList.add('open');
     chip.classList.remove('show');
@@ -634,7 +644,7 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
     stopPreview();
     const tok = ++closeTok;
     wrap.classList.remove('open');
-    const done = () => { if (tok !== closeTok) return; wrap.hidden = true; bd.style.opacity = ''; sheet.style.translate = ''; };
+    const done = () => { if (tok !== closeTok) return; try { if (wrap.matches(':popover-open')) wrap.hidePopover(); } catch (_) {} wrap.hidden = true; bd.style.opacity = ''; sheet.style.translate = ''; };
     if (active) chip.classList.add('show');
     if (still() || !sheet.animate) done();
     else {

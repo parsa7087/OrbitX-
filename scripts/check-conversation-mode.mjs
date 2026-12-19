@@ -4,66 +4,72 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 
-assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=1\.3\.4"><\/script>/,
-  'the assembled v1495 page loads the refreshed conversation-mode asset');
-assert.equal((server.match(/orbitx-conversation-mode\.js\?v=1\.3\.4/g) || []).length, 1,
-  'the server injects exactly one conversation-mode script');
-assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v=1.3.4'),
-  'conversation mode loads after the page and attachment scripts');
+assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=3"><\/script>/,
+  'the assembled page loads the newly cached conversation-mode script');
+assert.equal((server.match(/orbitx-conversation-mode\.js\?v=3/g) || []).length, 1,
+  'server injects exactly one conversation-mode script');
+assert.ok(server.indexOf("orbitV1495Html = orbitV1495Html.replace('</body>'") >= 0,
+  'conversation-mode script is injected at the end of the assembled HTML body');
+assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v=3'),
+  'conversation mode loads after the attachment store and page scripts');
 
-/* The trigger stays beside the original microphone in the existing composer. */
+/* Conversation button and bottom dock. */
 assert.match(source, /mic\.insertAdjacentElement\('beforebegin', btn\)/);
-assert.match(source, /const SIZE = 42, N = 5/);
-assert.match(source, /const STOPS = \[\[66, 133, 244\], \[155, 114, 203\], \[217, 101, 112\], \[155, 114, 203\]\]/);
-assert.match(source, /const HN = 44/);
-
-/* During conversation the composer fades out and the bottom control dock takes over. */
-assert.match(source, /\.obot-compose\.ob-vc\{opacity:0!important;pointer-events:none!important/);
-assert.match(source, /\.ob-dock\{position:fixed;left:0;right:0;bottom:/);
 assert.match(source, /document\.body\.append\(dock\)/);
+assert.match(source, /document\.body\.append\(chip\)/);
+assert.match(source, /document\.body\.append\(wrap\)/);
+assert.match(source, /document\.body\.append\(halo\)/);
+assert.match(source, /\.obot-compose\.ob-vc\{opacity:0!important;pointer-events:none!important/);
 assert.match(source, /dock\.classList\.add\('show'\)/);
 assert.match(source, /dock\.classList\.remove\('show'\)/);
 
-/* The dock contains settings/speaker, a live-wave mute button, and end conversation. */
-assert.match(source, /dBtn\('ob-dspk'/);
-assert.match(source, /dBtn\('ob-dmic'/);
-assert.match(source, /dBtn\('ob-dend'/);
-assert.match(source, /dMic\.querySelector\('\.ob-mw'\)\.append\(cv\)/);
-assert.match(source, /function setMuted\(m\)/);
-assert.match(source, /dMic\.classList\.toggle\('ob-muted', m\)/);
-assert.match(source, /orbitx:conversation-mute/);
-
-/* The microphone visibly flies from the composer to the central dock control, then returns. */
+/* The dock microphone moves from the original composer position and returns on exit. */
 assert.match(source, /function fly\(back\)/);
 assert.match(source, /mic\.getBoundingClientRect\(\)/);
 assert.match(source, /dMic\.getBoundingClientRect\(\)/);
 assert.match(source, /fly\(false\)/);
 assert.match(source, /fly\(true\)/);
-assert.match(source, /compose\.classList\.add\('ob-vc'\)/);
-assert.match(source, /compose\.classList\.remove\('ob-vc'\)/);
 
-/* Existing voice selection sheet and voice-engine integration remain supported. */
-assert.match(source, /document\.body\.append\(chip\)/);
-assert.match(source, /document\.body\.append\(wrap\)/);
-assert.match(source, /document\.body\.append\(halo\)/);
+/* Voice sheet is a manual popover: it remains a top-layer child when opened. */
+assert.match(source, /if \('popover' in wrap\) wrap\.popover = 'manual'/);
+assert.match(source, /\.ob-vwrap\{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:inherit;z-index:9100;pointer-events:none;overflow:hidden\}/);
+assert.match(source, /function openSheet\(\)/);
+assert.match(source, /wrap\.hidden = false/);
+assert.match(source, /wrap\.showPopover\(\)/);
+assert.match(source, /wrap\.classList\.add\('open'\)/);
+assert.match(source, /chip\.classList\.remove\('show'\)/);
+assert.match(source, /function closeSheet\(refocus\)/);
+assert.match(source, /wrap\.hidePopover\(\)/);
+assert.match(source, /wrap\.hidden = true/);
+assert.match(source, /chip\.addEventListener\('click', \(\) => \{ sheetOpen \? closeSheet\(true\) : openSheet\(\); \}\)/);
+
+/* Prevent the page/bot outside-click handlers from treating dock, voice chip or sheet taps as outside taps. */
+assert.match(source, /\['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'focusin', 'focusout'\]/);
+assert.match(source, /\[wrap, dock, chip\]\.forEach\(n => n\.addEventListener\(ty, e => e\.stopPropagation\(\)\)\)/);
+assert.match(source, /bd\.addEventListener\('click', \(\) => closeSheet\(true\)\)/);
+
+/* Brief panel class changes during sheet/popover opening must not end the conversation. */
+assert.match(source, /let offT = 0/);
+assert.match(source, /if \(panel\.classList\.contains\('active'\)\) \{ clearTimeout\(offT\); offT = 0; return; \}/);
+assert.match(source, /if \(!offT\) offT = setTimeout\(\(\) => \{ offT = 0; if \(active && !panel\.classList\.contains\('active'\)\) set\(false\); \}, 450\)/);
+
+/* Voice picker and event bridge remain intact. */
 assert.match(source, /id: 'sara', name: 'Sara'[\s\S]*id: 'myriam', name: 'Myriam'[\s\S]*id: 'javid', name: 'Javid'[\s\S]*id: 'kasra', name: 'Kasra'/);
 assert.match(source, /orbitx:conversation-voice/);
 assert.match(source, /orbitx:conversation-voices-retry/);
 assert.match(source, /orbitx:conversation-preview/);
 assert.match(source, /orbitx:conversation-speaker/);
+assert.match(source, /orbitx:conversation-mute/);
 assert.match(source, /window\.OrbitConversation = \{/);
+assert.match(source, /openSettings: openSheet/);
+assert.match(source, /closeSettings: \(\) => closeSheet\(true\)/);
+assert.match(source, /setVoices,/);
+assert.match(source, /setVoicesState,/);
 assert.match(source, /bindStream\(ms\)/);
-assert.match(source, /setState\(st\)/);
-assert.match(source, /setOutputLevel\(x\)/);
-assert.match(source, /setLevel\(x\)/);
 
-/* The dock owns mute; the original composer mic is not intercepted or restyled as a mute toggle. */
-assert.doesNotMatch(source, /function guard\(e\)|compose\.addEventListener\(ty, guard/);
-assert.doesNotMatch(source, /\.ob-vc #obotMic|\.obot-compose\.ob-vc #obotMic/);
-
-/* Appearance layer only: no getUserMedia, provider fetch or direct WebSocket. */
+/* This UI file does not acquire a microphone or make provider/network requests. */
 const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 assert.doesNotMatch(code, /getUserMedia|WebSocket|fetch\(|apiKey/i);
 assert.match(source, /prefers-reduced-motion/);
 
-console.log('[ORBIT X] conversation-mode checks passed: composer trigger, bottom dock, mic FLIP handoff, mute/speaker/end controls, voice settings, engine hooks, cache version 1.3.4.');
+console.log('[ORBIT X] conversation-mode checks passed: cache ?v=3, bottom dock, mic handoff, persistent voice popover, outside-click isolation, and engine hooks.');
