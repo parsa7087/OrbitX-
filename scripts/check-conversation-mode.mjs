@@ -77,4 +77,14 @@ assert.match(source, /setTimeout\(done, dur \+ delay \+ 250\)/, 'a fallback time
 const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 assert.doesNotMatch(code, /getUserMedia|WebSocket|fetch\(|deepgram|apiKey/i);
 assert.match(source, /prefers-reduced-motion/);
+/* Fullscreen regression: the voice UI is a body portal, not clipped to the bot panel. */
+assert.match(source, /position:fixed;inset:0;z-index:2147482000;pointer-events:auto/, 'voice screen covers the whole viewport and intercepts background taps');
+assert.match(source, /document\.body\.append\(vs\)/, 'voice surface is portaled to body so panel bounds cannot split it');
+assert.match(source, /css\.replaceAll\('#botPanel \.ob-vs', 'body > \.ob-vs'\)/, 'voice styles follow the portal');
+assert.match(source, /document\.body\.append\(el\)/, 'the flying mic ghost uses the same viewport layer');
+assert.match(source, /position:fixed;z-index:2147482001/, 'the flying mic remains above the fullscreen overlay');
+assert.match(source, /root\.classList\.add\('orbitx-conversation-open'\)/, 'background page scroll locks while voice mode is open');
+assert.match(source, /root\.classList\.remove\('orbitx-conversation-open'\)/, 'background page scroll unlocks after closing');
+assert.match(source, /#botPanel>\.gm-stage-aura/, 'the legacy fixed mic aura is hidden while conversation mode is active');
+assert.match(source, /br\.left \+ br\.width \/ 2\) \+ 'px'/, 'circle reveal origin is measured in viewport coordinates');
 console.log('[ORBIT X] conversation-mode button checks passed: Claude-style glyph, speech-to-text wave, swap rules, mic mute / unmute toggle, voice settings sheet, engine hooks.');
