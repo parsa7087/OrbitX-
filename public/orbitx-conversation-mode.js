@@ -13,12 +13,12 @@
  *   OrbitConversation.mute() / unmute() / toggleMute() / setMuted(bool) / isMuted()
  *   OrbitConversation.bindStream(MediaStream|null)   its audio tracks follow the mute switch
  *
- * There is no full-screen voice screen: everything happens inside the bot composer (wave button + mic / mute
- * button) and never covers the viewport. While a conversation is on:
- *   - soft light halos rise from the bottom of the bot panel and follow the voice: listening = calm blue (follows the
- *     mic level), thinking = slow deep-blue breathing, speaking = bright light blue (follows the AI voice level);
- *   - a voice chip floats above the composer; tapping it opens a bottom sheet with the voices (a highlight glides
- *     from voice to voice, the check draws itself, the chip name rolls, the halos bloom, a sample plays).
+ * Layout (like Claude's voice mode): while a conversation is on, the chat composer fades away and a control dock
+ * floats at the bottom of the screen: voice settings, speaker, the big mute / unmute microphone (live wave inside) and
+ * end. Soft light halos rise from the very bottom edge across the full width and follow the voice:
+ *   - listening = calm blue (follows the user's mic level), thinking = slow deep-blue breathing,
+ *     speaking = bright light blue (follows the AI voice level);
+ *   - a voice chip floats above the dock; the settings button / chip open a bottom sheet with the voices.
  *   OrbitConversation.setState('listening'|'thinking'|'speaking'|'')   drives the halos; '' = UI preview cycle
  *   OrbitConversation.setOutputLevel(0..1)   level of the AI's voice while it speaks (halos pulse with it)
  *   OrbitConversation.setSpeaker(bool) / isSpeakerOn()   + 'orbitx:conversation-speaker' { on }
@@ -67,95 +67,108 @@
 #botPanel .obot-compose:has(.obot-send:not(:disabled)) .ob-conv,#botPanel .obot-compose.os-dict .ob-conv,#botPanel .obot-compose.op-files .ob-conv{
  flex-basis:0;width:0;margin-inline-start:-7px;opacity:0;transform:scale(.4);pointer-events:none;overflow:hidden}
 #botPanel .obot-compose.os-dict .ob-conv{transition:none}
-/* During a conversation the button stays put (it ends the conversation) and the mic becomes mute / unmute. */
-#botPanel .obot-compose.ob-vc .ob-conv.on.ob-conv{flex-basis:42px;width:42px;margin-inline-start:0;opacity:1;transform:none;pointer-events:auto;overflow:visible}
-#botPanel .obot-compose.ob-vc textarea{pointer-events:none;opacity:.45;transition:opacity .3s}
-html body #botPanel .obot-compose.ob-vc .obot-send{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
-html body #botPanel .obot-compose.ob-vc #obotMic{--ob-mic-bg:color-mix(in srgb,var(--text,#f4f7ff) 13%,var(--bg2,#0b1220));opacity:1!important;visibility:visible!important;pointer-events:auto!important;scale:1;rotate:0deg;animation:none!important;\
- border-radius:50%;color:var(--text,#f4f7ff);background:var(--ob-mic-bg);\
- box-shadow:0 0 0 calc(1.5px + var(--lv,0) * 4px) color-mix(in srgb,var(--a,#65eadb) calc(14% + var(--lv,0) * 40%),transparent),inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 16%,transparent),0 6px 16px -8px color-mix(in srgb,#000 70%,transparent);\
- transition:border-radius .55s cubic-bezier(.34,1.45,.5,1),background .35s,color .35s,box-shadow .3s,transform .45s cubic-bezier(.34,1.6,.5,1),opacity .2s}
-html body #botPanel .obot-compose.ob-vc #obotMic::before,html body #botPanel .obot-compose.ob-vc #obotMic::after{display:none}
-html body #botPanel .obot-compose.ob-vc #obotMic svg{filter:none;transform:none;transition:none}
-html body #botPanel .obot-compose.ob-vc #obotMic.ob-muted{--ob-mic-bg:color-mix(in srgb,var(--bad,#ff8299) 72%,#2a0a10);color:#fff;background:var(--ob-mic-bg);\
- box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 18%,transparent),0 8px 20px -9px color-mix(in srgb,var(--bad,#ff8299) 80%,transparent)}
-#botPanel .obot-mic .ob-slash,#botPanel .obot-mic .ob-slash-gap{fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .34s cubic-bezier(.3,.7,.2,1)}
-#botPanel .obot-mic .ob-slash-gap{stroke:var(--ob-mic-bg,transparent);stroke-width:5.2}
-#botPanel .obot-mic.ob-muted .ob-slash,#botPanel .obot-mic.ob-muted .ob-slash-gap{stroke-dashoffset:0}
-html.orbitx-reduce-motion #botPanel .obot-compose .ob-conv,html.orbitx-reduce-motion #botPanel .obot-compose .ob-conv *{transition:none!important}
-html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash,html.orbitx-reduce-motion #botPanel .obot-mic .ob-slash-gap{transition:none}
-@media(prefers-reduced-motion:reduce){#botPanel .obot-compose .ob-conv,#botPanel .obot-compose .ob-conv *{transition:none!important}#botPanel .obot-mic .ob-slash,#botPanel .obot-mic .ob-slash-gap{transition:none}}
+/* During a conversation the composer steps aside; the dock at the bottom of the screen takes over. */
+#botPanel .obot-compose.ob-vc{opacity:0!important;pointer-events:none!important;transition:opacity .25s}
+#botPanel .obot-compose.ob-vc *{pointer-events:none!important}
+/* ── bottom dock (fixed to the screen's bottom edge, like Claude's voice mode) ── */
+.ob-dock{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);z-index:9001;display:grid;grid-template-columns:1fr 78px 1fr;align-items:center;column-gap:22px;direction:ltr;pointer-events:none;
+ opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .45s}
+.ob-dock.show{opacity:1;visibility:visible;transition-delay:0s}
+.ob-dspk{justify-self:end}.ob-dend{justify-self:start}
+.ob-db{--ob-mic-bg:color-mix(in srgb,var(--text,#f4f7ff) 13%,var(--bg2,#0b1220));position:relative;flex:none;display:grid;place-items:center;width:54px;height:54px;margin:0;padding:0;border:0;border-radius:50%;cursor:pointer;pointer-events:auto;
+ color:var(--text,#f4f7ff);background:var(--ob-mic-bg);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-tap-highlight-color:transparent;touch-action:manipulation;
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 16%,transparent),0 8px 22px -10px rgba(0,0,0,.7);
+ transition:scale .4s cubic-bezier(.34,1.6,.5,1),background .35s,color .35s,box-shadow .3s}
+.ob-db:active{scale:.9}
+.ob-db:focus-visible{outline:2px solid var(--a,#65eadb);outline-offset:3px}
+.ob-db svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.ob-dmic{width:78px;height:78px;
+ box-shadow:0 0 0 calc(1.5px + var(--lv,0) * 5px) color-mix(in srgb,var(--a,#65eadb) calc(16% + var(--lv,0) * 44%),transparent),inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 16%,transparent),0 10px 26px -10px rgba(0,0,0,.7)}
+.ob-dmic .ob-mw{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;pointer-events:none;transition:opacity .25s,scale .4s cubic-bezier(.34,1.5,.5,1)}
+.ob-dmic .ob-mw canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ob-dmic>svg{position:absolute;width:30px;height:30px;opacity:0;transition:opacity .25s}
+.ob-dmic.ob-muted{--ob-mic-bg:color-mix(in srgb,var(--bad,#ff8299) 72%,#2a0a10);color:#fff;
+ box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 18%,transparent),0 8px 22px -10px color-mix(in srgb,var(--bad,#ff8299) 80%,transparent)}
+.ob-dmic.ob-muted .ob-mw{opacity:0;scale:.6}
+.ob-dmic.ob-muted>svg{opacity:1}
+.ob-dmic .ob-slash,.ob-dmic .ob-slash-gap{fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .34s cubic-bezier(.3,.7,.2,1)}
+.ob-dmic .ob-slash-gap{stroke:var(--ob-mic-bg);stroke-width:5.2}
+.ob-dmic.ob-muted .ob-slash,.ob-dmic.ob-muted .ob-slash-gap{stroke-dashoffset:0}
+.ob-dend{background:var(--text,#f4f7ff);color:var(--bg2,#0b1220)}
+.ob-dspk[aria-pressed=true]{color:var(--muted,#8fa1bb)}
+html.orbitx-reduce-motion .ob-dock,html.orbitx-reduce-motion .ob-db,html.orbitx-reduce-motion .ob-db *{transition:none!important}
+@media(prefers-reduced-motion:reduce){.ob-dock,.ob-db,.ob-db *{transition:none!important}}
 /* ── light halos: live inside the composer, behind its buttons, clipped by the bot panel (nothing covers the viewport) ── */
-#botPanel .obot-compose .ob-halo{--hl:0;--hv:0;--hc1:58,118,246;--hc2:104,150,255;--hc3:72,186,255;position:absolute;left:-6px;right:-6px;bottom:-4px;height:min(430px,76vh);pointer-events:none;z-index:-1;opacity:var(--hv);visibility:hidden;contain:strict}
-#botPanel .obot-compose .ob-halo.on{visibility:visible}
-#botPanel .obot-compose .ob-halo i{position:absolute;display:block;pointer-events:none;will-change:transform,opacity}
-#botPanel .obot-compose .hh-floor{left:-18%;right:-18%;bottom:-30%;height:100%;transform-origin:50% 100%;
+.ob-halo{--hl:0;--hv:0;--hc1:58,118,246;--hc2:104,150,255;--hc3:72,186,255;position:fixed;left:0;right:0;bottom:0;height:min(520px,66vh);pointer-events:none;z-index:9000;opacity:var(--hv);visibility:hidden;contain:strict}
+.ob-halo.on{visibility:visible}
+.ob-halo i{position:absolute;display:block;pointer-events:none;will-change:transform,opacity}
+.ob-halo .hh-floor{left:-18%;right:-18%;bottom:-30%;height:100%;transform-origin:50% 100%;
  background:radial-gradient(52% 60% at 50% 100%,rgba(var(--hc1),1) 0,rgba(var(--hc1),.66) 30%,rgba(var(--hc1),.26) 56%,rgba(var(--hc1),.07) 74%,transparent 88%);
  transform:scale(calc(.86 + var(--hl) * .38),calc(.6 + var(--hl) * .62));opacity:calc(.62 + var(--hl) * .38)}
-#botPanel .obot-compose .hh-core{left:4%;right:4%;bottom:-10%;height:42%;transform-origin:50% 100%;
+.ob-halo .hh-core{left:4%;right:4%;bottom:-10%;height:42%;transform-origin:50% 100%;
  background:radial-gradient(50% 100% at 50% 100%,rgba(var(--hc3),1) 0,rgba(var(--hc3),.55) 42%,transparent 78%);
  transform:scale(calc(.8 + var(--hl) * .3),calc(.55 + var(--hl) * 1.05));opacity:calc(.5 + var(--hl) * .5)}
-#botPanel .obot-compose .hh-a,#botPanel .obot-compose .hh-b{bottom:-42%;width:92%;height:86%;transform-origin:50% 100%;
+.ob-halo .hh-a,.ob-halo .hh-b{bottom:-42%;width:92%;height:86%;transform-origin:50% 100%;
  transform:scale(calc(.72 + var(--hl) * .5),calc(.42 + var(--hl) * .8));opacity:calc(.32 + var(--hl) * .58)}
-#botPanel .obot-compose .hh-a{left:-34%;background:radial-gradient(50% 52% at 50% 100%,rgba(var(--hc2),.95),rgba(var(--hc2),.34) 48%,transparent 78%);animation:obHdA 9s ease-in-out infinite alternate}
-#botPanel .obot-compose .hh-b{right:-34%;background:radial-gradient(50% 52% at 50% 100%,rgba(var(--hc3),.9),rgba(var(--hc3),.3) 48%,transparent 78%);animation:obHdB 12s ease-in-out infinite alternate}
-#botPanel .obot-compose .hh-el,#botPanel .obot-compose .hh-er{bottom:0;width:48%;height:94%;transform:scaleY(calc(.4 + var(--hl) * .82));opacity:calc(.36 + var(--hl) * .64)}
-#botPanel .obot-compose .hh-el{left:-8%;transform-origin:0 100%;background:radial-gradient(100% 66% at 0 100%,rgba(var(--hc2),.8),rgba(var(--hc2),.28) 46%,transparent 76%)}
-#botPanel .obot-compose .hh-er{right:-8%;transform-origin:100% 100%;background:radial-gradient(100% 66% at 100% 100%,rgba(var(--hc3),.76),rgba(var(--hc3),.26) 46%,transparent 76%)}
-#botPanel .obot-compose .hh-ring{left:50%;bottom:0;width:150%;aspect-ratio:1;translate:-50% 50%;border-radius:50%;opacity:0;
+.ob-halo .hh-a{left:-34%;background:radial-gradient(50% 52% at 50% 100%,rgba(var(--hc2),.95),rgba(var(--hc2),.34) 48%,transparent 78%);animation:obHdA 9s ease-in-out infinite alternate}
+.ob-halo .hh-b{right:-34%;background:radial-gradient(50% 52% at 50% 100%,rgba(var(--hc3),.9),rgba(var(--hc3),.3) 48%,transparent 78%);animation:obHdB 12s ease-in-out infinite alternate}
+.ob-halo .hh-el,.ob-halo .hh-er{bottom:0;width:48%;height:94%;transform:scaleY(calc(.4 + var(--hl) * .82));opacity:calc(.36 + var(--hl) * .64)}
+.ob-halo .hh-el{left:-8%;transform-origin:0 100%;background:radial-gradient(100% 66% at 0 100%,rgba(var(--hc2),.8),rgba(var(--hc2),.28) 46%,transparent 76%)}
+.ob-halo .hh-er{right:-8%;transform-origin:100% 100%;background:radial-gradient(100% 66% at 100% 100%,rgba(var(--hc3),.76),rgba(var(--hc3),.26) 46%,transparent 76%)}
+.ob-halo .hh-ring{left:50%;bottom:0;width:150%;aspect-ratio:1;translate:-50% 50%;border-radius:50%;opacity:0;
  background:radial-gradient(closest-side,transparent 56%,rgba(190,220,255,.55) 78%,rgba(190,220,255,.0) 100%)}
 @keyframes obHdA{0%{translate:-8% 0}100%{translate:34% -3%}}
 @keyframes obHdB{0%{translate:6% -2%}100%{translate:-36% 0}}
 /* ── voice chip (above the composer) ── */
-#botPanel .obot-compose .ob-vchip{position:absolute;left:50%;bottom:calc(100% + 14px);translate:-50% 0;z-index:4;display:flex;align-items:center;gap:9px;height:36px;padding:0 13px 0 11px;margin:0;border:0;border-radius:18px;
+.ob-vchip{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 130px);translate:-50% 0;z-index:9002;display:flex;align-items:center;gap:9px;height:36px;padding:0 13px 0 11px;margin:0;border:0;border-radius:18px;
  font:inherit;font-size:13px;font-weight:600;line-height:1;color:var(--text,#f4f7ff);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;white-space:nowrap;
  background:color-mix(in srgb,var(--bg2,#0b1220) 78%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 15%,transparent),0 10px 26px -12px rgba(0,0,0,.75);
  opacity:0;scale:.82;pointer-events:none;visibility:hidden;transition:opacity .28s ease,scale .5s cubic-bezier(.34,1.5,.5,1),visibility 0s .5s,background .3s}
-#botPanel .obot-compose .ob-vchip.show{opacity:1;scale:1;pointer-events:auto;visibility:visible;transition-delay:0s}
-#botPanel .obot-compose .ob-vchip:active{scale:.94}
-#botPanel .obot-compose .ob-vchip svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.62;flex:none}
-#botPanel .obot-compose .ob-vname{position:relative;display:grid;overflow:hidden;height:18px;align-items:center}
-#botPanel .obot-compose .ob-vname>span{grid-area:1/1;line-height:18px}
-#botPanel .obot-compose .ob-vdot,#botPanel .obot-compose .ob-vorb{flex:none;border-radius:50%;background:radial-gradient(circle at 32% 26%,hsl(var(--vh,215) 95% 84%),hsl(var(--vh,215) 88% 62%) 54%,hsl(calc(var(--vh,215) + 30) 80% 42%))}
-#botPanel .obot-compose .ob-vdot{width:18px;height:18px;box-shadow:0 0 0 calc(1px + var(--lv,0) * 3px) color-mix(in srgb,hsl(var(--vh,215) 95% 70%) 40%,transparent)}
+.ob-vchip.show{opacity:1;scale:1;pointer-events:auto;visibility:visible;transition-delay:0s}
+.ob-vchip:active{scale:.94}
+.ob-vchip svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.62;flex:none}
+.ob-vname{position:relative;display:grid;overflow:hidden;height:18px;align-items:center}
+.ob-vname>span{grid-area:1/1;line-height:18px}
+.ob-vdot,.ob-vorb{flex:none;border-radius:50%;background:radial-gradient(circle at 32% 26%,hsl(var(--vh,215) 95% 84%),hsl(var(--vh,215) 88% 62%) 54%,hsl(calc(var(--vh,215) + 30) 80% 42%))}
+.ob-vdot{width:18px;height:18px;box-shadow:0 0 0 calc(1px + var(--lv,0) * 3px) color-mix(in srgb,hsl(var(--vh,215) 95% 70%) 40%,transparent)}
 /* ── voice sheet ── */
-#botPanel .obot-compose .ob-vwrap{--pbh:560px;position:absolute;left:-6px;right:-6px;bottom:0;height:var(--pbh);z-index:6;pointer-events:none;overflow:hidden;border-radius:0 0 22px 22px}
-#botPanel .obot-compose .ob-vwrap[hidden]{display:none}
-#botPanel .obot-compose .ob-vwrap.open{pointer-events:auto}
-#botPanel .obot-compose .ob-vbd{position:absolute;inset:0;background:rgba(3,7,15,.62);opacity:0}
-#botPanel .obot-compose .ob-vsheet{position:absolute;left:6px;right:6px;bottom:0;max-height:calc(var(--pbh) - 36px);display:flex;flex-direction:column;padding:8px 14px 16px;border-radius:26px 26px 20px 20px;color:var(--text,#f4f7ff);
+.ob-vwrap{position:fixed;inset:0;z-index:9100;pointer-events:none;overflow:hidden}
+.ob-vwrap[hidden]{display:none}
+.ob-vwrap.open{pointer-events:auto}
+.ob-vbd{position:absolute;inset:0;background:rgba(3,7,15,.62);opacity:0}
+.ob-vsheet{position:absolute;left:8px;right:8px;margin:0 auto;max-width:520px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-height:min(78vh,620px);display:flex;flex-direction:column;padding:8px 14px 16px;border-radius:26px;color:var(--text,#f4f7ff);
  background:linear-gradient(180deg,color-mix(in srgb,var(--bg2,#0b1220) 92%,#fff 3%),var(--bg2,#0b1220));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 12%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 9%,transparent),0 -22px 60px -18px rgba(0,0,0,.8);touch-action:none}
-#botPanel .obot-compose .ob-vgrab{align-self:center;width:38px;height:4.5px;margin:2px 0 10px;border-radius:3px;background:color-mix(in srgb,var(--text,#f4f7ff) 24%,transparent)}
-#botPanel .obot-compose .ob-vhead{display:flex;flex-direction:column;gap:3px;padding:2px 6px 12px}
-#botPanel .obot-compose .ob-vhead b{font-size:17px;font-weight:700}
-#botPanel .obot-compose .ob-vhead small{font-size:12.5px;color:var(--muted,#8fa1bb)}
-#botPanel .obot-compose .ob-vlist{position:relative;display:flex;flex-direction:column;gap:2px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
-#botPanel .obot-compose .ob-vpill{position:absolute;left:0;right:0;top:0;height:0;border-radius:18px;pointer-events:none;
+.ob-vgrab{align-self:center;width:38px;height:4.5px;margin:2px 0 10px;border-radius:3px;background:color-mix(in srgb,var(--text,#f4f7ff) 24%,transparent)}
+.ob-vhead{display:flex;flex-direction:column;gap:3px;padding:2px 6px 12px}
+.ob-vhead b{font-size:17px;font-weight:700}
+.ob-vhead small{font-size:12.5px;color:var(--muted,#8fa1bb)}
+.ob-vlist{position:relative;display:flex;flex-direction:column;gap:2px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+.ob-vpill{position:absolute;left:0;right:0;top:0;height:0;border-radius:18px;pointer-events:none;
  background:color-mix(in srgb,var(--text,#f4f7ff) 9%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 11%,transparent)}
-#botPanel .obot-compose .ob-vrow{position:relative;display:flex;align-items:center;gap:14px;min-height:62px;padding:8px 12px;margin:0;border:0;border-radius:18px;background:none;font:inherit;color:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:scale .35s cubic-bezier(.34,1.5,.5,1)}
-#botPanel .obot-compose .ob-vrow:active{scale:.975}
-#botPanel .obot-compose .ob-vrow:focus-visible{outline:2px solid color-mix(in srgb,var(--a,#65eadb) 70%,transparent);outline-offset:-2px}
-#botPanel .obot-compose .ob-vorb{position:relative;width:38px;height:38px;transition:scale .5s cubic-bezier(.34,1.5,.5,1),box-shadow .4s}
-#botPanel .obot-compose .ob-vrow[aria-checked=true] .ob-vorb{scale:1.07;box-shadow:0 0 0 3px color-mix(in srgb,hsl(var(--vh,215) 95% 70%) 30%,transparent),0 8px 20px -6px hsl(var(--vh,215) 90% 55%/.7)}
-#botPanel .obot-compose .ob-vtxt{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
-#botPanel .obot-compose .ob-vtxt b{font-size:15.5px;font-weight:650;line-height:1.1}
-#botPanel .obot-compose .ob-vtxt small{font-size:12.5px;line-height:1.2;color:var(--muted,#8fa1bb);transition:color .3s}
-#botPanel .obot-compose .ob-vrow[aria-checked=true] small{color:color-mix(in srgb,var(--text,#f4f7ff) 70%,transparent)}
-#botPanel .obot-compose .ob-veq{display:flex;align-items:center;gap:2.5px;height:18px;opacity:0;transition:opacity .25s}
-#botPanel .obot-compose .ob-veq i{display:block;width:3px;height:6px;border-radius:2px;background:hsl(var(--vh,215) 95% 74%);transform-origin:50% 50%}
-#botPanel .obot-compose .ob-vrow.playing .ob-veq{opacity:1}
-#botPanel .obot-compose .ob-vrow.playing .ob-veq i{animation:obEq .7s ease-in-out infinite alternate}
-#botPanel .obot-compose .ob-vrow.playing .ob-veq i:nth-child(2){animation-delay:-.25s;animation-duration:.55s}
-#botPanel .obot-compose .ob-vrow.playing .ob-veq i:nth-child(3){animation-delay:-.45s;animation-duration:.82s}
+.ob-vrow{position:relative;display:flex;align-items:center;gap:14px;min-height:62px;padding:8px 12px;margin:0;border:0;border-radius:18px;background:none;font:inherit;color:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:scale .35s cubic-bezier(.34,1.5,.5,1)}
+.ob-vrow:active{scale:.975}
+.ob-vrow:focus-visible{outline:2px solid color-mix(in srgb,var(--a,#65eadb) 70%,transparent);outline-offset:-2px}
+.ob-vorb{position:relative;width:38px;height:38px;transition:scale .5s cubic-bezier(.34,1.5,.5,1),box-shadow .4s}
+.ob-vrow[aria-checked=true] .ob-vorb{scale:1.07;box-shadow:0 0 0 3px color-mix(in srgb,hsl(var(--vh,215) 95% 70%) 30%,transparent),0 8px 20px -6px hsl(var(--vh,215) 90% 55%/.7)}
+.ob-vtxt{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.ob-vtxt b{font-size:15.5px;font-weight:650;line-height:1.1}
+.ob-vtxt small{font-size:12.5px;line-height:1.2;color:var(--muted,#8fa1bb);transition:color .3s}
+.ob-vrow[aria-checked=true] small{color:color-mix(in srgb,var(--text,#f4f7ff) 70%,transparent)}
+.ob-veq{display:flex;align-items:center;gap:2.5px;height:18px;opacity:0;transition:opacity .25s}
+.ob-veq i{display:block;width:3px;height:6px;border-radius:2px;background:hsl(var(--vh,215) 95% 74%);transform-origin:50% 50%}
+.ob-vrow.playing .ob-veq{opacity:1}
+.ob-vrow.playing .ob-veq i{animation:obEq .7s ease-in-out infinite alternate}
+.ob-vrow.playing .ob-veq i:nth-child(2){animation-delay:-.25s;animation-duration:.55s}
+.ob-vrow.playing .ob-veq i:nth-child(3){animation-delay:-.45s;animation-duration:.82s}
 @keyframes obEq{0%{scale:1 .5}100%{scale:1 2.7}}
-#botPanel .obot-compose .ob-vchk{flex:none;width:22px;height:22px;fill:none;stroke:hsl(var(--vh,215) 95% 76%);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-#botPanel .obot-compose .ob-vchk path{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .4s cubic-bezier(.5,0,.2,1)}
-#botPanel .obot-compose .ob-vrow[aria-checked=true] .ob-vchk path{stroke-dashoffset:0;transition-delay:.08s}
-#botPanel .obot-compose .ob-vsk{height:62px;border-radius:18px;background:linear-gradient(100deg,transparent 20%,color-mix(in srgb,var(--text,#f4f7ff) 9%,transparent) 50%,transparent 80%) 0 0/220% 100%,color-mix(in srgb,var(--text,#f4f7ff) 5%,transparent);animation:obSk 1.3s linear infinite}
+.ob-vchk{flex:none;width:22px;height:22px;fill:none;stroke:hsl(var(--vh,215) 95% 76%);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.ob-vchk path{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .4s cubic-bezier(.5,0,.2,1)}
+.ob-vrow[aria-checked=true] .ob-vchk path{stroke-dashoffset:0;transition-delay:.08s}
+.ob-vsk{height:62px;border-radius:18px;background:linear-gradient(100deg,transparent 20%,color-mix(in srgb,var(--text,#f4f7ff) 9%,transparent) 50%,transparent 80%) 0 0/220% 100%,color-mix(in srgb,var(--text,#f4f7ff) 5%,transparent);animation:obSk 1.3s linear infinite}
 @keyframes obSk{from{background-position:120% 0,0 0}to{background-position:-120% 0,0 0}}
-#botPanel .obot-compose .ob-verr{display:flex;align-items:center;justify-content:center;min-height:62px;border:0;border-radius:18px;background:color-mix(in srgb,var(--bad,#ff8299) 14%,transparent);color:inherit;font:inherit;font-size:14px;cursor:pointer}
-html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-motion #botPanel .obot-compose .ob-vrow *,html.orbitx-reduce-motion #botPanel .obot-compose .ob-vchip{animation:none!important;transition:none!important}
-@media(prefers-reduced-motion:reduce){#botPanel .obot-compose .ob-halo i,#botPanel .obot-compose .ob-vrow *,#botPanel .obot-compose .ob-vchip{animation:none!important;transition:none!important}}
+.ob-verr{display:flex;align-items:center;justify-content:center;min-height:62px;border:0;border-radius:18px;background:color-mix(in srgb,var(--bad,#ff8299) 14%,transparent);color:inherit;font:inherit;font-size:14px;cursor:pointer}
+html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.orbitx-reduce-motion .ob-vchip{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.ob-halo i,.ob-vrow *,.ob-vchip{animation:none!important;transition:none!important}}
 `;
   const style = document.createElement('style');
   style.id = 'orbitx-conversation-css';
@@ -181,20 +194,45 @@ html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-
   });
   const cv = document.createElement('canvas');
   cv.setAttribute('aria-hidden', 'true');
-  btn.append(svg, cv);
+  btn.append(svg);
   mic.insertAdjacentElement('beforebegin', btn);
+
+  /* ───────── bottom dock: settings · speaker · mic (mute, live wave inside) · end ───────── */
+  const mk = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const sv = inner => '<svg viewBox="0 0 24 24" aria-hidden="true">' + inner + '</svg>';
+  const ICO = {
+    set: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+    spkOn: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+    spkOff: '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6M21 9l-5 6"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><line class="ob-slash-gap" x1="4.5" y1="4.5" x2="19.5" y2="19.5" pathLength="1"/><line class="ob-slash" x1="4.5" y1="4.5" x2="19.5" y2="19.5" pathLength="1"/>',
+    end: '<path d="M6 6l12 12M18 6 6 18"/>'
+  };
+  const dock = mk('div', 'ob-dock');
+  const dBtn = (cls, html, fn) => { const b = mk('button', 'ob-db ' + cls, html); b.type = 'button'; b.addEventListener('click', e => { e.preventDefault(); fn(); }); return b; };
+  const dSpk = dBtn('ob-dspk', sv(ICO.spkOn), () => { setSpeaker(!spkOn); buzz(6); });
+  const dMic = dBtn('ob-dmic', '<span class="ob-mw"></span>' + sv(ICO.mic), () => setMuted(!muted));
+  const dEnd = dBtn('ob-dend', sv(ICO.end), () => set(false));
+  dMic.setAttribute('aria-pressed', 'false');
+  dMic.querySelector('.ob-mw').append(cv);
+  dock.append(dSpk, dMic, dEnd);
+  document.body.append(dock);
 
   const label = () => {
     const l = active ? T('پایان حالت مکالمه', 'End conversation mode') : T('حالت مکالمه', 'Conversation mode');
     btn.setAttribute('aria-label', l);
     btn.title = l;
-    if (active) micLabel();
+    dockLabels();
   };
-  /* The mic keeps its own label while it is the mute toggle; the page's language hook may rewrite it, so we re-apply. */
-  const micLabel = () => {
-    const l = muted ? T('باز کردن میکروفون', 'Unmute microphone') : T('قطع میکروفون', 'Mute microphone');
-    if (mic.getAttribute('aria-label') !== l) mic.setAttribute('aria-label', l);
-    if (mic.title !== l) mic.title = l;
+  const setLabel = (b, l) => { b.setAttribute('aria-label', l); b.title = l; };
+  const micLabel = () => setLabel(dMic, muted ? T('باز کردن میکروفون', 'Unmute microphone') : T('قطع میکروفون', 'Mute microphone'));
+  function dockLabels() {
+    micLabel();
+    setLabel(dEnd, T('پایان مکالمه', 'End conversation'));
+  }
+  const paintSpk = () => {
+    dSpk.innerHTML = sv(spkOn ? ICO.spkOn : ICO.spkOff);
+    dSpk.setAttribute('aria-pressed', String(!spkOn));
+    setLabel(dSpk, spkOn ? T('قطع صدای دستیار', 'Mute assistant voice') : T('پخش صدای دستیار', 'Unmute assistant voice'));
   };
 
   /* ───────── the wave: same maths and palette as the speech-to-text pill, at button scale ───────── */
@@ -265,7 +303,7 @@ html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-
       ctx.fill();
     }
     const q = Math.round(L * 40);
-    if (q !== hq) { hq = q; compose.style.setProperty('--lv', (q / 40).toFixed(3)); }
+    if (q !== hq) { hq = q; { const lv = (q / 40).toFixed(3); dock.style.setProperty('--lv', lv); compose.style.setProperty('--lv', lv); chip.style.setProperty('--lv', lv); } }
   }
   const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
 
@@ -275,66 +313,57 @@ html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-
     try { btn.animate([{ scale: 1 }, { scale: .86, offset: .28 }, { scale: 1.07, offset: .62 }, { scale: 1 }], { duration: 520, easing: 'cubic-bezier(.34,1.4,.5,1)' }); } catch (_) {}
   };
 
-  /* ───────── the microphone button becomes Claude's mute / unmute toggle ───────── */
-  const GUARD = ['pointerdown', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'contextmenu', 'click'];
-  let slash = null, micOrig = null, stream = null;
-  /* Runs before the mic's own handlers (capture on the composer), so dictation never starts while talking. */
-  function guard(e) {
-    const m = e.target && e.target.closest && e.target.closest('.obot-mic');
-    if (!m || m !== mic) return;
-    e.stopPropagation(); e.stopImmediatePropagation();
-    if (e.type === 'click') { e.preventDefault(); setMuted(!muted); }
-    else if (e.type === 'contextmenu') e.preventDefault();
-  }
+  /* ───────── the dock's microphone is Claude's mute / unmute toggle (the composer mic is never touched) ───────── */
+  let stream = null;
   const popMic = () => {
-    if (still() || !mic.animate) return;
-    try { mic.animate([{ scale: 1 }, { scale: .82, offset: .3 }, { scale: 1.08, offset: .65 }, { scale: 1 }], { duration: 460, easing: 'cubic-bezier(.34,1.4,.5,1)' }); } catch (_) {}
+    if (still() || !dMic.animate) return;
+    try { dMic.animate([{ scale: 1 }, { scale: .86, offset: .3 }, { scale: 1.07, offset: .65 }, { scale: 1 }], { duration: 460, easing: 'cubic-bezier(.34,1.4,.5,1)' }); } catch (_) {}
   };
   function setMuted(m) {
     m = !!m;
     if (!active || m === muted) return muted;
     muted = m;
-    mic.classList.toggle('ob-muted', m);
-    mic.setAttribute('aria-pressed', String(m));
+    dMic.classList.toggle('ob-muted', m);
+    dMic.setAttribute('aria-pressed', String(m));
     if (stream) stream.getAudioTracks().forEach(tr => { tr.enabled = !m; });
     micLabel(); popMic(); buzz(m ? [8, 40, 8] : 7); run();
     btn.dispatchEvent(new CustomEvent('orbitx:conversation-mute', { bubbles: true, detail: { muted: m } }));
     return muted;
   }
+  const ctr = r => [r.left + r.width / 2, r.top + r.height / 2];
+  /* FLIP: from the composer's mic to the dock (and back). Falls back to a rise from below. */
+  function fly(back) {
+    if (still() || !dMic.animate) return;
+    const a = mic.getBoundingClientRect(), b = dMic.getBoundingClientRect();
+    const [ax, ay] = a.width ? ctr(a) : [innerWidth / 2, innerHeight - 40], [bx, by] = ctr(b);
+    const s0 = a.width ? a.width / b.width : .5, dx = ax - bx, dy = ay - by;
+    const ease = back ? 'cubic-bezier(.4,0,.2,1)' : 'cubic-bezier(.32,.72,0,1)';
+    const mk2 = (el, frames, o) => { try { const an = el.animate(frames, o); an.finished.then(() => an.cancel(), () => {}); } catch (_) {} };
+    const from = { translate: dx + 'px ' + dy + 'px', scale: s0 }, to = { translate: '0 0', scale: 1 };
+    mk2(dMic, back ? [to, from] : [from, to], { duration: back ? 360 : 640, easing: ease, fill: 'both' });
+    [dSpk, dEnd].forEach((el, i) => {
+      const [cx, cy] = ctr(el.getBoundingClientRect()), o = { translate: (bx - cx) + 'px ' + (by - cy) + 'px', scale: .3, opacity: 0 }, n = { translate: '0 0', scale: 1, opacity: 1 };
+      mk2(el, back ? [n, o] : [o, n], back ? { duration: 260, easing: ease, fill: 'both' } : { duration: 620, delay: 140 + i * 60, easing: 'cubic-bezier(.34,1.5,.5,1)', fill: 'both' });
+    });
+  }
   function enterVoice() {
     try { const c = window.orbitxVoiceCtl; if (c && c.state && c.state() !== 'idle' && window.orbitxVoiceCancel) window.orbitxVoiceCancel(); } catch (_) {}
-    micOrig = { l: mic.getAttribute('aria-label'), t: mic.title };
     compose.classList.add('ob-vc');
-    const sv = mic.querySelector('svg');
-    if (sv && !sv.querySelector('.ob-slash')) {
-      slash = document.createElementNS(NS, 'g');
-      ['ob-slash-gap', 'ob-slash'].forEach(c => {
-        const ln = document.createElementNS(NS, 'line');
-        ln.setAttribute('class', c);
-        [['x1', 4.5], ['y1', 4.5], ['x2', 19.5], ['y2', 19.5], ['pathLength', 1]].forEach(a => ln.setAttribute(a[0], a[1]));
-        slash.append(ln);
-      });
-      sv.append(slash);
-    }
-    mic.setAttribute('aria-pressed', 'false');
-    micLabel(); popMic();
-    GUARD.forEach(ty => compose.addEventListener(ty, guard, true));
+    dMic.classList.remove('ob-muted');
+    dMic.setAttribute('aria-pressed', 'false');
+    dockLabels(); paintSpk();
+    dock.classList.add('show');
+    fly(false);
     const ae = document.activeElement;
-    if (ae && compose.contains(ae) && ae.blur) ae.blur();
+    if (ae && ae.blur && ae !== document.body) ae.blur();
   }
   function leaveVoice() {
-    GUARD.forEach(ty => compose.removeEventListener(ty, guard, true));
     compose.classList.remove('ob-vc');
-    mic.classList.remove('ob-muted');
-    mic.removeAttribute('aria-pressed');
-    if (slash) { slash.remove(); slash = null; }
-    if (micOrig) {
-      if (micOrig.l == null) mic.removeAttribute('aria-label'); else mic.setAttribute('aria-label', micOrig.l);
-      mic.title = micOrig.t || '';
-      micOrig = null;
-    }
+    dMic.classList.remove('ob-muted');
+    dMic.setAttribute('aria-pressed', 'false');
+    fly(true);
+    dock.classList.remove('show');
   }
-  new MutationObserver(() => { if (active) micLabel(); }).observe(mic, { attributes: true, attributeFilter: ['aria-label', 'title'] });
   /* Leaving the bot screen ends the conversation, so nothing keeps listening in the background. */
   new MutationObserver(() => { if (active && !panel.classList.contains('active')) set(false); }).observe(panel, { attributes: true, attributeFilter: ['class'] });
 
@@ -384,7 +413,7 @@ html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-
   const halo = el('div', 'ob-halo');
   halo.setAttribute('aria-hidden', 'true');
   ['hh-floor', 'hh-core', 'hh-a', 'hh-b', 'hh-el', 'hh-er', 'hh-ring'].forEach(c => halo.append(el('i', c)));
-  compose.append(halo);
+  document.body.append(halo);
   /* listening = calm blue, thinking = slow deep-blue breathing, speaking = bright light blue (three glows each) */
   const HC = {
     listening: [[58, 118, 246], [104, 150, 255], [72, 186, 255]],
@@ -433,13 +462,13 @@ html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-
   const chip = el('button', 'ob-vchip');
   chip.type = 'button';
   chip.setAttribute('aria-haspopup', 'dialog');
-  chip.innerHTML = '<span class="ob-vdot"></span><span class="ob-vname"><span></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14.5 12 8.5l6 6"/></svg>';
+  chip.innerHTML = '<span class="ob-vdot"></span><span class="ob-vname"><span></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
   const nameBox = chip.querySelector('.ob-vname');
   const setHue = () => chip.style.setProperty('--vh', hueOf(curVoice().id));
   function paintChip(animate, dir) {
     const v = curVoice(), old = nameBox.firstElementChild;
-    chip.setAttribute('aria-label', T('صدا: ', 'Voice: ') + v.name);
-    chip.title = T('تغییر صدا', 'Change voice');
+    chip.setAttribute('aria-label', T('تنظیمات صدا: ', 'Voice settings: ') + v.name);
+    chip.title = T('تنظیمات صدا', 'Voice settings');
     setHue();
     if (old && old.textContent === v.name) return;
     if (!animate || still() || !nameBox.animate) { old.textContent = v.name; return; }
@@ -456,7 +485,7 @@ html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-
   }
   nameBox.firstElementChild.textContent = curVoice().name;
   paintChip(false);
-  compose.append(chip);
+  document.body.append(chip);
 
   /* — the sheet — */
   const wrap = el('div', 'ob-vwrap');
@@ -471,7 +500,7 @@ html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-
   const pill = el('i', 'ob-vpill');
   sheet.append(list);
   wrap.append(bd, sheet);
-  compose.append(wrap);
+  document.body.append(wrap);
   const headB = sheet.querySelector('.ob-vhead b'), headS = sheet.querySelector('.ob-vhead small');
   const paintSheetText = () => {
     headB.textContent = T('صدای دستیار', 'Assistant voice');
@@ -582,8 +611,6 @@ html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-
   function openSheet() {
     if (!active || sheetOpen) return;
     sheetOpen = true; closeTok++;
-    const host = compose.parentElement;
-    wrap.style.setProperty('--pbh', Math.max(320, (host && host.clientHeight) || 560) + 'px');
     wrap.hidden = false;
     renderVoices();
     wrap.classList.add('open');
@@ -664,12 +691,14 @@ html.orbitx-reduce-motion #botPanel .obot-compose .ob-halo i,html.orbitx-reduce-
   sheet.addEventListener('pointerup', dragEnd);
   sheet.addEventListener('pointercancel', dragEnd);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen) { e.preventDefault(); closeSheet(true); } });
-  new MutationObserver(() => { paintChip(false); if (sheetOpen) renderVoices(); else paintSheetText(); }).observe(root, { attributes: true, attributeFilter: ['lang'] });
+  new MutationObserver(() => { paintChip(false); paintSpk(); if (sheetOpen) renderVoices(); else paintSheetText(); }).observe(root, { attributes: true, attributeFilter: ['lang'] });
   paintSheetText();
+  paintSpk();
   function setSpeaker(on) {
     on = !!on;
     if (on === spkOn) return spkOn;
     spkOn = on;
+    paintSpk();
     btn.dispatchEvent(new CustomEvent('orbitx:conversation-speaker', { bubbles: true, detail: { on } }));
     return spkOn;
   }
