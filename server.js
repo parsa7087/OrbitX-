@@ -1200,6 +1200,7 @@ app.post('/api/tts/persian', cillaTtsLimiter, async (req, res) => {
 
 
 app.post('/api/chat', chatLimiter, async (req, res) => {
+  const isLiveVoiceRequest = req.get('x-orbit-voice-internal') === voiceInternalRequestSecret;
   const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
   const selectedTools = Array.isArray(req.body?.tools) ? [...new Set(req.body.tools.filter(x => ['web_search', 'deep_think', 'image'].includes(x)))] : [];
   const wantsDeepThink = selectedTools.includes('deep_think');
@@ -1320,10 +1321,12 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
       })();
       const contextTask = memoryReadyTask.then(() => memory.loadContext(userId, conversationId, message, conversationWasReplaced ? [] : history));
       const setupTask = contextTask.then(loaded => ({ loaded }), error => ({ error }));
+      // Live voice already carries the recent transcript; avoid waiting on long-term memory before first audio.
+      const memoryContextWaitMs = isLiveVoiceRequest ? 160 : 650;
       let setupTimer = 0;
       const setupResult = await Promise.race([
         setupTask,
-        new Promise(resolve => { setupTimer = setTimeout(() => resolve({ timeout: true }), 650); })
+        new Promise(resolve => { setupTimer = setTimeout(() => resolve({ timeout: true }), memoryContextWaitMs); })
       ]);
       if (setupTimer) clearTimeout(setupTimer);
       if (setupResult.loaded) {
