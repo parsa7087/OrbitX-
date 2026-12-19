@@ -225,6 +225,14 @@ function canRetryStart(error) {
   ]);
   return !permanent.has(code);
 }
+function isIntentionalAgentEnd(details) {
+  const contextType = String(details?.context?.type || '').toLowerCase();
+  const contextReason = String(details?.context?.reason || '').toLowerCase();
+  const closeReason = String(details?.closeReason || '').toLowerCase();
+  return contextType === 'end_call' ||
+    /agent ended the call|end_call/.test(contextReason + ' ' + closeReason);
+}
+
 function scheduleReconnect(generation, details) {
   if (generation !== S.generation || !S.wanted || S.reconnectTimer) return;
   const reason = String(details?.reason || 'unknown').toLowerCase();
@@ -232,8 +240,8 @@ function scheduleReconnect(generation, details) {
     finishVoiceSession(generation, '');
     return;
   }
-  if (reason === 'agent') {
-    finishVoiceSession(generation, T('مکالمه صوتی توسط سرویس پایان یافت.', 'The voice session was ended by the service.'));
+  if (reason === 'agent' && isIntentionalAgentEnd(details)) {
+    finishVoiceSession(generation, T('مکالمه توسط دستیار پایان یافت.', 'The assistant ended the conversation.'));
     return;
   }
 
@@ -340,8 +348,10 @@ async function start(options = {}) {
         disconnectHandled = true;
         const reason = String(details?.reason || 'unknown').slice(0, 24);
         const contextType = String(details?.context?.type || '').slice(0, 48);
+        const contextReason = String(details?.context?.reason || '').slice(0, 100);
+        const closeReason = String(details?.closeReason || '').slice(0, 100);
         const closeCode = Number(details?.closeCode) || undefined;
-        console.warn('[ORBIT X] voice session disconnected:', { reason, contextType, closeCode });
+        console.warn('[ORBIT X] voice session disconnected:', { reason, contextType, contextReason, closeReason, closeCode });
         scheduleReconnect(generation, details);
       },
       onError: (message, context) => {
@@ -463,7 +473,7 @@ if (voiceSheet && window.MutationObserver) {
 
 window.addEventListener('pagehide', () => { void stop(); }, { once: true });
 window.OrbitConversationEngine = {
-  version: '1.2.0',
+  version: '1.3.0',
   state: () => !S.wanted ? 'idle' : S.session ? 'connected' : 'connecting',
   isRunning: () => S.wanted || !!S.session,
   stop

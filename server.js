@@ -3136,7 +3136,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=3"></script>\n</body>');
 
       // Add ElevenLabs realtime transport to the current conversation panel without creating a second UI.
-      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.2.0"></script>';
+      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.3.0"></script>';
       if (countOccurrences(orbitV1495Html, 'orbit-voice.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X voice client injection point is invalid or duplicated.');
       }
@@ -3262,16 +3262,23 @@ async function elevenLabsSpeechEngineRequest(apiKey, route, method = 'GET', body
   }
 }
 
-function orbitVoiceWebSocketTarget(baseConfig, key) {
+function orbitVoiceWebSocketUrl(baseConfig, route) {
   const base = String(process.env.PUBLIC_WS_URL || baseConfig?.speech_engine?.ws_url || '').trim();
   if (!base) throw new Error('PUBLIC_WS_URL is not configured for voice profiles.');
   const url = new URL(base);
   if (url.protocol !== 'wss:' || url.username || url.password || url.search || url.hash) {
     throw new Error('PUBLIC_WS_URL must be a clean secure WebSocket URL.');
   }
-  const route = '/ws/voices/' + key;
+  if (!/^\/ws(?:\/[a-z0-9_-]+)?$/i.test(route)) {
+    throw new Error('Speech Engine WebSocket route is invalid.');
+  }
   url.pathname = route;
-  return { url: url.href, path: route };
+  return url.href;
+}
+
+function orbitVoiceWebSocketTarget(baseConfig, key) {
+  const route = '/ws/voices/' + key;
+  return { url: orbitVoiceWebSocketUrl(baseConfig, route), path: route };
 }
 
 async function ensureOrbitVoiceProfile(apiKey, baseConfig, key, voiceId) {
@@ -3317,20 +3324,37 @@ async function ensureOrbitVoiceProfile(apiKey, baseConfig, key, voiceId) {
         [key, engineId, voiceId, target.path]
       );
     } else {
+      const endpoint = '/v1/speech-engine/' + encodeURIComponent(engineId);
+      const remoteConfig = await elevenLabsSpeechEngineRequest(apiKey, endpoint);
+      const remoteWsUrl = String(remoteConfig?.speech_engine?.ws_url || '').trim();
+      const remoteVoiceId = String(remoteConfig?.tts?.voice_id || '').trim();
       const oldVoiceId = String(current.rows[0].voice_id || '');
       const oldPath = String(current.rows[0].websocket_path || '');
-      if (oldVoiceId !== voiceId || oldPath !== target.path) {
-        await elevenLabsSpeechEngineRequest(apiKey, '/v1/speech-engine/' + encodeURIComponent(engineId), 'PATCH', {
+      const remoteNeedsPatch = remoteWsUrl !== target.url || remoteVoiceId !== voiceId;
+
+      /* Compare the full provider-side URL, not only the path stored in Neon.
+         A hostname change must update the remote Speech Engine as well. */
+      if (remoteNeedsPatch) {
+        await elevenLabsSpeechEngineRequest(apiKey, endpoint, 'PATCH', {
           speech_engine: { ...(baseConfig.speech_engine || {}), ws_url: target.url },
           tts: { ...(baseConfig.tts || {}), voice_id: voiceId }
         });
+        const verifiedConfig = await elevenLabsSpeechEngineRequest(apiKey, endpoint);
+        const verifiedWsUrl = String(verifiedConfig?.speech_engine?.ws_url || '').trim();
+        const verifiedVoiceId = String(verifiedConfig?.tts?.voice_id || '').trim();
+        if (verifiedWsUrl !== target.url || verifiedVoiceId !== voiceId) {
+          throw new Error('ElevenLabs did not persist the requested voice profile WebSocket URL and voice.');
+        }
+        console.info('[ORBIT X] voice profile WebSocket URL reconciled:', {
+          key, host: new URL(target.url).host, path: target.path
+        });
+      }
+
+      if (oldVoiceId !== voiceId || oldPath !== target.path || remoteNeedsPatch) {
         await db.query(
           'UPDATE orbitx_voice_engine_profiles SET voice_id=$2,websocket_path=$3,updated_at=now() WHERE voice_key=$1',
           [key, voiceId, target.path]
         );
-      } else {
-        /* Confirm a persisted ID still exists before trying to attach it. */
-        await elevenLabsSpeechEngineRequest(apiKey, '/v1/speech-engine/' + encodeURIComponent(engineId));
       }
     }
     await db.query('COMMIT');
@@ -3369,7 +3393,23 @@ async function attachOrbitVoiceEngine(httpServer) {
   }
   try {
     const elevenlabs = new ElevenLabsClient({ apiKey, maxRetries: 1 });
-    const baseConfig = await elevenLabsSpeechEngineRequest(apiKey, '/v1/speech-engine/' + encodeURIComponent(engineId));
+    let baseConfig = await elevenLabsSpeechEngineRequest(apiKey, '/v1/speech-engine/' + encodeURIComponent(engineId));
+    const defaultWsUrl = orbitVoiceWebSocketUrl(baseConfig, '/ws');
+    const remoteDefaultWsUrl = String(baseConfig?.speech_engine?.ws_url || '').trim();
+    if (remoteDefaultWsUrl !== defaultWsUrl) {
+      const endpoint = '/v1/speech-engine/' + encodeURIComponent(engineId);
+      await elevenLabsSpeechEngineRequest(apiKey, endpoint, 'PATCH', {
+        speech_engine: { ...(baseConfig.speech_engine || {}), ws_url: defaultWsUrl }
+      });
+      baseConfig = await elevenLabsSpeechEngineRequest(apiKey, endpoint);
+      const verifiedDefaultWsUrl = String(baseConfig?.speech_engine?.ws_url || '').trim();
+      if (verifiedDefaultWsUrl !== defaultWsUrl) {
+        throw new Error('ElevenLabs did not persist the default Speech Engine WebSocket URL.');
+      }
+      console.info('[ORBIT X] default Speech Engine WebSocket URL reconciled:', {
+        host: new URL(defaultWsUrl).host, path: '/ws'
+      });
+    }
     const baseEngine = await elevenlabs.speechEngine.get(engineId);
     await baseEngine.attach(httpServer, '/ws', orbitVoiceSessionCallbacks());
     voiceRouter.setRuntimeReady(true);
