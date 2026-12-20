@@ -163,9 +163,10 @@ async function providerAccountCheck() {
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
+      const status = classifyElevenLabsError(response.status, body);
       return save({
-        status: classifyElevenLabsError(response.status, body),
-        quotaStatus: 'unknown'
+        status,
+        quotaStatus: status === 'quota_exceeded' ? 'exhausted' : 'unknown'
       });
     }
     return save({
@@ -294,9 +295,6 @@ router.get('/token', limiter, async (req, res) => {
     let data = null;
     try { data = await upstream.json(); } catch (_) {}
     if (!upstream.ok || typeof data?.token !== 'string' || !data.token) {
-      const detail = data?.detail && typeof data.detail === 'object'
-        ? data.detail
-        : data?.error && typeof data.error === 'object' ? data.error : {};
       const providerFailure = classifyElevenLabsError(upstream.status, data);
       let code = 'VOICE_TOKEN_FAILED';
       let error = 'ElevenLabs نتوانست اتصال مکالمه را آماده کند.';
