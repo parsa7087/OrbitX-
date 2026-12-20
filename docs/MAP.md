@@ -1,0 +1,52 @@
+# نقشهٔ پروژه ORBIT X
+
+این فایل می‌گوید «برای تغییر هر چیز، کدام فایل را باید باز کرد». مسیرها نسبت به ریشهٔ ریپو هستند.
+
+## برای تغییر X، کجا بروم؟
+
+| می‌خواهم تغییر بدهم | فایل |
+|---|---|
+| ظاهر و رفتار صفحهٔ اصلی چت (HTML، CSS، JS داخلی) | `public/orbitx-v1495-parts/part-001.txt … part-070.txt` |
+| دکمهٔ مکالمه، میوت، حالت مکالمه | `public/orbitx-conversation-mode.js` |
+| موتور صوتی سمت کاربر | `public/orbit-voice.js` |
+| مسیرهای صوتی سرور (`/api/voice/status`، `/voices`، `/token`) | `voice-router.cjs` |
+| اتصال WebSocket به Gemini Live (`/api/voice/gemini-live`) | `gemini-live-proxy.js` |
+| صفحهٔ راه‌اندازی صدا و `POST /api/voice/setup` | `public/voice-setup.html` و `server.js` |
+| نمایش پیام‌ها (Markdown و LaTeX) | `public/orbitx-message-renderer.js`، `.css`، `public/orbitx-latex-document-renderer.js` |
+| اسکرول افقی جدول و کد در چت | `public/orbitx-chat-table-drag.js` |
+| حافظهٔ گفتگو (Neon) در سرور | `memory.js` |
+| حافظهٔ گفتگو در مرورگر | `public/orbitx-memory-bridge-v1428.js` |
+| تحلیل فایل و ساخت فایل قابل‌دانلود | `files.cjs` |
+| کارت فایل‌ها در چت | `public/orbitx-file-studio.js` |
+| نگه‌داشتن پیوست‌ها بعد از رفرش | `public/orbitx-attachment-store.js` |
+| تصاویر ساخته‌شده | `public/orbitx-image-studio.js` و مسیر `/api/images/cloudflare` در `server.js` |
+| گفتار فارسی (TTS) | `POST /api/tts/persian` در `server.js`، `tts-fallback.js`، `farsihoosh-tts.js` |
+| استریم GapGPT | `gapgpt-stream.js` |
+| ارائه‌دهندگان چت | `server.js`: Groq `/api/chat`، Cloudflare `/api/chat/cloudflare`، Gemini `/api/chat/gemini`، GapGPT `/api/chat/gapgpt` |
+
+برای پیدا کردن یک متن داخل صفحه: `grep -l "متن" public/orbitx-v1495-parts/*`
+
+## صفحه‌ها
+- `/` (`public/index.html`) کاربر را به `/ORBIT_X_v1495.html` می‌فرستد.
+- `/ORBIT_X_v1495.html` همان صفحهٔ زنده است. `server.js` هنگام درخواست، پارت‌ها را به‌ترتیب به هم می‌چسباند و اسکریپت‌های `public/` را به آن اضافه می‌کند. پارت‌ها را جدا ویرایش کنید و خروجی چسبیده را دستی نسازید.
+- نسخه‌های قدیمی‌تر (`v1325`، `v1357` تا `v1361`، `v1428`) هنوز از مسیر خودشان سرو می‌شوند و فایل‌هایشان در `public/` هست. بدون بررسی حذفشان نکنید.
+
+## متغیرهای محیطی
+فقط نام‌ها در `.env.example` هست و مقدارها فقط در تنظیمات Environment سرویس Render قرار می‌گیرند. چند متغیر دیگر (مثل `GROQ_*`، `CLOUDFLARE_*`، `GAPGPT_*`، `CILLA_*`، `DATABASE_URL`، `MEMORY_SECRET`) مستقیم در کد خوانده می‌شوند. فهرست کامل: `grep -ohE "process\.env\.[A-Z0-9_]+" *.js *.cjs | sort -u`
+
+## چک‌ها
+- `npm run check` همهٔ چک‌های `scripts/` را به‌ترتیب اجرا می‌کند و `npm run check:quiet` همان را با خروجی کوتاه.
+- روی Render هنگام `npm install` همین چک‌ها اجرا می‌شود (`scripts/build-gate.mjs`)؛ چک خراب یعنی بیلد شکست می‌خورد و نسخهٔ قبلی زنده می‌ماند.
+- چندین چک متن `server.js` و مسیر دقیق فایل‌ها را می‌خوانند.
+
+## قبل از جابه‌جایی یا تغییر نام فایل‌ها
+این جاها به مسیر فایل‌ها وابسته‌اند و باید با هم عوض شوند:
+1. `server.js` (importها، مسیرهای `readFile`، `express.static` و آدرس اسکریپت‌ها در صفحه)
+2. فایل‌های `scripts/check-*.mjs`
+3. زنجیرهٔ `check` در `package.json`
+4. مسیرهای `paths` در `.github/workflows/orbitx-server-syntax.yml`
+
+بعد از تغییر، `npm run check` باید کامل پاس شود.
+
+## دیپلوی
+سرویس اصلی Render (`orbit-x-ai`) از یک شاخهٔ مشخص خودکار دیپلوی می‌شود: هر کامیت روی آن شاخه روی سایت زنده می‌رود. تغییرهای آزمایشی را روی شاخهٔ جدا بسازید و فقط بعد از چک‌ها به شاخهٔ دیپلوی بیاورید.

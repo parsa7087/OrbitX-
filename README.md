@@ -1,29 +1,35 @@
-# ORBIT X — Web + secure AI bridge (v1323 candidate)
+# ORBIT X — web client + AI bridge
 
-This is a separate deployable candidate derived from `ORBIT_X_v1322_multilingual_speech_recognition.html`. The v1322 source remains unchanged.
+ORBIT X is a Persian-first assistant (chat, math/LaTeX rendering, files, images, voice) served by one Express
+server. The server also holds every API key, so no secret ever reaches the browser.
 
-## Architecture
-- `public/index.html`: ORBIT X web client. When served over HTTP(S), its existing remote bridge automatically targets the same-origin `/api/chat`.
-- `server.js`: Express backend, secure server-side OpenAI Responses API client, request validation, recent-turn context, rate limiting, health endpoint, and generic error handling.
-- API credentials are read only from server environment variables; they are never embedded in HTML or committed to the repository.
-- The browser keeps ORBIT X's local math/calculus/units engines as the first choice for math-like prompts. General conversation and knowledge questions use the remote AI; if the service fails, the existing local fallback remains active.
-- The server does not intentionally persist prompts (`store: false`) and does not log prompt text.
+**Where is the code?** See [`docs/MAP.md`](docs/MAP.md): a "to change X, edit Y" table for the whole project.
+
+## How it fits together
+- `server.js` is the single entry point: API routes, rate limits, and the page routes.
+- The live page is `/ORBIT_X_v1495.html`. It is assembled at request time from
+  `public/orbitx-v1495-parts/part-001.txt … part-070.txt` plus the small scripts in `public/`.
+  `/` (`public/index.html`) redirects to it. Older page versions are still served by their own routes.
+- Chat providers: Groq (`/api/chat`), Cloudflare Workers AI (`/api/chat/cloudflare`), Gemini (`/api/chat/gemini`),
+  GapGPT (`/api/chat/gapgpt`). Persian speech: `/api/tts/persian`. Live voice: `/api/voice/*`.
+- Long-term conversation memory lives in Neon Postgres (`memory.js`); it is optional and off without `DATABASE_URL`.
 
 ## Run locally
-1. Install Node.js 20 or newer.
-2. Run `npm install`.
-3. Set `OPENAI_API_KEY` and `OPENAI_MODEL` in your shell or a local `.env` file (never commit `.env`).
-4. Run `npm start`, then open `http://localhost:10000`.
-5. Check `http://localhost:10000/health`.
+1. Node.js `>=26.12.1 <27` (see `engines` in `package.json`).
+2. `npm install`
+3. Copy `.env.example` to `.env` and fill only the providers you use. Never commit `.env`.
+4. `npm start`, then open `http://localhost:10000` (health: `/healthz`).
 
-## Deploy on Render
-1. Connect a Git provider repository containing this folder.
-2. Create a Render Web Service from the repository; set the root directory to this folder if it is in a monorepo.
-3. Build command: `npm install`; start command: `npm start`; health check: `/health`.
-4. In the Render service Environment settings, add `OPENAI_API_KEY` and `OPENAI_MODEL`. Do not put secrets in source files or chat.
-5. Deploy. Render supplies `PORT`; the server binds to `0.0.0.0`.
+## Checks
+- `npm run check` runs every check in `scripts/` (about 35 steps).
+- `npm run check:quiet` runs the same chain with one short line per step.
+- On Render, `npm install` runs the same checks as a build gate (`scripts/build-gate.mjs`), so a broken commit
+  fails the build and the previous version stays live. It is skipped on a developer machine.
 
-The deployment cannot become fully AI-enabled until a valid provider API key and a model name enabled for that account are configured as server secrets. Hosting may have plan limits; the free plan may sleep after inactivity.
+## Deploy (Render)
+Render builds with `npm install` and starts with `npm start`. Configuration values are set in the Render
+Environment settings, never in the repository.
 
-## Validation
-Run `npm run check` to syntax-check the server. The browser bundle should also be tested on a real phone after deployment (microphone permissions, HTTPS, WebGPU/WASM speech inference, and chat latency).
+## Before moving or renaming files
+Server routes, the scripts in `scripts/`, the `check` chain in `package.json`, and the paths in
+`.github/workflows/` all refer to file locations. Change them together and run `npm run check`.
