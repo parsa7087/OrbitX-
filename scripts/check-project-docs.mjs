@@ -22,6 +22,7 @@ const requiredPaths = [
   'scripts/run-checks.mjs',
   'scripts/build-gate.mjs',
   '.github/workflows/orbitx-server-syntax.yml',
+  '.github/workflows/codeql.yml',
 ];
 for (const path of requiredPaths) {
   check(existsSync(resolve(root, path)), 'Required project path is missing: ' + path);
@@ -32,6 +33,7 @@ const map = read('docs/MAP.md');
 const development = read('docs/DEVELOPMENT.md');
 const packageJson = JSON.parse(read('package.json'));
 const workflow = read('.github/workflows/orbitx-server-syntax.yml');
+const codeql = read('.github/workflows/codeql.yml');
 
 check(readme.includes('docs/MAP.md'), 'README must link to docs/MAP.md');
 check(readme.includes('docs/DEVELOPMENT.md'), 'README must link to docs/DEVELOPMENT.md');
@@ -45,8 +47,20 @@ check(
   'npm run check must include the project documentation check',
 );
 check(
-  /^\s+- README\.md\s*$/m.test(workflow) && /^\s+- docs\/\*\*\s*$/m.test(workflow),
-  'GitHub Actions path filters must run for README and docs changes',
+  /^\s+- README\.md\s*$/m.test(workflow) && /^\s+- docs\/\*\*\s*$/m.test(workflow) &&
+    /^\s+- \.github\/workflows\/\*\*\s*$/m.test(workflow),
+  'GitHub Actions path filters must run for README, docs, and all workflow changes',
+);
+check(
+  codeql.includes('github/codeql-action/init@v4') &&
+    codeql.includes('github/codeql-action/analyze@v4'),
+  'CodeQL workflow must initialize and upload an analysis with the supported v4 actions',
+);
+check(
+  codeql.includes('security-events: write') &&
+    codeql.includes('javascript-typescript') &&
+    codeql.includes('language: actions'),
+  'CodeQL workflow must have upload permission and analyze application and workflow code',
 );
 check(
   development.includes('npm ci') &&
@@ -60,4 +74,4 @@ if (failures.length) {
   for (const failure of failures) console.error(' - ' + failure);
   process.exit(1);
 }
-console.log('PASS project documentation (' + (requiredPaths.length + 7) + ' assertions)');
+console.log('PASS project documentation (' + (requiredPaths.length + 10) + ' assertions)');
