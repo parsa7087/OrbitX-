@@ -4,7 +4,11 @@ on:
     branches:
       - orbitx-stream-stability-v1362
       - orbitx-memory-ui-finish-v1363
+      - orbitx-math-render-v1347
       - 'candidate/**'
+      - 'fix/**'
+      - 'chore/**'
+      - 'deploy/**'
   pull_request:
     branches:
       - orbitx-math-render-v1347
@@ -25,6 +29,13 @@ on:
       - scripts/check-offline-local-server.mjs
       - scripts/check-conversation-persistence.mjs
       - client/parts/v1495/part-062.txt
+      # Keep CI coverage aligned with the modular repository layout.
+      - src/**
+      - public/**
+      - client/parts/**
+      - scripts/**
+      - package-lock.json
+      - render.yaml
 permissions:
   contents: read
 jobs:
