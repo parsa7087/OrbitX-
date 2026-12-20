@@ -6,7 +6,7 @@ const plus = fs.readFileSync('client/parts/v1495/part-064.txt', 'utf8');
 const memory = fs.readFileSync('public/orbitx-memory-bridge-v1428.js', 'utf8');
 const studio = fs.readFileSync('public/orbitx-file-studio.js', 'utf8');
 const imageStudio = fs.readFileSync('public/orbitx-image-studio.js', 'utf8');
-const server = fs.readFileSync('server.js', 'utf8');
+const server = fs.readFileSync('src/pages.js', 'utf8') + '\n' + fs.readFileSync('server.js', 'utf8');
 const viewer = fs.readFileSync('client/parts/v1495/part-066.txt', 'utf8');
 
 assert.match(plus, /function readAttachmentDataUrl\(file\)/);
