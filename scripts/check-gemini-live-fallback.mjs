@@ -45,7 +45,7 @@ assert.doesNotMatch(proxy, /x-goog-api-key/);
 assert.match(client, /activateGeminiFallback\('elevenlabs_reply_timeout'/);
 assert.match(client, /activateGeminiFallback\('elevenlabs_start_failed'/);
 assert.match(client, /activateGeminiFallback\('elevenlabs_runtime_error'/);
-assert.match(client, /model: 'models\\/' \+ String\(status\.model \|\| 'gemini-4-live'\)/);
+assert.ok(client.includes("model: 'models/' + String(status.model || 'gemini-4-live')"), 'browser fallback must use the supported model when status omits it');
 assert.match(client, /responseModalities: \['AUDIO'\]/);
 assert.match(client, /inputAudioTranscription: \{\}/);
 assert.match(client, /outputAudioTranscription: \{\}/);
