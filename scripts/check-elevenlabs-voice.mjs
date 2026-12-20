@@ -14,10 +14,11 @@ for (const route of ['/ws', '/ws/voices/sara', '/ws/voices/myriam', '/ws/voices/
 }
 assert.equal(validSpeechEngineRoute.test('/ws/voices/sara/extra'), false);
 
-const [server, router, client, setup, packageJson, memory, diagnostics] = await Promise.all([
+const [server, router, client, voiceUi, setup, packageJson, memory, diagnostics] = await Promise.all([
   Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
   readFile(new URL('../src/voice-router.cjs', import.meta.url), 'utf8'),
   readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8'),
+  readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/voice-setup.html', import.meta.url), 'utf8'),
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
   readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8'),
@@ -30,7 +31,8 @@ assert.ok(!server.includes("import rateLimit from 'express-rate-limit'"));
 assert.ok(server.includes('verifyElevenLabsVoice(apiKey, voiceId)'));
 assert.ok(server.includes('voice profile skipped; configured ElevenLabs voice is not verified'));
 assert.ok(router.includes('available: !!profile && providerCheck.verified === true'));
-assert.ok(voiceClient.includes('voice.available === true && voice.providerVerified === true'));
+assert.ok(client.includes('voice.available === true && voice.providerVerified === true'));
+assert.ok(client.includes("if (voiceKey) params.set('voice', voiceKey);"), 'Empty voice key must preserve the default Speech Engine route.');
 assert.ok(voiceUi.includes('localStorage.removeItem(VKEY)'));
 
 assert.equal(
