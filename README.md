@@ -21,8 +21,8 @@ server. The server also holds every API key, so no secret ever reaches the brows
 4. `npm start`, then open `http://localhost:10000` (health: `/healthz`).
 
 ## Checks
-- `npm run check` runs the 37 checks currently defined in the `check` script in `package.json`.
-- `npm run check:quiet` runs the same 37-check chain with one short line per check; `scripts/run-checks.mjs` derives its list from `package.json`.
+- `npm run check` runs the 38 checks currently defined in the `check` script in `package.json`.
+- `npm run check:quiet` runs the same 38-check chain with one short line per check; `scripts/run-checks.mjs` derives its list from `package.json`.
 - On Render, `npm install` runs the same checks as a build gate (`scripts/build-gate.mjs`), so a broken commit
   fails the build and the previous version stays live. It is skipped on a developer machine.
 
