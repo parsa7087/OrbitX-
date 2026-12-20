@@ -3190,8 +3190,26 @@ attachGeminiLiveProxy(httpServer);
 httpServer.listen(port, '0.0.0.0', () => {
   console.log(`[ORBIT X] web server listening on ${port}; provider: ${provider}; AI configured: ${!!client}`);
 
-  // Warm only the live v1495 page. The legacy v1428 route remains available and is built on demand.
+  // Warm the live v1495 page first. Keep the v1428 route warm for legacy links,
+  // but serialize both builds so they do not compete for the small free instance.
   setImmediate(() => {
+    const prewarmLegacyPage = () => {
+      const legacyStartedAt = Date.now();
+      void fetch(`http://127.0.0.1:${port}/ORBIT_X_v1428.html`)
+        .then(async response => {
+          if (!response.ok) throw new Error('Client page warm-up returned HTTP ' + response.status);
+          const reader = response.body?.getReader();
+          if (reader) {
+            while (true) {
+              const part = await reader.read();
+              if (part.done) break;
+            }
+          }
+          console.log('[ORBIT X] client page prewarmed in ' + (Date.now() - legacyStartedAt) + 'ms');
+        })
+        .catch(error => console.warn('[ORBIT X] legacy page warm-up skipped:', errorDetails(error)));
+    };
+
     const startedAt = Date.now();
     void fetch(`http://127.0.0.1:${port}/ORBIT_X_v1495.html`)
       .then(async response => {
@@ -3205,8 +3223,8 @@ httpServer.listen(port, '0.0.0.0', () => {
         }
         console.log('[ORBIT X] v1495 client page prewarmed in ' + (Date.now() - startedAt) + 'ms');
       })
-      .catch(error => console.warn('[ORBIT X] v1495 warm-up skipped:', errorDetails(error)));
+      .catch(error => console.warn('[ORBIT X] v1495 warm-up skipped:', errorDetails(error)))
+      .then(prewarmLegacyPage);
   });
-});
 
 void attachOrbitVoiceEngine(httpServer);
