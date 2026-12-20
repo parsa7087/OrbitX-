@@ -2806,7 +2806,7 @@ app.get('/ORBIT_X_v1325_bot_gemini_motion.html', async (_req, res, next) => {
   try {
     if (orbitClientHtml === null) {
       const partNames = Array.from({ length: 6 }, (_, index) => `part-${String(index + 1).padStart(2, '0')}.txt`);
-      const file = (await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1346-parts', name), 'utf8')))).join('');
+      const file = (await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'client', 'parts', 'v1346', name), 'utf8')))).join('');
       const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
       const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
       if (countOccurrences(file, disabledConfig) !== 1) {
@@ -2897,7 +2897,7 @@ app.get('/ORBIT_X_v1359.html', async (_req, res, next) => {
   try {
     if (orbitV1359Html === null) {
       const partNames = Array.from({ length: 74 }, (_, index) => `part-${String(index + 1).padStart(3, '0')}.txt`);
-      const originalFile = (await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1359-parts', name), 'utf8')))).join('');
+      const originalFile = (await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'client', 'parts', 'v1359', name), 'utf8')))).join('');
       const delayOld = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(900+Math.round(Math.random()*500));";
       const delayNew = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:90;";
       const oldDelayCount = countOccurrences(originalFile, delayOld);
@@ -3065,7 +3065,7 @@ app.get('/ORBIT_X_v1361.html', async (_req, res, next) => {
   try {
     if (orbitV1361Html === null) {
       const partNames = Array.from({ length: 15 }, (_, index) => `part-${String(index + 1).padStart(3, '0')}.txt`);
-      const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1361-parts', name), 'utf8')));
+      const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'client', 'parts', 'v1361', name), 'utf8')));
       orbitV1361Html = parts.join('');
       if (!orbitV1361Html.trimStart().startsWith('<!DOCTYPE html>') || !orbitV1361Html.includes("endpoint:'/api/chat'")) throw new Error('ORBIT X v1361 assembled page failed integrity checks.');
 
@@ -3089,7 +3089,7 @@ app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
   try {
     if (orbitV1428Html === null) {
       const partNames = Array.from({ length: ORBIT_V1428_PART_COUNT }, (_, index) => 'part-' + String(index + 1).padStart(3, '0') + '.txt');
-      const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1428-parts', name), 'utf8')));
+      const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'client', 'parts', 'v1428', name), 'utf8')));
       orbitV1428Html = parts.join('');
 
       // v1428 already owns its renderer tags in part-005. Validate and version those
@@ -3157,7 +3157,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
   try {
     if (orbitV1495Html === null) {
       const partNames = Array.from({ length: ORBIT_V1495_PART_COUNT }, (_, index) => 'part-' + String(index + 1).padStart(3, '0') + '.txt');
-      const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'public', 'orbitx-v1495-parts', name), 'utf8')));
+      const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'client', 'parts', 'v1495', name), 'utf8')));
       orbitV1495Html = parts.join('');
 
       // v1495 bundles its own KaTeX and Markdown-it runtime. Do not inject a second renderer.

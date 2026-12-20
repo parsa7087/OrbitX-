@@ -99,8 +99,8 @@ assert.ok(server.includes("diagnostic.messageClass === 'model' && modelIndex + 1
 
 
 assert.ok(server.includes("process.env.CILLA_TTS_MODEL || 'cilla-lite-v2'"), 'Cilla Lite v2 must be the quality-first TTS default');
-const reader = await readFile(new URL('../public/orbitx-v1495-parts/part-062.txt', import.meta.url), 'utf8');
-const richRenderer = await readFile(new URL('../public/orbitx-v1495-parts/part-060.txt', import.meta.url), 'utf8');
+const reader = await readFile(new URL('../client/parts/v1495/part-062.txt', import.meta.url), 'utf8');
+const richRenderer = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
 assert.ok(richRenderer.includes('el.dataset.src=raw'), 'test fixture must retain the original Markdown source used by the rich renderer');
 assert.ok(reader.includes('function speechText(msg)'), 'reader must extract speech from the rendered message rather than the stored Markdown source');
 assert.ok(reader.includes('const t=speechText(msg);'), 'read-aloud action must use the visible rendered-text extractor');

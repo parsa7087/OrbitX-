@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
-const client = await readFile(new URL('../public/orbitx-v1428-parts/part-064.txt', import.meta.url), 'utf8');
+const client = await readFile(new URL('../client/parts/v1428/part-064.txt', import.meta.url), 'utf8');
 
 for (const marker of [
   "app.post('/api/chat/gapgpt'",

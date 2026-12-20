@@ -50,7 +50,7 @@ assert.throws(() => mountFiles.decodeAttachment({
   data: '%%%not-base64%%%'
 }), /کدگذاری/);
 
-const part = await readFile(new URL('../public/orbitx-v1495-parts/part-060.txt', import.meta.url), 'utf8');
+const part = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
 const source = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 assert.ok(source.includes('const cloudflareFileTools = mountFiles(app,'));
 assert.ok(source.includes('cloudflareFileTools.prepareAttachments(rawAttachments)'));

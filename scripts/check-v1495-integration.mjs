@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const partDir = path.join(root, 'public', 'orbitx-v1495-parts');
+const partDir = path.join(root, 'client', 'parts', 'v1495');
 const partCount = 70;
 const parts = await Promise.all(Array.from({ length: partCount }, (_, index) =>
   readFile(path.join(partDir, 'part-' + String(index + 1).padStart(3, '0') + '.txt'), 'utf8')
@@ -41,7 +41,7 @@ assert.equal(count(html, '<script'), count(html, '</script>'), 'inline script ta
 
 assert.ok(server.includes("app.get('/ORBIT_X_v1495.html'"), 'v1495 route must be registered');
 assert.ok(server.includes('const ORBIT_V1495_PART_COUNT = 70;'), 'server must assemble all 70 parts');
-assert.ok(server.includes("'orbitx-v1495-parts'"), 'server must read v1495 parts from the dedicated directory');
+assert.ok(server.includes("'client', 'parts', 'v1495'"), 'server must read v1495 parts from the dedicated directory');
 assert.ok(server.includes('orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind'), 'Neon conversation bridge must be injected once from the server');
 assert.ok(server.includes('fetch(`http://127.0.0.1:${port}/ORBIT_X_v1495.html`)'), 'server startup must warm up the new page');
 assert.ok(server.includes("app.get('/ORBIT_X_v1428.html'"), 'the existing v1428 route must remain available');

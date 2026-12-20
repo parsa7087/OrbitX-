@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const client = await readFile(new URL('../public/orbitx-v1428-parts/part-064.txt', import.meta.url), 'utf8');
+const client = await readFile(new URL('../client/parts/v1428/part-064.txt', import.meta.url), 'utf8');
 const start = client.indexOf('function fmtRich(el){');
 const end = client.indexOf('\nfunction streamRich(el){', start);
 assert.ok(start >= 0 && end > start, 'the shared rich-message formatter must exist');
@@ -112,7 +112,7 @@ for (const state of ['ready', 'fallback']) {
 
 
 const messageRenderer = await readFile(new URL('../public/orbitx-message-renderer.js', import.meta.url), 'utf8');
-const chatPart = await readFile(new URL('../public/orbitx-v1495-parts/part-060.txt', import.meta.url), 'utf8');
+const chatPart = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
 assert.ok(chatPart.includes("box.dataset.orbitxPreserve='media';"), 'generated image containers must opt into renderer preservation');
 assert.ok(messageRenderer.includes("child.hasAttribute('data-orbitx-preserve')"), 'the renderer must capture marked media children before replacing message HTML');
 assert.ok(messageRenderer.includes("el.innerHTML=html;restorePreservedChildren();"), 'successful Markdown rendering must restore marked media children');

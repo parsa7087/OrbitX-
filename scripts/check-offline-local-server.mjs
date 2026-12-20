@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);
-const runtime = await readFile(new URL('../public/orbitx-v1428-parts/part-064.txt', import.meta.url), 'utf8');
-const providerUi = await readFile(new URL('../public/orbitx-v1428-parts/part-070.txt', import.meta.url), 'utf8');
+const runtime = await readFile(new URL('../client/parts/v1428/part-064.txt', import.meta.url), 'utf8');
+const providerUi = await readFile(new URL('../client/parts/v1428/part-070.txt', import.meta.url), 'utf8');
 
 const runtimeStart = runtime.indexOf('function orbitIsDisabledLocalEndpoint');
 const runtimeEnd = runtime.indexOf('\nfunction respond(raw){', runtimeStart);

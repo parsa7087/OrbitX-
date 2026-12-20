@@ -8,7 +8,7 @@ server. The server also holds every API key, so no secret ever reaches the brows
 ## How it fits together
 - `server.js` is the single entry point: API routes, rate limits, and the page routes.
 - The live page is `/ORBIT_X_v1495.html`. It is assembled at request time from
-  `public/orbitx-v1495-parts/part-001.txt … part-070.txt` plus the small scripts in `public/`.
+  `client/parts/v1495/part-001.txt … part-070.txt` (not publicly downloadable) plus the small scripts in `public/`.
   `/` (`public/index.html`) redirects to it. Older page versions are still served by their own routes.
 - Chat providers: Groq (`/api/chat`), Cloudflare Workers AI (`/api/chat/cloudflare`), Gemini (`/api/chat/gemini`),
   GapGPT (`/api/chat/gapgpt`). Persian speech: `/api/tts/persian`. Live voice: `/api/voice/*`.

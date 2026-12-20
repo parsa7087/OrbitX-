@@ -6,8 +6,8 @@ const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const bridge = await readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const memoryStore = await readFile(new URL('../memory.js', import.meta.url), 'utf8');
-const historyUi = await readFile(new URL('../public/orbitx-v1495-parts/part-063.txt', import.meta.url), 'utf8');
-const chatUi = await readFile(new URL('../public/orbitx-v1495-parts/part-062.txt', import.meta.url), 'utf8');
+const historyUi = await readFile(new URL('../client/parts/v1495/part-063.txt', import.meta.url), 'utf8');
+const chatUi = await readFile(new URL('../client/parts/v1495/part-062.txt', import.meta.url), 'utf8');
 
 assert.ok(server.includes("app.post('/api/memory/bootstrap'"));
 assert.ok(server.includes("app.delete('/api/memory/conversation/:conversationId'"), 'server must delete one owned conversation');

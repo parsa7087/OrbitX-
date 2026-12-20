@@ -6,7 +6,7 @@
 
 | می‌خواهم تغییر بدهم | فایل |
 |---|---|
-| ظاهر و رفتار صفحهٔ اصلی چت (HTML، CSS، JS داخلی) | `public/orbitx-v1495-parts/part-001.txt … part-070.txt` |
+| ظاهر و رفتار صفحهٔ اصلی چت (HTML، CSS، JS داخلی) | `client/parts/v1495/part-001.txt … part-070.txt` |
 | دکمهٔ مکالمه، میوت، حالت مکالمه | `public/orbitx-conversation-mode.js` |
 | موتور صوتی سمت کاربر | `public/orbit-voice.js` |
 | مسیرهای صوتی سرور (`/api/voice/status`، `/voices`، `/token`) | `voice-router.cjs` |
@@ -24,12 +24,13 @@
 | استریم GapGPT | `gapgpt-stream.js` |
 | ارائه‌دهندگان چت | `server.js`: Groq `/api/chat`، Cloudflare `/api/chat/cloudflare`، Gemini `/api/chat/gemini`، GapGPT `/api/chat/gapgpt` |
 
-برای پیدا کردن یک متن داخل صفحه: `grep -l "متن" public/orbitx-v1495-parts/*`
+برای پیدا کردن یک متن داخل صفحه: `grep -l "متن" client/parts/v1495/*`
 
 ## صفحه‌ها
 - `/` (`public/index.html`) کاربر را به `/ORBIT_X_v1495.html` می‌فرستد.
 - `/ORBIT_X_v1495.html` همان صفحهٔ زنده است. `server.js` هنگام درخواست، پارت‌ها را به‌ترتیب به هم می‌چسباند و اسکریپت‌های `public/` را به آن اضافه می‌کند. پارت‌ها را جدا ویرایش کنید و خروجی چسبیده را دستی نسازید.
-- نسخه‌های قدیمی‌تر (`v1325`، `v1357` تا `v1361`، `v1428`) هنوز از مسیر خودشان سرو می‌شوند و فایل‌هایشان در `public/` هست. بدون بررسی حذفشان نکنید.
+- پارت‌های هر نسخه در `client/parts/vNNNN/` هستند (`v1346`، `v1359`، `v1361`، `v1428`، `v1495`). این پوشه بیرون از `public/` است، پس خود پارت‌ها از اینترنت قابل‌دانلود نیستند و فقط `server.js` آن‌ها را می‌خواند.
+- نسخه‌های قدیمی‌تر (`v1325`، `v1357` تا `v1361`، `v1428`) هنوز از مسیر خودشان سرو می‌شوند. بدون بررسی حذفشان نکنید.
 
 ## متغیرهای محیطی
 فقط نام‌ها در `.env.example` هست و مقدارها فقط در تنظیمات Environment سرویس Render قرار می‌گیرند. چند متغیر دیگر (مثل `GROQ_*`، `CLOUDFLARE_*`، `GAPGPT_*`، `CILLA_*`، `DATABASE_URL`، `MEMORY_SECRET`) مستقیم در کد خوانده می‌شوند. فهرست کامل: `grep -ohE "process\.env\.[A-Z0-9_]+" *.js *.cjs | sort -u`
