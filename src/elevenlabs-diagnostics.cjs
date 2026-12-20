@@ -25,14 +25,18 @@ function classifyElevenLabsError(httpStatus, body = {}) {
     /quota|insufficient[\s_-]*credits?|payment[_\s-]*(required|issue)|character.{0,32}limit|credit.{0,32}limit|exceed.{0,48}(quota|limit|credit)/i.test(reason)
   ) return 'quota_exceeded';
 
+  // Some restricted ElevenLabs keys report missing endpoint scopes as HTTP 401.
+  // Check explicit permission/scope signals before treating every 401 as a bad key.
+  if (
+    /missing[ _-]*(?:permissions?|scope)|missing[^.]{0,100}scope|insufficient[ _-]*(?:permissions?|scope)|permission[^.]{0,100}required|scope[ _-]*(?:missing|required|denied)|authorization_error|permission_denied|access_denied|model_access_denied/i.test(reason)
+  ) return 'access_denied';
+
   if (
     httpStatus === 401 ||
     /authentication_error|invalid_api_key|unauthorized/i.test(reason)
   ) return 'auth_failed';
 
-  if (httpStatus === 403 || /authorization_error|permission_denied|access_denied|model_access_denied/i.test(reason)) {
-    return 'access_denied';
-  }
+  if (httpStatus === 403) return 'access_denied';
   if (httpStatus === 404 || /voice_not_found|not_found/i.test(reason)) return 'voice_not_found';
   if (httpStatus === 429 || /rate_limit|concurrent_limit|too_many_concurrent|system_busy/i.test(reason)) {
     return 'rate_limited';
