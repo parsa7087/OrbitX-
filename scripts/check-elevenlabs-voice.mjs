@@ -4,7 +4,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const {
   classifyElevenLabsError,
-  classifyElevenLabsQuota
+  classifyElevenLabsQuota,
+  verifyElevenLabsVoice
 } = require('../src/elevenlabs-diagnostics.cjs');
 
 const validSpeechEngineRoute = /^\/ws(?:\/voices\/[a-z0-9_-]+)?$/i;
@@ -24,6 +25,13 @@ const [server, router, client, setup, packageJson, memory, diagnostics] = await 
 ]);
 
 assert.ok(JSON.parse(packageJson).dependencies['@elevenlabs/elevenlabs-js']);
+assert.match(server, /import \\{ rateLimit \\} from 'express-rate-limit'/);
+assert.doesNotMatch(server, /import rateLimit from 'express-rate-limit'/);
+assert.match(server, /verifyElevenLabsVoice\\(apiKey, voiceId\\)/);
+assert.match(server, /voice profile skipped; configured ElevenLabs voice is not verified/);
+assert.match(router, /available: !!profile && providerCheck\\.verified === true/);
+assert.match(voiceClient, /voice\\.available === true && voice\\.providerVerified === true/);
+assert.match(voiceUi, /localStorage\\.removeItem\\(VKEY\\)/);
 
 assert.equal(
   classifyElevenLabsError(401, { detail: { message: 'This request exceeds your quota limit of 10,000 characters.' } }),
@@ -69,6 +77,54 @@ assert.equal(classifyElevenLabsQuota({
   max_credit_limit_extension: 'unlimited'
 }), 'overage_enabled');
 assert.equal(classifyElevenLabsQuota({}), 'unknown');
+
+const testVoiceId = 'voice-id-test-12345';
+const verifiedVoice = await verifyElevenLabsVoice('test-api-key', testVoiceId, {
+  fetchImpl: async (url, init) => {
+    assert.equal(url, 'https://api.elevenlabs.io/v1/voices/' + testVoiceId);
+    assert.equal(init.headers['xi-api-key'], 'test-api-key');
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ voice_id: testVoiceId, preview_url: 'https://example.test/preview.mp3' })
+    };
+  }
+});
+assert.equal(verifiedVoice.verified, true);
+assert.equal(verifiedVoice.status, 'verified');
+assert.equal(verifiedVoice.previewUrl, 'https://example.test/preview.mp3');
+
+const missingVoice = await verifyElevenLabsVoice('test-api-key', testVoiceId, {
+  fetchImpl: async () => ({
+    ok: false,
+    status: 400,
+    json: async () => ({ detail: { status: 'voice_not_found' } })
+  })
+});
+assert.equal(missingVoice.verified, false);
+assert.equal(missingVoice.status, 'voice_not_found');
+
+const mismatchedVoice = await verifyElevenLabsVoice('test-api-key', testVoiceId, {
+  fetchImpl: async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ voice_id: 'different-voice-id' })
+  })
+});
+assert.equal(mismatchedVoice.verified, false);
+assert.equal(mismatchedVoice.status, 'response_voice_mismatch');
+
+const malformedVoice = await verifyElevenLabsVoice('test-api-key', 'bad', {
+  fetchImpl: async () => { throw new Error('fetch must not run for malformed IDs'); }
+});
+assert.equal(malformedVoice.verified, false);
+assert.equal(malformedVoice.status, 'voice_id_invalid');
+
+const unreachableVoice = await verifyElevenLabsVoice('test-api-key', testVoiceId, {
+  fetchImpl: async () => { throw new Error('network unavailable'); }
+});
+assert.equal(unreachableVoice.verified, false);
+assert.equal(unreachableVoice.status, 'network_error');
 assert.match(server, /baseEngine\.attach\(httpServer, '\/ws'/);
 assert.match(server, /handleOrbitVoiceTranscript/);
 assert.match(server, /\/api\/chat/);

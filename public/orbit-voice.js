@@ -299,7 +299,8 @@ async function loadVoices() {
     });
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const payload = await response.json();
-    const voices = Array.isArray(payload.voices) ? payload.voices : [];
+    const voices = (Array.isArray(payload.voices) ? payload.voices : [])
+      .filter(voice => voice && voice.available === true && voice.providerVerified === true);
     OC.setVoices(voices.map(voice => ({
       id: voice.id,
       name: voice.name,
@@ -307,7 +308,7 @@ async function loadVoices() {
       descEn: voice.descEn,
       preview: voice.preview
     })));
-    OC.setVoicesState('ready');
+    OC.setVoicesState(voices.length ? 'ready' : 'error');
   } catch (error) {
     console.warn('[ORBIT X] voice list could not be loaded:', String(error?.name || 'Error'));
     OC.setVoicesState('error');

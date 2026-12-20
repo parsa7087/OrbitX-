@@ -65,7 +65,66 @@ function classifyElevenLabsQuota(subscription) {
   return 'unknown';
 }
 
+async function verifyElevenLabsVoice(apiKey, voiceId, options = {}) {
+  const key = String(apiKey || '').trim();
+  const id = String(voiceId || '').trim();
+  const fetchImpl = typeof options.fetchImpl === 'function' ? options.fetchImpl : globalThis.fetch;
+  const requestedTimeout = Number(options.timeoutMs);
+  const timeoutMs = Number.isFinite(requestedTimeout)
+    ? Math.max(500, Math.min(15000, requestedTimeout))
+    : 7000;
+
+  if (!key) return { verified: false, status: 'api_key_missing' };
+  if (!/^[A-Za-z0-9_-]{10,100}$/.test(id)) {
+    return { verified: false, status: 'voice_id_invalid' };
+  }
+  if (typeof fetchImpl !== 'function') {
+    return { verified: false, status: 'fetch_unavailable' };
+  }
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    const response = await fetchImpl(
+      'https://api.elevenlabs.io/v1/voices/' + encodeURIComponent(id),
+      {
+        headers: { 'xi-api-key': key },
+        signal: controller.signal
+      }
+    );
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return {
+        verified: false,
+        status: classifyElevenLabsError(Number(response.status) || 0, body),
+        httpStatus: Number(response.status) || undefined
+      };
+    }
+    if (String(body?.voice_id || '') !== id) {
+      return { verified: false, status: 'response_voice_mismatch' };
+    }
+    return {
+      verified: true,
+      status: body?.preview_url ? 'verified' : 'verified_preview_unavailable',
+      previewUrl: typeof body?.preview_url === 'string' ? body.preview_url : ''
+    };
+  } catch (error) {
+    return {
+      verified: false,
+      status: timedOut || error?.name === 'AbortError' ? 'timeout' : 'network_error'
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 module.exports = {
   classifyElevenLabsError,
-  classifyElevenLabsQuota
+  classifyElevenLabsQuota,
+  verifyElevenLabsVoice
 };
