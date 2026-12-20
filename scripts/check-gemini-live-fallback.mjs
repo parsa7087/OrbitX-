@@ -28,7 +28,10 @@ assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
 assert.match(proxy, /GEMINI_API_KEY/);
 assert.match(proxy, /GEMINI_TTS_API_KEY/);
 assert.match(proxy, /credentialSource: configuredApiKeySource\(\)/);
-assert.match(proxy, /gemini-live-1/);
+assert.match(proxy, /const GEMINI_SUPPORTED_MODELS = new Set\(\['gemini-4-live', 'gemini-3\.8-live'\]\)/);
+assert.match(proxy, /const GEMINI_DEFAULT_MODEL = 'gemini-4-live'/);
+assert.match(proxy, /model: ' \+ configuredModel\(\)/);
+assert.doesNotMatch(proxy, /gemini-live-1/);
 assert.match(proxy, /MAX_ACTIVE_SESSIONS = 5/);
 assert.match(proxy, /MAX_STARTS_PER_MINUTE = 5/);
 assert.match(proxy, /classifyGoogleClose/);
@@ -42,7 +45,7 @@ assert.doesNotMatch(proxy, /x-goog-api-key/);
 assert.match(client, /activateGeminiFallback\('elevenlabs_reply_timeout'/);
 assert.match(client, /activateGeminiFallback\('elevenlabs_start_failed'/);
 assert.match(client, /activateGeminiFallback\('elevenlabs_runtime_error'/);
-assert.match(client, /model: 'models\/' \+ String\(status\.model \|\| 'gemini-live-1'\)/);
+assert.match(client, /model: 'models\\/' \+ String\(status\.model \|\| 'gemini-4-live'\)/);
 assert.match(client, /responseModalities: \['AUDIO'\]/);
 assert.match(client, /inputAudioTranscription: \{\}/);
 assert.match(client, /outputAudioTranscription: \{\}/);
@@ -65,7 +68,7 @@ assert.match(ui, /window\.OrbitConversation/);
 assert.doesNotMatch(ui, /gemini-live|Gemini Live/i);
 
 assert.match(envExample, /GEMINI_API_KEY=add-google-gemini-api-key-in-render/);
-assert.match(envExample, /GEMINI_LIVE_MODEL=gemini-live-1/);
+assert.match(envExample, /GEMINI_LIVE_MODEL=gemini-4-live/);
 assert.doesNotMatch(envExample, removedProvider);
 assert.doesNotMatch(proxy + client + envExample, removedProvider);
 
@@ -91,7 +94,15 @@ try {
   assert.equal(fallbackStatus.statusCode, 200);
   assert.equal(fallbackStatus.body.enabled, true);
   assert.equal(fallbackStatus.body.credentialSource, 'GEMINI_TTS_API_KEY');
-  assert.equal(fallbackStatus.body.model, 'gemini-live-1');
+  assert.equal(fallbackStatus.body.model, 'gemini-4-live', 'legacy/unsupported model settings must normalize to the current stable model');
+
+  process.env.GEMINI_LIVE_MODEL = 'gemini-3.8-live';
+  const alternateModelStatus = readStatus();
+  assert.equal(alternateModelStatus.body.model, 'gemini-3.8-live', 'the stable alternate model must be selectable');
+
+  process.env.GEMINI_LIVE_MODEL = 'unknown-model';
+  const invalidModelStatus = readStatus();
+  assert.equal(invalidModelStatus.body.model, 'gemini-4-live', 'unknown model identifiers must never be passed upstream');
 
   process.env.GEMINI_API_KEY = 'test-primary-google-key';
   const primaryStatus = readStatus();
