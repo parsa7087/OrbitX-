@@ -53,6 +53,15 @@ assert.equal(
   'access_denied'
 );
 assert.equal(
+  classifyElevenLabsError(401, { detail: { status: 'missing_permissions', message: 'This API key is missing required permissions.' } }),
+  'access_denied',
+  'A restricted API key can report a missing endpoint scope as HTTP 401.'
+);
+assert.equal(
+  classifyElevenLabsError(401, { detail: { code: 'insufficient_scope', message: 'Required scope voices_read is not enabled.' } }),
+  'access_denied'
+);
+assert.equal(
   classifyElevenLabsError(404, { detail: { code: 'voice_not_found' } }),
   'voice_not_found'
 );
@@ -127,6 +136,17 @@ const unreachableVoice = await verifyElevenLabsVoice('test-api-key', testVoiceId
 });
 assert.equal(unreachableVoice.verified, false);
 assert.equal(unreachableVoice.status, 'network_error');
+
+const scopeRestrictedVoice = await verifyElevenLabsVoice('test-api-key', testVoiceId, {
+  fetchImpl: async () => ({
+    ok: false,
+    status: 401,
+    json: async () => ({ detail: { status: 'missing_permissions', message: 'Missing required scope voices_read.' } })
+  })
+});
+assert.equal(scopeRestrictedVoice.verified, false);
+assert.equal(scopeRestrictedVoice.status, 'access_denied');
+assert.equal(scopeRestrictedVoice.httpStatus, 401);
 assert.match(server, /baseEngine\.attach\(httpServer, '\/ws'/);
 assert.match(server, /handleOrbitVoiceTranscript/);
 assert.match(server, /\/api\/chat/);
