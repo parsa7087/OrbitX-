@@ -819,7 +819,7 @@ function explain(error) {
   if (code === 'VOICE_TOKEN_FAILED' || code === 'VOICE_TOKEN_UNREACHABLE') return T('دریافت مجوز مکالمه از ElevenLabs ناموفق بود. کلید و مجوز API را بررسی کن.', 'ElevenLabs could not issue a conversation token. Check API key permissions.');
   if (code === 'VOICE_ENGINE_NOT_READY') return T('موتور این صدا هنوز آماده نیست؛ صدای فعلی حفظ می‌شود.', 'This voice engine is not ready yet; your current voice is kept.');
   if (code === 'VOICE_ORIGIN_FORBIDDEN') return T('آدرس وب‌سایت در فهرست مجاز مکالمه صوتی نیست.', 'This website origin is not allowed.');
-  if (code === 'GEMINI_NOT_CONFIGURED') return T('برای فعال‌شدن پشتیبان، کلید DEEPFA_API_KEY را در محیط Render ثبت کن.', 'Add DEEPFA_API_KEY to the Render environment to enable Gemini fallback.');
+  if (code === 'GEMINI_NOT_CONFIGURED') return T('برای فعال‌شدن دستیار پشتیبان، کلید دسترسی DeepFA را در Environment سرویس Render ثبت کن.', 'Add the DeepFA access key to the Render service Environment to enable the backup assistant.');
   if (code === 'GEMINI_AUTH_FAILED') return T('کلید DeepFA توسط سرویس پذیرفته نشد؛ کلید API را در Render بررسی کن.', 'DeepFA rejected its API key. Check the Render environment secret.');
   if (code === 'GEMINI_RATE_LIMITED' || code === 'GEMINI_CAPACITY_LIMIT') return T('سهمیه یا ظرفیت فعلی Gemini Live در دسترس نیست؛ کمی بعد دوباره تلاش کن.', 'Gemini Live quota or capacity is temporarily unavailable.');
   if (code === 'GEMINI_AUDIO_UNAVAILABLE') return T('مرورگر یا میکروفون برای مکالمهٔ پشتیبان آماده نیست.', 'The browser or microphone is unavailable for Gemini fallback.');
