@@ -3,6 +3,10 @@ const express = require('express');
 const rateLimitModule = require('express-rate-limit');
 const rateLimit = rateLimitModule.rateLimit || rateLimitModule;
 const router = express.Router();
+const {
+  classifyElevenLabsError,
+  classifyElevenLabsQuota
+} = require('./elevenlabs-diagnostics.cjs');
 
 let runtimeReady = false;
 let runtimeFailed = false;
@@ -56,6 +60,8 @@ const VOICES = [
 
 const previewCache = new Map();
 const PREVIEW_TTL_MS = 60 * 60 * 1000;
+let providerAccountCache = null;
+const PROVIDER_ACCOUNT_CACHE_TTL_MS = 60 * 1000;
 
 function originAllowed(req) {
   if (String(req.get('sec-fetch-site') || '').toLowerCase() === 'cross-site') return false;
@@ -103,13 +109,12 @@ async function previewFor(voiceId) {
       signal: controller.signal
     });
     if (!response.ok) {
-      const status = response.status === 401 ? 'auth_failed'
-        : response.status === 403 ? 'access_denied'
-        : response.status === 404 ? 'voice_not_found'
-        : response.status === 429 ? 'rate_limited'
-        : response.status >= 500 ? 'provider_unavailable'
-        : 'http_error';
-      return save({ url: '', status, verified: false });
+      const errorBody = await response.json().catch(() => ({}));
+      return save({
+        url: '',
+        status: classifyElevenLabsError(response.status, errorBody),
+        verified: false
+      });
     }
 
     const body = await response.json();
@@ -124,6 +129,53 @@ async function previewFor(voiceId) {
       url: '',
       status: timedOut || error?.name === 'AbortError' ? 'timeout' : 'network_error',
       verified: false
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function providerAccountCheck() {
+  const apiKey = String(process.env.ELEVENLABS_API_KEY || '').trim();
+  if (!apiKey) return { status: 'api_key_missing', quotaStatus: 'unknown' };
+
+  const now = Date.now();
+  if (
+    providerAccountCache &&
+    now - providerAccountCache.at < PROVIDER_ACCOUNT_CACHE_TTL_MS
+  ) return providerAccountCache.value;
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 7000);
+  const save = value => {
+    providerAccountCache = { at: Date.now(), value };
+    return value;
+  };
+
+  try {
+    const response = await fetch('https://api.elevenlabs.io/v1/user/subscription', {
+      headers: { 'xi-api-key': apiKey },
+      signal: controller.signal
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return save({
+        status: classifyElevenLabsError(response.status, body),
+        quotaStatus: 'unknown'
+      });
+    }
+    return save({
+      status: 'authenticated',
+      quotaStatus: classifyElevenLabsQuota(body)
+    });
+  } catch (error) {
+    return save({
+      status: timedOut || error?.name === 'AbortError' ? 'timeout' : 'network_error',
+      quotaStatus: 'unknown'
     });
   } finally {
     clearTimeout(timer);
@@ -168,6 +220,7 @@ router.get('/voices', voicesLimiter, async (req, res) => {
     return res.status(403).json({ error: 'Origin not allowed', code: 'VOICE_ORIGIN_FORBIDDEN' });
   }
   try {
+    const providerAccount = await providerAccountCheck();
     const voices = await Promise.all(VOICES.map(async voice => {
       const suffix = voice.id.toUpperCase();
       const voiceId = String(process.env['ELEVENLABS_VOICE_' + suffix] || '').trim();
@@ -191,7 +244,7 @@ router.get('/voices', voicesLimiter, async (req, res) => {
         configured: !!voiceId
       };
     }));
-    return res.json({ voices });
+    return res.json({ providerAccount, voices });
   } catch (_) {
     return res.status(502).json({ error: 'Could not load voices.', code: 'VOICE_LIST_FAILED' });
   }
@@ -244,25 +297,25 @@ router.get('/token', limiter, async (req, res) => {
       const detail = data?.detail && typeof data.detail === 'object'
         ? data.detail
         : data?.error && typeof data.error === 'object' ? data.error : {};
-      const providerReason = [
-        detail.type, detail.code, detail.status, detail.message,
-        data?.type, data?.code, data?.message
-      ].filter(value => typeof value === 'string').join(' ').toLowerCase();
+      const providerFailure = classifyElevenLabsError(upstream.status, data);
       let code = 'VOICE_TOKEN_FAILED';
       let error = 'ElevenLabs نتوانست اتصال مکالمه را آماده کند.';
-      if (upstream.status === 402 || /payment_required|insufficient_credits|payment_issue|quota_exceeded/.test(providerReason)) {
+      if (providerFailure === 'quota_exceeded') {
         code = 'VOICE_QUOTA_EXHAUSTED';
         error = 'اعتبار یا سهمیه مکالمه ElevenLabs در دسترس نیست.';
-      } else if (upstream.status === 429 || /rate_limit|too_many_concurrent|system_busy/.test(providerReason)) {
+      } else if (providerFailure === 'rate_limited') {
         code = 'VOICE_RATE_LIMITED';
         error = 'ElevenLabs موقتاً به محدودیت درخواست یا ظرفیت رسیده است.';
-      } else if (upstream.status === 401) {
+      } else if (providerFailure === 'auth_failed') {
         code = 'VOICE_AUTH_FAILED';
         error = 'احراز هویت ElevenLabs ناموفق بود.';
-      } else if (upstream.status === 403) {
+      } else if (providerFailure === 'access_denied') {
         code = 'VOICE_PERMISSION_DENIED';
         error = 'کلید ElevenLabs مجوز لازم را ندارد.';
-      } else if (upstream.status >= 500) {
+      } else if (providerFailure === 'voice_not_found') {
+        code = 'VOICE_NOT_FOUND';
+        error = 'شناسهٔ صدای تنظیم‌شده در حساب ElevenLabs پیدا نشد.';
+      } else if (providerFailure === 'provider_unavailable') {
         code = 'VOICE_TOKEN_UNREACHABLE';
         error = 'سرویس ElevenLabs موقتاً پاسخ‌گو نیست.';
       }
