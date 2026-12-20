@@ -12,7 +12,7 @@ server. The server also holds every API key, so no secret ever reaches the brows
   `/` (`public/index.html`) redirects to it. Older page versions are still served by their own routes.
 - Chat providers: Groq (`/api/chat`), Cloudflare Workers AI (`/api/chat/cloudflare`), Gemini (`/api/chat/gemini`),
   GapGPT (`/api/chat/gapgpt`). Persian speech: `/api/tts/persian`. Live voice: `/api/voice/*`.
-- Long-term conversation memory lives in Neon Postgres (`memory.js`); it is optional and off without `DATABASE_URL`.
+- Long-term conversation memory lives in Neon Postgres (`src/memory.js`); it is optional and off without `DATABASE_URL`.
 
 ## Run locally
 1. Node.js `>=26.12.1 <27` (see `engines` in `package.json`).

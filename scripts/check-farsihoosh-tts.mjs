@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import {
   createFarsiHooshProvider, splitFarsiHooshText, isLikelyMp3, stripId3v2, farsiHooshCooldownMs,
   FARSIHOOSH_ENDPOINT, FARSIHOOSH_MAX_CHUNK_CHARS
-} from '../farsihoosh-tts.js';
-import { normalizeTtsProviderOrder } from '../tts-fallback.js';
+} from '../src/farsihoosh-tts.js';
+import { normalizeTtsProviderOrder } from '../src/tts-fallback.js';
 
 const quiet = { warn() {}, info() {} };
 const mp3 = (tag = 0) => { const b = Buffer.alloc(600, tag); b[0] = 0xff; b[1] = 0xfb; return b; };

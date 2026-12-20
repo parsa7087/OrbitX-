@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createMemoryStore, toNeonPooledConnectionString, isNeonPooledConnectionString } from '../memory.js';
+import { createMemoryStore, toNeonPooledConnectionString, isNeonPooledConnectionString } from '../src/memory.js';
 
 const direct = 'postgresql://example:example@ep-test-endpoint.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require';
 const pooled = toNeonPooledConnectionString(direct);

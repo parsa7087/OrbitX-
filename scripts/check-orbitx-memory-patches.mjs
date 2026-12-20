@@ -3,7 +3,7 @@ import vm from 'node:vm';
 
 const server = fs.readFileSync('server.js', 'utf8');
 const thinking = fs.readFileSync('public/orbitx-visible-thinking-v1359.js', 'utf8');
-const memoryModule = fs.readFileSync('memory.js', 'utf8');
+const memoryModule = fs.readFileSync('src/memory.js', 'utf8');
 const bridgeMatch = server.match(/const memoryBridge = ("(?:\\.|[^"\\])*");\n\s*orbitV1360Html/);
 if (!bridgeMatch) throw new Error('Could not locate the v1360 memory bridge literal.');
 const bridge = JSON.parse(bridgeMatch[1]);

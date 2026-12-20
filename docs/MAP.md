@@ -9,19 +9,19 @@
 | ظاهر و رفتار صفحهٔ اصلی چت (HTML، CSS، JS داخلی) | `client/parts/v1495/part-001.txt … part-070.txt` |
 | دکمهٔ مکالمه، میوت، حالت مکالمه | `public/orbitx-conversation-mode.js` |
 | موتور صوتی سمت کاربر | `public/orbit-voice.js` |
-| مسیرهای صوتی سرور (`/api/voice/status`، `/voices`، `/token`) | `voice-router.cjs` |
-| اتصال WebSocket به Gemini Live (`/api/voice/gemini-live`) | `gemini-live-proxy.js` |
+| مسیرهای صوتی سرور (`/api/voice/status`، `/voices`، `/token`) | `src/voice-router.cjs` |
+| اتصال WebSocket به Gemini Live (`/api/voice/gemini-live`) | `src/gemini-live-proxy.js` |
 | صفحهٔ راه‌اندازی صدا و `POST /api/voice/setup` | `public/voice-setup.html` و `server.js` |
 | نمایش پیام‌ها (Markdown و LaTeX) | `public/orbitx-message-renderer.js`، `.css`، `public/orbitx-latex-document-renderer.js` |
 | اسکرول افقی جدول و کد در چت | `public/orbitx-chat-table-drag.js` |
-| حافظهٔ گفتگو (Neon) در سرور | `memory.js` |
+| حافظهٔ گفتگو (Neon) در سرور | `src/memory.js` |
 | حافظهٔ گفتگو در مرورگر | `public/orbitx-memory-bridge-v1428.js` |
-| تحلیل فایل و ساخت فایل قابل‌دانلود | `files.cjs` |
+| تحلیل فایل و ساخت فایل قابل‌دانلود | `src/files.cjs` |
 | کارت فایل‌ها در چت | `public/orbitx-file-studio.js` |
 | نگه‌داشتن پیوست‌ها بعد از رفرش | `public/orbitx-attachment-store.js` |
 | تصاویر ساخته‌شده | `public/orbitx-image-studio.js` و مسیر `/api/images/cloudflare` در `server.js` |
-| گفتار فارسی (TTS) | `POST /api/tts/persian` در `server.js`، `tts-fallback.js`، `farsihoosh-tts.js` |
-| استریم GapGPT | `gapgpt-stream.js` |
+| گفتار فارسی (TTS) | `POST /api/tts/persian` در `server.js`، `src/tts-fallback.js`، `src/farsihoosh-tts.js` |
+| استریم GapGPT | `src/gapgpt-stream.js` |
 | ارائه‌دهندگان چت | `server.js`: Groq `/api/chat`، Cloudflare `/api/chat/cloudflare`، Gemini `/api/chat/gemini`، GapGPT `/api/chat/gapgpt` |
 
 برای پیدا کردن یک متن داخل صفحه: `grep -l "متن" client/parts/v1495/*`

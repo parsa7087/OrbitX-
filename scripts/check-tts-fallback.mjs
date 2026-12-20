@@ -7,7 +7,7 @@ import {
   parseCillaModelIds,
   rankCillaTtsModelIds,
   normalizeTtsProviderOrder
-} from '../tts-fallback.js';
+} from '../src/tts-fallback.js';
 
 assert.deepEqual(
   normalizeTtsProviderOrder('gemini,cilla,farsihoosh,elevenlabs'),

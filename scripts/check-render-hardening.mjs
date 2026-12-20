@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { withExplicitVerifyFull } from '../memory.js';
+import { withExplicitVerifyFull } from '../src/memory.js';
 
 const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
