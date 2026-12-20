@@ -28,7 +28,7 @@ function classifyElevenLabsError(httpStatus, body = {}) {
   // Some restricted ElevenLabs keys report missing endpoint scopes as HTTP 401.
   // Check explicit permission/scope signals before treating every 401 as a bad key.
   if (
-    /missing[\\s_-]*permissions?|insufficient[\\s_-]*(?:permissions?|scope)|permission[^.]{0,100}required|scope[\\s_-]*(?:missing|required|denied)|authorization_error|permission_denied|access_denied|model_access_denied/i.test(reason)
+    /missing[ _-]*(?:permissions?|scope)|missing[^.]{0,100}scope|insufficient[ _-]*(?:permissions?|scope)|permission[^.]{0,100}required|scope[ _-]*(?:missing|required|denied)|authorization_error|permission_denied|access_denied|model_access_denied/i.test(reason)
   ) return 'access_denied';
 
   if (
