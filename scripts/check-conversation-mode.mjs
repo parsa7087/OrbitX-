@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const source = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
-const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
+const server = (await readFile(new URL('../src/pages.js', import.meta.url), 'utf8')) + '\n' + (await readFile(new URL('../server.js', import.meta.url), 'utf8'));
 
 assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=3"><\/script>/,
   'the assembled page loads the newly cached conversation-mode script');
