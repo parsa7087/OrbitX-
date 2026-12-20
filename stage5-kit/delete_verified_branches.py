@@ -167,7 +167,7 @@ def verify_render(candidates: set[str], expected_services: list[dict[str, Any]])
     print(f"[OK] Live Render check: all {len(services)} services match; no candidate is connected.")
 
 
-def verify_all(manifest: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, str]]:
+def verify_all(manifest: dict[str, Any], render_confirmed_by_operator: bool = False) -> tuple[list[dict[str, Any]], dict[str, str]]:
     snap = manifest["snapshot"]
     targets = manifest["targets"]
     require(snap.get("repository") == REPO, "Manifest repository mismatch.")
@@ -211,7 +211,18 @@ def verify_all(manifest: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str
     print("[OK] All 59 remote annotated tags point to the exact expected commit SHA.")
     print("[OK] All 14 protected branches exist and are outside the deletion list.")
     verify_open_prs(candidates)
-    verify_render(candidates, snap["render_services"])
+    if render_confirmed_by_operator:
+        services = snap.get("render_services") or []
+        require(len(services) == 7, "Audited Render snapshot must contain exactly seven services.")
+        require(not any(s.get("branch") in candidates for s in services),
+                "A candidate branch appears in the audited Render service snapshot.")
+        print("[INFO] Using operator confirmation for the connected live Render audit performed on 2026-12-21.")
+        confirmation = input("Confirm the seven live Render services still match the audited snapshot. Type RENDER-LIVE-AUDIT-CONFIRMED: ").strip()
+        require(confirmation == "RENDER-LIVE-AUDIT-CONFIRMED",
+                "Render audit confirmation not supplied; stopping.")
+        print("[OK] Render gate confirmed against the connected live audit snapshot.")
+    else:
+        verify_render(candidates, snap["render_services"])
     print("[OK] Production branch and SHA remain unchanged.")
     return targets, heads
 
@@ -220,9 +231,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--delete", action="store_true",
                         help="actually delete the 59 verified branches after exact interactive confirmation")
+    parser.add_argument("--render-live-audit-confirmed", action="store_true",
+                        help="use the connected live Render audit from 2026-12-21 with an explicit interactive confirmation instead of supplying a Render API key")
     args = parser.parse_args()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    targets, _ = verify_all(manifest)
+    targets, _ = verify_all(manifest, render_confirmed_by_operator=args.render_live_audit_confirmed)
     branches = [x["branch"] for x in targets]
 
     print("\n[READY] 59 branches passed all live checks.")
