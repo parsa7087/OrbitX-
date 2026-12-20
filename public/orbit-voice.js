@@ -723,7 +723,7 @@ async function startGeminiLiveSession(generation, pendingText) {
         state.setupSent = true;
         const setup = {
           setup: {
-            model: 'models/' + String(status.model || 'gemini-live-1'),
+            model: 'models/' + String(status.model || 'gemini-4-live'),
             generationConfig: { responseModalities: ['AUDIO'] },
             systemInstruction: { parts: [{ text: makeGeminiSystemInstruction(pendingText) }] },
             inputAudioTranscription: {},
