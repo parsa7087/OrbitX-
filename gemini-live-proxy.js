@@ -25,9 +25,32 @@ function configuredApiKeySource() {
   if (String(process.env.GEMINI_TTS_API_KEY || '').trim()) return 'GEMINI_TTS_API_KEY';
   return null;
 }
-function allowedOrigins() {
-  return new Set(String(process.env.VOICE_ALLOWED_ORIGINS || 'https://orbit-x-ai.onrender.com')
-    .split(',').map(value => value.trim()).filter(Boolean));
+function normalizeOrigin(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password ||
+        parsed.pathname !== '/' || parsed.search || parsed.hash) return '';
+    return parsed.origin;
+  } catch (_) { return ''; }
+}
+function allowedOrigins(request) {
+  const configured = String(process.env.VOICE_ALLOWED_ORIGINS || 'https://orbit-x-ai.onrender.com')
+    .split(',').map(normalizeOrigin).filter(Boolean);
+  const origins = new Set(configured);
+  // Render terminates TLS before forwarding to Node. Match this request's public
+  // host/protocol as well, so an unchanged same-origin deployment is accepted.
+  const host = String(request?.headers?.host || '').split(',')[0].trim();
+  let protocol = String(request?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  if (!['http', 'https'].includes(protocol)) protocol = request?.socket?.encrypted ? 'https' : 'http';
+  const requestOrigin = normalizeOrigin(host ? protocol + '://' + host : '');
+  if (requestOrigin) origins.add(requestOrigin);
+  return origins;
+}
+export function isAllowedGeminiOrigin(request) {
+  const origin = normalizeOrigin(request?.headers?.origin);
+  return Boolean(origin && allowedOrigins(request).has(origin));
 }
 function writeUpgradeError(socket, status, code) {
   if (socket.destroyed) return;
@@ -92,11 +115,11 @@ function classifyGoogleMessage(payload) {
   return classifyGoogleHttpError(status, detail);
 }
 
-export function geminiLiveStatus(req, res) {
+export function geminiLiveStatus(_req, res) {
+  // This read-only endpoint exposes availability metadata only (never the API key).
+  // Do not reject it from Fetch Metadata: direct navigation and some WebViews mark
+  // a harmless status GET as cross-site even when the voice client is same-origin.
   res.set('Cache-Control', 'no-store');
-  if (String(req.get('sec-fetch-site') || '').toLowerCase() === 'cross-site') {
-    return res.status(403).json({ enabled: false, code: 'GEMINI_ORIGIN_FORBIDDEN' });
-  }
   return res.json({ enabled: Boolean(configuredApiKey()), credentialSource: configuredApiKeySource(), provider: 'google', model: configuredModel(), maxConcurrentSessions: MAX_ACTIVE_SESSIONS, maxSessionStartsPerMinute: MAX_STARTS_PER_MINUTE });
 }
 
@@ -117,11 +140,10 @@ export function attachGeminiLiveProxy(httpServer) {
     const apiKey = configuredApiKey();
     if (!apiKey) return writeUpgradeError(socket, 503, 'GEMINI_NOT_CONFIGURED');
     if (request.method !== 'GET') return writeUpgradeError(socket, 400, 'GEMINI_BAD_UPGRADE');
-    if (String(request.headers['sec-fetch-site'] || '').toLowerCase() === 'cross-site') {
-      return writeUpgradeError(socket, 403, 'GEMINI_ORIGIN_FORBIDDEN');
-    }
-    const origin = String(request.headers.origin || '').trim();
-    if (!origin || !allowedOrigins().has(origin)) {
+    // Origin is the authoritative browser boundary for WebSocket handshakes.
+    // Sec-Fetch-Site is advisory and can be "cross-site" in embedded WebViews;
+    // allowing it only when the exact Origin is approved avoids false blocks.
+    if (!isAllowedGeminiOrigin(request)) {
       return writeUpgradeError(socket, 403, 'GEMINI_ORIGIN_FORBIDDEN');
     }
     if (active.size >= MAX_ACTIVE_SESSIONS) {
