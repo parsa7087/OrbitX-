@@ -62,6 +62,10 @@ assert.equal(
   'access_denied'
 );
 assert.equal(
+  classifyElevenLabsError(401, { detail: { message: 'This API key is missing the required voices_read scope.' } }),
+  'access_denied'
+);
+assert.equal(
   classifyElevenLabsError(404, { detail: { code: 'voice_not_found' } }),
   'voice_not_found'
 );
