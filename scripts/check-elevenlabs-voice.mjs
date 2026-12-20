@@ -58,6 +58,14 @@ assert.ok(client.indexOf("fetch('/api/voice/token'") < client.indexOf('module.Co
 assert.match(router, /setRuntimeUnavailable/);
 assert.match(router, /setVoiceProfileResolver/);
 assert.match(router, /router\.get\('\/voices'/);
+// The read-only voice catalogue may be opened as a top-level browser page for diagnostics,
+ // but cross-origin programmatic calls remain blocked and token issuance stays origin-protected.
+const voiceListRoute = router.slice(router.indexOf("router.get('/voices'"), router.indexOf("/* A voice key selects"));
+assert.match(voiceListRoute, /sec-fetch-mode/);
+assert.match(voiceListRoute, /sec-fetch-dest/);
+assert.ok(voiceListRoute.includes("if (!originAllowed(req) && !isTopLevelNavigation)"));
+const voiceTokenRoute = router.slice(router.indexOf("router.get('/token'"));
+assert.ok(voiceTokenRoute.includes("if (!originAllowed(req))"));
 assert.match(router, /VOICE_ENGINE_NOT_READY/);
 assert.match(client, /sdkPromise/);
 assert.match(client, /@elevenlabs\/client@1\.44\.0/);
