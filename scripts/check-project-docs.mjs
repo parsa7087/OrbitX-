@@ -54,7 +54,9 @@ check(
     development.includes('npm run check') &&
     development.includes('orbitx-math-render-v1347') &&
     development.includes('CodeQL Default Setup') &&
-    development.includes('Enable CodeQL'),
+    development.includes('Enable CodeQL') &&
+    development.includes('آخرین Commit شاخهٔ PR') &&
+    development.includes('نبود هشدارهای بالاتر از آستانه'),
   'Developer guide must document setup, checks, production branch, and CodeQL activation',
 );
 
