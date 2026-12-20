@@ -3226,5 +3226,6 @@ httpServer.listen(port, '0.0.0.0', () => {
       .catch(error => console.warn('[ORBIT X] v1495 warm-up skipped:', errorDetails(error)))
       .then(prewarmLegacyPage);
   });
+});
 
 void attachOrbitVoiceEngine(httpServer);
