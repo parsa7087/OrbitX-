@@ -15,7 +15,16 @@ function configuredModel() {
   const value = String(process.env.GEMINI_LIVE_MODEL || GEMINI_DEFAULT_MODEL).trim();
   return value === GEMINI_DEFAULT_MODEL ? value : GEMINI_DEFAULT_MODEL;
 }
-function configuredApiKey() { return String(process.env.GEMINI_API_KEY || '').trim(); }
+function configuredApiKey() {
+  const primary = String(process.env.GEMINI_API_KEY || '').trim();
+  if (primary) return primary;
+  return String(process.env.GEMINI_TTS_API_KEY || '').trim();
+}
+function configuredApiKeySource() {
+  if (String(process.env.GEMINI_API_KEY || '').trim()) return 'GEMINI_API_KEY';
+  if (String(process.env.GEMINI_TTS_API_KEY || '').trim()) return 'GEMINI_TTS_API_KEY';
+  return null;
+}
 function allowedOrigins() {
   return new Set(String(process.env.VOICE_ALLOWED_ORIGINS || 'https://orbit-x-ai.onrender.com')
     .split(',').map(value => value.trim()).filter(Boolean));
@@ -88,7 +97,7 @@ export function geminiLiveStatus(req, res) {
   if (String(req.get('sec-fetch-site') || '').toLowerCase() === 'cross-site') {
     return res.status(403).json({ enabled: false, code: 'GEMINI_ORIGIN_FORBIDDEN' });
   }
-  return res.json({ enabled: Boolean(configuredApiKey()), provider: 'google', model: configuredModel(), maxConcurrentSessions: MAX_ACTIVE_SESSIONS, maxSessionStartsPerMinute: MAX_STARTS_PER_MINUTE });
+  return res.json({ enabled: Boolean(configuredApiKey()), credentialSource: configuredApiKeySource(), provider: 'google', model: configuredModel(), maxConcurrentSessions: MAX_ACTIVE_SESSIONS, maxSessionStartsPerMinute: MAX_STARTS_PER_MINUTE });
 }
 
 export function attachGeminiLiveProxy(httpServer) {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { geminiLiveStatus } from '../gemini-live-proxy.js';
 
 const [server, client, proxy, packageJson, envExample, memory, ui] = await Promise.all([
   readFile(new URL('../server.js', import.meta.url), 'utf8'),
@@ -25,6 +26,8 @@ assert.match(server, /orbit-voice\.js\?v=1\.5\.0/);
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
 assert.match(proxy, /GEMINI_API_KEY/);
+assert.match(proxy, /GEMINI_TTS_API_KEY/);
+assert.match(proxy, /credentialSource: configuredApiKeySource\(\)/);
 assert.match(proxy, /gemini-live-1/);
 assert.match(proxy, /MAX_ACTIVE_SESSIONS = 5/);
 assert.match(proxy, /MAX_STARTS_PER_MINUTE = 5/);
@@ -62,5 +65,47 @@ assert.match(envExample, /GEMINI_API_KEY=add-google-gemini-api-key-in-render/);
 assert.match(envExample, /GEMINI_LIVE_MODEL=gemini-live-1/);
 assert.doesNotMatch(envExample, removedProvider);
 assert.doesNotMatch(proxy + client + envExample, removedProvider);
+
+const originalPrimaryKey = process.env.GEMINI_API_KEY;
+const originalTtsKey = process.env.GEMINI_TTS_API_KEY;
+const originalLiveModel = process.env.GEMINI_LIVE_MODEL;
+function readStatus() {
+  let body = null;
+  const response = {
+    set() { return this; },
+    status(code) { this.statusCode = code; return this; },
+    json(value) { body = value; return this; }
+  };
+  geminiLiveStatus({ get: () => '' }, response);
+  return { statusCode: response.statusCode || 200, body };
+}
+try {
+  process.env.GEMINI_API_KEY = '   ';
+  process.env.GEMINI_TTS_API_KEY = 'test-google-tts-key';
+  process.env.GEMINI_LIVE_MODEL = 'gemini-live-1';
+  const fallbackStatus = readStatus();
+  assert.equal(fallbackStatus.statusCode, 200);
+  assert.equal(fallbackStatus.body.enabled, true);
+  assert.equal(fallbackStatus.body.credentialSource, 'GEMINI_TTS_API_KEY');
+  assert.equal(fallbackStatus.body.model, 'gemini-live-1');
+
+  process.env.GEMINI_API_KEY = 'test-primary-google-key';
+  const primaryStatus = readStatus();
+  assert.equal(primaryStatus.body.enabled, true);
+  assert.equal(primaryStatus.body.credentialSource, 'GEMINI_API_KEY');
+
+  process.env.GEMINI_API_KEY = ' ';
+  process.env.GEMINI_TTS_API_KEY = ' ';
+  const missingStatus = readStatus();
+  assert.equal(missingStatus.body.enabled, false);
+  assert.equal(missingStatus.body.credentialSource, null);
+} finally {
+  if (originalPrimaryKey === undefined) delete process.env.GEMINI_API_KEY;
+  else process.env.GEMINI_API_KEY = originalPrimaryKey;
+  if (originalTtsKey === undefined) delete process.env.GEMINI_TTS_API_KEY;
+  else process.env.GEMINI_TTS_API_KEY = originalTtsKey;
+  if (originalLiveModel === undefined) delete process.env.GEMINI_LIVE_MODEL;
+  else process.env.GEMINI_LIVE_MODEL = originalLiveModel;
+}
 
 console.log('[ORBIT X] Google Gemini Live checks passed: direct Google WebSocket, server-only API key, free-tier session guards, ElevenLabs failover, PCM audio, Neon transcript continuity, and no retired provider path.');
