@@ -25,13 +25,13 @@ const [server, router, client, setup, packageJson, memory, diagnostics] = await 
 ]);
 
 assert.ok(JSON.parse(packageJson).dependencies['@elevenlabs/elevenlabs-js']);
-assert.match(server, /import \\{ rateLimit \\} from 'express-rate-limit'/);
-assert.doesNotMatch(server, /import rateLimit from 'express-rate-limit'/);
-assert.match(server, /verifyElevenLabsVoice\\(apiKey, voiceId\\)/);
-assert.match(server, /voice profile skipped; configured ElevenLabs voice is not verified/);
-assert.match(router, /available: !!profile && providerCheck\\.verified === true/);
-assert.match(voiceClient, /voice\\.available === true && voice\\.providerVerified === true/);
-assert.match(voiceUi, /localStorage\\.removeItem\\(VKEY\\)/);
+assert.ok(server.includes("import { rateLimit } from 'express-rate-limit'"));
+assert.ok(!server.includes("import rateLimit from 'express-rate-limit'"));
+assert.ok(server.includes('verifyElevenLabsVoice(apiKey, voiceId)'));
+assert.ok(server.includes('voice profile skipped; configured ElevenLabs voice is not verified'));
+assert.ok(router.includes('available: !!profile && providerCheck.verified === true'));
+assert.ok(voiceClient.includes('voice.available === true && voice.providerVerified === true'));
+assert.ok(voiceUi.includes('localStorage.removeItem(VKEY)'));
 
 assert.equal(
   classifyElevenLabsError(401, { detail: { message: 'This request exceeds your quota limit of 10,000 characters.' } }),
