@@ -132,7 +132,15 @@ router.get('/status', (_req, res) => {
    Engine IDs and the ElevenLabs API key remain on the server. */
 router.get('/voices', voicesLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  if (!originAllowed(req)) return res.status(403).json({ error: 'Origin not allowed', code: 'VOICE_ORIGIN_FORBIDDEN' });
+  // This read-only catalogue exposes only stable voice keys, availability flags and public preview URLs.
+  // Permit opening it as a top-level browser document (for diagnostics shared from another app),
+  // while keeping cross-origin programmatic requests and the live-token route restricted.
+  const isTopLevelNavigation =
+    String(req.get('sec-fetch-mode') || '').toLowerCase() === 'navigate' &&
+    String(req.get('sec-fetch-dest') || '').toLowerCase() === 'document';
+  if (!originAllowed(req) && !isTopLevelNavigation) {
+    return res.status(403).json({ error: 'Origin not allowed', code: 'VOICE_ORIGIN_FORBIDDEN' });
+  }
   try {
     const voices = await Promise.all(VOICES.map(async voice => {
       const suffix = voice.id.toUpperCase();
