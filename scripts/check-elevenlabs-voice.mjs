@@ -57,6 +57,14 @@ assert.ok(client.indexOf('S.connectWatchdog = window.setTimeout') < client.index
 assert.ok(client.indexOf("fetch('/api/voice/token'") < client.indexOf('module.Conversation.startSession('), 'Live token preflight must complete before the ElevenLabs session starts.');
 assert.match(router, /setRuntimeUnavailable/);
 assert.match(router, /setVoiceProfileResolver/);
+// Provider verification is distinct from Neon profile availability and configured env IDs.
+assert.match(router, /api_key_missing/);
+assert.match(router, /auth_failed/);
+assert.match(router, /access_denied/);
+assert.match(router, /voice_not_found/);
+assert.match(router, /verified_preview_unavailable/);
+assert.match(router, /previewStatus: providerCheck\.status/);
+assert.match(router, /providerVerified: providerCheck\.verified/);
 assert.match(router, /router\.get\('\/voices'/);
 // The read-only voice catalogue may be opened as a top-level browser page for diagnostics,
  // but cross-origin programmatic calls remain blocked and token issuance stays origin-protected.
