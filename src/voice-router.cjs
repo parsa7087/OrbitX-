@@ -79,26 +79,52 @@ async function resolveVoiceProfile(key) {
 
 async function previewFor(voiceId) {
   const hit = previewCache.get(voiceId);
-  if (hit && Date.now() - hit.at < PREVIEW_TTL_MS) return hit.url;
   const apiKey = String(process.env.ELEVENLABS_API_KEY || '').trim();
-  if (!apiKey) return '';
+  if (!apiKey) return { url: '', status: 'api_key_missing', verified: false };
+
+  const now = Date.now();
+  if (hit && now - hit.at < (hit.verified ? PREVIEW_TTL_MS : 60 * 1000)) return hit;
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 7000);
+  const save = result => {
+    const value = { ...result, at: Date.now() };
+    previewCache.set(voiceId, value);
+    return value;
+  };
+
   try {
     const response = await fetch('https://api.elevenlabs.io/v1/voices/' + encodeURIComponent(voiceId), {
       headers: { 'xi-api-key': apiKey },
       signal: controller.signal
     });
     if (!response.ok) {
-      previewCache.set(voiceId, { at: Date.now(), url: '' });
-      return '';
+      const status = response.status === 401 ? 'auth_failed'
+        : response.status === 403 ? 'access_denied'
+        : response.status === 404 ? 'voice_not_found'
+        : response.status === 429 ? 'rate_limited'
+        : response.status >= 500 ? 'provider_unavailable'
+        : 'http_error';
+      return save({ url: '', status, verified: false });
     }
+
     const body = await response.json();
+    if (String(body?.voice_id || '') !== voiceId) {
+      return save({ url: '', status: 'response_voice_mismatch', verified: false });
+    }
+
     const url = typeof body?.preview_url === 'string' ? body.preview_url : '';
-    previewCache.set(voiceId, { at: Date.now(), url });
-    return url;
-  } catch (_) {
-    return '';
+    return save({ url, status: url ? 'verified' : 'verified_preview_unavailable', verified: true });
+  } catch (error) {
+    return save({
+      url: '',
+      status: timedOut || error?.name === 'AbortError' ? 'timeout' : 'network_error',
+      verified: false
+    });
   } finally {
     clearTimeout(timer);
   }
@@ -147,13 +173,20 @@ router.get('/voices', voicesLimiter, async (req, res) => {
       const voiceId = String(process.env['ELEVENLABS_VOICE_' + suffix] || '').trim();
       const suppliedPreview = String(process.env['ELEVENLABS_PREVIEW_' + suffix] || '').trim();
       const profile = voiceId ? await resolveVoiceProfile(voice.id) : null;
-      const preview = suppliedPreview || (voiceId ? await previewFor(voiceId) : '');
+      const providerCheck = suppliedPreview
+        ? { url: suppliedPreview, status: 'preview_env_configured', verified: null }
+        : voiceId
+          ? await previewFor(voiceId)
+          : { url: '', status: 'voice_id_missing', verified: false };
+      const preview = providerCheck.url;
       return {
         id: voice.id,
         name: voice.name,
         desc: voice.desc,
         descEn: voice.descEn,
         preview,
+        previewStatus: providerCheck.status,
+        providerVerified: providerCheck.verified,
         available: !!profile,
         configured: !!voiceId
       };
