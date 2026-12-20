@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import mountFiles from '../files.cjs';
+import mountFiles from '../src/files.cjs';
 
 assert.equal(mountFiles.isSupportedExtension('.pdf'), true);
 assert.equal(mountFiles.isSupportedExtension('.docx'), true);
@@ -50,7 +50,7 @@ assert.throws(() => mountFiles.decodeAttachment({
   data: '%%%not-base64%%%'
 }), /کدگذاری/);
 
-const part = await readFile(new URL('../public/orbitx-v1495-parts/part-060.txt', import.meta.url), 'utf8');
+const part = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
 const source = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 assert.ok(source.includes('const cloudflareFileTools = mountFiles(app,'));
 assert.ok(source.includes('cloudflareFileTools.prepareAttachments(rawAttachments)'));
@@ -64,7 +64,7 @@ assert.ok(source.indexOf("app.use('/api/chat', chatFileLimiter") < source.indexO
 assert.ok(source.indexOf("app.use('/api/chat', chatFileLimiter") < source.indexOf("app.post('/api/chat/gapgpt'"));
 assert.ok(source.includes("req.body?.stream === true"));
 assert.ok(source.includes('messageWithFiles'));
-const files = await readFile(new URL('../files.cjs', import.meta.url), 'utf8');
+const files = await readFile(new URL('../src/files.cjs', import.meta.url), 'utf8');
 assert.ok(files.includes("app.post('/api/files/create'"));
 assert.ok(files.includes('async function analyze(rawFiles, prompt, history = [])'));
 assert.ok(files.includes('...safeHistory'));

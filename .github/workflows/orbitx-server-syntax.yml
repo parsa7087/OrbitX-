@@ -10,20 +10,21 @@ on:
       - orbitx-math-render-v1347
     paths:
       - server.js
-      - memory.js
+      - src/pages.js
+      - src/memory.js
       - public/orbitx-visible-thinking-v1359.js
       - scripts/check-orbitx-memory-patches.mjs
       - .github/workflows/orbitx-server-syntax.yml
-      - public/orbitx-v1361-parts/**
+      - client/parts/v1361/**
       - public/orbitx-message-renderer.js
       - public/orbitx-message-renderer.css
       - scripts/check-client-html.mjs
       - scripts/check-latex-renderer.mjs
       - package.json
-      - public/orbitx-v1428-parts/**
+      - client/parts/v1428/**
       - scripts/check-offline-local-server.mjs
       - scripts/check-conversation-persistence.mjs
-      - public/orbitx-v1495-parts/part-062.txt
+      - client/parts/v1495/part-062.txt
 permissions:
   contents: read
 jobs:
@@ -50,7 +51,7 @@ jobs:
           rm -rf /tmp/orbitx-source /tmp/orbitx-source.zip
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 26.15.1
       - name: Install runtime packages for renderer regression tests
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Validate server JavaScript syntax

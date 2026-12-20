@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import path from 'node:path';
 
 const root=process.cwd();
-const partDir=path.join(root,'public','orbitx-v1361-parts');
+const partDir=path.join(root,'client','parts','v1361');
 const parts=await Promise.all(Array.from({length:15},(_,i)=>
   readFile(path.join(partDir,'part-'+String(i+1).padStart(3,'0')+'.txt'),'utf8')
 ));

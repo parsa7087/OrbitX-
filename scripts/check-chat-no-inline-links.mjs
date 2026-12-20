@@ -4,7 +4,7 @@ import MarkdownIt from 'markdown-it';
 
 const rendererSource = fs.readFileSync(new URL('../public/orbitx-message-renderer.js', import.meta.url), 'utf8');
 const serverSource = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
-const sourceBridge = fs.readFileSync(new URL('../public/orbitx-v1361-parts/part-014.txt', import.meta.url), 'utf8');
+const sourceBridge = fs.readFileSync(new URL('../client/parts/v1361/part-014.txt', import.meta.url), 'utf8');
 
 const checks = [
   ['Markdown auto-linkification is disabled', /linkify:\s*false/.test(rendererSource)],

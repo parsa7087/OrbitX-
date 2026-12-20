@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { consumeGapGPTStream, extractGapGPTDeltaText } from '../gapgpt-stream.js';
+import { consumeGapGPTStream, extractGapGPTDeltaText } from '../src/gapgpt-stream.js';
 
 assert.equal(extractGapGPTDeltaText({ choices: [{ delta: { content: 'سلام' } }] }), 'سلام');
 assert.equal(extractGapGPTDeltaText({ choices: [{ delta: { content: [{ type: 'text', text: 'جواب' }] } }] }), 'جواب');

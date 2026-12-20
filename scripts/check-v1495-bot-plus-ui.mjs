@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-const p=await readFile(new URL('../public/orbitx-v1495-parts/part-064.txt',import.meta.url),'utf8');
+const p=await readFile(new URL('../client/parts/v1495/part-064.txt',import.meta.url),'utf8');
 const at=s=>p.indexOf(s);
 assert.ok(at('orbitx-provider-slot-bootstrap')<at('orbitx-bot-plus-v1367-js'),'provider bootstrap must run before the original UI script');
 assert.ok(p.includes("function aiApply(){const a=activeAI();try{window.ORBITAI.configureRemote(a?{endpoint:a.e,model:a.m}:{});"),'original AI apply logic must be restored');

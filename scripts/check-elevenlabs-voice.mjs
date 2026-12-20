@@ -8,8 +8,8 @@ for (const route of ['/ws', '/ws/voices/sara', '/ws/voices/myriam', '/ws/voices/
 assert.equal(validSpeechEngineRoute.test('/ws/voices/sara/extra'), false);
 
 const [server, router, client, setup, packageJson, memory] = await Promise.all([
-  readFile(new URL('../server.js', import.meta.url), 'utf8'),
-  readFile(new URL('../voice-router.cjs', import.meta.url), 'utf8'),
+  Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
+  readFile(new URL('../src/voice-router.cjs', import.meta.url), 'utf8'),
   readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/voice-setup.html', import.meta.url), 'utf8'),
   readFile(new URL('../package.json', import.meta.url), 'utf8'),

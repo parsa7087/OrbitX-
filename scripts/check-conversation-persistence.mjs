@@ -5,9 +5,9 @@ import vm from 'node:vm';
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const bridge = await readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-const memoryStore = await readFile(new URL('../memory.js', import.meta.url), 'utf8');
-const historyUi = await readFile(new URL('../public/orbitx-v1495-parts/part-063.txt', import.meta.url), 'utf8');
-const chatUi = await readFile(new URL('../public/orbitx-v1495-parts/part-062.txt', import.meta.url), 'utf8');
+const memoryStore = await readFile(new URL('../src/memory.js', import.meta.url), 'utf8');
+const historyUi = await readFile(new URL('../client/parts/v1495/part-063.txt', import.meta.url), 'utf8');
+const chatUi = await readFile(new URL('../client/parts/v1495/part-062.txt', import.meta.url), 'utf8');
 
 assert.ok(server.includes("app.post('/api/memory/bootstrap'"));
 assert.ok(server.includes("app.delete('/api/memory/conversation/:conversationId'"), 'server must delete one owned conversation');
@@ -35,6 +35,24 @@ assert.equal((server.match(/if \(await memory\.isConversationDeleted\(userId, co
 assert.ok(memoryStore.includes('conversationReplaced'), 'bootstrap must provide a fresh server conversation ID after a tombstone');
 assert.ok(memoryStore.includes('isConversationDeleted'), 'the server must be able to detect tombstoned conversation IDs');
 assert.ok(server.includes('memory.isConversationDeleted(userId, conversationId)'), 'conversation restore and chat routes must verify tombstone state');
+
+const cloudflareStart = server.indexOf("app.post('/api/chat/cloudflare'");
+const cloudflareEnd = server.indexOf("app.post('/api/chat/gemini'", cloudflareStart);
+const cloudflareRoute = server.slice(cloudflareStart, cloudflareEnd);
+assert.ok(cloudflareRoute.includes('let conversationId ='), 'Cloudflare must be able to rebind a tombstoned conversation ID');
+assert.ok(cloudflareRoute.includes('conversationId = randomUUID()'), 'Cloudflare must assign a fresh UUID after a tombstone');
+const gapgptStart = server.indexOf("app.post('/api/chat/gapgpt'");
+const gapgptEnd = server.indexOf('mountOrbitPages(app', gapgptStart);
+const gapgptRoute = server.slice(gapgptStart, gapgptEnd);
+assert.ok(gapgptRoute.includes('let conversationId ='), 'GapGPT must be able to rebind a tombstoned conversation ID');
+assert.ok(gapgptRoute.includes('conversationId = randomUUID()'), 'GapGPT must assign a fresh UUID after a tombstone');
+const fileLimiterStart = server.indexOf('const chatFileLimiter = rateLimit({');
+const fileLimiterEnd = server.indexOf('});', fileLimiterStart);
+const fileLimiter = server.slice(fileLimiterStart, fileLimiterEnd);
+assert.ok(fileLimiter.includes("req.method !== 'POST'"), 'the file-analysis limiter must skip non-POST requests');
+assert.ok(fileLimiter.includes('!FILE_ANALYSIS_CHAT_PATHS.has('), 'the file-analysis limiter must skip unrelated chat routes');
+assert.ok(fileLimiter.includes('req.body?.attachments === undefined'), 'the file-analysis limiter must skip ordinary text chats');
+assert.ok(fileLimiter.includes('req.body.attachments.length === 0'), 'the file-analysis limiter must skip chats without attachments');
 assert.ok(server.includes('X-ORBITX-Conversation-ID'), 'chat routes must return a replacement ID when a stale client sends a deleted ID');
 assert.ok(bridge.indexOf('let deletedIds=readDeleted()') < bridge.indexOf('let conversationId=uuidFor(appChatId)'), 'deleted IDs must be loaded before the initial conversation ID is resolved');
 assert.ok(bridge.includes('const resolveConversationId='), 'bridge must use the testable deleted-ID-safe resolver');
