@@ -166,7 +166,7 @@ router.get('/token', limiter, async (req, res) => {
     return res.status(403).json({ error: 'درخواست اتصال صوتی از مبدأ مجاز ارسال نشده است.', code: 'VOICE_ORIGIN_FORBIDDEN' });
   }
   if (!runtimeReady) {
-    const ready = await waitForRuntimeReady(12000);
+    const ready = await waitForRuntimeReady(3500);
     if (!ready) return res.status(503).json({ error: 'سرویس مکالمه زنده هنوز روی سرور آماده نیست.', code: 'VOICE_NOT_CONFIGURED' });
   }
 
@@ -190,7 +190,7 @@ router.get('/token', limiter, async (req, res) => {
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
+  const timer = setTimeout(() => controller.abort(), 4500);
   try {
     const query = new URLSearchParams({ agent_id: engineId });
     const upstream = await fetch('https://api.elevenlabs.io/v1/convai/conversation/token?' + query, {
@@ -200,13 +200,35 @@ router.get('/token', limiter, async (req, res) => {
     let data = null;
     try { data = await upstream.json(); } catch (_) {}
     if (!upstream.ok || typeof data?.token !== 'string' || !data.token) {
-      console.warn('[ORBIT X] ElevenLabs WebRTC token failed:', { status: upstream.status });
-      return res.status(502).json({
-        error: upstream.status === 401 || upstream.status === 403
-          ? 'ElevenLabs کلید API یا مجوز دریافت توکن را نپذیرفت.'
-          : 'ElevenLabs نتوانست اتصال مکالمه را آماده کند.',
-        code: 'VOICE_TOKEN_FAILED'
+      const detail = data?.detail && typeof data.detail === 'object'
+        ? data.detail
+        : data?.error && typeof data.error === 'object' ? data.error : {};
+      const providerReason = [
+        detail.type, detail.code, detail.status, detail.message,
+        data?.type, data?.code, data?.message
+      ].filter(value => typeof value === 'string').join(' ').toLowerCase();
+      let code = 'VOICE_TOKEN_FAILED';
+      let error = 'ElevenLabs نتوانست اتصال مکالمه را آماده کند.';
+      if (upstream.status === 402 || /payment_required|insufficient_credits|payment_issue|quota_exceeded/.test(providerReason)) {
+        code = 'VOICE_QUOTA_EXHAUSTED';
+        error = 'اعتبار یا سهمیه مکالمه ElevenLabs در دسترس نیست.';
+      } else if (upstream.status === 429 || /rate_limit|too_many_concurrent|system_busy/.test(providerReason)) {
+        code = 'VOICE_RATE_LIMITED';
+        error = 'ElevenLabs موقتاً به محدودیت درخواست یا ظرفیت رسیده است.';
+      } else if (upstream.status === 401) {
+        code = 'VOICE_AUTH_FAILED';
+        error = 'احراز هویت ElevenLabs ناموفق بود.';
+      } else if (upstream.status === 403) {
+        code = 'VOICE_PERMISSION_DENIED';
+        error = 'کلید ElevenLabs مجوز لازم را ندارد.';
+      } else if (upstream.status >= 500) {
+        code = 'VOICE_TOKEN_UNREACHABLE';
+        error = 'سرویس ElevenLabs موقتاً پاسخ‌گو نیست.';
+      }
+      console.warn('[ORBIT X] ElevenLabs WebRTC token preflight failed:', {
+        status: upstream.status, code
       });
+      return res.status(502).json({ error, code, upstreamStatus: upstream.status });
     }
     if (tokenIssuedHandler) {
       try { await tokenIssuedHandler(req, res, data); }
