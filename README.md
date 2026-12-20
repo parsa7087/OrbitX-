@@ -6,7 +6,7 @@ server. The server also holds every API key, so no secret ever reaches the brows
 **Where is the code?** See [`docs/MAP.md`](docs/MAP.md): a "to change X, edit Y" table for the whole project.
 
 ## How it fits together
-- `server.js` is the single entry point: API routes, rate limits, and the page routes.
+- `server.js` is the single entry point: API routes and rate limits. The page routes (`/ORBIT_X_v*.html`) are in `src/pages.js`.
 - The live page is `/ORBIT_X_v1495.html`. It is assembled at request time from
   `client/parts/v1495/part-001.txt … part-070.txt` (not publicly downloadable) plus the small scripts in `public/`.
   `/` (`public/index.html`) redirects to it. Older page versions are still served by their own routes.
