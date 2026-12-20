@@ -112,7 +112,7 @@ assert.match(router, /setVoiceProfileResolver/);
 // Provider verification is distinct from Neon profile availability and configured env IDs.
 assert.match(router, /api_key_missing/);
 assert.match(router, /providerAccountCheck/);
-assert.match(router, /v1\\/user\\/subscription/);
+assert.ok(router.includes('/v1/user/subscription'));
 assert.match(router, /providerAccount, voices/);
 assert.match(router, /verified_preview_unavailable/);
 assert.match(router, /previewStatus: providerCheck\.status/);
