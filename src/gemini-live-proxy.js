@@ -2,7 +2,8 @@ import WebSocket, { WebSocketServer } from 'ws';
 
 const GEMINI_LIVE_PATH = '/api/voice/gemini-live';
 const GEMINI_LIVE_ENDPOINT = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
-const GEMINI_DEFAULT_MODEL = 'gemini-live-1';
+const GEMINI_SUPPORTED_MODELS = new Set(['gemini-4-live', 'gemini-3.8-live']);
+const GEMINI_DEFAULT_MODEL = 'gemini-4-live';
 const MAX_ACTIVE_SESSIONS = 5;
 const MAX_STARTS_PER_MINUTE = 5;
 const SESSION_START_WINDOW_MS = 60000;
@@ -12,8 +13,8 @@ const MAX_MESSAGES_PER_WINDOW = 220;
 const MESSAGE_WINDOW_MS = 10000;
 
 function configuredModel() {
-  const value = String(process.env.GEMINI_LIVE_MODEL || GEMINI_DEFAULT_MODEL).trim();
-  return value === GEMINI_DEFAULT_MODEL ? value : GEMINI_DEFAULT_MODEL;
+  const value = String(process.env.GEMINI_LIVE_MODEL || '').trim();
+  return GEMINI_SUPPORTED_MODELS.has(value) ? value : GEMINI_DEFAULT_MODEL;
 }
 function configuredApiKey() {
   const primary = String(process.env.GEMINI_API_KEY || '').trim();
@@ -315,6 +316,6 @@ export function attachGeminiLiveProxy(httpServer) {
     }
     try { wss.close(); } catch (_) {}
   });
-  console.info('[ORBIT X] Google Gemini Live proxy attached at ' + GEMINI_LIVE_PATH + '.');
+  console.info('[ORBIT X] Google Gemini Live proxy attached at ' + GEMINI_LIVE_PATH + '; model: ' + configuredModel() + '.');
   return wss;
 }
