@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const {
+  classifyElevenLabsError,
+  classifyElevenLabsQuota
+} = require('../src/elevenlabs-diagnostics.cjs');
 
 const validSpeechEngineRoute = /^\/ws(?:\/voices\/[a-z0-9_-]+)?$/i;
 for (const route of ['/ws', '/ws/voices/sara', '/ws/voices/myriam', '/ws/voices/javid', '/ws/voices/kasra']) {
@@ -7,16 +13,62 @@ for (const route of ['/ws', '/ws/voices/sara', '/ws/voices/myriam', '/ws/voices/
 }
 assert.equal(validSpeechEngineRoute.test('/ws/voices/sara/extra'), false);
 
-const [server, router, client, setup, packageJson, memory] = await Promise.all([
+const [server, router, client, setup, packageJson, memory, diagnostics] = await Promise.all([
   Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
   readFile(new URL('../src/voice-router.cjs', import.meta.url), 'utf8'),
   readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/voice-setup.html', import.meta.url), 'utf8'),
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
-  readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8')
+  readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8'),
+  readFile(new URL('../src/elevenlabs-diagnostics.cjs', import.meta.url), 'utf8')
 ]);
 
 assert.ok(JSON.parse(packageJson).dependencies['@elevenlabs/elevenlabs-js']);
+
+assert.equal(
+  classifyElevenLabsError(401, { detail: { message: 'This request exceeds your quota limit of 10,000 characters.' } }),
+  'quota_exceeded',
+  'ElevenLabs quota exhaustion can be returned as HTTP 401.'
+);
+assert.equal(
+  classifyElevenLabsError(401, { detail: { status: 'invalid_api_key', message: 'Invalid API key' } }),
+  'auth_failed'
+);
+assert.equal(
+  classifyElevenLabsError(402, { detail: { type: 'payment_required', code: 'insufficient_credits' } }),
+  'quota_exceeded'
+);
+assert.equal(
+  classifyElevenLabsError(403, { detail: { type: 'authorization_error' } }),
+  'access_denied'
+);
+assert.equal(
+  classifyElevenLabsError(404, { detail: { code: 'voice_not_found' } }),
+  'voice_not_found'
+);
+assert.equal(
+  classifyElevenLabsError(429, { detail: { code: 'concurrent_limit_exceeded' } }),
+  'rate_limited'
+);
+assert.equal(classifyElevenLabsError(503, {}), 'provider_unavailable');
+assert.equal(classifyElevenLabsError(401, {}), 'auth_failed');
+
+assert.equal(classifyElevenLabsQuota({
+  character_count: 500,
+  character_limit: 10000,
+  max_credit_limit_extension: 0
+}), 'available');
+assert.equal(classifyElevenLabsQuota({
+  character_count: 10000,
+  character_limit: 10000,
+  max_credit_limit_extension: 0
+}), 'exhausted');
+assert.equal(classifyElevenLabsQuota({
+  character_count: 12000,
+  character_limit: 10000,
+  max_credit_limit_extension: 'unlimited'
+}), 'overage_enabled');
+assert.equal(classifyElevenLabsQuota({}), 'unknown');
 assert.match(server, /baseEngine\.attach\(httpServer, '\/ws'/);
 assert.match(server, /handleOrbitVoiceTranscript/);
 assert.match(server, /\/api\/chat/);
@@ -59,12 +111,16 @@ assert.match(router, /setRuntimeUnavailable/);
 assert.match(router, /setVoiceProfileResolver/);
 // Provider verification is distinct from Neon profile availability and configured env IDs.
 assert.match(router, /api_key_missing/);
-assert.match(router, /auth_failed/);
-assert.match(router, /access_denied/);
-assert.match(router, /voice_not_found/);
+assert.match(router, /providerAccountCheck/);
+assert.ok(router.includes('/v1/user/subscription'));
+assert.match(router, /providerAccount, voices/);
 assert.match(router, /verified_preview_unavailable/);
 assert.match(router, /previewStatus: providerCheck\.status/);
 assert.match(router, /providerVerified: providerCheck\.verified/);
+assert.match(diagnostics, /classifyElevenLabsError/);
+assert.match(diagnostics, /quota_exceeded/);
+assert.match(diagnostics, /invalid_api_key/);
+assert.match(diagnostics, /max_credit_limit_extension/);
 assert.match(router, /router\.get\('\/voices'/);
 // The read-only voice catalogue may be opened as a top-level browser page for diagnostics,
  // but cross-origin programmatic calls remain blocked and token issuance stays origin-protected.
