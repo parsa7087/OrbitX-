@@ -45,7 +45,7 @@ assert.ok(livePageRoute.includes('await orbitV1495HtmlPromise;'), 'every concurr
 assert.ok(livePageRoute.includes('orbitV1495HtmlPromise = null;'), 'failed assembly clears the promise so a later request can retry');
 
 /* Keep legacy URLs working, but do not spend startup I/O assembling an unused page. */
-assert.ok(server.includes("app.get('/ORBIT_X_v1428.html'"), 'legacy v1428 route remains available');
+assert.ok(pages.includes("app.get('/ORBIT_X_v1428.html'"), 'legacy v1428 route remains available');
 const warmStart = server.indexOf('// Warm only the live v1495 page.');
 const warmEnd = server.indexOf('void attachOrbitVoiceEngine(httpServer);', warmStart);
 assert.ok(warmStart >= 0 && warmEnd > warmStart, 'single live-page warm-up block exists');
