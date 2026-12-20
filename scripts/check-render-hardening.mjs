@@ -50,10 +50,9 @@ const warmStart = server.indexOf('// Warm the live v1495 page first.');
 const warmEnd = server.indexOf('void attachOrbitVoiceEngine(httpServer);', warmStart);
 assert.ok(warmStart >= 0 && warmEnd > warmStart, 'serialized page warm-up block exists');
 const warmSection = server.slice(warmStart, warmEnd);
-const liveWarmIndex = warmSection.indexOf('fetch(`http://127.0.0.1:${port}/ORBIT_X_v1495.html`)');
-const legacyWarmIndex = warmSection.indexOf('fetch(`http://127.0.0.1:${port}/ORBIT_X_v1428.html`)');
-assert.ok(liveWarmIndex >= 0, 'startup warms the live v1495 route');
-assert.ok(legacyWarmIndex > liveWarmIndex, 'legacy page warm-up follows the live page warm-up');
+assert.ok(warmSection.includes('/ORBIT_X_v1495.html'), 'startup warms the live v1495 route');
+assert.ok(warmSection.includes('/ORBIT_X_v1428.html'), 'startup preserves the legacy v1428 warm-up');
+assert.ok(warmSection.includes('const prewarmLegacyPage = () => {'), 'legacy warm-up is isolated in its own function');
 assert.ok(warmSection.includes('.then(prewarmLegacyPage)'), 'legacy warm-up runs after the live warm-up settles');
 
 console.log('Render hardening checks passed: fast start, build-time checks, explicit TLS mode, shared voice-event setup, and single-flight page warm-up.');
