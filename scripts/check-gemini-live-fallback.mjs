@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { geminiLiveStatus, isAllowedGeminiOrigin } from '../src/gemini-live-proxy.js';
 
 const [server, client, proxy, packageJson, envExample, memory, ui] = await Promise.all([
-  readFile(new URL('../server.js', import.meta.url), 'utf8'),
+  Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
   readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/gemini-live-proxy.js', import.meta.url), 'utf8'),
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
