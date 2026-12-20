@@ -1,7 +1,7 @@
 import express from 'express';
 import compression from 'compression';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import OpenAI from 'openai';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,11 +12,14 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import voiceRouter from './src/voice-router.cjs';
+import elevenLabsDiagnostics from './src/elevenlabs-diagnostics.cjs';
 import { attachGeminiLiveProxy, geminiLiveStatus } from './src/gemini-live-proxy.js';
 import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError, parseCillaModelIds, rankCillaTtsModelIds, normalizeTtsProviderOrder } from './src/tts-fallback.js';
 import { createFarsiHooshProvider } from './src/farsihoosh-tts.js';
 import mountFiles from './src/files.cjs';
 import { mountOrbitPages } from './src/pages.js';
+
+const { verifyElevenLabsVoice } = elevenLabsDiagnostics;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -3146,6 +3149,15 @@ async function attachOrbitVoiceEngine(httpServer) {
       });
       const outcomes = await Promise.allSettled(configured.map(async definition => {
         const voiceId = String(process.env[definition.env]).trim();
+        const voiceVerification = await verifyElevenLabsVoice(apiKey, voiceId);
+        if (!voiceVerification.verified) {
+          console.warn('[ORBIT X] voice profile skipped; configured ElevenLabs voice is not verified:', {
+            key: definition.key,
+            status: voiceVerification.status,
+            upstreamStatus: voiceVerification.httpStatus || undefined
+          });
+          return null;
+        }
         const profile = await ensureOrbitVoiceProfile(apiKey, baseConfig, definition.key, voiceId);
         const engine = await elevenlabs.speechEngine.get(profile.engineId);
         await engine.attach(httpServer, profile.wsPath, orbitVoiceSessionCallbacks());

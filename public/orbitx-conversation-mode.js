@@ -542,7 +542,7 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
       return;
     }
     if (voicesState === 'error' || !voices.length) {
-      const b = el('button', 'ob-verr', T('بارگذاری صداها انجام نشد، دوباره تلاش کن', 'Could not load voices, tap to retry'));
+      const b = el('button', 'ob-verr', T('صدای تأییدشده‌ای در دسترس نیست یا بارگذاری ناموفق بود؛ دوباره تلاش کن', 'No verified voices are available or the list could not load. Tap to retry.'));
       b.type = 'button';
       b.addEventListener('click', () => btn.dispatchEvent(new CustomEvent('orbitx:conversation-voices-retry', { bubbles: true })));
       list.append(b);
@@ -609,7 +609,13 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
     voices = (Array.isArray(listIn) ? listIn : []).filter(v => v && v.id != null && v.name).map(v => ({
       id: String(v.id), name: String(v.name), desc: String(v.desc || ''), descEn: String(v.descEn || ''), preview: v.preview ? String(v.preview) : ''
     }));
-    if (voices.length && !voices.some(v => v.id === voiceId)) voiceId = voices[0].id;
+    if (!voices.some(v => v.id === voiceId)) {
+      voiceId = voices[0]?.id || '';
+      try {
+        if (voiceId) localStorage.setItem(VKEY, voiceId);
+        else localStorage.removeItem(VKEY);
+      } catch (_) {}
+    }
     if (voices.length && voicesState === 'loading') voicesState = 'ready';
     stopPreview(); renderVoices(); paintChip(false);
   }

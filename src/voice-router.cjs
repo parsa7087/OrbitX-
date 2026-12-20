@@ -227,21 +227,24 @@ router.get('/voices', voicesLimiter, async (req, res) => {
       const voiceId = String(process.env['ELEVENLABS_VOICE_' + suffix] || '').trim();
       const suppliedPreview = String(process.env['ELEVENLABS_PREVIEW_' + suffix] || '').trim();
       const profile = voiceId ? await resolveVoiceProfile(voice.id) : null;
-      const providerCheck = suppliedPreview
-        ? { url: suppliedPreview, status: 'preview_env_configured', verified: null }
-        : voiceId
-          ? await previewFor(voiceId)
-          : { url: '', status: 'voice_id_missing', verified: false };
-      const preview = providerCheck.url;
+      const providerCheck = voiceId
+        ? await previewFor(voiceId)
+        : { url: '', status: 'voice_id_missing', verified: false };
+      const preview = providerCheck.verified
+        ? (suppliedPreview || providerCheck.url)
+        : '';
+      const previewStatus = suppliedPreview && providerCheck.verified
+        ? 'preview_env_configured'
+        : providerCheck.status;
       return {
         id: voice.id,
         name: voice.name,
         desc: voice.desc,
         descEn: voice.descEn,
         preview,
-        previewStatus: providerCheck.status,
+        previewStatus,
         providerVerified: providerCheck.verified,
-        available: !!profile,
+        available: !!profile && providerCheck.verified === true,
         configured: !!voiceId
       };
     }));
