@@ -356,10 +356,14 @@ function patchOrbitV1495Images(source) {
 }
 
 let orbitV1495Html = null;
+let orbitV1495HtmlPromise = null;
 const ORBIT_V1495_PART_COUNT = 70;
 app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
   try {
     if (orbitV1495Html === null) {
+      // Share one in-flight assembly across the startup warm-up and concurrent visitors.
+      if (!orbitV1495HtmlPromise) {
+        orbitV1495HtmlPromise = (async () => {
       const partNames = Array.from({ length: ORBIT_V1495_PART_COUNT }, (_, index) => 'part-' + String(index + 1).padStart(3, '0') + '.txt');
       const parts = await Promise.all(partNames.map(name => readFile(path.join(__dirname, 'client', 'parts', 'v1495', name), 'utf8')));
       orbitV1495Html = parts.join('');
@@ -416,6 +420,14 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       if (countOccurrences(orbitV1495Html, memoryBridge) !== 1) {
         throw new Error('ORBIT X v1495 memory bridge injection failed.');
       }
+      return orbitV1495Html;
+        })().catch(error => {
+          orbitV1495Html = null;
+          orbitV1495HtmlPromise = null;
+          throw error;
+        });
+      }
+      await orbitV1495HtmlPromise;
     }
     res.set('Cache-Control', 'no-store');
     res.type('html').send(orbitV1495Html);
