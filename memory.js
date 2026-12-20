@@ -21,6 +21,14 @@ function delay(milliseconds) {
   return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
 
+/* pg already treats sslmode prefer / require / verify-ca as verify-full and warns about it on every start.
+ * Saying verify-full out loud keeps the exact same behaviour and silences the warning. */
+export function withExplicitVerifyFull(databaseUrl) {
+  const raw = String(databaseUrl || '');
+  if (/[?&]uselibpqcompat=/i.test(raw)) return raw;
+  return raw.replace(/([?&]sslmode=)(prefer|require|verify-ca)(?=&|$)/i, '$1verify-full');
+}
+
 export function toNeonPooledConnectionString(databaseUrl) {
   const raw = String(databaseUrl || '').trim();
   if (!raw) return raw;
@@ -50,7 +58,7 @@ export function isNeonPooledConnectionString(databaseUrl) {
 const STOP = new Set('the and for with that this from have what when where which who you your are was were been can could would should please tell me about into onto then than also just like want need did do does how why it is a an to of in on at as be or we i من و به از که را با برای این آن اون یک تا در هم چه چی چطور چرا گفتی گفتم قبلا قبلی درباره میشه میخواهم میخوام'.split(' '));
 
 export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = {}) {
-  const pooledDatabaseUrl = toNeonPooledConnectionString(databaseUrl);
+  const pooledDatabaseUrl = withExplicitVerifyFull(toNeonPooledConnectionString(databaseUrl));
   const pool = pooledDatabaseUrl ? new poolFactory({
     connectionString: pooledDatabaseUrl,
     max: 5,

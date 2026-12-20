@@ -3335,7 +3335,21 @@ function orbitVoiceConversationWithStreamingClientEvents(conversation) {
   };
 }
 
-async function ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, config) {
+const orbitVoiceEventSetups = new Map();
+
+/* Voice profiles that share one engine would otherwise PATCH it at the same moment; they share one attempt instead. */
+function ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, config) {
+  const key = String(engineId || '');
+  const shared = orbitVoiceEventSetups.get(key);
+  if (shared) return shared;
+  const run = ensureOrbitVoiceStreamingClientEventsOnce(apiKey, engineId, config);
+  orbitVoiceEventSetups.set(key, run);
+  const forget = delay => setTimeout(() => orbitVoiceEventSetups.delete(key), delay).unref?.();
+  run.then(result => forget(result === config ? 0 : 60000), () => forget(0));
+  return run;
+}
+
+async function ensureOrbitVoiceStreamingClientEventsOnce(apiKey, engineId, config) {
   const conversation = config?.conversation || {};
   const currentEvents = Array.isArray(conversation.client_events) ? conversation.client_events : [];
   if (ORBIT_VOICE_STREAMING_CLIENT_EVENTS.every(event => currentEvents.includes(event))) return config;
@@ -3357,7 +3371,9 @@ async function ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, config) {
   } catch (error) {
     console.warn('[ORBIT X] live text-streaming event setup unavailable; voice remains operational with completed-message delivery:', {
       status: Number(error?.status) || undefined,
-      type: String(error?.name || 'Error').slice(0, 40)
+      type: String(error?.name || 'Error').slice(0, 40),
+      providerCode: error?.providerCode ? String(error.providerCode).slice(0, 80) : undefined,
+      reason: String(error?.message || '').slice(0, 160) || undefined
     });
     return config;
   }
