@@ -11,7 +11,7 @@ const S = {
   muted: false, previewing: false, speaker: true, meter: 0, seen: new Map(),
   suppress: false, pendingVoice: false, reconnectTimer: 0, reconnectAttempts: 0, stableTimer: 0,
   provider: 'elevenlabs', fallbackStarting: false, fallbackActive: false,
-  responseWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null,
+  responseWatchdog: 0, connectWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null,
   liveTextStreams: new Map(), completedTextStreams: new Map()
 };
 const RECONNECT_DELAYS = [800, 1700, 3400];
@@ -261,18 +261,32 @@ async function fetchVoiceToken(voiceKey) {
   if (conversationId) params.set('conversationId', conversationId);
   if (voiceKey) params.set('voice', voiceKey);
   const suffix = params.toString() ? '?' + params.toString() : '';
-  const response = await fetch('/api/voice/token' + suffix, {
-    credentials: 'same-origin',
-    cache: 'no-store',
-    headers: { Accept: 'application/json' }
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok || !payload.token) {
-    const error = new Error(payload.error || 'VOICE_TOKEN_FAILED');
-    error.code = payload.code || 'VOICE_TOKEN_FAILED';
+  // Issuing the real conversation token is the live ElevenLabs preflight.
+  // Do not make a second probe request that could waste quota or add latency.
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 9000);
+  try {
+    const response = await fetch('/api/voice/token' + suffix, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' }
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.token) {
+      const error = new Error(payload.error || 'VOICE_TOKEN_FAILED');
+      error.code = payload.code || 'VOICE_TOKEN_FAILED';
+      throw error;
+    }
+    return payload.token;
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw Object.assign(new Error('ElevenLabs preflight timed out.'), { code: 'VOICE_PREFLIGHT_TIMEOUT' });
+    }
     throw error;
+  } finally {
+    window.clearTimeout(timer);
   }
-  return payload.token;
 }
 
 async function loadVoices() {
@@ -345,6 +359,10 @@ function startMeter(session) {
 function clearReplyWatchdog() {
   if (S.responseWatchdog) window.clearTimeout(S.responseWatchdog);
   S.responseWatchdog = 0;
+}
+function clearConnectionWatchdog() {
+  if (S.connectWatchdog) window.clearTimeout(S.connectWatchdog);
+  S.connectWatchdog = 0;
 }
 function armElevenLabsReplyWatchdog(text) {
   clearReplyWatchdog();
@@ -815,6 +833,7 @@ async function activateGeminiFallback(reason, pendingText) {
   if (!S.wanted || S.provider === 'gemini' || S.fallbackStarting) return;
   S.fallbackStarting = true;
   clearReplyWatchdog();
+  clearConnectionWatchdog();
   clearReconnectTimer();
   clearStableTimer();
   const generation = ++S.generation;
@@ -829,7 +848,6 @@ async function activateGeminiFallback(reason, pendingText) {
   }
   S.provider = 'gemini';
   S.fallbackActive = true;
-  toast(T('ElevenLabs پاسخ نداد؛ در حال اتصال سریع به Gemini Live…', 'ElevenLabs did not respond; switching to Gemini Live…'));
   try {
     await startGeminiLiveSession(generation, String(pendingText || S.lastUserText || '').trim());
   } catch (error) {
@@ -854,6 +872,7 @@ function clearStableTimer() {
 function finishVoiceSession(generation, message) {
   if (generation !== S.generation) return;
   finalizeActiveVoiceStreams();
+  clearConnectionWatchdog();
   clearReconnectTimer();
   clearStableTimer();
   S.generation++;
@@ -942,6 +961,7 @@ async function stop() {
   S.wanted = false;
   S.generation++;
   S.attempt++;
+  clearConnectionWatchdog();
   clearReconnectTimer();
   clearStableTimer();
   clearReplyWatchdog();
@@ -1026,6 +1046,7 @@ async function start(options = {}) {
   const generation = S.generation;
   const attemptId = ++S.attempt;
   let disconnectHandled = false;
+  let connected = false;
   S.muted = !!OC.isMuted?.();
   S.speaker = OC.isSpeakerOn ? !!OC.isSpeakerOn() : true;
   setState('thinking');
@@ -1046,17 +1067,29 @@ async function start(options = {}) {
     const module = await modulePromise;
     if (generation !== S.generation || attemptId !== S.attempt || !S.wanted || S.provider !== 'elevenlabs') return;
 
+    clearConnectionWatchdog();
+    S.connectWatchdog = window.setTimeout(() => {
+      S.connectWatchdog = 0;
+      if (generation === S.generation && attemptId === S.attempt && S.wanted &&
+          S.provider === 'elevenlabs' && !connected) {
+        console.warn('[ORBIT X] ElevenLabs session did not connect before deadline; activating Gemini fallback.');
+        void activateGeminiFallback('elevenlabs_connect_timeout', S.lastUserText);
+      }
+    }, 8500);
     const session = await module.Conversation.startSession({
       conversationToken: token,
       connectionType: 'webrtc',
       onConnect: () => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
+        connected = true;
+        clearConnectionWatchdog();
         S.starting = false;
         setState('listening');
       },
       onDisconnect: details => {
         if (generation !== S.generation || attemptId !== S.attempt || disconnectHandled) return;
         disconnectHandled = true;
+        clearConnectionWatchdog();
         const reason = String(details?.reason || 'unknown').slice(0, 24);
         const contextType = String(details?.context?.type || '').slice(0, 48);
         const contextReason = String(details?.context?.reason || '').slice(0, 100);
@@ -1067,6 +1100,7 @@ async function start(options = {}) {
       },
       onError: (message, context) => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
+        clearConnectionWatchdog();
         const detail = String(message || context?.message || 'Unknown voice error').slice(0, 120);
         console.warn('[ORBIT X] ElevenLabs voice error; activating Gemini fallback:', detail);
         void activateGeminiFallback('elevenlabs_runtime_error', S.lastUserText);
@@ -1095,7 +1129,11 @@ async function start(options = {}) {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         const status = String(statusEvent?.status || '').toLowerCase();
         if (status === 'connecting' || status === 'disconnecting') setState('thinking');
-        else if (status === 'connected') setState('listening');
+        else if (status === 'connected') {
+          connected = true;
+          clearConnectionWatchdog();
+          setState('listening');
+        }
       }
     });
 
@@ -1112,7 +1150,7 @@ async function start(options = {}) {
       return;
     }
     startMeter(session);
-    setState('listening');
+    setState(connected ? 'listening' : 'thinking');
     clearStableTimer();
     if (S.reconnectAttempts > 0) {
       S.stableTimer = window.setTimeout(() => {
@@ -1122,6 +1160,7 @@ async function start(options = {}) {
       }, 30000);
     }
   } catch (error) {
+    clearConnectionWatchdog();
     if (generation !== S.generation || attemptId !== S.attempt || !S.wanted) return;
     S.starting = false;
     stopMeter();
@@ -1138,6 +1177,7 @@ async function restartForVoice() {
   if (!OC.isActive() || S.provider === 'gemini') return;
   const generation = ++S.generation;
   S.attempt++;
+  clearConnectionWatchdog();
   clearReconnectTimer();
   clearStableTimer();
   S.reconnectAttempts = 0;
