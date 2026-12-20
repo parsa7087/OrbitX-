@@ -495,9 +495,9 @@ function recoverGeminiSession(state, error) {
   if (S.gemini === state) S.gemini = null;
   disposeGeminiState(state);
   if ([
-    'GEMINI_AUTH_FAILED', 'GEMINI_RATE_LIMITED', 'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_INVALID',
-    'GEMINI_CREDIT_REQUIRED', 'GEMINI_MODEL_NOT_ALLOWED', 'GEMINI_IP_REJECTED',
-    'GEMINI_POLICY_REJECTED', 'GEMINI_SETUP_INVALID'
+    'GEMINI_AUTH_FAILED', 'GEMINI_PERMISSION_DENIED', 'GEMINI_RATE_LIMITED',
+    'GEMINI_DAILY_LIMIT', 'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_INVALID',
+    'GEMINI_MODEL_UNAVAILABLE', 'GEMINI_SETUP_INVALID'
   ].includes(code)) {
     finishVoiceSession(state.generation, explain(Object.assign(new Error('Gemini Live is unavailable.'), { code })));
   } else {
@@ -511,7 +511,7 @@ async function startGeminiLiveSession(generation, pendingText) {
   });
   const status = await statusResponse.json().catch(() => ({}));
   if (!statusResponse.ok || !status.enabled) {
-    throw Object.assign(new Error('DeepFA Gemini Live is not configured.'), {
+    throw Object.assign(new Error('Google Gemini Live is not configured.'), {
       code: status.code || 'GEMINI_NOT_CONFIGURED'
     });
   }
@@ -553,11 +553,11 @@ async function startGeminiLiveSession(generation, pendingText) {
         state.setupSent = true;
         const setup = {
           setup: {
-            model: 'models/' + String(status.model || 'gemini-3.8-live'),
+            model: 'models/' + String(status.model || 'gemini-live-1'),
             generationConfig: { responseModalities: ['AUDIO'] },
             systemInstruction: { parts: [{ text: makeGeminiSystemInstruction(pendingText) }] },
-            inputAudioTranscription: { languageCodes: ['fa', 'en-US'] },
-            outputAudioTranscription: { languageCodes: ['fa'] }
+            inputAudioTranscription: {},
+            outputAudioTranscription: {}
           }
         };
         try { socket.send(JSON.stringify(setup)); }
@@ -653,10 +653,10 @@ async function startGeminiLiveSession(generation, pendingText) {
 function shouldRetryGeminiStart(error) {
   const code = String(error?.code || '');
   return ![
-    'GEMINI_NOT_CONFIGURED', 'GEMINI_AUTH_FAILED', 'GEMINI_RATE_LIMITED',
-    'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_INVALID', 'GEMINI_ORIGIN_FORBIDDEN',
-    'GEMINI_AUDIO_UNAVAILABLE', 'GEMINI_CREDIT_REQUIRED', 'GEMINI_MODEL_NOT_ALLOWED',
-    'GEMINI_IP_REJECTED', 'GEMINI_POLICY_REJECTED', 'GEMINI_SETUP_INVALID',
+    'GEMINI_NOT_CONFIGURED', 'GEMINI_AUTH_FAILED', 'GEMINI_PERMISSION_DENIED',
+    'GEMINI_RATE_LIMITED', 'GEMINI_DAILY_LIMIT', 'GEMINI_CAPACITY_LIMIT',
+    'GEMINI_MODEL_INVALID', 'GEMINI_MODEL_UNAVAILABLE', 'GEMINI_ORIGIN_FORBIDDEN',
+    'GEMINI_AUDIO_UNAVAILABLE', 'GEMINI_SETUP_INVALID',
     'NotAllowedError', 'NotFoundError', 'NotReadableError', 'SecurityError'
   ].includes(code);
 }
@@ -824,13 +824,14 @@ function explain(error) {
   if (code === 'VOICE_TOKEN_FAILED' || code === 'VOICE_TOKEN_UNREACHABLE') return T('دریافت مجوز مکالمه از ElevenLabs ناموفق بود. کلید و مجوز API را بررسی کن.', 'ElevenLabs could not issue a conversation token. Check API key permissions.');
   if (code === 'VOICE_ENGINE_NOT_READY') return T('موتور این صدا هنوز آماده نیست؛ صدای فعلی حفظ می‌شود.', 'This voice engine is not ready yet; your current voice is kept.');
   if (code === 'VOICE_ORIGIN_FORBIDDEN') return T('آدرس وب‌سایت در فهرست مجاز مکالمه صوتی نیست.', 'This website origin is not allowed.');
-  if (code === 'GEMINI_NOT_CONFIGURED') return T('برای فعال‌شدن دستیار پشتیبان، کلید دسترسی DeepFA را در Environment سرویس Render ثبت کن.', 'Add the DeepFA access key to the Render service Environment to enable the backup assistant.');
-  if (code === 'GEMINI_AUTH_FAILED') return T('DeepFA کلید API را نپذیرفت. مطمئن شو کلید کامل و فعال در Render ثبت شده است.', 'DeepFA rejected the API key. Confirm the full, active key is saved in Render.');
-  if (code === 'GEMINI_CREDIT_REQUIRED') return T('اعتبار DeepFA برای شروع مکالمه زنده کافی نیست؛ موجودی حساب و سقف اعتبار کلید را بررسی کن.', 'DeepFA balance is too low to start a Live session. Check account balance and API-key credit limits.');
-  if (code === 'GEMINI_MODEL_NOT_ALLOWED') return T('مدل gemini-3.8-live برای این کلید مجاز نیست؛ محدودیت مدل‌های کلید را خالی بگذار یا همین مدل را مجاز کن.', 'gemini-3.8-live is not allowed for this key. Clear the model restriction or allow this exact model.');
-  if (code === 'GEMINI_IP_REJECTED') return T('DeepFA اتصال سرور Render را به‌دلیل محدودیت IP رد کرد؛ بخش Allowed IP addresses کلید را خالی بگذار.', 'DeepFA rejected Render because of the IP allow-list. Leave Allowed IP addresses empty.');
-  if (code === 'GEMINI_POLICY_REJECTED') return T('DeepFA جلسه را رد کرد؛ دسترسی Speech and transcription، محدودیت مدل، فهرست IP و اعتبار حساب را بررسی کن.', 'DeepFA rejected the session. Check Speech and transcription access, model restrictions, IP allow-list, and account balance.');
-  if (code === 'GEMINI_SETUP_INVALID') return T('تنظیمات جلسه Gemini Live پذیرفته نشد؛ مدل باید gemini-3.8-live باشد و قالب درخواست Live معتبر بماند.', 'Gemini Live rejected the session setup. Confirm the model is gemini-3.8-live and the Live setup payload is valid.');
+  if (code === 'GEMINI_NOT_CONFIGURED') return T('کلید Google Gemini در Environment سرویس Render تنظیم نشده است.', 'The Google Gemini API key is not configured in the Render service environment.');
+  if (code === 'GEMINI_AUTH_FAILED') return T('Google کلید Gemini را نپذیرفت؛ مقدار GEMINI_API_KEY و وضعیت کلید را در Render بررسی کن.', 'Google rejected the Gemini API key. Check GEMINI_API_KEY in Render.');
+  if (code === 'GEMINI_PERMISSION_DENIED') return T('پروژه یا کلید Google اجازهٔ استفاده از Gemini Live را ندارد؛ دسترسی API و پروژهٔ متصل به کلید را بررسی کن.', 'The Google project or API key is not permitted to use Gemini Live. Check API access and the key’s project.');
+  if (code === 'GEMINI_MODEL_UNAVAILABLE' || code === 'GEMINI_MODEL_INVALID') return T('مدل Gemini Live 1 برای این پروژه در دسترس نیست؛ دسترسی مدل را در AI Studio بررسی کن.', 'Gemini Live 1 is unavailable to this project. Check model access in AI Studio.');
+  if (code === 'GEMINI_DAILY_LIMIT') return T('سهمیهٔ روزانهٔ رایگان Gemini Live تمام شده است؛ سهمیه در نیمه‌شب به وقت Pacific بازنشانی می‌شود.', 'The free Gemini Live daily quota is exhausted. It resets at midnight Pacific Time.');
+  if (code === 'GEMINI_RATE_LIMITED') return T('به محدودیت درخواست Gemini Live رسیده‌ای؛ کمی صبر کن و دوباره تلاش کن.', 'Gemini Live is rate-limited. Wait briefly, then try again.');
+  if (code === 'GEMINI_CAPACITY_LIMIT') return T('ظرفیت پنج مکالمهٔ هم‌زمان Gemini Live پر شده است؛ پس از پایان یکی از نشست‌ها دوباره تلاش کن.', 'The five concurrent Gemini Live sessions are in use. Try again after a session ends.');
+  if (code === 'GEMINI_SETUP_INVALID') return T('تنظیمات اتصال Gemini Live پذیرفته نشد؛ جزئیات خطا را در لاگ سرور بررسی می‌کنیم.', 'Google rejected the Gemini Live session setup. Check the server diagnostics.');
   if (code === 'GEMINI_TEMPORARY_OVERLOAD' || code === 'GEMINI_RATE_LIMITED' || code === 'GEMINI_CAPACITY_LIMIT') return T('ظرفیت یا محدودیت موقت Gemini Live مانع اتصال شد؛ کمی بعد دوباره تلاش کن.', 'Gemini Live is temporarily overloaded or rate-limited. Try again shortly.');
   if (code === 'GEMINI_AUDIO_UNAVAILABLE') return T('مرورگر یا میکروفون برای مکالمهٔ پشتیبان آماده نیست.', 'The browser or microphone is unavailable for Gemini fallback.');
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return T('مکالمه زنده فقط روی HTTPS و مرورگر سازگار کار می‌کند.', 'Live voice requires HTTPS and a supported browser.');

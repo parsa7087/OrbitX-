@@ -75,6 +75,6 @@ assert.match(client, /orbitx:conversation-speaker/);
 assert.match(client, /orbitx:conversation-preview/);
 assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
-assert.match(server, /orbit-voice\.js\?v=1\.4\.1/);
+assert.match(server, /orbit-voice\.js\?v=1\.5\.0/);
 
 console.log('[ORBIT X] Speech Engine checks passed: default/profile WebSocket URL reconciliation, remote URL verification, intentional-vs-transient disconnect classification, bounded reconnect, voice isolation, token routing, and server-only credentials.');

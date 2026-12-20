@@ -1,16 +1,21 @@
 import WebSocket, { WebSocketServer } from 'ws';
 
 const GEMINI_LIVE_PATH = '/api/voice/gemini-live';
-const GEMINI_LIVE_ENDPOINT = 'wss://live.deepfa.ir/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
-const MAX_ACTIVE_SESSIONS = 16;
+const GEMINI_LIVE_ENDPOINT = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+const GEMINI_DEFAULT_MODEL = 'gemini-live-1';
+const MAX_ACTIVE_SESSIONS = 5;
+const MAX_STARTS_PER_MINUTE = 5;
+const SESSION_START_WINDOW_MS = 60000;
+const recentStarts = [];
 const MAX_MESSAGE_BYTES = 512 * 1024;
 const MAX_MESSAGES_PER_WINDOW = 220;
 const MESSAGE_WINDOW_MS = 10000;
 
 function configuredModel() {
-  const value = String(process.env.GEMINI_LIVE_MODEL || 'gemini-3.8-live').trim();
-  return /^gemini-[a-z0-9.-]+-live$/i.test(value) ? value : 'gemini-3.8-live';
+  const value = String(process.env.GEMINI_LIVE_MODEL || GEMINI_DEFAULT_MODEL).trim();
+  return value === GEMINI_DEFAULT_MODEL ? value : GEMINI_DEFAULT_MODEL;
 }
+function configuredApiKey() { return String(process.env.GEMINI_API_KEY || '').trim(); }
 function allowedOrigins() {
   return new Set(String(process.env.VOICE_ALLOWED_ORIGINS || 'https://orbit-x-ai.onrender.com')
     .split(',').map(value => value.trim()).filter(Boolean));
@@ -32,39 +37,50 @@ function safeSend(socket, payload) {
   try { socket.send(JSON.stringify(payload)); } catch (_) {}
 }
 
-function safeProviderReason(reason) {
+function safeGoogleReason(reason) {
   const value = Buffer.isBuffer(reason) ? reason.toString('utf8') : String(reason || '');
   return value
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/sk-dfa-[A-Za-z0-9._-]+/gi, '[redacted]')
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, '[redacted]')
+    .replace(/([?&]key=)[^&\s]+/gi, '$1[redacted]')
     .replace(/(api[_ -]?key|token|secret)\s*[:=]\s*[^\s,;]+/gi, '$1=[redacted]')
     .replace(/\bhttps?:[^\s]+/gi, '[url]')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 180);
 }
-
-function classifyDeepFaClose(code, reason) {
+function quotaCode(detail) {
+  const value = String(detail || '').toLowerCase();
+  if (/per day|daily|requests.?day|day limit|daily quota|per.?day/.test(value)) return 'GEMINI_DAILY_LIMIT';
+  return 'GEMINI_RATE_LIMITED';
+}
+function classifyGoogleClose(code, reason) {
   const detail = String(reason || '').toLowerCase();
-  if (code === 1008) {
-    if (/credit|balance|insufficient|fund|payment|اعتبار|موجودی|شارژ|خرید/.test(detail)) {
-      return 'GEMINI_CREDIT_REQUIRED';
-    }
-    if (/model|مدل|not allowed|model.?access|model.?restriction/.test(detail)) {
-      return 'GEMINI_MODEL_NOT_ALLOWED';
-    }
-    if (/\bip\b|address|allowed.?ip|آدرس/.test(detail)) {
-      return 'GEMINI_IP_REJECTED';
-    }
-    if (/api.?key|credential|auth|unauthori[sz]ed|کلید|احراز/.test(detail)) {
-      return 'GEMINI_AUTH_FAILED';
-    }
-    return 'GEMINI_POLICY_REJECTED';
-  }
+  if (/resource_exhausted|quota|rate.?limit|requests per day|daily limit/.test(detail)) return quotaCode(detail);
+  if (/api.?key|credential|unauthori[sz]ed|invalid key/.test(detail)) return 'GEMINI_AUTH_FAILED';
+  if (/model.*(not found|unsupported|unavailable)|unknown model/.test(detail)) return 'GEMINI_MODEL_UNAVAILABLE';
+  if (/permission|access denied|not enabled|forbidden/.test(detail)) return 'GEMINI_PERMISSION_DENIED';
+  if (code === 1008) return 'GEMINI_PERMISSION_DENIED';
   if (code === 1007) return 'GEMINI_SETUP_INVALID';
-  if (code === 1013) return 'GEMINI_TEMPORARY_OVERLOAD';
+  if (code === 1013) return 'GEMINI_RATE_LIMITED';
   if (code === 1000) return 'GEMINI_SESSION_CLOSED';
   return 'GEMINI_UPSTREAM_UNAVAILABLE';
+}
+function classifyGoogleHttpError(status, reason) {
+  const detail = String(reason || '').toLowerCase();
+  if (status === 401) return 'GEMINI_AUTH_FAILED';
+  if (status === 403) return 'GEMINI_PERMISSION_DENIED';
+  if (status === 404) return 'GEMINI_MODEL_UNAVAILABLE';
+  if (status === 429) return quotaCode(detail);
+  if (status === 400) return 'GEMINI_SETUP_INVALID';
+  return 'GEMINI_UPSTREAM_UNAVAILABLE';
+}
+function classifyGoogleMessage(payload) {
+  const error = payload && typeof payload === 'object' ? payload.error : null;
+  if (!error) return '';
+  const status = Number(error.code) || 0;
+  const detail = [error.status, error.message, error.details?.[0]?.reason].filter(Boolean).join(' ');
+  return classifyGoogleHttpError(status, detail);
 }
 
 export function geminiLiveStatus(req, res) {
@@ -72,8 +88,7 @@ export function geminiLiveStatus(req, res) {
   if (String(req.get('sec-fetch-site') || '').toLowerCase() === 'cross-site') {
     return res.status(403).json({ enabled: false, code: 'GEMINI_ORIGIN_FORBIDDEN' });
   }
-  const key = String(process.env.DEEPFA_API_KEY || '').trim();
-  return res.json({ enabled: Boolean(key), model: configuredModel() });
+  return res.json({ enabled: Boolean(configuredApiKey()), provider: 'google', model: configuredModel(), maxConcurrentSessions: MAX_ACTIVE_SESSIONS, maxSessionStartsPerMinute: MAX_STARTS_PER_MINUTE });
 }
 
 export function attachGeminiLiveProxy(httpServer) {
@@ -90,7 +105,7 @@ export function attachGeminiLiveProxy(httpServer) {
     try { pathname = new URL(request.url || '/', 'http://localhost').pathname; } catch (_) {}
     if (pathname !== GEMINI_LIVE_PATH) return;
 
-    const apiKey = String(process.env.DEEPFA_API_KEY || '').trim();
+    const apiKey = configuredApiKey();
     if (!apiKey) return writeUpgradeError(socket, 503, 'GEMINI_NOT_CONFIGURED');
     if (request.method !== 'GET') return writeUpgradeError(socket, 400, 'GEMINI_BAD_UPGRADE');
     if (String(request.headers['sec-fetch-site'] || '').toLowerCase() === 'cross-site') {
@@ -103,12 +118,19 @@ export function attachGeminiLiveProxy(httpServer) {
     if (active.size >= MAX_ACTIVE_SESSIONS) {
       return writeUpgradeError(socket, 429, 'GEMINI_CAPACITY_LIMIT');
     }
+    const now = Date.now();
+    while (recentStarts.length && now - recentStarts[0] >= SESSION_START_WINDOW_MS) recentStarts.shift();
+    if (recentStarts.length >= MAX_STARTS_PER_MINUTE) {
+      return writeUpgradeError(socket, 429, 'GEMINI_RATE_LIMITED');
+    }
+    recentStarts.push(now);
 
     wss.handleUpgrade(request, socket, head, client => {
       active.add(client);
       const model = configuredModel();
-      const upstream = new WebSocket(GEMINI_LIVE_ENDPOINT, {
-        headers: { 'x-goog-api-key': apiKey },
+      const upstreamUrl = new URL(GEMINI_LIVE_ENDPOINT);
+      upstreamUrl.searchParams.set('key', apiKey);
+      const upstream = new WebSocket(upstreamUrl.toString(), {
         handshakeTimeout: 12000,
         maxPayload: 2 * 1024 * 1024,
         perMessageDeflate: false
@@ -199,22 +221,33 @@ export function attachGeminiLiveProxy(httpServer) {
       });
       upstream.on('message', (data, isBinary) => {
         if (closed || client.readyState !== WebSocket.OPEN) return;
+        if (!isBinary) {
+          try {
+            const payload = JSON.parse(data.toString('utf8'));
+            const publicCode = classifyGoogleMessage(payload);
+            if (publicCode) {
+              console.warn('[ORBIT X] Google Gemini Live returned an API error:', {
+                publicCode,
+                googleStatus: String(payload?.error?.status || '').slice(0, 48)
+              });
+              safeSend(client, { orbitx: { type: 'proxy_error', code: publicCode } });
+              cleanup();
+              return;
+            }
+          } catch (_) {}
+        }
         try { client.send(data, { binary: isBinary }); }
         catch (_) { cleanup(); }
       });
       upstream.on('unexpected-response', (_request, response) => {
         const status = Number(response.statusCode) || 0;
-        const code = status === 401 ? 'GEMINI_AUTH_FAILED' :
-          status === 402 ? 'GEMINI_CREDIT_REQUIRED' :
-          status === 403 ? 'GEMINI_POLICY_REJECTED' :
-          status === 429 ? 'GEMINI_RATE_LIMITED' :
-          status === 400 ? 'GEMINI_SETUP_INVALID' : 'GEMINI_UPSTREAM_UNAVAILABLE';
-        console.warn('[ORBIT X] DeepFA Gemini Live handshake rejected:', { status, code });
+        const code = classifyGoogleHttpError(status, '');
+        console.warn('[ORBIT X] Google Gemini Live handshake rejected:', { status, code });
         safeSend(client, { orbitx: { type: 'proxy_error', code, upstreamStatus: status } });
         cleanup();
       });
       upstream.on('error', error => {
-        console.warn('[ORBIT X] DeepFA Gemini Live transport error:', {
+        console.warn('[ORBIT X] Google Gemini Live transport error:', {
           name: String(error?.name || 'Error').slice(0, 40),
           opened: upstreamOpened,
           readyState: upstream.readyState
@@ -226,9 +259,9 @@ export function attachGeminiLiveProxy(httpServer) {
         }
       });
       upstream.on('close', (code, reason) => {
-        const providerReason = safeProviderReason(reason);
-        const publicCode = classifyDeepFaClose(Number(code) || 0, providerReason);
-        console.warn('[ORBIT X] DeepFA Gemini Live upstream closed:', {
+        const providerReason = safeGoogleReason(reason);
+        const publicCode = classifyGoogleClose(Number(code) || 0, providerReason);
+        console.warn('[ORBIT X] Google Gemini Live upstream closed:', {
           closeCode: Number(code) || 0,
           publicCode,
           reason: providerReason || undefined,
@@ -251,6 +284,6 @@ export function attachGeminiLiveProxy(httpServer) {
     }
     try { wss.close(); } catch (_) {}
   });
-  console.info('[ORBIT X] Gemini Live DeepFA proxy attached at ' + GEMINI_LIVE_PATH + '.');
+  console.info('[ORBIT X] Google Gemini Live proxy attached at ' + GEMINI_LIVE_PATH + '.');
   return wss;
 }
