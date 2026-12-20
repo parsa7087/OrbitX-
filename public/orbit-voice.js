@@ -11,7 +11,8 @@ const S = {
   muted: false, previewing: false, speaker: true, meter: 0, seen: new Map(),
   suppress: false, pendingVoice: false, reconnectTimer: 0, reconnectAttempts: 0, stableTimer: 0,
   provider: 'elevenlabs', fallbackStarting: false, fallbackActive: false,
-  responseWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null
+  responseWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null,
+  liveTextStreams: new Map(), completedTextStreams: new Map()
 };
 const RECONNECT_DELAYS = [800, 1700, 3400];
 const MAX_RECONNECT_ATTEMPTS = RECONNECT_DELAYS.length;
@@ -32,6 +33,124 @@ function toast(message) {
   el._timer = setTimeout(() => { el.hidden = true; }, 4800);
 }
 
+
+function dispatchVoiceMessage(role, text) {
+  try { window.dispatchEvent(new CustomEvent('orbitvoice:message', { detail: { role, text } })); } catch (_) {}
+}
+function updateVoiceStream(role, key, text) {
+  if (!log) return null;
+  const id = String(key || (role + ':active'));
+  let stream = S.liveTextStreams.get(id);
+  if (stream && stream.node.isConnected === false) {
+    S.liveTextStreams.delete(id);
+    stream = null;
+  }
+  if (!stream) {
+    const node = document.createElement('div');
+    node.className = 'obot-msg ' + (role === 'user' ? 'me' : 'bot') + ' obot-streaming';
+    node.dataset.orbitRaw = '';
+    node.dataset.orbitStreamKey = id;
+    log.appendChild(node);
+    stream = { id, role, node, text: '' };
+    S.liveTextStreams.set(id, stream);
+  }
+  const follow = log.scrollHeight - log.clientHeight - log.scrollTop < 160;
+  const next = String(text ?? '');
+  if (next !== stream.text) {
+    stream.text = next;
+    stream.node.dataset.orbitRaw = next;
+    stream.node.textContent = next;
+    if (follow) log.scrollTop = log.scrollHeight;
+  }
+  return stream;
+}
+function pruneCompletedTextStreams() {
+  const now = Date.now();
+  for (const [key, value] of S.completedTextStreams) {
+    if (now - value.at > 60000) S.completedTextStreams.delete(key);
+  }
+  while (S.completedTextStreams.size > 80) {
+    S.completedTextStreams.delete(S.completedTextStreams.keys().next().value);
+  }
+}
+function finalizeVoiceStream(role, key, finalText) {
+  const id = String(key || (role + ':active'));
+  if (!log) {
+    S.liveTextStreams.delete(id);
+    return null;
+  }
+  let stream = S.liveTextStreams.get(id);
+  if (stream && stream.node.isConnected === false) {
+    S.liveTextStreams.delete(id);
+    stream = null;
+  }
+  const text = String(finalText ?? stream?.text ?? '').trim();
+  if (!text) {
+    if (stream) stream.node.remove();
+    S.liveTextStreams.delete(id);
+    return null;
+  }
+  if (!stream) stream = updateVoiceStream(role, id, text);
+  if (!stream) return null;
+  stream.text = text;
+  stream.node.classList.remove('obot-streaming');
+  stream.node.dataset.orbitRaw = text;
+  if (role === 'assistant' && window.ORBITXMessageRenderer?.render) {
+    let rendered = false;
+    try { rendered = window.ORBITXMessageRenderer.render(stream.node, text); } catch (_) {}
+    if (!rendered) stream.node.textContent = text;
+  } else stream.node.textContent = text;
+  S.liveTextStreams.delete(id);
+  S.seen.set(role + '|' + text, Date.now());
+  S.completedTextStreams.set(id, { role, text, node: stream.node, at: Date.now() });
+  pruneCompletedTextStreams();
+  log.scrollTop = log.scrollHeight;
+  dispatchVoiceMessage(role, text);
+  return stream;
+}
+function replaceCompletedVoiceStream(stream, text) {
+  const next = String(text || '').trim();
+  if (!stream || !next || stream.node.isConnected === false) return false;
+  if (stream.text === next) return true;
+  stream.text = next;
+  stream.at = Date.now();
+  stream.node.dataset.orbitRaw = next;
+  if (stream.role === 'assistant' && window.ORBITXMessageRenderer?.render) {
+    let rendered = false;
+    try { rendered = window.ORBITXMessageRenderer.render(stream.node, next); } catch (_) {}
+    if (!rendered) stream.node.textContent = next;
+  } else stream.node.textContent = next;
+  S.seen.set(stream.role + '|' + next, Date.now());
+  dispatchVoiceMessage(stream.role, next);
+  return true;
+}
+function finalizeActiveVoiceStreams() {
+  for (const [key, stream] of [...S.liveTextStreams]) {
+    finalizeVoiceStream(stream.role, key, stream.text);
+  }
+}
+function handleAgentChatResponsePart(part) {
+  if (!part || typeof part !== 'object') return;
+  const responseId = String(part.response_id || '').trim();
+  if (!responseId) return;
+  const key = 'elevenlabs:assistant:' + responseId;
+  const type = String(part.type || '').toLowerCase();
+  if (type === 'start') {
+    const prior = S.liveTextStreams.get(key);
+    if (prior) prior.node.remove();
+    S.liveTextStreams.delete(key);
+    return;
+  }
+  if (type === 'delta') {
+    const delta = String(part.text || '');
+    if (!delta) return;
+    const current = S.liveTextStreams.get(key)?.text || '';
+    updateVoiceStream('assistant', key, current + delta);
+    return;
+  }
+  if (type === 'stop') finalizeVoiceStream('assistant', key);
+}
+
 function addMessage(props) {
   if (!log || !props) return;
   const text = String(props.message || props.text || props.content || '').trim();
@@ -43,6 +162,27 @@ function addMessage(props) {
     if (S.wanted && S.provider === 'elevenlabs') armElevenLabsReplyWatchdog(text);
   } else {
     clearReplyWatchdog();
+  }
+  if (role === 'user') {
+    const pendingUserKey = 'elevenlabs:user:active';
+    if (S.liveTextStreams.has(pendingUserKey)) {
+      finalizeVoiceStream('user', pendingUserKey, text);
+      return;
+    }
+  } else {
+    const responseId = String(props.response_id || props.responseId || '').trim();
+    if (responseId) {
+      const streamKey = 'elevenlabs:assistant:' + responseId;
+      if (S.liveTextStreams.has(streamKey)) {
+        finalizeVoiceStream('assistant', streamKey, text);
+        return;
+      }
+      const completed = S.completedTextStreams.get(streamKey);
+      if (completed) {
+        if (replaceCompletedVoiceStream(completed, text)) return;
+        S.completedTextStreams.delete(streamKey);
+      }
+    }
   }
   const key = role + '|' + text;
   const now = Date.now();
@@ -62,7 +202,7 @@ function addMessage(props) {
   } else node.textContent = text;
   log.appendChild(node);
   log.scrollTop = log.scrollHeight;
-  try { window.dispatchEvent(new CustomEvent('orbitvoice:message', { detail: { role, text } })); } catch (_) {}
+  dispatchVoiceMessage(role, text);
 }
 
 const setState = mode => { try { OC.setState(mode || ''); } catch (_) {} };
@@ -336,9 +476,11 @@ function commitGeminiTranscripts(state) {
   const outputText = String(state.outputText || '').trim();
   const seeded = String(state.seededUserText || '').trim();
   const canonicalUserText = seeded || inputText;
-  if (inputText && !seeded) addMessage({ source: 'user', message: inputText });
+  if (inputText && !seeded) {
+    finalizeVoiceStream('user', state.inputStreamKey || ('gemini:' + state.generation + ':user:final'), inputText);
+  }
   if (outputText && outputText !== state.lastCommittedOutput) {
-    addMessage({ source: 'assistant', message: outputText });
+    finalizeVoiceStream('assistant', state.outputStreamKey || ('gemini:' + state.generation + ':assistant:final'), outputText);
     state.lastCommittedOutput = outputText;
   }
   if (inputText) S.lastUserText = inputText;
@@ -349,6 +491,8 @@ function commitGeminiTranscripts(state) {
   state.seededUserText = '';
   state.inputText = '';
   state.outputText = '';
+  state.inputStreamKey = '';
+  state.outputStreamKey = '';
 }
 function scheduleGeminiTranscriptCommit(state) {
   if (!state.turnComplete) return;
@@ -468,10 +612,16 @@ function handleGeminiServerMessage(state, payload) {
   if (inputText) {
     if (state.turnComplete) state.turnComplete = false;
     state.inputText = mergeTranscript(state.inputText, inputText);
+    if (!state.seededUserText) {
+      state.inputStreamKey ||= 'gemini:' + state.generation + ':user:' + (++state.streamSequence);
+      updateVoiceStream('user', state.inputStreamKey, state.inputText);
+    }
     scheduleGeminiTranscriptCommit(state);
   }
   if (outputText) {
     state.outputText = mergeTranscript(state.outputText, outputText);
+    state.outputStreamKey ||= 'gemini:' + state.generation + ':assistant:' + (++state.streamSequence);
+    updateVoiceStream('assistant', state.outputStreamKey, state.outputText);
     scheduleGeminiTranscriptCommit(state);
   }
   const parts = content.modelTurn?.parts;
@@ -526,6 +676,7 @@ async function startGeminiLiveSession(generation, pendingText) {
     inputStream: null, inputSource: null, processor: null, silentGain: null, outputGain: null,
     audioContext: null, sources: new Set(), playhead: 0, inputLevel: 0, outputLevel: 0,
     inputText: '', outputText: '', seededUserText: String(pendingText || '').trim(),
+    inputStreamKey: '', outputStreamKey: '', streamSequence: 0,
     lastCommittedOutput: '', turnComplete: false, turnTimer: 0, setupTimer: 0, audioStarting: false
   };
   S.gemini = state;
@@ -702,6 +853,7 @@ function clearStableTimer() {
 }
 function finishVoiceSession(generation, message) {
   if (generation !== S.generation) return;
+  finalizeActiveVoiceStreams();
   clearReconnectTimer();
   clearStableTimer();
   S.generation++;
@@ -922,6 +1074,16 @@ async function start(options = {}) {
       onMessage: props => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         addMessage(props);
+      },
+      onAgentChatResponsePart: part => {
+        if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
+        handleAgentChatResponsePart(part);
+      },
+      onIncomingEvent: event => {
+        if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
+        if (event?.type !== 'tentative_user_transcript') return;
+        const text = String(event?.tentative_user_transcription_event?.user_transcript || '');
+        if (text.trim()) updateVoiceStream('user', 'elevenlabs:user:active', text);
       },
       onModeChange: modeEvent => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;

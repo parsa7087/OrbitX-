@@ -269,7 +269,7 @@ app.post('/api/voice/setup', voiceSetupLimiter, async (req,res)=>{
         asr:{provider:'elevenlabs',quality:'high',user_input_audio_format:'pcm_16000'},
         tts:{model_id:'eleven_v4_turbo',voice_id:voiceId,agent_output_audio_format:'pcm_16000',optimize_streaming_latency:2,stability:0.5,similarity_boost:0.8,speed:1},
         turn:{turn_eagerness:'normal'},
-        conversation:{max_duration_seconds:600,client_events:['audio','interruption','agent_response','user_transcript']},
+        conversation:{max_duration_seconds:600,client_events:['audio','interruption','agent_response','agent_chat_response_part','user_transcript','tentative_user_transcript']},
         privacy:{record_voice:false},
         auth:{enable_auth:true},
         language:'fa'
@@ -3197,7 +3197,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=3"></script>\n</body>');
 
       // Add ElevenLabs realtime transport to the current conversation panel without creating a second UI.
-      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.5.0"></script>';
+      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.5.1"></script>';
       if (countOccurrences(orbitV1495Html, 'orbit-voice.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X voice client injection point is invalid or duplicated.');
       }
@@ -3323,6 +3323,46 @@ async function elevenLabsSpeechEngineRequest(apiKey, route, method = 'GET', body
   }
 }
 
+
+const ORBIT_VOICE_STREAMING_CLIENT_EVENTS = ['agent_chat_response_part', 'tentative_user_transcript'];
+
+function orbitVoiceConversationWithStreamingClientEvents(conversation) {
+  const current = conversation && typeof conversation === 'object' ? conversation : {};
+  const existing = Array.isArray(current.client_events) ? current.client_events : [];
+  return {
+    ...current,
+    client_events: [...new Set([...existing, ...ORBIT_VOICE_STREAMING_CLIENT_EVENTS])]
+  };
+}
+
+async function ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, config) {
+  const conversation = config?.conversation || {};
+  const currentEvents = Array.isArray(conversation.client_events) ? conversation.client_events : [];
+  if (ORBIT_VOICE_STREAMING_CLIENT_EVENTS.every(event => currentEvents.includes(event))) return config;
+  const endpoint = '/v1/speech-engine/' + encodeURIComponent(engineId);
+  try {
+    await elevenLabsSpeechEngineRequest(apiKey, endpoint, 'PATCH', {
+      conversation: orbitVoiceConversationWithStreamingClientEvents(conversation)
+    });
+    const verified = await elevenLabsSpeechEngineRequest(apiKey, endpoint);
+    const verifiedEvents = Array.isArray(verified?.conversation?.client_events)
+      ? verified.conversation.client_events : [];
+    if (!ORBIT_VOICE_STREAMING_CLIENT_EVENTS.every(event => verifiedEvents.includes(event))) {
+      throw new Error('ElevenLabs did not persist the live text client events.');
+    }
+    console.info('[ORBIT X] live voice text-streaming events enabled:', {
+      events: ORBIT_VOICE_STREAMING_CLIENT_EVENTS.length
+    });
+    return verified;
+  } catch (error) {
+    console.warn('[ORBIT X] live text-streaming event setup unavailable; voice remains operational with completed-message delivery:', {
+      status: Number(error?.status) || undefined,
+      type: String(error?.name || 'Error').slice(0, 40)
+    });
+    return config;
+  }
+}
+
 function orbitVoiceWebSocketUrl(baseConfig, route) {
   const base = String(process.env.PUBLIC_WS_URL || baseConfig?.speech_engine?.ws_url || '').trim();
   if (!base) throw new Error('PUBLIC_WS_URL is not configured for voice profiles.');
@@ -3365,7 +3405,7 @@ async function ensureOrbitVoiceProfile(apiKey, baseConfig, key, voiceId) {
         tts: { ...(baseConfig.tts || {}), voice_id: voiceId },
         ...(baseConfig.turn ? { turn: baseConfig.turn } : {}),
         ...(baseConfig.vad ? { vad: baseConfig.vad } : {}),
-        ...(baseConfig.conversation ? { conversation: baseConfig.conversation } : {}),
+        conversation: orbitVoiceConversationWithStreamingClientEvents(baseConfig.conversation),
         ...(baseConfig.privacy ? { privacy: baseConfig.privacy } : {}),
         ...(baseConfig.call_limits ? { call_limits: baseConfig.call_limits } : {}),
         ...(baseConfig.auth ? { auth: baseConfig.auth } : {}),
@@ -3387,6 +3427,7 @@ async function ensureOrbitVoiceProfile(apiKey, baseConfig, key, voiceId) {
     } else {
       const endpoint = '/v1/speech-engine/' + encodeURIComponent(engineId);
       const remoteConfig = await elevenLabsSpeechEngineRequest(apiKey, endpoint);
+      let reconciledProfileConfig = remoteConfig;
       const remoteWsUrl = String(remoteConfig?.speech_engine?.ws_url || '').trim();
       const remoteVoiceId = String(remoteConfig?.tts?.voice_id || '').trim();
       const oldVoiceId = String(current.rows[0].voice_id || '');
@@ -3401,6 +3442,7 @@ async function ensureOrbitVoiceProfile(apiKey, baseConfig, key, voiceId) {
           tts: { ...(baseConfig.tts || {}), voice_id: voiceId }
         });
         const verifiedConfig = await elevenLabsSpeechEngineRequest(apiKey, endpoint);
+        reconciledProfileConfig = verifiedConfig;
         const verifiedWsUrl = String(verifiedConfig?.speech_engine?.ws_url || '').trim();
         const verifiedVoiceId = String(verifiedConfig?.tts?.voice_id || '').trim();
         if (verifiedWsUrl !== target.url || verifiedVoiceId !== voiceId) {
@@ -3410,6 +3452,8 @@ async function ensureOrbitVoiceProfile(apiKey, baseConfig, key, voiceId) {
           key, host: new URL(target.url).host, path: target.path
         });
       }
+
+      reconciledProfileConfig = await ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, reconciledProfileConfig);
 
       if (oldVoiceId !== voiceId || oldPath !== target.path || remoteNeedsPatch) {
         await db.query(
@@ -3471,6 +3515,7 @@ async function attachOrbitVoiceEngine(httpServer) {
         host: new URL(defaultWsUrl).host, path: '/ws'
       });
     }
+    baseConfig = await ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, baseConfig);
     const baseEngine = await elevenlabs.speechEngine.get(engineId);
     await baseEngine.attach(httpServer, '/ws', orbitVoiceSessionCallbacks());
     voiceRouter.setRuntimeReady(true);

@@ -21,7 +21,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.5\.0/);
+assert.match(server, /orbit-voice\.js\?v=1\.5\.1/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
@@ -51,6 +51,9 @@ assert.match(client, /createBuffer\(1, sampleCount, 24000\)/);
 assert.match(client, /recentConversationContext/);
 assert.match(client, /persistGeminiVoiceMessages/);
 assert.match(client, /api\/voice\/gemini-live\/transcript/);
+assert.match(client, /updateVoiceStream\('user'/);
+assert.match(client, /updateVoiceStream\('assistant'/);
+assert.match(client, /finalizeVoiceStream\('assistant'/);
 assert.match(client, /ORBITAI_CHAT_MEMORY/);
 assert.match(client, /recoverGeminiSession/);
 assert.match(client, /GEMINI_DAILY_LIMIT/);
