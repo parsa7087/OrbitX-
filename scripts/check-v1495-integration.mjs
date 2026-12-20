@@ -11,7 +11,7 @@ const parts = await Promise.all(Array.from({ length: partCount }, (_, index) =>
   readFile(path.join(partDir, 'part-' + String(index + 1).padStart(3, '0') + '.txt'), 'utf8')
 ));
 const html = parts.join('');
-const server = await readFile(path.join(root, 'server.js'), 'utf8');
+const server = (await readFile(path.join(root, 'src', 'pages.js'), 'utf8')) + '\n' + (await readFile(path.join(root, 'server.js'), 'utf8'));
 const index = await readFile(path.join(root, 'public', 'index.html'), 'utf8');
 const count = (value, needle) => value.split(needle).length - 1;
 
