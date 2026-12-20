@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { geminiLiveStatus } from '../gemini-live-proxy.js';
+import { geminiLiveStatus, isAllowedGeminiOrigin } from '../gemini-live-proxy.js';
 
 const [server, client, proxy, packageJson, envExample, memory, ui] = await Promise.all([
   readFile(new URL('../server.js', import.meta.url), 'utf8'),
@@ -69,14 +69,15 @@ assert.doesNotMatch(proxy + client + envExample, removedProvider);
 const originalPrimaryKey = process.env.GEMINI_API_KEY;
 const originalTtsKey = process.env.GEMINI_TTS_API_KEY;
 const originalLiveModel = process.env.GEMINI_LIVE_MODEL;
-function readStatus() {
+const originalAllowedOrigins = process.env.VOICE_ALLOWED_ORIGINS;
+function readStatus(fetchSite = '') {
   let body = null;
   const response = {
     set() { return this; },
     status(code) { this.statusCode = code; return this; },
     json(value) { body = value; return this; }
   };
-  geminiLiveStatus({ get: () => '' }, response);
+  geminiLiveStatus({ get: name => name === 'sec-fetch-site' ? fetchSite : '' }, response);
   return { statusCode: response.statusCode || 200, body };
 }
 try {
@@ -106,6 +107,36 @@ try {
   else process.env.GEMINI_TTS_API_KEY = originalTtsKey;
   if (originalLiveModel === undefined) delete process.env.GEMINI_LIVE_MODEL;
   else process.env.GEMINI_LIVE_MODEL = originalLiveModel;
+  if (originalAllowedOrigins === undefined) delete process.env.VOICE_ALLOWED_ORIGINS;
+  else process.env.VOICE_ALLOWED_ORIGINS = originalAllowedOrigins;
 }
 
-console.log('[ORBIT X] Google Gemini Live checks passed: direct Google WebSocket, server-only API key, free-tier session guards, ElevenLabs failover, PCM audio, Neon transcript continuity, and no retired provider path.');
+// Availability metadata remains readable when browser Fetch Metadata reports cross-site.
+process.env.GEMINI_API_KEY = 'test-google-key';
+process.env.GEMINI_TTS_API_KEY = ' ';
+const crossSiteStatus = readStatus('cross-site');
+assert.equal(crossSiteStatus.statusCode, 200);
+assert.equal(crossSiteStatus.body.enabled, true);
+assert.equal(crossSiteStatus.body.credentialSource, 'GEMINI_API_KEY');
+
+// WebSocket access is still gated by a normalized, exact Origin allowlist.
+process.env.VOICE_ALLOWED_ORIGINS = 'https://orbit-x-ai.onrender.com/';
+assert.equal(isAllowedGeminiOrigin({
+  headers: { origin: 'https://orbit-x-ai.onrender.com', host: 'orbit-x-ai.onrender.com', 'x-forwarded-proto': 'https', 'sec-fetch-site': 'cross-site' },
+  socket: {}
+}), true);
+assert.equal(isAllowedGeminiOrigin({
+  headers: { origin: 'https://evil.example', host: 'orbit-x-ai.onrender.com', 'x-forwarded-proto': 'https' },
+  socket: {}
+}), false);
+assert.equal(isAllowedGeminiOrigin({
+  headers: { host: 'orbit-x-ai.onrender.com', 'x-forwarded-proto': 'https' },
+  socket: {}
+}), false);
+process.env.VOICE_ALLOWED_ORIGINS = 'https://voice.example.com, https://alt.example.com/';
+assert.equal(isAllowedGeminiOrigin({
+  headers: { origin: 'https://alt.example.com', host: 'orbit-x-ai.onrender.com', 'x-forwarded-proto': 'https' },
+  socket: {}
+}), true);
+
+console.log('[ORBIT X] Google Gemini Live checks passed: normalized Origin validation, cross-site Fetch Metadata tolerance, direct Google WebSocket, server-only API key, free-tier session guards, ElevenLabs failover, PCM audio, Neon transcript continuity, and no retired provider path.');
