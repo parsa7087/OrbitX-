@@ -494,7 +494,11 @@ function recoverGeminiSession(state, error) {
   S.session = null;
   if (S.gemini === state) S.gemini = null;
   disposeGeminiState(state);
-  if (['GEMINI_AUTH_FAILED', 'GEMINI_RATE_LIMITED', 'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_INVALID'].includes(code)) {
+  if ([
+    'GEMINI_AUTH_FAILED', 'GEMINI_RATE_LIMITED', 'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_INVALID',
+    'GEMINI_CREDIT_REQUIRED', 'GEMINI_MODEL_NOT_ALLOWED', 'GEMINI_IP_REJECTED',
+    'GEMINI_POLICY_REJECTED', 'GEMINI_SETUP_INVALID'
+  ].includes(code)) {
     finishVoiceSession(state.generation, explain(Object.assign(new Error('Gemini Live is unavailable.'), { code })));
   } else {
     scheduleReconnect(state.generation, { reason: 'error' });
@@ -651,8 +655,9 @@ function shouldRetryGeminiStart(error) {
   return ![
     'GEMINI_NOT_CONFIGURED', 'GEMINI_AUTH_FAILED', 'GEMINI_RATE_LIMITED',
     'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_INVALID', 'GEMINI_ORIGIN_FORBIDDEN',
-    'GEMINI_AUDIO_UNAVAILABLE', 'NotAllowedError', 'NotFoundError',
-    'NotReadableError', 'SecurityError'
+    'GEMINI_AUDIO_UNAVAILABLE', 'GEMINI_CREDIT_REQUIRED', 'GEMINI_MODEL_NOT_ALLOWED',
+    'GEMINI_IP_REJECTED', 'GEMINI_POLICY_REJECTED', 'GEMINI_SETUP_INVALID',
+    'NotAllowedError', 'NotFoundError', 'NotReadableError', 'SecurityError'
   ].includes(code);
 }
 async function activateGeminiFallback(reason, pendingText) {
@@ -820,8 +825,13 @@ function explain(error) {
   if (code === 'VOICE_ENGINE_NOT_READY') return T('موتور این صدا هنوز آماده نیست؛ صدای فعلی حفظ می‌شود.', 'This voice engine is not ready yet; your current voice is kept.');
   if (code === 'VOICE_ORIGIN_FORBIDDEN') return T('آدرس وب‌سایت در فهرست مجاز مکالمه صوتی نیست.', 'This website origin is not allowed.');
   if (code === 'GEMINI_NOT_CONFIGURED') return T('برای فعال‌شدن دستیار پشتیبان، کلید دسترسی DeepFA را در Environment سرویس Render ثبت کن.', 'Add the DeepFA access key to the Render service Environment to enable the backup assistant.');
-  if (code === 'GEMINI_AUTH_FAILED') return T('کلید DeepFA توسط سرویس پذیرفته نشد؛ کلید API را در Render بررسی کن.', 'DeepFA rejected its API key. Check the Render environment secret.');
-  if (code === 'GEMINI_RATE_LIMITED' || code === 'GEMINI_CAPACITY_LIMIT') return T('سهمیه یا ظرفیت فعلی Gemini Live در دسترس نیست؛ کمی بعد دوباره تلاش کن.', 'Gemini Live quota or capacity is temporarily unavailable.');
+  if (code === 'GEMINI_AUTH_FAILED') return T('DeepFA کلید API را نپذیرفت. مطمئن شو کلید کامل و فعال در Render ثبت شده است.', 'DeepFA rejected the API key. Confirm the full, active key is saved in Render.');
+  if (code === 'GEMINI_CREDIT_REQUIRED') return T('اعتبار DeepFA برای شروع مکالمه زنده کافی نیست؛ موجودی حساب و سقف اعتبار کلید را بررسی کن.', 'DeepFA balance is too low to start a Live session. Check account balance and API-key credit limits.');
+  if (code === 'GEMINI_MODEL_NOT_ALLOWED') return T('مدل gemini-3.8-live برای این کلید مجاز نیست؛ محدودیت مدل‌های کلید را خالی بگذار یا همین مدل را مجاز کن.', 'gemini-3.8-live is not allowed for this key. Clear the model restriction or allow this exact model.');
+  if (code === 'GEMINI_IP_REJECTED') return T('DeepFA اتصال سرور Render را به‌دلیل محدودیت IP رد کرد؛ بخش Allowed IP addresses کلید را خالی بگذار.', 'DeepFA rejected Render because of the IP allow-list. Leave Allowed IP addresses empty.');
+  if (code === 'GEMINI_POLICY_REJECTED') return T('DeepFA جلسه را رد کرد؛ دسترسی Speech and transcription، محدودیت مدل، فهرست IP و اعتبار حساب را بررسی کن.', 'DeepFA rejected the session. Check Speech and transcription access, model restrictions, IP allow-list, and account balance.');
+  if (code === 'GEMINI_SETUP_INVALID') return T('تنظیمات جلسه Gemini Live پذیرفته نشد؛ مدل باید gemini-3.8-live باشد و قالب درخواست Live معتبر بماند.', 'Gemini Live rejected the session setup. Confirm the model is gemini-3.8-live and the Live setup payload is valid.');
+  if (code === 'GEMINI_TEMPORARY_OVERLOAD' || code === 'GEMINI_RATE_LIMITED' || code === 'GEMINI_CAPACITY_LIMIT') return T('ظرفیت یا محدودیت موقت Gemini Live مانع اتصال شد؛ کمی بعد دوباره تلاش کن.', 'Gemini Live is temporarily overloaded or rate-limited. Try again shortly.');
   if (code === 'GEMINI_AUDIO_UNAVAILABLE') return T('مرورگر یا میکروفون برای مکالمهٔ پشتیبان آماده نیست.', 'The browser or microphone is unavailable for Gemini fallback.');
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return T('مکالمه زنده فقط روی HTTPS و مرورگر سازگار کار می‌کند.', 'Live voice requires HTTPS and a supported browser.');
   return T('شروع مکالمه زنده ممکن نشد. دوباره تلاش کن.', 'Could not start live conversation. Try again.');
@@ -1027,7 +1037,7 @@ if (voiceSheet && window.MutationObserver) {
 
 window.addEventListener('pagehide', () => { void stop(); }, { once: true });
 window.OrbitConversationEngine = {
-  version: '1.4.0',
+  version: '1.4.1',
   state: () => !S.wanted ? 'idle' : S.session ? 'connected' : 'connecting',
   isRunning: () => S.wanted || !!S.session,
   stop

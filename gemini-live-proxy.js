@@ -32,6 +32,41 @@ function safeSend(socket, payload) {
   try { socket.send(JSON.stringify(payload)); } catch (_) {}
 }
 
+function safeProviderReason(reason) {
+  const value = Buffer.isBuffer(reason) ? reason.toString('utf8') : String(reason || '');
+  return value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/sk-dfa-[A-Za-z0-9._-]+/gi, '[redacted]')
+    .replace(/(api[_ -]?key|token|secret)\s*[:=]\s*[^\s,;]+/gi, '$1=[redacted]')
+    .replace(/\bhttps?:[^\s]+/gi, '[url]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 180);
+}
+
+function classifyDeepFaClose(code, reason) {
+  const detail = String(reason || '').toLowerCase();
+  if (code === 1008) {
+    if (/credit|balance|insufficient|fund|payment|اعتبار|موجودی|شارژ|خرید/.test(detail)) {
+      return 'GEMINI_CREDIT_REQUIRED';
+    }
+    if (/model|مدل|not allowed|model.?access|model.?restriction/.test(detail)) {
+      return 'GEMINI_MODEL_NOT_ALLOWED';
+    }
+    if (/\bip\b|address|allowed.?ip|آدرس/.test(detail)) {
+      return 'GEMINI_IP_REJECTED';
+    }
+    if (/api.?key|credential|auth|unauthori[sz]ed|کلید|احراز/.test(detail)) {
+      return 'GEMINI_AUTH_FAILED';
+    }
+    return 'GEMINI_POLICY_REJECTED';
+  }
+  if (code === 1007) return 'GEMINI_SETUP_INVALID';
+  if (code === 1013) return 'GEMINI_TEMPORARY_OVERLOAD';
+  if (code === 1000) return 'GEMINI_SESSION_CLOSED';
+  return 'GEMINI_UPSTREAM_UNAVAILABLE';
+}
+
 export function geminiLiveStatus(req, res) {
   res.set('Cache-Control', 'no-store');
   if (String(req.get('sec-fetch-site') || '').toLowerCase() === 'cross-site') {
@@ -169,24 +204,39 @@ export function attachGeminiLiveProxy(httpServer) {
       });
       upstream.on('unexpected-response', (_request, response) => {
         const status = Number(response.statusCode) || 0;
-        const code = status === 401 || status === 403 ? 'GEMINI_AUTH_FAILED' :
-          status === 429 ? 'GEMINI_RATE_LIMITED' : 'GEMINI_UPSTREAM_UNAVAILABLE';
-        safeSend(client, { orbitx: { type: 'proxy_error', code } });
+        const code = status === 401 ? 'GEMINI_AUTH_FAILED' :
+          status === 402 ? 'GEMINI_CREDIT_REQUIRED' :
+          status === 403 ? 'GEMINI_POLICY_REJECTED' :
+          status === 429 ? 'GEMINI_RATE_LIMITED' :
+          status === 400 ? 'GEMINI_SETUP_INVALID' : 'GEMINI_UPSTREAM_UNAVAILABLE';
+        console.warn('[ORBIT X] DeepFA Gemini Live handshake rejected:', { status, code });
+        safeSend(client, { orbitx: { type: 'proxy_error', code, upstreamStatus: status } });
         cleanup();
       });
       upstream.on('error', error => {
         console.warn('[ORBIT X] DeepFA Gemini Live transport error:', {
           name: String(error?.name || 'Error').slice(0, 40),
-          opened: upstreamOpened
+          opened: upstreamOpened,
+          readyState: upstream.readyState
         });
-        if (!closed) {
-          safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_UPSTREAM_UNAVAILABLE' } });
-          cleanup();
+        // ws emits close after a transport error. Let the close handler retain the
+        // provider's close code/reason before ending the browser-side socket.
+        if (!closed && upstream.readyState !== WebSocket.CLOSED) {
+          try { upstream.terminate(); } catch (_) {}
         }
       });
-      upstream.on('close', (code) => {
+      upstream.on('close', (code, reason) => {
+        const providerReason = safeProviderReason(reason);
+        const publicCode = classifyDeepFaClose(Number(code) || 0, providerReason);
+        console.warn('[ORBIT X] DeepFA Gemini Live upstream closed:', {
+          closeCode: Number(code) || 0,
+          publicCode,
+          reason: providerReason || undefined,
+          opened: upstreamOpened,
+          setupReceived
+        });
         if (!closed && client.readyState === WebSocket.OPEN) {
-          safeSend(client, { orbitx: { type: 'proxy_error', code: code === 1000 ? 'GEMINI_SESSION_CLOSED' : 'GEMINI_UPSTREAM_UNAVAILABLE' } });
+          safeSend(client, { orbitx: { type: 'proxy_error', code: publicCode, closeCode: Number(code) || 0 } });
         }
         cleanup();
       });
