@@ -1001,3 +1001,31 @@ function frame(now){
 }
 function wake(){if(!raf){last=performance.now();raf=requestAnimationFrame(frame);}}
 input.addEventListener('focus',()=>{icss=null;lastType=performance.now();nextSac=performance.now()+900;wake();});
+input.addEventListener('blur',()=>setTimeout(wake,120));
+input.addEventListener('input',()=>{const now=performance.now();lastType=now;pv+=16;aim();lastAim=now;wake();});
+['keyup','click','select'].forEach(ev=>input.addEventListener(ev,()=>{if(document.activeElement===input){aim();wake();}}));
+document.addEventListener('selectionchange',()=>{if(document.activeElement===input){aim();wake();}});
+new MutationObserver(()=>wake()).observe(panel,{attributes:true,attributeFilter:['class']});
+new MutationObserver(ms=>{for(const m of ms)m.addedNodes.forEach(n=>{if(n.nodeType===1&&n.classList.contains('me')){upUntil=performance.now()+620;pv+=26;wake();}});}).observe(log,{childList:true});
+document.addEventListener('visibilitychange',wake);
+})();
+</script>
+<script id="orbitx-bot-perf-v1336-js">/*━━ [BOT-017] AI bot & chat │ v1336 │ bot-perf-v1336-js │ JS 1.5KB ━━*/
+
+(()=>{'use strict';
+const panel=document.getElementById('botPanel'),log=panel&&panel.querySelector('.obot-log');if(!log)return;
+const root=document.documentElement;let t=0;
+log.addEventListener('scroll',()=>{if(!root.classList.contains('obot-scrolling'))root.classList.add('obot-scrolling');clearTimeout(t);t=setTimeout(()=>root.classList.remove('obot-scrolling'),160);},{passive:true});
+let held=[],h2=0;
+const hold=()=>{try{const arr=document.getAnimations().filter(a=>a.playState==='running'&&a.effect&&a.effect.target&&!(a.effect.target.closest&&a.effect.target.closest('#botPanel'))&&a.effect.getTiming().iterations===Infinity);arr.forEach(a=>a.pause());held=held.concat(arr);}catch(_){}};
+let freeRaf=0;
+const free=()=>{if(freeRaf)return;let skip=2;const step=()=>{freeRaf=0;if(panel.classList.contains('active'))return;if(skip-->0){freeRaf=requestAnimationFrame(step);return;}held.splice(0,8).forEach(a=>{try{a.play()}catch(_){}});if(held.length)freeRaf=requestAnimationFrame(step);};freeRaf=requestAnimationFrame(step);};
+let was=panel.classList.contains('active');new MutationObserver(()=>{const a=panel.classList.contains('active');if(a===was)return;was=a;clearTimeout(h2);if(a){h2=setTimeout(hold,650);setTimeout(hold,1800);}else free();}).observe(panel,{attributes:true,attributeFilter:['class']});
+if(panel.classList.contains('active'))setTimeout(hold,650);
+document.addEventListener('visibilitychange',()=>{panel.style.setProperty('--obot-vis',document.hidden?'0':'1');panel.classList.toggle('obot-hidden',document.hidden);});
+})();
+</script>
+<script id="orbitx-bot-morph-v1337-js">/*━━ [BOT-018] AI bot & chat │ v1337 │ bot-morph-v1337-js │ JS 5.1KB ━━*/
+
+(()=>{'use strict';
+const panel=document.getElementById('botPanel'),orb=panel&&panel.querySelector('.obot-orb'),log=panel&&panel.querySelector('.obot-log');if(!orb||!log)return;
