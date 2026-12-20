@@ -12,6 +12,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import voiceRouter from './voice-router.cjs';
+import { attachGeminiLiveProxy, geminiLiveStatus } from './gemini-live-proxy.js';
 import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError, parseCillaModelIds, rankCillaTtsModelIds, normalizeTtsProviderOrder } from './tts-fallback.js';
 import { createFarsiHooshProvider } from './farsihoosh-tts.js';
 import mountFiles from './files.cjs';
@@ -174,6 +175,64 @@ const cloudflareFileTools = mountFiles(app, { client: cloudflareClient, accountI
 app.use(express.json({ limit: '24mb', strict: true }));
 
 app.use('/api/voice', voiceRouter);
+app.get('/api/voice/gemini-live/status', geminiLiveStatus);
+const geminiVoiceMemoryLimiter = rateLimit({
+  windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false,
+  message: { error: 'تعداد پیام‌های صوتی در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'GEMINI_VOICE_MEMORY_RATE_LIMITED' }
+});
+app.post('/api/voice/gemini-live/transcript', geminiVoiceMemoryLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const origin = String(req.get('origin') || '');
+  const localOrigin = req.protocol + '://' + req.get('host');
+  if ((origin && origin !== localOrigin) || String(req.get('sec-fetch-site') || '').toLowerCase() === 'cross-site') {
+    return res.status(403).json({ error: 'درخواست ذخیره‌سازی صوتی از مبدأ مجاز ارسال نشده است.', code: 'GEMINI_MEMORY_ORIGIN' });
+  }
+  if (!memory.enabled || !memory.pool) {
+    return res.status(503).json({ error: 'ذخیره‌سازی دائمی در دسترس نیست.', code: 'MEMORY_NOT_CONFIGURED' });
+  }
+  const conversationId = String(req.body?.conversationId || '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)) {
+    return res.status(400).json({ error: 'شناسهٔ گفت‌وگو معتبر نیست.', code: 'GEMINI_MEMORY_BAD_CONVERSATION' });
+  }
+  const incoming = Array.isArray(req.body?.messages) ? req.body.messages : [];
+  if (!incoming.length || incoming.length > 2) {
+    return res.status(400).json({ error: 'بستهٔ پیام صوتی معتبر نیست.', code: 'GEMINI_MEMORY_BAD_MESSAGES' });
+  }
+  const messages = incoming.map(item => ({
+    role: item?.role === 'assistant' ? 'assistant' : item?.role === 'user' ? 'user' : '',
+    content: typeof item?.content === 'string' ? item.content.trim().slice(0, 12000) : ''
+  })).filter(item => item.role && item.content);
+  if (!messages.length) return res.status(400).json({ error: 'متن پیام صوتی خالی است.', code: 'GEMINI_MEMORY_EMPTY' });
+  try {
+    await memory.init();
+    const userId = memory.identity(req, res);
+    await memory.pool.query('INSERT INTO orbitx_memory_users(id) VALUES($1) ON CONFLICT DO NOTHING', [userId]);
+    if (await memory.isConversationDeleted(userId, conversationId)) {
+      return res.status(409).json({ error: 'این گفت‌وگو حذف شده است.', code: 'ORBITX_CONVERSATION_DELETED' });
+    }
+    const foreignOwner = await memory.pool.query(
+      'SELECT 1 FROM orbitx_memory_conversations WHERE id=$1 AND user_id<>$2 LIMIT 1',
+      [conversationId, userId]
+    );
+    if (foreignOwner.rowCount) {
+      return res.status(404).json({ error: 'گفت‌وگو پیدا نشد.', code: 'GEMINI_MEMORY_NOT_FOUND' });
+    }
+    const recent = await memory.loadConversation(userId, conversationId, 8);
+    let saved = 0;
+    for (const item of messages) {
+      const lastSaved = recent[recent.length - 1];
+      const duplicate = !!lastSaved && lastSaved.role === item.role && lastSaved.content === item.content;
+      if (duplicate) continue;
+      await memory.saveMessage(userId, conversationId, item.role, item.content);
+      recent.push(item);
+      saved++;
+    }
+    return res.json({ ok: true, saved });
+  } catch (error) {
+    console.error('[ORBIT X] Gemini voice transcript persistence failed:', errorDetails(error));
+    return res.status(503).json({ error: 'ذخیره‌سازی پیام صوتی انجام نشد.', code: 'GEMINI_MEMORY_SAVE_FAILED' });
+  }
+});
 
 const voiceSetupLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, limit: 3, standardHeaders: 'draft-8', legacyHeaders: false,
@@ -3138,7 +3197,7 @@ app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=3"></script>\n</body>');
 
       // Add ElevenLabs realtime transport to the current conversation panel without creating a second UI.
-      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.3.0"></script>';
+      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.4.0"></script>';
       if (countOccurrences(orbitV1495Html, 'orbit-voice.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X voice client injection point is invalid or duplicated.');
       }
@@ -3464,6 +3523,7 @@ async function attachOrbitVoiceEngine(httpServer) {
 
 
 const httpServer = createServer(app);
+attachGeminiLiveProxy(httpServer);
 httpServer.listen(port, '0.0.0.0', () => {
   console.log(`[ORBIT X] web server listening on ${port}; provider: ${provider}; AI configured: ${!!client}`);
 

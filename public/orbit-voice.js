@@ -9,7 +9,9 @@ const T = (fa, en) => document.documentElement.lang === 'en' ? en : fa;
 const S = {
   wanted: false, starting: false, session: null, sdk: null, generation: 0, attempt: 0,
   muted: false, previewing: false, speaker: true, meter: 0, seen: new Map(),
-  suppress: false, pendingVoice: false, reconnectTimer: 0, reconnectAttempts: 0, stableTimer: 0
+  suppress: false, pendingVoice: false, reconnectTimer: 0, reconnectAttempts: 0, stableTimer: 0,
+  provider: 'elevenlabs', fallbackStarting: false, fallbackActive: false,
+  responseWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null
 };
 const RECONNECT_DELAYS = [800, 1700, 3400];
 const MAX_RECONNECT_ATTEMPTS = RECONNECT_DELAYS.length;
@@ -36,6 +38,12 @@ function addMessage(props) {
   if (!text) return;
   const src = String(props.source || props.role || '').toLowerCase();
   const role = src === 'user' ? 'user' : 'assistant';
+  if (role === 'user') {
+    S.lastUserText = text;
+    if (S.wanted && S.provider === 'elevenlabs') armElevenLabsReplyWatchdog(text);
+  } else {
+    clearReplyWatchdog();
+  }
   const key = role + '|' + text;
   const now = Date.now();
   const previous = S.seen.get(key);
@@ -193,6 +201,492 @@ function startMeter(session) {
   }, 90);
 }
 
+
+function clearReplyWatchdog() {
+  if (S.responseWatchdog) window.clearTimeout(S.responseWatchdog);
+  S.responseWatchdog = 0;
+}
+function armElevenLabsReplyWatchdog(text) {
+  clearReplyWatchdog();
+  if (!text || S.provider !== 'elevenlabs' || !S.wanted) return;
+  S.responseWatchdog = window.setTimeout(() => {
+    S.responseWatchdog = 0;
+    if (S.provider === 'elevenlabs' && S.wanted && S.lastUserText === text) {
+      void activateGeminiFallback('elevenlabs_reply_timeout', text);
+    }
+  }, 11000);
+}
+function prepareFallbackAudio() {
+  if (S.fallbackAudioContext || S.provider === 'gemini') return;
+  const AudioCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtor) return;
+  try {
+    S.fallbackAudioContext = new AudioCtor({ latencyHint: 'interactive' });
+    void S.fallbackAudioContext.resume().catch(() => {});
+  } catch (_) {
+    S.fallbackAudioContext = null;
+  }
+}
+function mergeTranscript(current, next) {
+  const a = String(current || '').trim();
+  const b = String(next || '').trim();
+  if (!b) return a;
+  if (!a) return b;
+  if (b.startsWith(a)) return b;
+  if (a.startsWith(b)) return a;
+  return a + ' ' + b;
+}
+function recentConversationContext(pendingText) {
+  if (!log) return '';
+  const items = Array.from(log.querySelectorAll('.obot-msg.me, .obot-msg.bot'))
+    .map(node => ({
+      role: node.classList.contains('me') ? 'user' : 'assistant',
+      text: String(node.innerText || node.textContent || '').trim().slice(0, 1800)
+    }))
+    .filter(item => item.text)
+    .slice(-16);
+  const pending = String(pendingText || '').trim();
+  if (pending && items.length) {
+    const last = items[items.length - 1];
+    if (last.role === 'user') items.pop();
+  }
+  return items.map(item => (item.role === 'user' ? 'کاربر: ' : 'دستیار: ') + item.text).join('\n').slice(-8500);
+}
+function makeGeminiSystemInstruction(pendingText) {
+  const isEnglish = document.documentElement.lang === 'en';
+  const base = isEnglish
+    ? 'You are ORBIT X, a helpful real-time voice assistant. Continue the existing conversation naturally. Be accurate, concise when appropriate, and never claim to have used tools you did not use. Speak in the language the user uses.'
+    : 'تو دستیار صوتی ORBIT X هستی. مکالمه را طبیعی و پیوسته ادامه بده. زبان پیش‌فرض فارسی معیار ایران است؛ اگر کاربر انگلیسی صحبت کرد، انگلیسی پاسخ بده. دقیق، روشن و طبیعی حرف بزن. از تکرار بی‌دلیل سؤال کاربر خودداری کن. اگر پاسخ قبلی در دسترس نیست، صادقانه بگو. از ادعای استفاده از ابزار یا حافظه‌ای که واقعاً در اختیار این اتصال نیست خودداری کن.';
+  const context = recentConversationContext(pendingText);
+  return context ? base + '\n\nزمینهٔ اخیر گفت‌وگو (برای حفظ پیوستگی):\n' + context : base;
+}
+function pcmToBase64(input, inputRate) {
+  const ratio = inputRate / 16000;
+  if (!Number.isFinite(ratio) || ratio <= 0) return '';
+  const outputLength = Math.max(1, Math.floor(input.length / ratio));
+  const bytes = new Uint8Array(outputLength * 2);
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < outputLength; i++) {
+    const position = i * ratio;
+    const left = Math.min(input.length - 1, Math.floor(position));
+    const right = Math.min(input.length - 1, left + 1);
+    const fraction = position - left;
+    const sample = Math.max(-1, Math.min(1, input[left] + (input[right] - input[left]) * fraction));
+    view.setInt16(i * 2, sample < 0 ? sample * 32768 : sample * 32767, true);
+  }
+  let binary = '';
+  const block = 0x8000;
+  for (let i = 0; i < bytes.length; i += block) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(bytes.length, i + block)));
+  }
+  return window.btoa(binary);
+}
+function disposeGeminiState(state) {
+  if (!state || state.disposed) return;
+  state.disposed = true;
+  state.manual = true;
+  if (state.turnTimer) window.clearTimeout(state.turnTimer);
+  if (state.setupTimer) window.clearTimeout(state.setupTimer);
+  if (state.processor) state.processor.onaudioprocess = null;
+  for (const source of state.sources || []) {
+    try { source.stop(); } catch (_) {}
+    try { source.disconnect(); } catch (_) {}
+  }
+  if (state.inputStream) {
+    try { state.inputStream.getTracks().forEach(track => track.stop()); } catch (_) {}
+  }
+  for (const node of [state.inputSource, state.processor, state.silentGain, state.outputGain]) {
+    try { node && node.disconnect(); } catch (_) {}
+  }
+  if (state.socket && state.socket.readyState < 2) {
+    try { state.socket.close(1000, 'ORBIT X session ended'); } catch (_) {}
+  }
+  if (state.audioContext && state.audioContext.state !== 'closed') {
+    try { void state.audioContext.close(); } catch (_) {}
+  }
+}
+
+async function persistGeminiVoiceMessages(state, messages) {
+  if (!Array.isArray(messages) || !messages.length || !state || state.disposed) return;
+  state.persistence = (state.persistence || Promise.resolve()).then(async () => {
+    let bridge = window.ORBITAI_CHAT_MEMORY;
+    for (let attempt = 0; !bridge && attempt < 12; attempt++) {
+      await new Promise(resolve => window.setTimeout(resolve, 150));
+      bridge = window.ORBITAI_CHAT_MEMORY;
+    }
+    if (!bridge || typeof bridge.conversationId !== 'function') return;
+    if (bridge.ready) await Promise.resolve(bridge.ready);
+    const conversationId = String(bridge.conversationId() || '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)) return;
+    const response = await fetch('/api/voice/gemini-live/transcript', {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ conversationId, messages })
+    });
+    if (!response.ok) throw new Error('Neon voice transcript sync failed: ' + response.status);
+  }).catch(error => {
+    console.warn('[ORBIT X] Gemini voice transcript persistence unavailable:', String(error?.name || 'Error'));
+  });
+}
+function commitGeminiTranscripts(state) {
+  if (!state || state.disposed) return;
+  const inputText = String(state.inputText || '').trim();
+  const outputText = String(state.outputText || '').trim();
+  const seeded = String(state.seededUserText || '').trim();
+  const canonicalUserText = seeded || inputText;
+  if (inputText && !seeded) addMessage({ source: 'user', message: inputText });
+  if (outputText && outputText !== state.lastCommittedOutput) {
+    addMessage({ source: 'assistant', message: outputText });
+    state.lastCommittedOutput = outputText;
+  }
+  if (inputText) S.lastUserText = inputText;
+  const persisted = [];
+  if (canonicalUserText) persisted.push({ role: 'user', content: canonicalUserText });
+  if (outputText) persisted.push({ role: 'assistant', content: outputText });
+  if (persisted.length) void persistGeminiVoiceMessages(state, persisted);
+  state.seededUserText = '';
+  state.inputText = '';
+  state.outputText = '';
+}
+function scheduleGeminiTranscriptCommit(state) {
+  if (!state.turnComplete) return;
+  if (state.turnTimer) window.clearTimeout(state.turnTimer);
+  state.turnTimer = window.setTimeout(() => {
+    state.turnTimer = 0;
+    commitGeminiTranscripts(state);
+  }, 400);
+}
+function flushGeminiPlayback(state) {
+  if (!state) return;
+  for (const source of state.sources) {
+    try { source.stop(); } catch (_) {}
+    try { source.disconnect(); } catch (_) {}
+  }
+  state.sources.clear();
+  state.playhead = 0;
+  state.outputLevel = 0;
+}
+function queueGeminiAudio(state, base64Data) {
+  if (!state || state.disposed || !state.audioContext || !state.outputGain) return;
+  let binary;
+  try { binary = window.atob(String(base64Data || '')); } catch (_) { return; }
+  if (!binary || binary.length < 2) return;
+  const sampleCount = Math.floor(binary.length / 2);
+  const bytes = new Uint8Array(sampleCount * 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i);
+  const view = new DataView(bytes.buffer);
+  const buffer = state.audioContext.createBuffer(1, sampleCount, 24000);
+  const channel = buffer.getChannelData(0);
+  let squares = 0;
+  for (let i = 0; i < sampleCount; i++) {
+    const value = view.getInt16(i * 2, true) / 32768;
+    channel[i] = value;
+    squares += value * value;
+  }
+  state.outputLevel = Math.min(1, Math.sqrt(squares / Math.max(1, sampleCount)) * 3);
+  const source = state.audioContext.createBufferSource();
+  source.buffer = buffer;
+  source.connect(state.outputGain);
+  state.sources.add(source);
+  const now = state.audioContext.currentTime;
+  const startAt = Math.max(now + 0.025, state.playhead || 0);
+  state.playhead = startAt + buffer.duration;
+  source.onended = () => {
+    state.sources.delete(source);
+    try { source.disconnect(); } catch (_) {}
+    if (!state.sources.size && !state.disposed && S.provider === 'gemini') {
+      state.outputLevel = 0;
+      setState('listening');
+    }
+  };
+  setState('speaking');
+  try { source.start(startAt); }
+  catch (_) { state.sources.delete(source); }
+}
+async function initializeGeminiAudio(state) {
+  const AudioCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtor || !navigator.mediaDevices?.getUserMedia) {
+    throw Object.assign(new Error('Audio capture is not supported.'), { code: 'GEMINI_AUDIO_UNAVAILABLE' });
+  }
+  state.inputStream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+  });
+  const context = S.fallbackAudioContext || new AudioCtor({ latencyHint: 'interactive' });
+  S.fallbackAudioContext = null;
+  state.audioContext = context;
+  await context.resume();
+  state.outputGain = context.createGain();
+  state.outputGain.gain.value = S.speaker ? 1 : 0;
+  state.outputGain.connect(context.destination);
+  state.inputSource = context.createMediaStreamSource(state.inputStream);
+  state.processor = context.createScriptProcessor(4096, 1, 1);
+  state.silentGain = context.createGain();
+  state.silentGain.gain.value = 0;
+  state.inputSource.connect(state.processor);
+  state.processor.connect(state.silentGain);
+  state.silentGain.connect(context.destination);
+  state.processor.onaudioprocess = event => {
+    if (state.disposed || !state.setupComplete || !state.socket || state.socket.readyState !== WebSocket.OPEN) return;
+    if (S.muted || S.previewing || state.socket.bufferedAmount > 786432) {
+      state.inputLevel = 0;
+      return;
+    }
+    const input = event.inputBuffer.getChannelData(0);
+    let sum = 0;
+    for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+    state.inputLevel = Math.min(1, Math.sqrt(sum / Math.max(1, input.length)) * 3);
+    const data = pcmToBase64(input, context.sampleRate);
+    if (!data) return;
+    try {
+      state.socket.send(JSON.stringify({
+        realtimeInput: {
+          audio: { mimeType: 'audio/pcm;rate=16000', data }
+        }
+      }));
+    } catch (_) {}
+  };
+  state.inputStream.getAudioTracks().forEach(track => { track.enabled = !S.muted && !S.previewing; });
+}
+function handleGeminiServerMessage(state, payload) {
+  if (!payload || typeof payload !== 'object') return;
+  if (payload.orbitx?.type === 'proxy_error') {
+    const error = new Error('Gemini Live proxy error.');
+    error.code = String(payload.orbitx.code || 'GEMINI_UPSTREAM_ERROR');
+    throw error;
+  }
+  if (payload.setupComplete) return;
+  const content = payload.serverContent;
+  if (!content) return;
+  if (content.interrupted) {
+    flushGeminiPlayback(state);
+    setState('listening');
+  }
+  const inputText = content.inputTranscription?.text || '';
+  const outputText = content.outputTranscription?.text || '';
+  if (inputText) {
+    if (state.turnComplete) state.turnComplete = false;
+    state.inputText = mergeTranscript(state.inputText, inputText);
+    scheduleGeminiTranscriptCommit(state);
+  }
+  if (outputText) {
+    state.outputText = mergeTranscript(state.outputText, outputText);
+    scheduleGeminiTranscriptCommit(state);
+  }
+  const parts = content.modelTurn?.parts;
+  if (Array.isArray(parts)) {
+    for (const part of parts) {
+      const data = part?.inlineData?.data;
+      if (typeof data === 'string' && data) queueGeminiAudio(state, data);
+    }
+  }
+  if (content.turnComplete) {
+    state.turnComplete = true;
+    scheduleGeminiTranscriptCommit(state);
+    if (!state.sources.size) setState('listening');
+  }
+}
+
+function recoverGeminiSession(state, error) {
+  if (!state || state.disposed || state.generation !== S.generation || !S.wanted || S.provider !== 'gemini') return;
+  const code = String(error?.code || 'GEMINI_UPSTREAM_UNAVAILABLE');
+  S.session = null;
+  if (S.gemini === state) S.gemini = null;
+  disposeGeminiState(state);
+  if (['GEMINI_AUTH_FAILED', 'GEMINI_RATE_LIMITED', 'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_INVALID'].includes(code)) {
+    finishVoiceSession(state.generation, explain(Object.assign(new Error('Gemini Live is unavailable.'), { code })));
+  } else {
+    scheduleReconnect(state.generation, { reason: 'error' });
+  }
+}
+
+async function startGeminiLiveSession(generation, pendingText) {
+  const statusResponse = await fetch('/api/voice/gemini-live/status', {
+    credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }
+  });
+  const status = await statusResponse.json().catch(() => ({}));
+  if (!statusResponse.ok || !status.enabled) {
+    throw Object.assign(new Error('DeepFA Gemini Live is not configured.'), {
+      code: status.code || 'GEMINI_NOT_CONFIGURED'
+    });
+  }
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    throw Object.assign(new Error('Secure microphone access is required.'), { code: 'GEMINI_AUDIO_UNAVAILABLE' });
+  }
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const socketUrl = protocol + '//' + window.location.host + '/api/voice/gemini-live';
+  const socket = new WebSocket(socketUrl);
+  const state = {
+    socket, generation, manual: false, disposed: false, setupSent: false, setupComplete: false,
+    inputStream: null, inputSource: null, processor: null, silentGain: null, outputGain: null,
+    audioContext: null, sources: new Set(), playhead: 0, inputLevel: 0, outputLevel: 0,
+    inputText: '', outputText: '', seededUserText: String(pendingText || '').trim(),
+    lastCommittedOutput: '', turnComplete: false, turnTimer: 0, setupTimer: 0, audioStarting: false
+  };
+  S.gemini = state;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const fail = error => {
+      if (settled) return;
+      settled = true;
+      if (state.setupTimer) window.clearTimeout(state.setupTimer);
+      disposeGeminiState(state);
+      if (S.gemini === state) S.gemini = null;
+      reject(error);
+    };
+    state.setupTimer = window.setTimeout(() => {
+      fail(Object.assign(new Error('Gemini Live connection timed out.'), { code: 'GEMINI_CONNECT_TIMEOUT' }));
+    }, 20000);
+    socket.onopen = () => {};
+    socket.onmessage = async event => {
+      if (generation !== S.generation || !S.wanted || state.disposed) return;
+      let payload;
+      try { payload = JSON.parse(typeof event.data === 'string' ? event.data : await event.data.text()); }
+      catch (_) { return; }
+      if (payload?.orbitx?.type === 'proxy_ready') {
+        if (state.setupSent) return;
+        state.setupSent = true;
+        const setup = {
+          setup: {
+            model: 'models/' + String(status.model || 'gemini-3.8-live'),
+            generationConfig: { responseModalities: ['AUDIO'] },
+            systemInstruction: { parts: [{ text: makeGeminiSystemInstruction(pendingText) }] },
+            inputAudioTranscription: { languageCodes: ['fa', 'en-US'] },
+            outputAudioTranscription: { languageCodes: ['fa'] }
+          }
+        };
+        try { socket.send(JSON.stringify(setup)); }
+        catch (_) { fail(Object.assign(new Error('Could not send Gemini setup.'), { code: 'GEMINI_SETUP_FAILED' })); }
+        return;
+      }
+      if (payload?.orbitx?.type === 'proxy_error') {
+        const error = Object.assign(new Error('Gemini Live proxy rejected the connection.'), {
+          code: String(payload.orbitx.code || 'GEMINI_UPSTREAM_ERROR')
+        });
+        if (!settled) fail(error); else recoverGeminiSession(state, error);
+        return;
+      }
+      if (payload?.error) {
+        const error = Object.assign(new Error('Gemini Live returned an error.'), { code: 'GEMINI_UPSTREAM_ERROR' });
+        if (!settled) fail(error); else recoverGeminiSession(state, error);
+        return;
+      }
+      if (payload?.setupComplete) {
+        if (state.audioStarting || state.setupComplete) return;
+        state.audioStarting = true;
+        try {
+          await initializeGeminiAudio(state);
+          if (generation !== S.generation || !S.wanted || state.disposed) {
+            disposeGeminiState(state);
+            return;
+          }
+          state.setupComplete = true;
+          if (state.setupTimer) window.clearTimeout(state.setupTimer);
+          state.setupTimer = 0;
+          const facade = {
+            setMicMuted: async muted => {
+              S.muted = !!muted;
+              state.inputStream?.getAudioTracks().forEach(track => { track.enabled = !S.muted && !S.previewing; });
+            },
+            setVolume: async value => {
+              const volume = Number(value?.volume);
+              if (state.outputGain) state.outputGain.gain.setTargetAtTime(Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1, state.audioContext.currentTime, 0.025);
+            },
+            getInputVolume: () => state.inputLevel,
+            getOutputVolume: () => state.outputLevel,
+            endSession: async () => disposeGeminiState(state)
+          };
+          state.facade = facade;
+          S.session = facade;
+          S.starting = false;
+          state.inputStream.getAudioTracks().forEach(track => { track.enabled = !S.muted && !S.previewing; });
+          if (pendingText && String(pendingText).trim()) {
+            socket.send(JSON.stringify({
+              realtimeInput: { text: String(pendingText).trim().slice(0, 6000) }
+            }));
+          }
+          setState('listening');
+          startMeter(facade);
+          clearStableTimer();
+          if (S.reconnectAttempts > 0) {
+            S.stableTimer = window.setTimeout(() => {
+              if (generation === S.generation && S.session === facade) S.reconnectAttempts = 0;
+            }, 30000);
+          }
+          settled = true;
+          resolve();
+        } catch (error) {
+          fail(Object.assign(error instanceof Error ? error : new Error('Gemini audio initialization failed.'), {
+            code: error?.code || 'GEMINI_AUDIO_INIT_FAILED'
+          }));
+        }
+        return;
+      }
+      try { handleGeminiServerMessage(state, payload); }
+      catch (error) {
+        if (!settled) fail(error); else recoverGeminiSession(state, error);
+      }
+    };
+    socket.onerror = () => {
+      const error = Object.assign(new Error('Gemini Live websocket failed.'), { code: 'GEMINI_UPSTREAM_UNAVAILABLE' });
+      if (!settled) fail(error); else recoverGeminiSession(state, error);
+    };
+    socket.onclose = () => {
+      if (!settled) {
+        fail(Object.assign(new Error('Gemini Live closed before setup completed.'), { code: 'GEMINI_UPSTREAM_UNAVAILABLE' }));
+        return;
+      }
+      if (!state.manual && generation === S.generation && S.wanted && S.provider === 'gemini') {
+        S.session = null;
+        if (S.gemini === state) S.gemini = null;
+        disposeGeminiState(state);
+        scheduleReconnect(generation, { reason: 'error' });
+      }
+    };
+  });
+}
+function shouldRetryGeminiStart(error) {
+  const code = String(error?.code || '');
+  return ![
+    'GEMINI_NOT_CONFIGURED', 'GEMINI_AUTH_FAILED', 'GEMINI_RATE_LIMITED',
+    'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_INVALID', 'GEMINI_ORIGIN_FORBIDDEN',
+    'GEMINI_AUDIO_UNAVAILABLE', 'NotAllowedError', 'NotFoundError',
+    'NotReadableError', 'SecurityError'
+  ].includes(code);
+}
+async function activateGeminiFallback(reason, pendingText) {
+  if (!S.wanted || S.provider === 'gemini' || S.fallbackStarting) return;
+  S.fallbackStarting = true;
+  clearReplyWatchdog();
+  clearReconnectTimer();
+  clearStableTimer();
+  const generation = ++S.generation;
+  S.attempt++;
+  const previous = S.session;
+  S.session = null;
+  S.starting = true;
+  stopMeter();
+  setState('thinking');
+  if (previous) {
+    try { await previous.endSession(); } catch (_) {}
+  }
+  S.provider = 'gemini';
+  S.fallbackActive = true;
+  toast(T('ElevenLabs پاسخ نداد؛ در حال اتصال سریع به Gemini Live…', 'ElevenLabs did not respond; switching to Gemini Live…'));
+  try {
+    await startGeminiLiveSession(generation, String(pendingText || S.lastUserText || '').trim());
+  } catch (error) {
+    if (generation !== S.generation || !S.wanted) return;
+    S.starting = false;
+    console.warn('[ORBIT X] Gemini Live fallback unavailable:', String(error?.code || error?.name || 'Error'));
+    if (shouldRetryGeminiStart(error)) scheduleReconnect(generation, { reason: 'error' });
+    else finishVoiceSession(generation, explain(error));
+  } finally {
+    if (generation === S.generation) S.fallbackStarting = false;
+  }
+}
+
 function clearReconnectTimer() {
   if (S.reconnectTimer) window.clearTimeout(S.reconnectTimer);
   S.reconnectTimer = 0;
@@ -208,10 +702,23 @@ function finishVoiceSession(generation, message) {
   S.generation++;
   S.wanted = false;
   S.starting = false;
+  clearReplyWatchdog();
+  const previousSession = S.session;
+  const previousGemini = S.gemini;
   S.session = null;
+  S.gemini = null;
+  S.provider = 'elevenlabs';
+  S.fallbackStarting = false;
+  S.fallbackActive = false;
   S.reconnectAttempts = 0;
   S.previewing = false;
   stopMeter();
+  if (previousSession) { try { void previousSession.endSession(); } catch (_) {} }
+  else if (previousGemini) disposeGeminiState(previousGemini);
+  if (S.fallbackAudioContext && S.fallbackAudioContext.state !== 'closed') {
+    try { void S.fallbackAudioContext.close(); } catch (_) {}
+    S.fallbackAudioContext = null;
+  }
   setState('');
   if (message) toast(message);
   closeUi();
@@ -242,6 +749,10 @@ function scheduleReconnect(generation, details) {
   }
   if (reason === 'agent' && isIntentionalAgentEnd(details)) {
     finishVoiceSession(generation, T('مکالمه توسط دستیار پایان یافت.', 'The assistant ended the conversation.'));
+    return;
+  }
+  if (S.provider === 'elevenlabs') {
+    void activateGeminiFallback('elevenlabs_disconnected', S.lastUserText);
     return;
   }
 
@@ -276,15 +787,27 @@ async function stop() {
   S.attempt++;
   clearReconnectTimer();
   clearStableTimer();
+  clearReplyWatchdog();
   S.reconnectAttempts = 0;
   const session = S.session;
+  const gemini = S.gemini;
   S.session = null;
+  S.gemini = null;
   S.starting = false;
+  S.fallbackStarting = false;
+  S.fallbackActive = false;
+  S.provider = 'elevenlabs';
   S.previewing = false;
   stopMeter();
   setState('');
   if (session) {
     try { await session.endSession(); } catch (_) {}
+  } else if (gemini) {
+    disposeGeminiState(gemini);
+  }
+  if (S.fallbackAudioContext && S.fallbackAudioContext.state !== 'closed') {
+    try { await S.fallbackAudioContext.close(); } catch (_) {}
+    S.fallbackAudioContext = null;
   }
 }
 
@@ -296,6 +819,10 @@ function explain(error) {
   if (code === 'VOICE_TOKEN_FAILED' || code === 'VOICE_TOKEN_UNREACHABLE') return T('دریافت مجوز مکالمه از ElevenLabs ناموفق بود. کلید و مجوز API را بررسی کن.', 'ElevenLabs could not issue a conversation token. Check API key permissions.');
   if (code === 'VOICE_ENGINE_NOT_READY') return T('موتور این صدا هنوز آماده نیست؛ صدای فعلی حفظ می‌شود.', 'This voice engine is not ready yet; your current voice is kept.');
   if (code === 'VOICE_ORIGIN_FORBIDDEN') return T('آدرس وب‌سایت در فهرست مجاز مکالمه صوتی نیست.', 'This website origin is not allowed.');
+  if (code === 'GEMINI_NOT_CONFIGURED') return T('برای فعال‌شدن پشتیبان، کلید DEEPFA_API_KEY را در محیط Render ثبت کن.', 'Add DEEPFA_API_KEY to the Render environment to enable Gemini fallback.');
+  if (code === 'GEMINI_AUTH_FAILED') return T('کلید DeepFA توسط سرویس پذیرفته نشد؛ کلید API را در Render بررسی کن.', 'DeepFA rejected its API key. Check the Render environment secret.');
+  if (code === 'GEMINI_RATE_LIMITED' || code === 'GEMINI_CAPACITY_LIMIT') return T('سهمیه یا ظرفیت فعلی Gemini Live در دسترس نیست؛ کمی بعد دوباره تلاش کن.', 'Gemini Live quota or capacity is temporarily unavailable.');
+  if (code === 'GEMINI_AUDIO_UNAVAILABLE') return T('مرورگر یا میکروفون برای مکالمهٔ پشتیبان آماده نیست.', 'The browser or microphone is unavailable for Gemini fallback.');
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return T('مکالمه زنده فقط روی HTTPS و مرورگر سازگار کار می‌کند.', 'Live voice requires HTTPS and a supported browser.');
   return T('شروع مکالمه زنده ممکن نشد. دوباره تلاش کن.', 'Could not start live conversation. Try again.');
 }
@@ -306,11 +833,32 @@ async function start(options = {}) {
   if (!retry) {
     clearReconnectTimer();
     clearStableTimer();
+    clearReplyWatchdog();
     S.reconnectAttempts = 0;
     S.wanted = true;
     S.generation++;
+    S.provider = 'elevenlabs';
+    S.fallbackActive = false;
+    S.lastUserText = '';
+    prepareFallbackAudio();
   }
   if (!S.wanted) return;
+
+  if (S.provider === 'gemini') {
+    S.starting = true;
+    const generation = S.generation;
+    try {
+      await startGeminiLiveSession(generation, '');
+    } catch (error) {
+      if (generation !== S.generation || !S.wanted) return;
+      S.starting = false;
+      console.warn('[ORBIT X] Gemini Live reconnect failed:', String(error?.code || error?.name || 'Error'));
+      scheduleReconnect(generation, { reason: 'error' });
+    }
+    return;
+  }
+
+  S.provider = 'elevenlabs';
   S.starting = true;
   const generation = S.generation;
   const attemptId = ++S.attempt;
@@ -333,13 +881,13 @@ async function start(options = {}) {
       } else throw error;
     }
     const module = await modulePromise;
-    if (generation !== S.generation || attemptId !== S.attempt || !S.wanted) return;
+    if (generation !== S.generation || attemptId !== S.attempt || !S.wanted || S.provider !== 'elevenlabs') return;
 
     const session = await module.Conversation.startSession({
       conversationToken: token,
       connectionType: 'webrtc',
       onConnect: () => {
-        if (generation !== S.generation || attemptId !== S.attempt) return;
+        if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         S.starting = false;
         setState('listening');
       },
@@ -355,25 +903,30 @@ async function start(options = {}) {
         scheduleReconnect(generation, details);
       },
       onError: (message, context) => {
-        if (generation !== S.generation || attemptId !== S.attempt) return;
+        if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         const detail = String(message || context?.message || 'Unknown voice error').slice(0, 120);
-        console.warn('[ORBIT X] voice browser error:', detail);
+        console.warn('[ORBIT X] ElevenLabs voice error; activating Gemini fallback:', detail);
+        void activateGeminiFallback('elevenlabs_runtime_error', S.lastUserText);
       },
-      onMessage: addMessage,
+      onMessage: props => {
+        if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
+        addMessage(props);
+      },
       onModeChange: modeEvent => {
-        if (generation !== S.generation || attemptId !== S.attempt) return;
+        if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         const mode = String(modeEvent?.mode || modeEvent || '').toLowerCase();
+        if (mode === 'speaking') clearReplyWatchdog();
         setState(mode === 'speaking' ? 'speaking' : mode === 'thinking' ? 'thinking' : 'listening');
       },
       onStatusChange: statusEvent => {
-        if (generation !== S.generation || attemptId !== S.attempt) return;
+        if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         const status = String(statusEvent?.status || '').toLowerCase();
         if (status === 'connecting' || status === 'disconnecting') setState('thinking');
         else if (status === 'connected') setState('listening');
       }
     });
 
-    if (generation !== S.generation || attemptId !== S.attempt || !S.wanted || disconnectHandled) {
+    if (generation !== S.generation || attemptId !== S.attempt || !S.wanted || disconnectHandled || S.provider !== 'elevenlabs') {
       try { await session.endSession(); } catch (_) {}
       return;
     }
@@ -399,16 +952,17 @@ async function start(options = {}) {
     if (generation !== S.generation || attemptId !== S.attempt || !S.wanted) return;
     S.starting = false;
     stopMeter();
-    console.warn('[ORBIT X] voice start failed:', String(error?.code || error?.name || 'Error').slice(0, 60));
-    if (canRetryStart(error)) {
-      scheduleReconnect(generation, { reason: 'error' });
-    } else {
+    console.warn('[ORBIT X] ElevenLabs start failed; activating Gemini fallback:', String(error?.code || error?.name || 'Error').slice(0, 60));
+    const micErrors = new Set(['NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError', 'SecurityError', 'secure_context_required']);
+    if (micErrors.has(String(error?.code || error?.name || ''))) {
       finishVoiceSession(generation, explain(error));
+    } else {
+      void activateGeminiFallback('elevenlabs_start_failed', S.lastUserText);
     }
   }
 }
 async function restartForVoice() {
-  if (!OC.isActive()) return;
+  if (!OC.isActive() || S.provider === 'gemini') return;
   const generation = ++S.generation;
   S.attempt++;
   clearReconnectTimer();
@@ -473,7 +1027,7 @@ if (voiceSheet && window.MutationObserver) {
 
 window.addEventListener('pagehide', () => { void stop(); }, { once: true });
 window.OrbitConversationEngine = {
-  version: '1.3.0',
+  version: '1.4.0',
   state: () => !S.wanted ? 'idle' : S.session ? 'connected' : 'connecting',
   isRunning: () => S.wanted || !!S.session,
   stop
