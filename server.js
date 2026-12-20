@@ -341,21 +341,27 @@ const chatLimiter = rateLimit({
   skip: req => req.get('x-orbit-voice-internal') === voiceInternalRequestSecret
 });
 
+const FILE_ANALYSIS_CHAT_PATHS = new Set([
+  '/api/chat', '/api/chat/gemini', '/api/chat/gapgpt', '/api/chat/cloudflare'
+]);
+
 const chatFileLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 8,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { error: 'تعداد درخواست‌های تحلیل فایل زیاد است؛ کمی بعد تلاش کنید.', code: 'CLOUDFLARE_FILES_RATE_LIMIT' },
-  skip: req => req.get('x-orbit-voice-internal') === voiceInternalRequestSecret
+  skip: req =>
+    req.get('x-orbit-voice-internal') === voiceInternalRequestSecret ||
+    req.method !== 'POST' ||
+    !FILE_ANALYSIS_CHAT_PATHS.has(String(req.originalUrl || '').split('?')[0]) ||
+    req.body?.attachments === undefined ||
+    (Array.isArray(req.body.attachments) && req.body.attachments.length === 0)
 });
 
 // Attachments are deliberately independent of the selected chat provider.
 // This middleware runs before Gemini, GapGPT, Groq/OpenAI and Cloudflare route handlers,
 // so none of their provider-specific image-only validation can reject a document first.
-const FILE_ANALYSIS_CHAT_PATHS = new Set([
-  '/api/chat', '/api/chat/gemini', '/api/chat/gapgpt', '/api/chat/cloudflare'
-]);
 app.use('/api/chat', chatFileLimiter, async (req, res, next) => {
   if (req.method !== 'POST') return next();
   const requestPath = String(req.originalUrl || '').split('?')[0];
@@ -1791,7 +1797,7 @@ app.post('/api/chat/cloudflare', cloudflareChatLimiter, async (req, res) => {
     const content = item.content.trim().slice(0, 4000);
     if (content) history.push({ role: item.role, content });
   }
-  const conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId)
+  let conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId)
     ? req.body.conversationId : randomUUID();
 
   const requestedModel = String(req.body?.model || cloudflareTextModel).trim();
@@ -2497,7 +2503,7 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
 
   const setProgress = trackChatProgress(req, wantsWebSearch ? 'searching' : 'thinking');
   const history = compactGapGPTHistory(req.body?.history);
-  const conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId)
+  let conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId)
     ? req.body.conversationId : randomUUID();
 
   const selectedModel = imageParts.length
