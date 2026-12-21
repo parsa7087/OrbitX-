@@ -107,7 +107,7 @@ assert.match(server, /Content-Security-Policy-Report-Only/);
 assert.match(server, /Reporting-Endpoints/);
 assert.match(server, /\['GET', 'HEAD'\]\.includes\(req\.method\)/,
   'Report-Only headers must be consistent across GET and HEAD document requests');
-assert.ok(server.includes("text\\\\/html") && server.includes("req.get('accept')"),
+assert.ok(server.includes("text\\/html") && server.includes("req.get('accept')"),
   'only explicit HTML Accept requests should receive Report-Only headers');
 assert.ok(server.includes('req.originalUrl.split(\'?\')[0] === CSP_REPORT_PATH'),
   'CSP intake must use its dedicated finite limiter, not the general API budget');
