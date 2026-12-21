@@ -18,7 +18,7 @@ const [suffixPart, translationPart, markerPart, historyPart, meanPart, fileStudi
   ]);
 
 function extractFunction(source, name) {
-  const pattern = new RegExp('function\\\\s+' + name + '\\\\s*\\\\([^)]*\\\\)\\\\s*\\\\{');
+  const pattern = new RegExp('function\\s+' + name + '\\s*\\([^)]*\\)\\s*\\{');
   const match = pattern.exec(source);
   assert.ok(match, name + ' helper must exist');
   let depth = 1;
@@ -28,7 +28,7 @@ function extractFunction(source, name) {
     const ch = source[i];
     if (quote) {
       if (escaped) escaped = false;
-      else if (ch === '\\\\') escaped = true;
+      else if (ch === '\\') escaped = true;
       else if (ch === quote) quote = '';
       continue;
     }
@@ -40,7 +40,7 @@ function extractFunction(source, name) {
 }
 function evaluateFunction(source, name, globals = {}) {
   const sandbox = { ...globals };
-  vm.runInNewContext(extractFunction(source, name) + '\\nglobalThis.__fn = ' + name + ';', sandbox);
+  vm.runInNewContext(extractFunction(source, name) + '\nglobalThis.__fn = ' + name + ';', sandbox);
   return sandbox.__fn;
 }
 
@@ -61,8 +61,8 @@ assert.ok(Date.now() - started < 250, 'suffix scanner should remain bounded on l
 assert.ok(meanPart.includes('function parseMeanValues(query)'));
 assert.ok(meanPart.includes('tokens.length>256'));
 const meanHelper = extractFunction(meanPart, 'parseMeanValues');
-const meanSandbox = { NUM: /^-?\\d+(?:\\.\\d+)?$/ };
-vm.runInNewContext(meanHelper + '\\nglobalThis.__parseMean = parseMeanValues;', meanSandbox);
+const meanSandbox = { NUM: /^-?\d+(?:\.\d+)?$/ };
+vm.runInNewContext(meanHelper + '\nglobalThis.__parseMean = parseMeanValues;', meanSandbox);
 assert.deepEqual(Array.from(meanSandbox.__parseMean('average 1 2.5 -4')), [1, 2.5, -4]);
 assert.equal(meanSandbox.__parseMean('mean 1'), null);
 assert.equal(meanSandbox.__parseMean('mean 1 two'), null);
@@ -74,7 +74,7 @@ const decoderStart = translationPart.indexOf('const ONLINE_TRANSLATION_ENTITIES=
 const decoderEnd = translationPart.indexOf('function applyTarget', decoderStart);
 assert.ok(decoderStart >= 0 && decoderEnd > decoderStart);
 const decoderSandbox = {};
-vm.runInNewContext(translationPart.slice(decoderStart, decoderEnd) + '\\nglobalThis.__decode = decode;', decoderSandbox);
+vm.runInNewContext(translationPart.slice(decoderStart, decoderEnd) + '\nglobalThis.__decode = decode;', decoderSandbox);
 assert.equal(decoderSandbox.__decode('&amp;lt;'), '&lt;');
 assert.equal(decoderSandbox.__decode('&amp;amp;'), '&amp;');
 assert.equal(decoderSandbox.__decode('&lt;'), '<');
@@ -95,7 +95,7 @@ const buildStart = historyPart.indexOf('function build(){');
 const buildEnd = historyPart.indexOf('function place(', buildStart);
 assert.ok(buildStart >= 0 && buildEnd > buildStart);
 const buildSource = historyPart.slice(buildStart, buildEnd);
-assert.doesNotMatch(buildSource, /\\.innerHTML\\s*=/);
+assert.doesNotMatch(buildSource, /\.innerHTML\s*=/);
 assert.ok(buildSource.includes('document.createElementNS'));
 assert.ok(buildSource.includes('heading.textContent=t[k][0]'));
 assert.ok(buildSource.includes('sub.textContent=t[k][1]'));
@@ -114,12 +114,12 @@ assert.ok(!fileStudio.includes('a.href = x.slice(i + 2, -1)'));
 // Image history preserves the raw-text contract; the shared renderer disables raw HTML
 // and KaTeX trusted commands, so the data-src text cannot become executable HTML.
 assert.ok(imageStudio.includes('message.dataset.src = strip(raw)'));
-assert.match(renderer, /new window\\.markdownit\\(\\{html:false,linkify:false/);
+assert.ok(renderer.includes('new window.markdownit({html:false,linkify:false'));
 assert.ok(renderer.includes('trust:false'));
 assert.ok(!imageStudio.includes('.innerHTML') && !imageStudio.includes('insertAdjacentHTML'));
 
 // The source-check uses an exact fetch-call regexp, not URL substring matching.
-assert.ok(ttsCheck.includes('if(!/fetch\\\\('));
+assert.ok(ttsCheck.includes('if(!/fetch\\('));
 assert.ok(!ttsCheck.includes('ttsImplementation.includes("https://generativelanguage.googleapis.com'));
 
 // Helmet report-only policy remains enabled; it is not disabled and not enforced.
