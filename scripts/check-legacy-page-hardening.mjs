@@ -8,7 +8,21 @@ import { mountOrbitPages } from '../src/pages.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pagesSource = await readFile(path.join(root, 'src/pages.js'), 'utf8');
+const serverSource = await readFile(path.join(root, 'server.js'), 'utf8');
 assert.ok(pagesSource.includes('readLegacyV1357Html'));
+assert.ok(pagesSource.includes("app.get('/ORBIT_X_v1325_bot_gemini_motion.html'"),
+  'the historical v1325 URL must remain served by its server-side page route');
+assert.ok(pagesSource.includes("'client', 'parts', 'v1346'"),
+  'the v1325 URL must be assembled from the maintained, hardened v1346 source parts');
+const pageRouteMount = serverSource.indexOf('mountOrbitPages(app, { __dirname });');
+const staticPublicMount = serverSource.indexOf("app.use(express.static(path.join(__dirname, 'public')");
+assert.ok(pageRouteMount >= 0 && staticPublicMount > pageRouteMount,
+  'the server-side legacy route must take precedence over static public files');
+await assert.rejects(
+  readFile(path.join(root, 'public', 'ORBIT_X_v1325_bot_gemini_motion.html')),
+  { code: 'ENOENT' },
+  'the obsolete, unserved monolithic v1325 HTML copy must not remain in public/'
+);
 assert.ok(!pagesSource.includes("public', 'ORBIT_X_v1357.html'"),
   'the removed monolithic snapshot must not be referenced by page routes');
 
@@ -182,6 +196,26 @@ const server = await new Promise(resolve => {
 });
 try {
   const base = 'http://127.0.0.1:' + server.address().port;
+  const v1325Response = await fetch(base + '/ORBIT_X_v1325_bot_gemini_motion.html');
+  assert.equal(v1325Response.status, 200, 'the historical v1325 URL must remain served');
+  assert.match(v1325Response.headers.get('content-type') || '', /text\\/html/i);
+  const v1325Html = await v1325Response.text();
+  for (const marker of [
+    'function stripTrailingCalculatorOperators',
+    'const ONLINE_TRANSLATION_ENTITIES=',
+    'function isStrayCommentMarker',
+    'b.replaceChildren(ico,label,count)',
+    'function parseMeanValues'
+  ]) assert.ok(v1325Html.includes(marker), 'v1325 route is missing hardened source: ' + marker);
+  for (const marker of [
+    'const shorter=candidate.replace(',
+    "function decode(value){return String(value||'').replace(/&amp;/g",
+    'const marker=/',
+    'marker.test(value)',
+    "b.innerHTML='<span class=\\"hx-fi\\"",
+    '((?:-?\\\\d+(?:\\\\.\\\\d+)?\\\\s*)+)'
+  ]) assert.ok(!v1325Html.includes(marker), 'v1325 route returned an obsolete unsafe pattern: ' + marker);
+
   for (const route of ['/ORBIT_X_v1357.html', '/ORBIT_X_v1358.html', '/ORBIT_X_v1360.html']) {
     const response = await fetch(base + route);
     assert.equal(response.status, 200, route + ' must continue to be served');
@@ -212,4 +246,4 @@ try {
 } finally {
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
 }
-console.log('Legacy v1357 page hardening passed on v1357, v1358, and v1360 routes.');
+console.log('Legacy page hardening passed: v1325 route plus v1357, v1358, and v1360 routes; obsolete public copies absent.');
