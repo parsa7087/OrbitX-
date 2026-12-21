@@ -293,13 +293,19 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
   }
 
   /* ---------- card ---------- */
-  const ICONS = {
-    save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-5-5m5 5 5-5M5 20h14"/></svg>',
-    share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v6h14v-6"/></svg>'
+  const ICON_PATHS = {
+    save: 'M12 4v11m0 0-5-5m5 5 5-5M5 20h14',
+    share: 'M12 15V4m0 0L8 8m4-4 4 4M5 13v6h14v-6'
   };
   const button = (icon, label, action) => {
     const node = document.createElement('button');
-    node.type = 'button'; node.className = 'oxim-btn'; node.innerHTML = ICONS[icon];
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', ICON_PATHS[icon] || ICON_PATHS.save);
+    svg.append(path);
+    node.type = 'button'; node.className = 'oxim-btn'; node.append(svg);
     node.setAttribute('aria-label', label); node.title = label; node.onclick = action;
     return node;
   };

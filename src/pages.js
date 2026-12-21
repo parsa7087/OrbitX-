@@ -1,12 +1,23 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { rateLimit } from 'express-rate-limit';
+
+const pageLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  // Page assembly may read many files on a cold request. Bound page generation
+  // per visitor while keeping API, WebSocket, and static assets independent.
+  limit: 300,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'تعداد درخواست‌های صفحه در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'PAGE_RATE_LIMITED' }
+});
 
 // Serves the assembled ORBIT X pages (/ORBIT_X_v*.html). Each page is built from the text parts in
 // client/parts/<version>/ plus small server-side patches, then cached in memory.
 // Moved verbatim from server.js; route registration order is unchanged.
 export function mountOrbitPages(app, { __dirname }) {
 let orbitClientHtml = null;
-app.get('/ORBIT_X_v1325_bot_gemini_motion.html', async (_req, res, next) => {
+app.get('/ORBIT_X_v1325_bot_gemini_motion.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitClientHtml === null) {
       const partNames = Array.from({ length: 6 }, (_, index) => `part-${String(index + 1).padStart(2, '0')}.txt`);
@@ -40,7 +51,7 @@ app.get('/ORBIT_X_v1325_bot_gemini_motion.html', async (_req, res, next) => {
 
 
 let orbitV1357Html = null;
-app.get('/ORBIT_X_v1357.html', async (_req, res, next) => {
+app.get('/ORBIT_X_v1357.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1357Html === null) {
       const file = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
@@ -68,7 +79,7 @@ app.get('/ORBIT_X_v1357.html', async (_req, res, next) => {
 
 
 let orbitV1358Html = null;
-app.get('/ORBIT_X_v1358.html', async (_req, res, next) => {
+app.get('/ORBIT_X_v1358.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1358Html === null) {
       const file = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
@@ -97,7 +108,7 @@ app.get('/ORBIT_X_v1358.html', async (_req, res, next) => {
 
 
 let orbitV1359Html = null;
-app.get('/ORBIT_X_v1359.html', async (_req, res, next) => {
+app.get('/ORBIT_X_v1359.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1359Html === null) {
       const partNames = Array.from({ length: 74 }, (_, index) => `part-${String(index + 1).padStart(3, '0')}.txt`);
@@ -233,7 +244,7 @@ function patchOrbitV1360Startup(source) {
 }
 
 let orbitV1360Html = null;
-app.get('/ORBIT_X_v1360.html', async (_req, res, next) => {
+app.get('/ORBIT_X_v1360.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1360Html === null) {
       const originalFile = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
@@ -265,7 +276,7 @@ app.get('/ORBIT_X_v1360.html', async (_req, res, next) => {
 });
 
 let orbitV1361Html = null;
-app.get('/ORBIT_X_v1361.html', async (_req, res, next) => {
+app.get('/ORBIT_X_v1361.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1361Html === null) {
       const partNames = Array.from({ length: 15 }, (_, index) => `part-${String(index + 1).padStart(3, '0')}.txt`);
@@ -289,7 +300,7 @@ app.get('/ORBIT_X_v1361.html', async (_req, res, next) => {
 
 let orbitV1428Html = null;
 const ORBIT_V1428_PART_COUNT = 77;
-app.get('/ORBIT_X_v1428.html', async (_req, res, next) => {
+app.get('/ORBIT_X_v1428.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1428Html === null) {
       const partNames = Array.from({ length: ORBIT_V1428_PART_COUNT }, (_, index) => 'part-' + String(index + 1).padStart(3, '0') + '.txt');
@@ -358,7 +369,7 @@ function patchOrbitV1495Images(source) {
 let orbitV1495Html = null;
 let orbitV1495HtmlPromise = null;
 const ORBIT_V1495_PART_COUNT = 70;
-app.get('/ORBIT_X_v1495.html', async (_req, res, next) => {
+app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1495Html === null) {
       // Share one in-flight assembly across the startup warm-up and concurrent visitors.
