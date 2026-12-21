@@ -72,6 +72,6 @@ assert.equal(normalizeCspReportBatch(Array.from({ length: 20 }, () => ({
 }))).length, 12, 'report batches must be capped');
 assert.equal(normalizeCspReportBatch({
   body: { effectiveDirective: 'invalid directive with spaces', blockedURL: 'https://evil.invalid/x' }
-})[0].directive, 'unknown', 'invalid directive strings must be normalized');
+}).length, 0, 'reports with malformed directive strings must be discarded');
 
 console.log('CSP reporting privacy checks passed: modern and legacy payloads, origin-only URLs, bounded batches, and sensitive-field removal.');
