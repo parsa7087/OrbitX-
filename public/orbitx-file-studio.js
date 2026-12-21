@@ -203,6 +203,15 @@
   const canShare = (file, d) => { try { const f = new File([d.blob], file.name, { type: d.blob.type }); return navigator.canShare?.({ files: [f] }) ? f : null; } catch (_) { return null; } };
   const flash = (btn, ok) => { btn.classList.add('ok'); const old = btn.firstChild; btn.replaceChildren(icon(OK)); setTimeout(() => { btn.classList.remove('ok'); btn.replaceChildren(old); }, 1400); };
 
+  /* Parse and validate absolute HTTP(S) links before assigning an href. */
+  function safeHttpHref(value) {
+    try {
+      const url = new URL(String(value));
+      if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return null;
+      return url.href;
+    } catch (_) { return null; }
+  }
+
   /* Small, safe markdown: every piece of text goes through textContent, never innerHTML. */
   function inline(parent, s) {
     const re = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g;
@@ -213,7 +222,11 @@
       if (m[1]) parent.append(el('code', '', x.slice(1, -1)));
       else if (m[2]) parent.append(el('strong', '', x.slice(2, -2)));
       else if (m[3]) parent.append(el('em', '', x.slice(1, -1)));
-      else { const i = x.indexOf(']('), a = el('a', '', x.slice(1, i)); a.href = x.slice(i + 2, -1); a.target = '_blank'; a.rel = 'noopener noreferrer'; parent.append(a); }
+      else {
+        const i = x.indexOf(']('), href = safeHttpHref(x.slice(i + 2, -1));
+        if (!href) parent.append(x);
+        else { const a = el('a', '', x.slice(1, i)); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.referrerPolicy = 'no-referrer'; parent.append(a); }
+      }
       last = m.index + x.length;
     }
     if (last < s.length) parent.append(s.slice(last));
