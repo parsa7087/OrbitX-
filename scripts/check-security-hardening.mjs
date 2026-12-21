@@ -3,11 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { sameOriginStateChangeAllowed } from '../src/security-boundaries.js';
 import { isAllowedGeminiOrigin } from '../src/gemini-live-proxy.js';
 import { createMemoryStore } from '../src/memory.js';
+import { normalizeCspReportBatch } from '../src/csp-reporting.js';
 
-const [server, files, packageJson] = await Promise.all([
+const [server, files, packageJson, cspReporting] = await Promise.all([
   readFile(new URL('../server.js', import.meta.url), 'utf8'),
   readFile(new URL('../src/files.cjs', import.meta.url), 'utf8'),
-  readFile(new URL('../package.json', import.meta.url), 'utf8').then(JSON.parse)
+  readFile(new URL('../package.json', import.meta.url), 'utf8').then(JSON.parse),
+  readFile(new URL('../src/csp-reporting.js', import.meta.url), 'utf8')
 ]);
 
 const at = marker => {
@@ -31,7 +33,7 @@ const smallParserAt = at('return smallJsonParser(req, res, next);');
 
 assert.ok(chatStatusLimiterAt < apiLimiterAt && apiLimiterAt < chatStatusAt,
   'chat status limiter must be defined before the route and the route must sit behind the global API middleware');
-assert.ok(server.includes("skip: req => req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status'"),
+assert.ok(server.includes("req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status'"),
   'chat status polling must be excluded from the lower general API budget');
 assert.match(server, /const chatStatusLimiter = rateLimit\(\{[\s\S]*?limit: 1800/,
   'chat status polling must have its own higher but finite request budget');
@@ -90,12 +92,70 @@ assert.match(
   'chat status responses must be no-store, including invalid and pending responses'
 );
 
+const site = 'https://orbit-x-ai.onrender.com';
+
+// CSP must be report-only, scoped to HTML navigations, and provide both reporting transports.
+const cspPolicyAt = at('const CSP_REPORT_ONLY_POLICY = [');
+const cspHeaderAt = at("res.set('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY_POLICY);");
+const cspApiRouteAt = at("app.post(CSP_REPORT_PATH, cspReportLimiter, cspReportJsonParser, (req, res) => {");
+const defaultParserAt = at('return smallJsonParser(req, res, next);');
+assert.ok(cspPolicyAt < cspHeaderAt && cspHeaderAt < apiLimiterAt,
+  'CSP Report-Only headers must be registered before API routes');
+assert.ok(apiLimiterAt < cspApiRouteAt && cspApiRouteAt < defaultParserAt,
+  'CSP report receiver must be rate-limited and parsed before generic API JSON middleware');
+assert.match(server, /Content-Security-Policy-Report-Only/);
+assert.match(server, /Reporting-Endpoints/);
+assert.match(server, /\['GET', 'HEAD'\]\.includes\(req\.method\)/,
+  'Report-Only headers must be consistent across GET and HEAD document requests');
+assert.ok(server.includes("text\\/html") && server.includes("req.get('accept')"),
+  'only explicit HTML Accept requests should receive Report-Only headers');
+assert.ok(server.includes('req.originalUrl.split(\'?\')[0] === CSP_REPORT_PATH'),
+  'CSP intake must use its dedicated finite limiter, not the general API budget');
+const cspLimiterStart = at('const cspReportLimiter = rateLimit({');
+const cspParserStart = at('const cspReportJsonParser = express.json({');
+const cspLimiterSource = server.slice(cspLimiterStart, cspParserStart);
+assert.ok(cspLimiterSource.includes('limit: 600') && cspLimiterSource.includes('CSP_REPORT_RATE_LIMITED'),
+  'CSP reporting must have enough bounded capacity for inline script reports');
+assert.match(server, /report-to csp/);
+assert.ok(server.includes('"report-uri " + CSP_REPORT_PATH'), 'legacy report-uri must point to the local report receiver');
+assert.match(server, /limit: '16kb'/, 'CSP reports need a small dedicated body limit');
+assert.ok(cspLimiterSource.includes('windowMs: 15 * 60 * 1000'),
+  'CSP intake must use a bounded time window');
+assert.ok(server.includes("type: ['application/csp-report', 'application/reports+json']"),
+  'both legacy and Reporting API content types must be accepted');
+assert.doesNotMatch(
+  server.slice(cspPolicyAt, cspHeaderAt),
+  /"script-src[^"]*unsafe-inline/,
+  'the monitored script policy should expose inline-script violations without enforcing them'
+);
+assert.ok(!cspReporting.includes("body['original-policy']") && !cspReporting.includes("body['referrer']"),
+  'the sanitizer must not read raw policy or referrer fields');
+assert.ok(cspReporting.includes('blockedOrigin') && cspReporting.includes('documentOrigin'),
+  'the CSP report sanitizer must not retain original policies or referrers');
+assert.ok(packageJson.scripts.check.includes('node scripts/check-csp-reporting.mjs'));
+
+// The sanitizer must drop full paths and query strings from untrusted report payloads.
+const sanitizedCsp = normalizeCspReportBatch([{
+  type: 'csp-violation',
+  url: site + '/private/document?session=secret',
+  body: {
+    effectiveDirective: 'script-src-elem',
+    blockedURL: 'https://tracker.invalid/script.js?token=secret',
+    documentURL: site + '/private/document?session=secret',
+    disposition: 'report',
+    statusCode: 200
+  }
+}]);
+assert.equal(sanitizedCsp[0].blockedOrigin, 'https://tracker.invalid');
+assert.equal(sanitizedCsp[0].documentOrigin, site);
+assert.doesNotMatch(JSON.stringify(sanitizedCsp), /secret|private|script\.js/);
+
 // Exercise the actual same-origin guard, including the missing-header fallback.
 const request = headers => ({
   protocol: 'https',
   get(name) { return headers[String(name).toLowerCase()] || ''; }
 });
-const site = 'https://orbit-x-ai.onrender.com';
+
 assert.equal(sameOriginStateChangeAllowed(request({
   host: 'orbit-x-ai.onrender.com',
   origin: site,

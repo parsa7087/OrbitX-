@@ -19,6 +19,7 @@ import { createFarsiHooshProvider } from './src/farsihoosh-tts.js';
 import mountFiles from './src/files.cjs';
 import { mountOrbitPages } from './src/pages.js';
 import { sameOriginStateChangeAllowed } from './src/security-boundaries.js';
+import { normalizeCspReportBatch } from './src/csp-reporting.js';
 
 const { verifyElevenLabsVoice } = elevenLabsDiagnostics;
 
@@ -161,6 +162,39 @@ app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
 app.use(compression({ threshold: 1024, level: 6 }));
 
+// Stage CSP in report-only mode on HTML navigations. It does not block scripts,
+// styles, media, or connections; the policy is intentionally tested before enforcement.
+const CSP_REPORT_PATH = '/api/security/csp-report';
+const CSP_REPORT_ONLY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'self'",
+  "form-action 'self'",
+  "script-src 'self' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https://www.google.com",
+  "connect-src 'self' wss://orbit-x-ai.onrender.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co",
+  "worker-src 'self' blob:",
+  "media-src 'self' data: blob:",
+  "frame-src 'self'",
+  "manifest-src 'self'",
+  "report-to csp",
+  "report-uri " + CSP_REPORT_PATH
+].join('; ');
+app.use((req, res, next) => {
+  if (
+    ['GET', 'HEAD'].includes(req.method) &&
+    !String(req.path || '').startsWith('/api/') &&
+    /(?:^|,)\s*text\/html(?:\s*;|\s*,|$)/i.test(String(req.get('accept') || ''))
+  ) {
+    res.set('Reporting-Endpoints', 'csp="https://orbit-x-ai.onrender.com' + CSP_REPORT_PATH + '"');
+    res.set('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY_POLICY);
+  }
+  return next();
+});
+
 // Keep this private marker available before request limiters are registered.
 // Internal voice-to-chat requests are server-local and must not consume visitor quotas.
 const voiceInternalRequestSecret = randomUUID();
@@ -172,7 +206,9 @@ const apiRequestLimiter = rateLimit({
   legacyHeaders: false,
   // Chat progress is polled every 650 ms while a reply is active; use its
   // separate, higher budget below so polling cannot starve normal chat APIs.
-  skip: req => req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status',
+  skip: req =>
+    (req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status') ||
+    req.originalUrl.split('?')[0] === CSP_REPORT_PATH,
   message: { error: 'تعداد درخواست‌ها در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'API_RATE_LIMITED' }
 });
 const memoryReadLimiter = rateLimit({
@@ -212,6 +248,29 @@ function protectMemoryMutation(req, res, next) {
 
 // All API traffic is counted before any JSON parser can buffer or decode a body.
 app.use('/api', apiRequestLimiter);
+const cspReportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  // A first visit may report hundreds of inline script elements. Keep a
+  // separate finite budget that can receive an entire initial page report batch.
+  limit: 600,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'گزارش‌های امنیت محتوا بیش از حد ارسال شده‌اند.', code: 'CSP_REPORT_RATE_LIMITED' }
+});
+const cspReportJsonParser = express.json({
+  limit: '16kb',
+  strict: false,
+  type: ['application/csp-report', 'application/reports+json']
+});
+app.post(CSP_REPORT_PATH, cspReportLimiter, cspReportJsonParser, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.is(['application/csp-report', 'application/reports+json'])) {
+    return res.status(415).end();
+  }
+  const reports = normalizeCspReportBatch(req.body);
+  if (reports.length) console.info('[ORBIT X] CSP Report-Only violations:', reports);
+  return res.status(204).end();
+});
 app.get('/api/chat/status', chatStatusLimiter, (req, res) => {
   res.set('Cache-Control', 'no-store');
   const id = String(req.query?.id || '');
