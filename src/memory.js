@@ -141,7 +141,7 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
   function identity(req, res) {
     const raw = String(req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(COOKIE + '='));
     if (raw) {
-      const value = decodeURIComponent(raw.slice(COOKIE.length + 1)), split = value.lastIndexOf('.');
+      const value = raw.slice(COOKIE.length + 1), split = value.lastIndexOf('.');
       if (split > 0) {
         const id = value.slice(0, split), sig = value.slice(split + 1), expected = sign(id);
         try { if (/^[0-9a-f-]{36}$/i.test(id) && sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return id; } catch (_) {}
