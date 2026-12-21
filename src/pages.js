@@ -399,10 +399,10 @@ function patchOrbitV1495Images(source) {
   html = swap(html,
     'const extra=window.OrbitPlus?.take()||{attachments:[],tools:[]};',
     'const extra=window.OrbitPlus?.take()||{attachments:[],tools:[]};window.OrbitImages?.intent(q,extra);');
-  // Chat history must save the image marker together with the caption.
+  // Persist image identity in plain chat text, not in the Markdown renderer source.
   html = swap(html,
-    'const textOf=m=>{if(m.dataset&&m.dataset.src!=null)return m.dataset.src;',
-    'const textOf=m=>{if(m.dataset&&m.dataset.orbitRaw)return m.dataset.orbitRaw;if(m.dataset&&m.dataset.src!=null)return m.dataset.src;');
+    'const textOf=m=>{if(m.dataset&&m.dataset.src!=null)return m.dataset.src;const c=m.cloneNode(true);c.querySelectorAll(\'.ov,.obot-took,.gx-caret,.obot-fx,.obx-bar\').forEach(x=>x.remove());return c.textContent;};',
+    'const textOf=m=>{const imageId=String(m.dataset&&m.dataset.oxImg||\'\');if(imageId.length>=6&&imageId.length<=32&&/^[a-z0-9]+$/.test(imageId)){const source=String(m.dataset&&m.dataset.src!=null?m.dataset.src:m.textContent||\'\').trim();return source.replace(/\\s*⟦oximg:[a-z0-9]{6,32}⟧/g,\'\')+\' ⟦oximg:\'+imageId+\'⟧\';}if(m.dataset&&m.dataset.orbitRaw)return m.dataset.orbitRaw;if(m.dataset&&m.dataset.src!=null)return m.dataset.src;const c=m.cloneNode(true);c.querySelectorAll(\'.ov,.obot-took,.gx-caret,.obot-fx,.obx-bar\').forEach(x=>x.remove());return c.textContent;};');
   // History preview and "copy chat" show the text without the marker.
   html = swap(html, 'd.textContent=m.t;d.dir=', 'd.textContent=window.OrbitImages?.strip(m.t)??m.t;d.dir=');
   html = swap(html, "L('من: ','Me: '):'ORBIT AI: ')+m.t)", "L('من: ','Me: '):'ORBIT AI: ')+(window.OrbitImages?.strip(m.t)??m.t))");

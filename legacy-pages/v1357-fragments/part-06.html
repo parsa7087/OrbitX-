@@ -3812,11 +3812,12 @@ function update(info){
   S.mk.t=Math.min(1,Math.max(0,(Math.log10(a)-RLO)/RSPAN));
   if(!S.init){S.lnSide.x=S.lnSide.t-2.4;S.lnRw.x=S.lnRw.t;S.lnRh.x=S.lnRh.t;S.lnS.x=S.lnS.t;S.mk.x=0;}
   S.init=1;
-  const r=a/ref.a,nm=T(ref.fa,ref.e);let txt;
-  if(r>=.95&&r<=1.05)txt=T(`تقریباً هم‌اندازهٔ <b>${nm}</b>`,`about the size of <b>${nm}</b>`);
-  else if(r>1)txt=T(`≈ <b>${nf(r,3)}</b> برابر ${nm}`,`≈ <b>${nf(r,3)}×</b> ${nm}`);
-  else txt=T(`≈ <b>${nf(r*100,3)}٪</b> از ${nm}`,`≈ <b>${nf(r*100,3)}%</b> of ${nm}`);
-  S.cmp.innerHTML=txt;
+  const r=a/ref.a,nm=T(ref.fa,ref.e);let lead='',emphasis='',tail='';
+  if(r>=.95&&r<=1.05){lead=T('تقریباً هم‌اندازهٔ ','about the size of ');emphasis=nm;}
+  else if(r>1){lead='≈ ';emphasis=T(nf(r,3),nf(r,3)+'×');tail=T(' برابر '+nm,' '+nm);}
+  else{lead='≈ ';emphasis=T(nf(r*100,3)+'٪',nf(r*100,3)+'%');tail=T(' از '+nm,' of '+nm);}
+  const bold=document.createElement('b');bold.textContent=emphasis;
+  S.cmp.replaceChildren(document.createTextNode(lead),bold,document.createTextNode(tail));
  }
  anatomy(info);
  if(reduce()){['lnSide','lnRw','lnRh','lnS','mk'].forEach(k=>{S[k].x=S[k].t;S[k].v=0;});S.sh=S.zero?0:1;S.rf=1;S.big.textContent=S.numFinal;draw();}
@@ -3834,7 +3835,9 @@ function anatomy(info){
  else if(N>=1)note=T(`هر ${fs} شامل ${nf(N,6)} تا ${ts} است؛ شبکه این تقسیم را نشان می‌دهد.`,`One ${fs} contains ${nf(N,6)} × ${ts}; the grid shows the subdivision.`);
  else note=T(`${nf(1/N,6)} تا ${fs} کنار هم یک ${ts} می‌سازند؛ خانهٔ روشن همان ۱ ${fs} است.`,`${nf(1/N,6)} × ${fs} make one ${ts}; the lit cell is 1 ${fs}.`);
  if(Math.sqrt(Math.max(N,1/N))>44)note+=' '+T('(شبکه نمادین است)','(grid is symbolic)');
- S.anatT.innerHTML=`<strong>1 ${fs} = ${nf(N,8)} ${ts}</strong><span>${note}</span>`;
+ const equation=document.createElement('strong');equation.textContent='1 '+fs+' = '+nf(N,8)+' '+ts;
+ const explanation=document.createElement('span');explanation.textContent=note;
+ S.anatT.replaceChildren(equation,explanation);
  if(key===S.key)return;S.key=key;
  const svg=S.anat;svg.textContent='';
  const sz=88,o=4;svg.append(el('rect',{class:'ax-tile',x:o,y:o,width:sz,height:sz,rx:3}));

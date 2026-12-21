@@ -108,7 +108,11 @@
      element.classList.contains('obot-dots'))return;
   const role=element.classList.contains('me')?'user':element.classList.contains('bot')?'assistant':'';
   if(!role)return;
-  const content=String(element.dataset.orbitRaw||element.textContent||'').trim();
+  const imageId=String(element.dataset.oxImg||'');
+  const imageSource=String(element.dataset.src??element.textContent??'').trim();
+  const content=imageId.length>=6&&imageId.length<=32&&/^[a-z0-9]+$/.test(imageId)
+   ?imageSource.replace(/\s*⟦oximg:[a-z0-9]{6,32}⟧/g,'')+' ⟦oximg:'+imageId+'⟧'
+   :String(element.dataset.orbitRaw||element.textContent||'').trim();
   if(!content)return;
   const record=nodeRecords.get(element);
   if(record&&record.conversationId===conversationId&&memory.includes(record.item)){

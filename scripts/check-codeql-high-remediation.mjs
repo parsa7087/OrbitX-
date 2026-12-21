@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
-const [suffixPart, translationPart, markerPart, historyPart, meanPart, legacySuffixPart, legacyTranslationPart, legacyMarkerPart, legacyHistoryPart, legacyMeanPart, fileStudio, imageStudio, renderer, ttsCheck, server] =
+const [suffixPart, translationPart, markerPart, historyPart, meanPart, legacySuffixPart, legacyTranslationPart, legacyMarkerPart, legacyHistoryPart, legacyMeanPart, fileStudio, imageStudio, renderer, ttsCheck, server, legacyArea, pages, imageMemoryBridge] =
   await Promise.all([
     read('client/parts/v1495/part-027.txt'),
     read('client/parts/v1495/part-033.txt'),
@@ -19,7 +19,10 @@ const [suffixPart, translationPart, markerPart, historyPart, meanPart, legacySuf
     read('public/orbitx-image-studio.js'),
     read('public/orbitx-message-renderer.js'),
     read('scripts/check-v1428-integration.mjs'),
-    read('server.js')
+    read('server.js'),
+    read('legacy-pages/v1357-fragments/part-06.html'),
+    read('src/pages.js'),
+    read('public/orbitx-memory-bridge-v1428.js')
   ]);
 
 function extractFunction(source, name) {
@@ -167,20 +170,51 @@ assert.ok(fileStudio.includes('revokePreviewBlob();'),
   'Blob URLs must be revoked when switching preview/code tabs');
 
 
-// Image marker hydration may inspect the original source, but must never copy DOM text
-// back into the renderer-owned data-orbit-raw property (the rich-HTML renderer sink).
+// Image captions and marker IDs must not enter the Markdown/raw-HTML renderer channel.
 const imageHydrate = extractFunction(imageStudio, 'hydrate');
-assert.ok(imageHydrate.includes("typeof message.dataset.orbitRaw === 'string'"),
-  'image hydration must prefer the original renderer-owned source when available');
-assert.ok(imageHydrate.includes('message.dataset.src ?? message.textContent'),
-  'legacy image markers must remain discoverable when no renderer source is present');
+const imageAttach = extractFunction(imageStudio, 'attach');
 assert.ok(imageHydrate.includes("MARK.exec(raw || '')"),
-  'image marker detection must remain functional');
-assert.ok(!imageHydrate.includes('message.dataset.orbitRaw = raw'),
-  'DOM-derived image text must not be assigned to the renderer-owned HTML source');
-assert.ok(imageStudio.includes("message.dataset.orbitRaw = caption + ' ⟦oximg:' + id + '⟧';"),
-  'newly generated image messages must keep their original, app-created raw source');
+  'legacy image markers must remain discoverable during restoration');
+assert.ok(imageHydrate.includes('message.dataset.oxImg = match[1]'),
+  'legacy markers must be migrated to the dedicated image-ID attribute');
+assert.ok(imageHydrate.includes('delete message.dataset.orbitRaw'),
+  'image hydration must clear the old renderer-source property');
+assert.ok(!/message\\.dataset\\.orbitRaw\\s*=(?!=)/.test(imageHydrate),
+  'image hydration must never write DOM-derived text into the renderer-source property');
+assert.ok(imageAttach.includes('message.dataset.oxImg = id'),
+  'new image messages must set their independent image ID before text mutation');
+assert.ok(imageAttach.includes('delete message.dataset.orbitRaw'),
+  'new image messages must not preserve a renderer raw-source value');
+assert.ok(!imageAttach.includes('dataset.orbitRaw ='),
+  'image attachment must never seed the Markdown source from a user caption');
 assert.ok(imageStudio.includes('message.dataset.src = strip(raw)'));
+assert.ok(!/message\\.dataset\\.orbitRaw\\s*=(?!=)/.test(imageStudio));
+assert.ok(renderer.includes('function markImageMessage(el,raw)'));
+const imageMarkerHelper = extractFunction(renderer, 'markImageMessage');
+const markImageMessage = evaluateFunction(renderer, 'markImageMessage', {
+  pendingRenders: new Map(),
+  IMAGE_MARKER: /⟦oximg:([a-z0-9]{6,32})⟧/
+});
+const mockImageMessage = {
+  dataset: {}, textContent: '',
+  classList: { remove(...names) { this.removed = names; } }
+};
+assert.equal(markImageMessage(mockImageMessage, 'Image caption ⟦oximg:abc123⟧'), true);
+assert.equal(mockImageMessage.dataset.oxImg, 'abc123');
+assert.equal(mockImageMessage.dataset.src, 'Image caption');
+assert.equal(mockImageMessage.textContent, 'Image caption');
+assert.equal(mockImageMessage.dataset.orbitRaw, undefined);
+assert.ok(imageMarkerHelper.includes('el.textContent=clean'));
+const rendererRender = extractFunction(renderer, 'render');
+const rendererScan = extractFunction(renderer, 'scan');
+assert.ok(rendererRender.indexOf('markImageMessage(el,text)') < rendererRender.indexOf('el.innerHTML=html'),
+  'direct rendering must divert image messages before the innerHTML sink');
+assert.ok(rendererScan.includes('if(markImageMessage(el,raw))return;'),
+  'automatic scans must divert marker-bearing messages before Markdown rendering');
+assert.ok(pages.includes('const imageId=String(m.dataset&&m.dataset.oxImg||'),
+  'local chat serialization must persist image IDs separately from Markdown source');
+assert.ok(imageMemoryBridge.includes('const imageId=String(element.dataset.oxImg||'),
+  'Neon memory serialization must persist image IDs separately from Markdown source');
 assert.ok(renderer.includes('new window.markdownit({html:false,linkify:false'));
 assert.ok(renderer.includes('trust:false'));
 assert.ok(!imageStudio.includes('.innerHTML') && !imageStudio.includes('insertAdjacentHTML'));

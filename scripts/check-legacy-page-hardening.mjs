@@ -179,6 +179,22 @@ for (const marker of [
   'b.replaceChildren(ico,label,count)',
   'function parseLegacyMeanValues'
 ]) assert.ok(assembledSource.includes(marker), 'assembled source is missing ' + marker);
+
+const areaCompareStart = assembledSource.indexOf('const r=a/ref.a,nm=T(ref.fa,ref.e);');
+const areaCompareEnd = assembledSource.indexOf('S.cmp.replaceChildren', areaCompareStart);
+assert.ok(areaCompareStart >= 0 && areaCompareEnd > areaCompareStart,
+  'legacy area comparison must create its emphasized label with DOM text nodes');
+assert.ok(!assembledSource.slice(areaCompareStart, areaCompareEnd + 120).includes('S.cmp.innerHTML='),
+  'legacy area comparison must not parse dynamic text as HTML');
+const anatomyStart = assembledSource.indexOf('function anatomy(info){');
+const anatomyEnd = assembledSource.indexOf('if(key===S.key)return;', anatomyStart);
+assert.ok(anatomyStart >= 0 && anatomyEnd > anatomyStart,
+  'legacy geometry explanation must keep its DOM construction block');
+const anatomySource = assembledSource.slice(anatomyStart, anatomyEnd);
+assert.ok(anatomySource.includes('S.anatT.replaceChildren(equation,explanation)'),
+  'legacy geometry explanation must use textContent-backed nodes');
+assert.ok(!anatomySource.includes('S.anatT.innerHTML='),
+  'legacy geometry explanation must not reinterpret dynamic text as HTML');
 for (const marker of [
   'const shorter=candidate.replace(',
   "function decode(value){return String(value||'').replace(/&amp;/g",
@@ -240,6 +256,12 @@ try {
       route + ' must not return the history-filter text-to-HTML sink');
     assert.ok(html.includes('function parseLegacyMeanValues'),
       route + ' must use the bounded mean input parser');
+    assert.ok(html.includes('S.cmp.replaceChildren(document.createTextNode(lead),bold,document.createTextNode(tail))'),
+      route + ' must render area comparison text without innerHTML');
+    assert.ok(html.includes('S.anatT.replaceChildren(equation,explanation)'),
+      route + ' must render geometry explanation with textContent-backed nodes');
+    assert.ok(!html.includes('S.cmp.innerHTML=') && !html.includes('S.anatT.innerHTML='),
+      route + ' must not reinterpret dynamic area text as HTML');
     assert.ok(!html.includes('m=qn.match(/^(?:میانگین|متوسط|معدل|average|avg|mean|miangin)\\s+((?:-?\\d+(?:\\.\\d+)?\\s*)+)$/);'),
       route + ' must not return the nested repeated-number mean regexp');
   }
