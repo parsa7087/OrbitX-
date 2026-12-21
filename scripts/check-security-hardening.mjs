@@ -37,7 +37,7 @@ assert.match(server, /limit: '8mb'/, 'large conversation restore requests must r
 assert.match(server, /limit: '1mb'/, 'ordinary API JSON bodies must use the smaller default limit');
 assert.match(server, /app.use\('\/api\/chat', chatJsonParser\)/);
 assert.match(server, /app.use\('\/api\/memory\/conversation\/:conversationId\/restore', memoryRestoreJsonParser\)/);
-assert.ok(!server.includes("app.use(express.json({ limit: '24mb', strict: true }})"),
+assert.ok(!server.includes("app.use(express.json({ limit: '24mb', strict: true }));"),
   'the former global 24 MB parser must not return');
 assert.match(server, /limit: 600/, 'a general API request budget must exist');
 assert.match(server, /limit: 180/, 'memory reads must have a separate budget');
