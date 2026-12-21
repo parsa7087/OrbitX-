@@ -18,6 +18,7 @@ import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError, parseCillaMode
 import { createFarsiHooshProvider } from './src/farsihoosh-tts.js';
 import mountFiles from './src/files.cjs';
 import { mountOrbitPages } from './src/pages.js';
+import { sameOriginStateChangeAllowed } from './src/security-boundaries.js';
 
 const { verifyElevenLabsVoice } = elevenLabsDiagnostics;
 
@@ -203,35 +204,9 @@ const memoryWriteLimiter = rateLimit({
   message: { error: 'تعداد درخواست‌های تغییر حافظه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'MEMORY_WRITE_RATE_LIMITED' }
 });
 
-function sameOriginMemoryMutationAllowed(req) {
-  const fetchSite = String(req.get('sec-fetch-site') || '').toLowerCase();
-  if (fetchSite === 'cross-site') return false;
-
-  let targetOrigin;
-  try {
-    targetOrigin = new URL(req.protocol + '://' + req.get('host')).origin;
-  } catch (_) {
-    return false;
-  }
-
-  const origin = String(req.get('origin') || '').trim();
-  if (origin) {
-    try { return new URL(origin).origin === targetOrigin; }
-    catch (_) { return false; }
-  }
-
-  const referer = String(req.get('referer') || '').trim();
-  if (referer) {
-    try { return new URL(referer).origin === targetOrigin; }
-    catch (_) { return false; }
-  }
-
-  // Modern same-origin fetches carry Fetch Metadata even when Origin is omitted.
-  return fetchSite === 'same-origin';
-}
 function protectMemoryMutation(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  if (!sameOriginMemoryMutationAllowed(req)) {
+  if (!sameOriginStateChangeAllowed(req)) {
     return res.status(403).json({
       error: 'درخواست تغییر حافظه باید از مبدأ خود ORBIT X ارسال شود.',
       code: 'MEMORY_ORIGIN_FORBIDDEN'
