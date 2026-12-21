@@ -110,18 +110,18 @@ assert.ok(server.includes('report-uri ' + CSP_REPORT_PATH), 'legacy report-uri m
 assert.match(server, /limit: '16kb'/, 'CSP reports need a small dedicated body limit');
 assert.ok(server.includes('limit: 60') && server.includes('CSP_REPORT_RATE_LIMITED'),
   'CSP reporting must have its own rate limit');
-assert.match(server, /type: \\[\s*'application\\/csp-report', 'application\\/reports\\+json'\s*\\]/,
+assert.ok(server.includes("type: ['application/csp-report', 'application/reports+json']"),
   'both legacy and Reporting API content types must be accepted');
 assert.doesNotMatch(
   server.slice(cspPolicyAt, cspHeaderAt),
   /"script-src[^"]*unsafe-inline/,
   'the monitored script policy should expose inline-script violations without enforcing them'
 );
-assert.doesNotMatch(cspReporting, /body\\[['\"]original-policy/);
-assert.doesNotMatch(cspReporting, /body\\[['\"]referrer/);
+assert.ok(!cspReporting.includes("body['original-policy']") && !cspReporting.includes("body['referrer']"),
+  'the sanitizer must not read raw policy or referrer fields');
 assert.ok(cspReporting.includes('blockedOrigin') && cspReporting.includes('documentOrigin'),
   'the CSP report sanitizer must not retain original policies or referrers');
-assert.match(packageJson.scripts.check, /check-csp-reporting\\.mjs/);
+assert.ok(packageJson.scripts.check.includes('node scripts/check-csp-reporting.mjs'));
 
 // The sanitizer must drop full paths and query strings from untrusted report payloads.
 const sanitizedCsp = normalizeCspReportBatch([{
