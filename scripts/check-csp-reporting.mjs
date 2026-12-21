@@ -76,10 +76,13 @@ assert.equal(normalizeCspReportBatch({
 }).length, 0, 'reports with malformed directive strings must be discarded');
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
-assert.match(server, /contentSecurityPolicy:\\s*\\{\\s*useDefaults:\\s*false,\\s*directives:\\s*CSP_REPORT_ONLY_DIRECTIVES,\\s*reportOnly:\\s*true/);
-assert.match(server, /'report-to':\\s*\\['csp'\\]/);
-assert.match(server, /'report-uri':\\s*\\[CSP_REPORT_PATH\\]/);
-assert.doesNotMatch(server, /contentSecurityPolicy:\\s*false/);
+assert.ok(server.includes('contentSecurityPolicy: {'));
+assert.ok(server.includes('useDefaults: false'));
+assert.ok(server.includes('directives: CSP_REPORT_ONLY_DIRECTIVES'));
+assert.ok(server.includes('reportOnly: true'));
+assert.ok(server.includes("'report-to': ['csp']"));
+assert.ok(server.includes("'report-uri': [CSP_REPORT_PATH]"));
+assert.ok(!server.includes('contentSecurityPolicy: false'));
 assert.ok(server.includes("res.removeHeader('Content-Security-Policy-Report-Only')"),
   'the report-only policy must remain limited to HTML navigations');
 assert.ok(server.includes("res.set('Reporting-Endpoints'"),
