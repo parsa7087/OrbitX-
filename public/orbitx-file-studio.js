@@ -130,22 +130,60 @@
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const ICON = {
-    doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
-    code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
-    data: '<path d="M8 4C6.5 4 6 5 6 6.5v2.2C6 10 5.2 11 4 12c1.2 1 2 2 2 3.3v2.2C6 19 6.5 20 8 20M16 4c1.5 0 2 1 2 2.5v2.2c0 1.3.8 2.3 2 3.3-1.2 1-2 2-2 3.3v2.2c0 1.5-.5 2.5-2 2.5"/>',
-    sheet: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/>',
-    web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/>',
-    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5-5 4 4 2.5-2.5L20 18"/>',
-    sub: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7 11h4M13 11h4M7 15h2M11 15h6"/>'
+    doc: [
+      ['path', { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z' }],
+      ['path', { d: 'M14 3v5h5M9 13h6M9 17h4' }]
+    ],
+    code: [
+      ['path', { d: 'm8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14' }]
+    ],
+    data: [
+      ['path', { d: 'M8 4C6.5 4 6 5 6 6.5v2.2C6 10 5.2 11 4 12c1.2 1 2 2 2 3.3v2.2C6 19 6.5 20 8 20M16 4c1.5 0 2 1 2 2.5v2.2c0 1.3.8 2.3 2 3.3-1.2 1-2 2-2 3.3v2.2c0 1.5-.5 2.5-2 2.5' }]
+    ],
+    sheet: [
+      ['rect', { x: '4', y: '4', width: '16', height: '16', rx: '2' }],
+      ['path', { d: 'M4 10h16M4 15h16M10 4v16' }]
+    ],
+    web: [
+      ['circle', { cx: '12', cy: '12', r: '9' }],
+      ['path', { d: 'M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18' }]
+    ],
+    image: [
+      ['rect', { x: '3.5', y: '4.5', width: '17', height: '15', rx: '2' }],
+      ['circle', { cx: '9', cy: '10', r: '1.6' }],
+      ['path', { d: 'm4 18 5-5 4 4 2.5-2.5L20 18' }]
+    ],
+    sub: [
+      ['rect', { x: '3.5', y: '5', width: '17', height: '14', rx: '2.5' }],
+      ['path', { d: 'M7 11h4M13 11h4M7 15h2M11 15h6' }]
+    ]
   };
-  const iconKey = ext => ({ md: 'doc', txt: 'doc', tex: 'doc', srt: 'sub', json: 'data', xml: 'data', yaml: 'data', yml: 'data', csv: 'sheet', html: 'web', svg: 'image' })[ext] || 'code';
-  const svg = key => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = ICON[key] || ICON.code; return s; };
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const svg = key => {
+    const s = document.createElementNS(SVG_NS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true');
+    for (const [tag, attributes] of (ICON[key] || ICON.code)) {
+      const child = document.createElementNS(SVG_NS, tag);
+      for (const [name, value] of Object.entries(attributes)) child.setAttribute(name, value);
+      s.append(child);
+    }
+    return s;
+  };
   const DL = '<path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14"/>';
   const CP = '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M5.5 15.5v-9a2 2 0 0 1 2-2h9"/>';
   const OK = '<path d="m5 12.5 4.5 4.5L19 7.5"/>';
   const SH = '<path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>';
   const X = '<path d="M6 6l12 12M18 6 6 18"/>';
-  const icon = path => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = path; return s; };
+  const icon = d => {
+    const s = document.createElementNS(SVG_NS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true');
+    const child = document.createElementNS(SVG_NS, 'path');
+    child.setAttribute('d', d);
+    s.append(child);
+    return s;
+  };
   const iconBtn = (cls, path, label) => { const b = el('button', cls); b.type = 'button'; b.setAttribute('aria-label', label); b.title = label; b.append(icon(path)); return b; };
 
   const sizeText = n => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
