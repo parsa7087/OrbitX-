@@ -2967,16 +2967,7 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
 });
 
 
-const orbitPageLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  // Page assembly may read many files on a cold request. Bound page generation
-  // per visitor while keeping API, WebSocket, and static assets independent.
-  limit: 300,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  message: { error: 'تعداد درخواست‌های صفحه در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'PAGE_RATE_LIMITED' }
-});
-mountOrbitPages(app, { __dirname, pageLimiter: orbitPageLimiter });
+mountOrbitPages(app, { __dirname });
 
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 app.use((_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
