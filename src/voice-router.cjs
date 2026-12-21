@@ -52,10 +52,10 @@ const voicesLimiter = rateLimit({
 });
 
 const VOICES = [
-  { id: 'sara', name: 'Sara', desc: 'صدای زنانه', descEn: 'Female voice' },
-  { id: 'myriam', name: 'Myriam', desc: 'صدای زنانه', descEn: 'Female voice' },
-  { id: 'javid', name: 'Javid', desc: 'صدای مردانه', descEn: 'Male voice' },
-  { id: 'kasra', name: 'Kasra', desc: 'صدای مردانه', descEn: 'Male voice' }
+  { id: 'sara', name: 'Sara', desc: 'صدای زنانه', descEn: 'Female voice', provider: 'elevenlabs' },
+  { id: 'myriam', name: 'Myriam', desc: 'صدای زنانه', descEn: 'Female voice', provider: 'gemini', geminiVoiceName: 'Sulafat' },
+  { id: 'javid', name: 'Javid', desc: 'صدای مردانه', descEn: 'Male voice', provider: 'gemini', geminiVoiceName: 'Achird' },
+  { id: 'kasra', name: 'Kasra', desc: 'صدای مردانه', descEn: 'Male voice', provider: 'gemini', geminiVoiceName: 'Algieba' }
 ];
 
 const previewCache = new Map();
@@ -223,6 +223,21 @@ router.get('/voices', voicesLimiter, async (req, res) => {
   try {
     const providerAccount = await providerAccountCheck();
     const voices = await Promise.all(VOICES.map(async voice => {
+      if (voice.provider === 'gemini') {
+        const geminiConfigured = !!String(process.env.GEMINI_API_KEY || process.env.GEMINI_TTS_API_KEY || '').trim();
+        return {
+          id: voice.id,
+          name: voice.name,
+          desc: voice.desc,
+          descEn: voice.descEn,
+          provider: 'gemini',
+          preview: '',
+          previewStatus: geminiConfigured ? 'gemini_live_ready' : 'gemini_live_not_configured',
+          providerVerified: true,
+          available: geminiConfigured,
+          configured: geminiConfigured
+        };
+      }
       const suffix = voice.id.toUpperCase();
       const voiceId = String(process.env['ELEVENLABS_VOICE_' + suffix] || '').trim();
       const suppliedPreview = String(process.env['ELEVENLABS_PREVIEW_' + suffix] || '').trim();
@@ -241,6 +256,7 @@ router.get('/voices', voicesLimiter, async (req, res) => {
         name: voice.name,
         desc: voice.desc,
         descEn: voice.descEn,
+        provider: voice.provider || 'elevenlabs',
         preview,
         previewStatus,
         providerVerified: providerCheck.verified,

@@ -10,10 +10,15 @@ const S = {
   wanted: false, starting: false, session: null, sdk: null, generation: 0, attempt: 0,
   muted: false, previewing: false, speaker: true, meter: 0, seen: new Map(),
   suppress: false, pendingVoice: false, reconnectTimer: 0, reconnectAttempts: 0, stableTimer: 0,
-  provider: 'elevenlabs', fallbackStarting: false, fallbackActive: false,
+  provider: 'elevenlabs', geminiVoiceKey: '', fallbackStarting: false, fallbackActive: false,
   responseWatchdog: 0, connectWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null,
   liveTextStreams: new Map(), completedTextStreams: new Map()
 };
+const GEMINI_VOICE_PROFILES = Object.freeze({
+  myriam: Object.freeze({ voiceName: 'Sulafat', model: 'gemini-3.8-live' }),
+  javid: Object.freeze({ voiceName: 'Achird', model: 'gemini-3.8-live' }),
+  kasra: Object.freeze({ voiceName: 'Algieba', model: 'gemini-3.8-live' })
+});
 const RECONNECT_DELAYS = [800, 1700, 3400];
 const MAX_RECONNECT_ATTEMPTS = RECONNECT_DELAYS.length;
 
@@ -306,6 +311,7 @@ async function loadVoices() {
       name: voice.name,
       desc: voice.desc,
       descEn: voice.descEn,
+      provider: voice.provider || 'elevenlabs',
       preview: voice.preview
     })));
     OC.setVoicesState(voices.length ? 'ready' : 'error');
@@ -674,7 +680,7 @@ function recoverGeminiSession(state, error) {
   }
 }
 
-async function startGeminiLiveSession(generation, pendingText) {
+async function startGeminiLiveSession(generation, pendingText, voiceKey = '') {
   const statusResponse = await fetch('/api/voice/gemini-live/status', {
     credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }
   });
@@ -687,11 +693,14 @@ async function startGeminiLiveSession(generation, pendingText) {
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
     throw Object.assign(new Error('Secure microphone access is required.'), { code: 'GEMINI_AUDIO_UNAVAILABLE' });
   }
+  const selectedGeminiProfile = GEMINI_VOICE_PROFILES[String(voiceKey || '').trim().toLowerCase()] || null;
+  const requestedGeminiModel = selectedGeminiProfile?.model || String(status.model || 'gemini-4-live');
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const socketUrl = protocol + '//' + window.location.host + '/api/voice/gemini-live';
   const socket = new WebSocket(socketUrl);
   const state = {
     socket, generation, manual: false, disposed: false, setupSent: false, setupComplete: false,
+    voiceKey: String(voiceKey || '').trim().toLowerCase(),
     inputStream: null, inputSource: null, processor: null, silentGain: null, outputGain: null,
     audioContext: null, sources: new Set(), playhead: 0, inputLevel: 0, outputLevel: 0,
     inputText: '', outputText: '', seededUserText: String(pendingText || '').trim(),
@@ -723,8 +732,17 @@ async function startGeminiLiveSession(generation, pendingText) {
         state.setupSent = true;
         const setup = {
           setup: {
-            model: 'models/' + String(status.model || 'gemini-4-live'),
-            generationConfig: { responseModalities: ['AUDIO'] },
+            model: 'models/' + requestedGeminiModel,
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              ...(selectedGeminiProfile ? {
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: selectedGeminiProfile.voiceName }
+                  }
+                }
+              } : {})
+            },
             systemInstruction: { parts: [{ text: makeGeminiSystemInstruction(pendingText) }] },
             inputAudioTranscription: {},
             outputAudioTranscription: {}
@@ -848,9 +866,10 @@ async function activateGeminiFallback(reason, pendingText) {
     try { await previous.endSession(); } catch (_) {}
   }
   S.provider = 'gemini';
+  S.geminiVoiceKey = '';
   S.fallbackActive = true;
   try {
-    await startGeminiLiveSession(generation, String(pendingText || S.lastUserText || '').trim());
+    await startGeminiLiveSession(generation, String(pendingText || S.lastUserText || '').trim(), S.geminiVoiceKey);
   } catch (error) {
     if (generation !== S.generation || !S.wanted) return;
     S.starting = false;
@@ -1021,7 +1040,10 @@ async function start(options = {}) {
     S.reconnectAttempts = 0;
     S.wanted = true;
     S.generation++;
-    S.provider = 'elevenlabs';
+    const selectedVoiceKey = String(OC.getVoice?.() || '').trim().toLowerCase();
+    S.geminiVoiceKey = Object.prototype.hasOwnProperty.call(GEMINI_VOICE_PROFILES, selectedVoiceKey)
+      ? selectedVoiceKey : '';
+    S.provider = S.geminiVoiceKey ? 'gemini' : 'elevenlabs';
     S.fallbackActive = false;
     S.lastUserText = '';
     prepareFallbackAudio();
@@ -1030,9 +1052,12 @@ async function start(options = {}) {
 
   if (S.provider === 'gemini') {
     S.starting = true;
+    S.muted = !!OC.isMuted?.();
+    S.speaker = OC.isSpeakerOn ? !!OC.isSpeakerOn() : true;
+    setState('thinking');
     const generation = S.generation;
     try {
-      await startGeminiLiveSession(generation, '');
+      await startGeminiLiveSession(generation, '', S.geminiVoiceKey);
     } catch (error) {
       if (generation !== S.generation || !S.wanted) return;
       S.starting = false;
@@ -1175,7 +1200,7 @@ async function start(options = {}) {
   }
 }
 async function restartForVoice() {
-  if (!OC.isActive() || S.provider === 'gemini') return;
+  if (!OC.isActive()) return;
   const generation = ++S.generation;
   S.attempt++;
   clearConnectionWatchdog();
