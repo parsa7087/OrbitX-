@@ -4,13 +4,13 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
 const server = (await readFile(new URL('../src/pages.js', import.meta.url), 'utf8')) + '\n' + (await readFile(new URL('../server.js', import.meta.url), 'utf8'));
 
-assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=4"><\/script>/,
+assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=5"><\/script>/,
   'the assembled page loads the newly cached conversation-mode script');
-assert.equal((server.match(/orbitx-conversation-mode\.js\?v=4/g) || []).length, 1,
+assert.equal((server.match(/orbitx-conversation-mode\.js\?v=5/g) || []).length, 1,
   'server injects exactly one conversation-mode script');
 assert.ok(server.indexOf("orbitV1495Html = orbitV1495Html.replace('</body>'") >= 0,
   'conversation-mode script is injected at the end of the assembled HTML body');
-assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v=4'),
+assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v=5'),
   'conversation mode loads after the attachment store and page scripts');
 
 /* Conversation button and bottom dock. */
@@ -74,4 +74,4 @@ const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''
 assert.doesNotMatch(code, /getUserMedia|WebSocket|fetch\(|apiKey/i);
 assert.match(source, /prefers-reduced-motion/);
 
-console.log('[ORBIT X] conversation-mode checks passed: cache ?v=4, bottom dock, mic handoff, stable custom voice overlay, outside-click isolation, and engine hooks.');
+console.log('[ORBIT X] conversation-mode checks passed: cache ?v=5, bottom dock, mic handoff, stable custom voice overlay, outside-click isolation, and engine hooks.');
