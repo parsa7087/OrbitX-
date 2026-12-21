@@ -147,6 +147,18 @@ for (const bad of ['javascript:alert(1)', 'data:text/html,<svg>', '//example.com
   assert.equal(safeHref(bad), null, 'unsafe URL must be rejected: ' + bad);
 }
 assert.ok(!fileStudio.includes('a.href = x.slice(i + 2, -1)'));
+const htmlPreviewStart = fileStudio.indexOf("const previewCsp =");
+const htmlPreviewEnd = fileStudio.indexOf("body.append(f);", htmlPreviewStart);
+assert.ok(htmlPreviewStart >= 0 && htmlPreviewEnd > htmlPreviewStart);
+const htmlPreview = fileStudio.slice(htmlPreviewStart, htmlPreviewEnd);
+assert.ok(htmlPreview.includes("f.setAttribute('sandbox', '')"),
+  'uploaded HTML previews must use an empty sandbox token set');
+assert.ok(htmlPreview.includes("script-src 'none'") && htmlPreview.includes("connect-src 'none'"),
+  'uploaded HTML previews must block scripts and network connections through CSP');
+assert.ok(htmlPreview.includes("f.srcdoc = '<!doctype html><meta http-equiv=\"Content-Security-Policy\""),
+  'the preview CSP must precede the untrusted document content');
+assert.ok(!htmlPreview.includes('allow-scripts') && !htmlPreview.includes('allow-same-origin'),
+  'untrusted uploaded HTML must not receive script or same-origin capabilities');
 
 // Image history preserves the raw-text contract; the shared renderer disables raw HTML
 // and KaTeX trusted commands, so the data-src text cannot become executable HTML.
