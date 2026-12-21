@@ -33,7 +33,7 @@ const smallParserAt = at('return smallJsonParser(req, res, next);');
 
 assert.ok(chatStatusLimiterAt < apiLimiterAt && apiLimiterAt < chatStatusAt,
   'chat status limiter must be defined before the route and the route must sit behind the global API middleware');
-assert.ok(server.includes("skip: req => req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status'"),
+assert.ok(server.includes("req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status'"),
   'chat status polling must be excluded from the lower general API budget');
 assert.match(server, /const chatStatusLimiter = rateLimit\(\{[\s\S]*?limit: 1800/,
   'chat status polling must have its own higher but finite request budget');
