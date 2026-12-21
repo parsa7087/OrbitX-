@@ -67,15 +67,15 @@ assert.doesNotMatch(fetchHook, /131072/,
   'file-delivery instructions must not be silently skipped on requests containing large attachments');
 
 // Exercise the exact JSON-string patcher against a multi-megabyte attachment payload.
-const helperStart = studio.indexOf('function findJSONStringField(');
-const helperEnd = studio.indexOf('const css =', helperStart);
-assert.ok(helperStart >= 0 && helperEnd > helperStart);
-const helperContext = {};
+const deliveryHelperStart = studio.indexOf('function findJSONStringField(');
+const deliveryHelperEnd = studio.indexOf('const css =', deliveryHelperStart);
+assert.ok(deliveryHelperStart >= 0 && deliveryHelperEnd > deliveryHelperStart);
+const fileDeliveryHelperContext = {};
 vm.runInNewContext(
-  studio.slice(helperStart, helperEnd) +
+  studio.slice(deliveryHelperStart, deliveryHelperEnd) +
     '\nglobalThis.__findJSONStringField=findJSONStringField;' +
     '\nglobalThis.__rewriteJSONStringField=rewriteJSONStringField;',
-  helperContext,
+  fileDeliveryHelperContext,
   { timeout: 1000 }
 );
 const hugeAttachment = 'A'.repeat(7 * 1024 * 1024);
@@ -87,7 +87,7 @@ const originalChatBody = JSON.stringify({
 });
 assert.ok(originalChatBody.length > 131072);
 const deliveryHint = '\n\n[ORBIT X file delivery: use orbitfile blocks for downloadable files.]';
-const patchedChatBody = helperContext.__rewriteJSONStringField(
+const patchedChatBody = fileDeliveryHelperContext.__rewriteJSONStringField(
   originalChatBody, 'message', value => value + deliveryHint
 );
 const parsedPatchedBody = JSON.parse(patchedChatBody);
@@ -99,7 +99,7 @@ assert.deepEqual(
   [{ role: 'user', content: originalMessage }],
   'the existing history field must remain unchanged'
 );
-assert.equal(helperContext.__findJSONStringField(patchedChatBody, 'message').value, parsedPatchedBody.message);
+assert.equal(fileDeliveryHelperContext.__findJSONStringField(patchedChatBody, 'message').value, parsedPatchedBody.message);
 assert.match(server, /express\.json\(\{ limit: '24mb'/);
 assert.ok(server.includes('<script defer src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>'), 'legacy v1428 page must retain its embedded bridge URL');
 assert.ok(server.includes(`const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.1-upload-nonblocking"></script>';`), 'v1495 page must use the updated non-blocking bridge URL');
