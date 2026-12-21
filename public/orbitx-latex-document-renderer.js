@@ -73,7 +73,7 @@ function splitRows(source){
  return rows.filter(x=>x);
 }
 function formatCell(value){
- const pieces=String(value||'').split(/(\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|\$(?:\\.|[^$])+\$)/g);
+ const pieces=String(value||'').split(/(\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\$\$[\s\S]*?\$\$|\$(?:\\[\s\S]|[^\\$])+\$)/g);
  return pieces.map((piece,index)=>{
   if(index%2===1)return piece;
   return piece.replace(/\\textbf\s*\{([^{}]*)\}/g,'**$1**')
