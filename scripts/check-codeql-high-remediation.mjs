@@ -191,7 +191,10 @@ assert.ok(imageStudio.includes('message.dataset.src = strip(raw)'));
 assert.ok(!imageStudio.includes('message.dataset.orbitRaw ='));
 assert.ok(renderer.includes('function markImageMessage(el,raw)'));
 const imageMarkerHelper = extractFunction(renderer, 'markImageMessage');
-const markImageMessage = evaluateFunction(renderer, 'markImageMessage', { pendingRenders: new Map() });
+const markImageMessage = evaluateFunction(renderer, 'markImageMessage', {
+  pendingRenders: new Map(),
+  IMAGE_MARKER: /⟦oximg:([a-z0-9]{6,32})⟧/
+});
 const mockImageMessage = {
   dataset: {}, textContent: '',
   classList: { remove(...names) { this.removed = names; } }
