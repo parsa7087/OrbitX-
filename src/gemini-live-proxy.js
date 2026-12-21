@@ -37,22 +37,17 @@ function normalizeOrigin(value) {
     return parsed.origin;
   } catch (_) { return ''; }
 }
-function allowedOrigins(request) {
-  const configured = String(process.env.VOICE_ALLOWED_ORIGINS || 'https://orbit-x-ai.onrender.com')
-    .split(',').map(normalizeOrigin).filter(Boolean);
-  const origins = new Set(configured);
-  // Render terminates TLS before forwarding to Node. Match this request's public
-  // host/protocol as well, so an unchanged same-origin deployment is accepted.
-  const host = String(request?.headers?.host || '').split(',')[0].trim();
-  let protocol = String(request?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
-  if (!['http', 'https'].includes(protocol)) protocol = request?.socket?.encrypted ? 'https' : 'http';
-  const requestOrigin = normalizeOrigin(host ? protocol + '://' + host : '');
-  if (requestOrigin) origins.add(requestOrigin);
-  return origins;
+function allowedOrigins() {
+  // Trust only an explicit allowlist. Never add a request-derived Host or
+  // forwarded-protocol value to the WebSocket Origin allowlist.
+  return new Set(
+    String(process.env.VOICE_ALLOWED_ORIGINS || 'https://orbit-x-ai.onrender.com')
+      .split(',').map(normalizeOrigin).filter(Boolean)
+  );
 }
 export function isAllowedGeminiOrigin(request) {
   const origin = normalizeOrigin(request?.headers?.origin);
-  return Boolean(origin && allowedOrigins(request).has(origin));
+  return Boolean(origin && allowedOrigins().has(origin));
 }
 function writeUpgradeError(socket, status, code) {
   if (socket.destroyed) return;
