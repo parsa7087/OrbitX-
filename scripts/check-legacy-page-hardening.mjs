@@ -1,10 +1,44 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readdir, readFile } from 'node:fs/promises';
 import express from 'express';
 import { mountOrbitPages } from '../src/pages.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const pagesSource = await readFile(path.join(root, 'src/pages.js'), 'utf8');
+assert.ok(pagesSource.includes('readLegacyV1357Html'));
+assert.ok(!pagesSource.includes("public', 'ORBIT_X_v1357.html'"),
+  'the removed monolithic snapshot must not be referenced by page routes');
+
+const fragmentsDir = path.join(root, 'public', 'orbitx-v1357-fragments');
+const fragmentNames = (await readdir(fragmentsDir)).filter(name => /^part-\\d{2}\\.html$/.test(name)).sort();
+assert.equal(fragmentNames.length, 9, 'the legacy page must remain in nine source HTML fragments');
+const fragmentPrefix = '<!doctype html><html><head></head><body><!-- ORBIT-X-LEGACY-FRAGMENT:START -->\\n';
+const fragmentSuffix = '\\n<!-- ORBIT-X-LEGACY-FRAGMENT:END --></body></html>';
+const rawParts = await Promise.all(fragmentNames.map(async name => {
+  const part = await readFile(path.join(fragmentsDir, name), 'utf8');
+  assert.ok(part.startsWith(fragmentPrefix) && part.endsWith(fragmentSuffix), name + ' wrapper must be intact');
+  return part.slice(fragmentPrefix.length, -fragmentSuffix.length);
+}));
+const assembledSource = rawParts.join('');
+assert.ok(assembledSource.length > 5_000_000, 'the full legacy page source must be preserved');
+for (const marker of [
+  'function stripTrailingCalculatorOperators',
+  'const ONLINE_TRANSLATION_ENTITIES=',
+  'function isStrayCommentMarker',
+  'b.replaceChildren(ico,label,count)',
+  'function parseLegacyMeanValues'
+]) assert.ok(assembledSource.includes(marker), 'assembled source is missing ' + marker);
+for (const marker of [
+  'const shorter=candidate.replace(',
+  "function decode(value){return String(value||'').replace(/&amp;/g",
+  'const marker=/',
+  'marker.test(value)',
+  'b.innerHTML=\'<span class="hx-fi"',
+  '((?:-?\\d+(?:\\.\\d+)?\\s*)+)'
+]) assert.ok(!assembledSource.includes(marker), 'assembled source retained unsafe pattern: ' + marker);
+
 const app = express();
 mountOrbitPages(app, { __dirname: root });
 
