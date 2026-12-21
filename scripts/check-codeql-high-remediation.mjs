@@ -82,8 +82,8 @@ assert.equal(meanSandbox.__parseMean('mean ' + Array.from({length:257}, () => '1
 assert.ok(legacyMeanPart.includes('function parseMeanValues(query)'));
 assert.ok(!legacyMeanPart.includes('((?:-?\\d+(?:\\.\\d+)?\\s*)+)'));
 const legacyMeanHelper = extractFunction(legacyMeanPart, 'parseMeanValues');
-const legacyMeanSandbox = { NUM: /^-?\\d+(?:\\.\\d+)?$/ };
-vm.runInNewContext(legacyMeanHelper + '\\nglobalThis.__parseMean = parseMeanValues;', legacyMeanSandbox);
+const legacyMeanSandbox = { NUM: meanSandbox.NUM };
+vm.runInNewContext(legacyMeanHelper + String.fromCharCode(10) + 'globalThis.__parseMean = parseMeanValues;', legacyMeanSandbox);
 assert.deepEqual(Array.from(legacyMeanSandbox.__parseMean('mean 2 4.5')), [2, 4.5]);
 assert.equal(legacyMeanSandbox.__parseMean('mean 2 one'), null);
 
@@ -101,7 +101,7 @@ const legacyDecoderStart = legacyTranslationPart.indexOf('const ONLINE_TRANSLATI
 const legacyDecoderEnd = legacyTranslationPart.indexOf('function applyTarget', legacyDecoderStart);
 assert.ok(legacyDecoderStart >= 0 && legacyDecoderEnd > legacyDecoderStart);
 const legacyDecoderSandbox = {};
-vm.runInNewContext(legacyTranslationPart.slice(legacyDecoderStart, legacyDecoderEnd) + '\\nglobalThis.__decode = decode;', legacyDecoderSandbox);
+vm.runInNewContext(legacyTranslationPart.slice(legacyDecoderStart, legacyDecoderEnd) + String.fromCharCode(10) + 'globalThis.__decode = decode;', legacyDecoderSandbox);
 assert.equal(legacyDecoderSandbox.__decode('&amp;lt;'), '&lt;');
 assert.equal(legacyDecoderSandbox.__decode('&amp;amp;'), '&amp;');
 
