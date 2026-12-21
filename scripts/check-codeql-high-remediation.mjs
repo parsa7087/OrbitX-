@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
-const [suffixPart, translationPart, markerPart, historyPart, meanPart, legacySuffixPart, legacyTranslationPart, legacyMarkerPart, legacyHistoryPart, legacyMeanPart, fileStudio, imageStudio, renderer, ttsCheck, server] =
+const [suffixPart, translationPart, markerPart, historyPart, meanPart, legacySuffixPart, legacyTranslationPart, legacyMarkerPart, legacyHistoryPart, legacyMeanPart, fileStudio, imageStudio, renderer, ttsCheck, server, legacyAreaPart] =
   await Promise.all([
     read('client/parts/v1495/part-027.txt'),
     read('client/parts/v1495/part-033.txt'),
@@ -19,7 +19,8 @@ const [suffixPart, translationPart, markerPart, historyPart, meanPart, legacySuf
     read('public/orbitx-image-studio.js'),
     read('public/orbitx-message-renderer.js'),
     read('scripts/check-v1428-integration.mjs'),
-    read('server.js')
+    read('server.js'),
+    read('legacy-pages/v1357-fragments/part-06.html')
   ]);
 
 function extractFunction(source, name) {
@@ -184,6 +185,28 @@ assert.ok(imageStudio.includes('message.dataset.src = strip(raw)'));
 assert.ok(renderer.includes('new window.markdownit({html:false,linkify:false'));
 assert.ok(renderer.includes('trust:false'));
 assert.ok(!imageStudio.includes('.innerHTML') && !imageStudio.includes('insertAdjacentHTML'));
+
+// The served v1357 area tool must render all data-derived comparison labels as text nodes.
+assert.ok(legacyAreaPart.includes('function renderSafeCompare('));
+assert.ok(!legacyAreaPart.includes('S.cmp.innerHTML='));
+assert.ok(!legacyAreaPart.includes('S.anatT.innerHTML='));
+assert.ok(legacyAreaPart.includes('S.anatT.replaceChildren(title,details)'));
+const safeDomDocument = {
+  createElement(tag) { return { nodeType: 1, tagName: String(tag).toUpperCase(), textContent: '' }; },
+  createTextNode(value) { return { nodeType: 3, textContent: String(value) }; }
+};
+const renderSafeCompare = evaluateFunction(legacyAreaPart, 'renderSafeCompare', { document: safeDomDocument });
+const compareTarget = { nodes: [], replaceChildren(...nodes) { this.nodes = nodes; } };
+const hostileCompareText = '<img src=x onerror=alert(1)>';
+renderSafeCompare(compareTarget, 'before ', hostileCompareText, ' after');
+assert.equal(compareTarget.nodes.length, 3);
+assert.equal(compareTarget.nodes[0].nodeType, 3);
+assert.equal(compareTarget.nodes[1].tagName, 'B');
+assert.equal(compareTarget.nodes[1].textContent, hostileCompareText,
+  'HTML-looking content must remain literal text inside the emphasis node');
+assert.equal(compareTarget.nodes[2].nodeType, 3);
+assert.ok(legacyAreaPart.includes('title.textContent='));
+assert.ok(legacyAreaPart.includes('details.textContent='));
 
 // The source-check uses an exact fetch-call regexp, not URL substring matching.
 assert.ok(ttsCheck.includes('if(!/fetch\\('));
