@@ -170,6 +170,9 @@ const apiRequestLimiter = rateLimit({
   limit: 600,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+  // Chat progress is polled every 650 ms while a reply is active; use its
+  // separate, higher budget below so polling cannot starve normal chat APIs.
+  skip: req => req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status',
   message: { error: 'تعداد درخواست‌ها در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'API_RATE_LIMITED' }
 });
 const memoryReadLimiter = rateLimit({
@@ -188,6 +191,13 @@ const memoryWriteLimiter = rateLimit({
   skip: req => ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
   message: { error: 'تعداد درخواست‌های تغییر حافظه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'MEMORY_WRITE_RATE_LIMITED' }
 });
+const chatStatusLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 1800,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'تعداد بررسی وضعیت چت در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'CHAT_STATUS_RATE_LIMITED' }
+});
 
 function protectMemoryMutation(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
@@ -202,7 +212,7 @@ function protectMemoryMutation(req, res, next) {
 
 // All API traffic is counted before any JSON parser can buffer or decode a body.
 app.use('/api', apiRequestLimiter);
-app.get('/api/chat/status', (req, res) => {
+app.get('/api/chat/status', chatStatusLimiter, (req, res) => {
   res.set('Cache-Control', 'no-store');
   const id = String(req.query?.id || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ phase: 'failed' });
