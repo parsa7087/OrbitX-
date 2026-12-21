@@ -14,13 +14,13 @@ const PART_COUNT = 70;
 const html = Array.from({ length: PART_COUNT }, (_, i) =>
   readFileSync(path.join(root, 'client', 'parts', 'v1495', 'part-' + String(i + 1).padStart(3, '0') + '.txt'), 'utf8')).join('');
 
-const opens = (html.match(/<script\b/g) || []).length;
-const closes = (html.match(/<\/script>/g) || []).length;
+const opens = (html.match(/<script\b/gi) || []).length;
+const closes = (html.match(/<\/script\b[^>]*>/gi) || []).length;
 assert.equal(opens, closes, 'every <script> must have a matching </script> (opened ' + opens + ', closed ' + closes + ')');
 
 const failures = [];
 let compiled = 0;
-const re = /<script(\s[^>]*)?>([\s\S]*?)<\/script>/g;
+const re = /<script(\s[^>]*)?>([\s\S]*?)<\/script\b[^>]*>/gi;
 for (let m; (m = re.exec(html));) {
   const attrs = m[1] || '';
   if (/\ssrc=|type="module"|application\/(ld\+)?json|importmap/.test(attrs)) continue;

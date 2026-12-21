@@ -11,7 +11,12 @@ const html=parts.join('');
 if(!html.trimStart().startsWith('<!DOCTYPE html>')) {
   throw new Error('ORBIT X assembled HTML does not start with a doctype.');
 }
-const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)];
+const unusualCloseTag='<SCRIPT data-x="1">x</SCRIPT\t\n bar>';
+const closeTagMatches=[...unusualCloseTag.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)];
+if(closeTagMatches.length!==1||closeTagMatches[0][2]!=='x') {
+  throw new Error('The HTML script parser must handle case-insensitive tags and whitespace in end tags.');
+}
 let checked=0;
 for(let i=0;i<scripts.length;i++){
   const attrs=scripts[i][1]||'';
@@ -144,7 +149,7 @@ if(!serverSource.includes("const cloudflareVisionModel = DEFAULT_CLOUDFLARE_VISI
 }
 if(!serverSource.includes("process.env.CLOUDFLARE_API_TOKEN") ||
    !serverSource.includes("process.env.CLOUDFLARE_ACCOUNT_ID") ||
-   !serverSource.includes("https://api.cloudflare.com/client/v4/accounts/") ||
+   !/baseURL:\s*'https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/'\s*\+\s*cloudflareAccountId\s*\+\s*'\/ai\/v1'/.test(serverSource) ||
    !serverSource.includes("app.post('/api/chat/cloudflare'") ||
    !serverSource.includes("CLOUDFLARE_NOT_CONFIGURED")) {
   throw new Error('The server-side Cloudflare Workers AI route and secure environment-based credentials are required.');

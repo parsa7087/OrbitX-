@@ -78,14 +78,12 @@ assert.ok(!ttsPlaybackRuntime.includes('speechSynthesis.speak('),
 assert.ok(!ttsPlaybackRuntime.includes('speechSynthesis.cancel'),
   'the server-backed playback controller must own playback cancellation');
 assert.ok(server.includes("app.post('/api/tts/persian'"), 'Persian TTS server route must be registered');
-assert.ok(server.includes('https://generativelanguage.googleapis.com/v1beta/interactions'),
-  'Gemini Interactions API must remain the primary TTS provider');
+assert.match(server, /fetch\('https:\/\/generativelanguage\.googleapis\.com\/v1beta\/interactions'\s*,/, 'Gemini Interactions exact endpoint is missing');
 assert.ok(server.includes('geminiTtsCooldownUntil > Date.now()'),
   'Gemini quota cooldown must route directly to the configured fallback');
 assert.ok(server.includes('if (upstreamStatus === 429)'),
   'Gemini 429 must activate cooldown without retries');
-assert.ok(server.includes('https://api.oncillaai.com/v1/audio/speech'),
-  'Cilla OpenAI-compatible TTS fallback must remain configured');
+assert.match(server, /fetch\('https:\/\/api\.oncillaai\.com\/v1\/audio\/speech'\s*,/, 'Cilla OpenAI-compatible TTS exact endpoint is missing');
 
 for (const marker of [
   'orbitx-chat-active-v1',

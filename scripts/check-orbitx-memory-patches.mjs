@@ -7,7 +7,7 @@ const memoryModule = fs.readFileSync('src/memory.js', 'utf8');
 const bridgeMatch = server.match(/const memoryBridge = ("(?:\\.|[^"\\])*");\n\s*orbitV1360Html/);
 if (!bridgeMatch) throw new Error('Could not locate the v1360 memory bridge literal.');
 const bridge = JSON.parse(bridgeMatch[1]);
-const bridgeScript = bridge.match(/<script\b[^>]*>([\s\S]*?)<\/script>/);
+const bridgeScript = bridge.match(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/i);
 if (!bridgeScript) throw new Error('Could not extract the memory bridge script.');
 new vm.Script(bridgeScript[1], { filename: 'orbitx-memory-bridge.js' });
 

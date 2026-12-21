@@ -87,13 +87,13 @@ assert.ok(ttsImplementation.includes("protocol: 'openai-compatible'"), 'Active C
 assert.ok(ttsImplementation.includes('const apiVoiceCandidates = [...new Set([apiVoiceName, voiceId].filter(Boolean))]'), 'Cilla must try the documented display voice and normalized ID');
 assert.ok(ttsImplementation.includes("diagnostic.messageClass === 'voice' && voiceIndex + 1 < apiVoiceCandidates.length"), 'Cilla voice errors must trigger only one normalized-ID retry');
 assert.ok(ttsImplementation.includes('voice: selectedVoice'), 'Cilla must use the currently selected voice candidate');
-assert.ok(ttsImplementation.includes("https://api.oncillaai.com/v1/audio/speech"), 'Cilla OpenAI-compatible endpoint is missing');
+assert.match(ttsImplementation, /fetch\('https:\/\/api\.oncillaai\.com\/v1\/audio\/speech'\s*,/, 'Cilla OpenAI-compatible endpoint must match the exact URL');
 
-assert.ok(server.includes("https://generativelanguage.googleapis.com/v1beta/interactions"), 'Gemini TTS must use the official Interactions endpoint');
+assert.match(server, /fetch\('https:\/\/generativelanguage\.googleapis\.com\/v1beta\/interactions'\s*,/, 'Gemini TTS must use the exact official Interactions endpoint');
 assert.ok(server.includes("'x-goog-api-key': geminiKey"), 'Gemini Developer API key must be sent in the documented header');
 assert.ok(ttsImplementation.includes('generation_config: { speech_config: [{ voice: geminiVoiceName }] }'), 'Gemini TTS voice configuration is missing');
 assert.ok(server.includes('upstreamGoogleStatus'), 'Gemini authentication diagnostics must include safe Google status details');
-assert.ok(server.includes('https://api.oncillaai.com/v1/models'), 'Cilla available-model discovery is missing');
+assert.match(server, /fetch\('https:\/\/api\.oncillaai\.com\/v1\/models'\s*,/, 'Cilla model discovery must use the exact provider URL');
 assert.ok(ttsImplementation.includes('rankCillaTtsModelIds(discoveredCillaModels, preferredCillaModel)'), 'Cilla model IDs must be selected from discovered provider models');
 assert.ok(server.includes("diagnostic.messageClass === 'model' && modelIndex + 1 < cillaModelCandidates.length"), 'Cilla model mismatch must try the next discovered compatible model');
 
