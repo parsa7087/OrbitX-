@@ -21,7 +21,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.5\.4/);
+assert.match(server, /orbit-voice\.js\?v=1\.5\.5/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
@@ -50,6 +50,32 @@ assert.match(client, /responseModalities: \['AUDIO'\]/);
 assert.match(client, /speechConfig: \{/);
 assert.match(client, /prebuiltVoiceConfig: \{ voiceName: selectedGeminiProfile\.voiceName \}/);
 assert.match(client, /requestedGeminiModel/);
+assert.match(client, /getGeminiStatus\(\)/);
+assert.match(client, /warmGeminiStatus\(\)/);
+assert.match(client, /prepareGeminiAudioResources\(generation, timing\)/);
+assert.match(client, /const audioResourcesPromise = prepareGeminiAudioResources\(generation, timing\)/);
+assert.match(client, /state\.audioReadyPromise = audioResourcesPromise/);
+assert.match(client, /await state\.audioReadyPromise/);
+assert.match(client, /sharedAudioResources: true/);
+assert.match(client, /function releaseGeminiAudioResources\(\)/);
+assert.match(client, /socket\.onopen = \(\) => \{/);
+assert.match(client, /sendSetup\(\);/);
+assert.match(client, /audio-resources-ready/);
+assert.match(client, /if \(!S\.wanted \|\| S\.provider !== 'gemini'\)/,
+  'An in-flight microphone permission request must remain reusable across rapid voice restarts.');
+assert.match(client, /if \(shouldRetryGeminiStart\(error\)\)/,
+  'Permanent setup and microphone permission failures must not trigger repeated reconnect attempts.');
+assert.match(client, /finishVoiceSession\(generation, explain\(error\)\)/);
+const geminiRetryHelper = client.slice(client.indexOf('function shouldRetryGeminiStart'), client.indexOf('async function activateGeminiFallback'));
+assert.match(geminiRetryHelper, /OverconstrainedError/);
+assert.match(geminiRetryHelper, /NotAllowedError/);
+assert.match(geminiRetryHelper, /GEMINI_AUDIO_UNAVAILABLE/);
+assert.doesNotMatch(client, /state\.inputStream = await navigator\.mediaDevices\.getUserMedia/,
+  'Microphone acquisition must not begin only after Gemini setupComplete.');
+assert.match(proxy, /let pendingSetupMessage = null/);
+assert.match(proxy, /if \(upstream\.readyState !== WebSocket\.OPEN\)/);
+assert.match(proxy, /pendingSetupMessage = raw/);
+assert.match(proxy, /upstream\.send\(firstFrame\)/);
 assert.match(proxy, /GEMINI_PERSIAN_VOICE_NAMES/);
 assert.match(proxy, /isDedicatedPersianVoiceSession/);
 assert.match(proxy, /requestedVoiceName/);

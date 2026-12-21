@@ -169,6 +169,7 @@ export function attachGeminiLiveProxy(httpServer) {
         perMessageDeflate: false
       });
       let setupReceived = false;
+      let pendingSetupMessage = null;
       let closed = false;
       let messageWindowStart = Date.now();
       let messageCount = 0;
@@ -195,7 +196,7 @@ export function attachGeminiLiveProxy(httpServer) {
       };
 
       client.on('message', (raw, isBinary) => {
-        if (closed || isBinary || raw.length > MAX_MESSAGE_BYTES || upstream.readyState !== WebSocket.OPEN) {
+        if (closed || isBinary || raw.length > MAX_MESSAGE_BYTES) {
           if (!closed && (isBinary || raw.length > MAX_MESSAGE_BYTES)) {
             safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_MESSAGE_INVALID' } });
             cleanup();
@@ -250,12 +251,30 @@ export function attachGeminiLiveProxy(httpServer) {
           cleanup();
           return;
         }
+        if (upstream.readyState !== WebSocket.OPEN) {
+          // The browser can send its setup as soon as its Render WebSocket opens.
+          // Queue only that first frame while the upstream Google handshake completes;
+          // no audio or other client traffic is accepted before the setup reaches Google.
+          if (keys[0] !== 'setup' || pendingSetupMessage) {
+            safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_SETUP_REQUIRED' } });
+            cleanup();
+            return;
+          }
+          pendingSetupMessage = raw;
+          return;
+        }
         try { upstream.send(raw); }
         catch (_) { cleanup(); }
       });
 
       upstream.on('open', () => {
         upstreamOpened = true;
+        if (pendingSetupMessage) {
+          const firstFrame = pendingSetupMessage;
+          pendingSetupMessage = null;
+          try { upstream.send(firstFrame); }
+          catch (_) { cleanup(); return; }
+        }
         safeSend(client, { orbitx: { type: 'proxy_ready' } });
       });
       upstream.on('message', (data, isBinary) => {

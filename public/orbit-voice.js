@@ -12,6 +12,7 @@ const S = {
   suppress: false, pendingVoice: false, reconnectTimer: 0, reconnectAttempts: 0, stableTimer: 0,
   provider: 'elevenlabs', geminiVoiceKey: '', fallbackStarting: false, fallbackActive: false,
   responseWatchdog: 0, connectWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null,
+  geminiAudioContext: null, geminiInputStream: null, geminiInputPromise: null,
   liveTextStreams: new Map(), completedTextStreams: new Map()
 };
 const GEMINI_VOICE_PROFILES = Object.freeze({
@@ -21,6 +22,121 @@ const GEMINI_VOICE_PROFILES = Object.freeze({
 });
 const RECONNECT_DELAYS = [800, 1700, 3400];
 const MAX_RECONNECT_ATTEMPTS = RECONNECT_DELAYS.length;
+
+let geminiStatusPromise = null;
+let geminiStatusCache = null;
+let geminiStatusCachedAt = 0;
+
+function createVoiceTiming(provider) {
+  return { provider, startedAt: performance.now(), marks: Object.create(null), completed: false };
+}
+function markVoiceTiming(timing, stage) {
+  if (!timing || timing.completed) return;
+  timing.marks[stage] = Math.round(performance.now() - timing.startedAt);
+}
+function completeVoiceTiming(timing) {
+  if (!timing || timing.completed) return;
+  markVoiceTiming(timing, 'ready');
+  timing.completed = true;
+  console.info('[ORBIT X] voice connection ready', {
+    provider: timing.provider,
+    totalMs: timing.marks.ready,
+    stagesMs: { ...timing.marks }
+  });
+}
+async function getGeminiStatus(force = false) {
+  const now = Date.now();
+  if (!force && geminiStatusCache && now - geminiStatusCachedAt < 30000) return geminiStatusCache;
+  if (geminiStatusPromise) return geminiStatusPromise;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 3500);
+  geminiStatusPromise = (async () => {
+    try {
+      const response = await fetch('/api/voice/gemini-live/status', {
+        credentials: 'same-origin', cache: 'no-store',
+        headers: { Accept: 'application/json' }, signal: controller.signal
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw Object.assign(new Error('Gemini Live status request failed.'), {
+        code: payload.code || 'GEMINI_STATUS_FAILED'
+      });
+      geminiStatusCache = payload;
+      geminiStatusCachedAt = Date.now();
+      return payload;
+    } catch (error) {
+      if (error?.name === 'AbortError') {
+        throw Object.assign(new Error('Gemini Live status timed out.'), { code: 'GEMINI_STATUS_TIMEOUT' });
+      }
+      throw error;
+    } finally {
+      window.clearTimeout(timer);
+      geminiStatusPromise = null;
+    }
+  })();
+  return geminiStatusPromise;
+}
+function warmGeminiStatus() {
+  void getGeminiStatus().catch(error => {
+    console.debug('[ORBIT X] Gemini status prewarm skipped:', String(error?.code || error?.name || 'Error'));
+  });
+}
+function prepareGeminiAudioResources(generation, timing) {
+  const AudioCtor = window.AudioContext || window.webkitAudioContext;
+  if (!window.isSecureContext || !AudioCtor || !navigator.mediaDevices?.getUserMedia) {
+    return Promise.reject(Object.assign(new Error('Secure microphone access is required.'), {
+      code: 'GEMINI_AUDIO_UNAVAILABLE'
+    }));
+  }
+  let context = S.geminiAudioContext;
+  if (!context || context.state === 'closed') {
+    context = S.fallbackAudioContext || new AudioCtor({ latencyHint: 'interactive' });
+    S.fallbackAudioContext = null;
+    S.geminiAudioContext = context;
+  }
+  let streamPromise;
+  const existingTracks = S.geminiInputStream?.getAudioTracks?.() || [];
+  if (existingTracks.some(track => track.readyState === 'live')) {
+    streamPromise = Promise.resolve(S.geminiInputStream);
+  } else if (S.geminiInputPromise) {
+    streamPromise = S.geminiInputPromise;
+  } else {
+    S.geminiInputPromise = navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    }).then(stream => {
+      // Keep an in-flight permission request shareable across a rapid stop/start
+      // or voice switch. Each caller still checks its own generation before it can
+      // attach the prepared resources to a live WebSocket session.
+      if (!S.wanted || S.provider !== 'gemini') {
+        stream.getTracks().forEach(track => track.stop());
+        throw Object.assign(new Error('Gemini audio preparation was superseded.'), { code: 'GEMINI_START_SUPERSEDED' });
+      }
+      S.geminiInputStream = stream;
+      markVoiceTiming(timing, 'microphone-ready');
+      return stream;
+    }).finally(() => { S.geminiInputPromise = null; });
+    streamPromise = S.geminiInputPromise;
+  }
+  const contextPromise = context.state === 'suspended' ? context.resume() : Promise.resolve();
+  return Promise.all([streamPromise, contextPromise]).then(([stream]) => {
+    if (!stream || generation !== S.generation || !S.wanted || S.provider !== 'gemini') {
+      throw Object.assign(new Error('Gemini audio preparation was superseded.'), { code: 'GEMINI_START_SUPERSEDED' });
+    }
+    markVoiceTiming(timing, 'audio-resources-ready');
+    return { stream, context };
+  });
+}
+function releaseGeminiAudioResources() {
+  const stream = S.geminiInputStream;
+  S.geminiInputStream = null;
+  if (stream) {
+    try { stream.getTracks().forEach(track => track.stop()); } catch (_) {}
+  }
+  const context = S.geminiAudioContext;
+  S.geminiAudioContext = null;
+  if (context && context.state !== 'closed') {
+    try { void context.close(); } catch (_) {}
+  }
+}
 
 function toast(message) {
   let el = panel.querySelector('.ob-voice-toast');
@@ -254,12 +370,15 @@ function warmVoiceTransport() {
     }
   } catch (_) {}
   const warm = () => { void loadSdk().catch(() => {}); };
-  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 1200 });
-  else window.setTimeout(warm, 180);
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 400 });
+  else window.setTimeout(warm, 60);
 }
 
 async function fetchVoiceToken(voiceKey) {
   const memoryBridge = window.ORBITAI_CHAT_MEMORY;
+  // Wait only for the lightweight identity/bootstrap handshake so voice transcripts
+  // always bind to the final conversation ID if a deleted conversation was replaced.
+  // SDK download and microphone permission are already running in parallel with this wait.
   if (memoryBridge?.ready?.then) await memoryBridge.ready.catch(() => false);
   const conversationId = typeof memoryBridge?.conversationId === 'function' ? memoryBridge.conversationId() : '';
   const params = new URLSearchParams();
@@ -457,7 +576,7 @@ function disposeGeminiState(state) {
     try { source.stop(); } catch (_) {}
     try { source.disconnect(); } catch (_) {}
   }
-  if (state.inputStream) {
+  if (!state.sharedAudioResources && state.inputStream) {
     try { state.inputStream.getTracks().forEach(track => track.stop()); } catch (_) {}
   }
   for (const node of [state.inputSource, state.processor, state.silentGain, state.outputGain]) {
@@ -466,7 +585,7 @@ function disposeGeminiState(state) {
   if (state.socket && state.socket.readyState < 2) {
     try { state.socket.close(1000, 'ORBIT X session ended'); } catch (_) {}
   }
-  if (state.audioContext && state.audioContext.state !== 'closed') {
+  if (!state.sharedAudioResources && state.audioContext && state.audioContext.state !== 'closed') {
     try { void state.audioContext.close(); } catch (_) {}
   }
 }
@@ -574,18 +693,15 @@ function queueGeminiAudio(state, base64Data) {
   try { source.start(startAt); }
   catch (_) { state.sources.delete(source); }
 }
-async function initializeGeminiAudio(state) {
-  const AudioCtor = window.AudioContext || window.webkitAudioContext;
-  if (!AudioCtor || !navigator.mediaDevices?.getUserMedia) {
+async function initializeGeminiAudio(state, resources) {
+  if (!resources?.stream || !resources?.context) {
     throw Object.assign(new Error('Audio capture is not supported.'), { code: 'GEMINI_AUDIO_UNAVAILABLE' });
   }
-  state.inputStream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-  });
-  const context = S.fallbackAudioContext || new AudioCtor({ latencyHint: 'interactive' });
-  S.fallbackAudioContext = null;
+  const context = resources.context;
+  state.inputStream = resources.stream;
   state.audioContext = context;
-  await context.resume();
+  state.sharedAudioResources = true;
+  if (context.state === 'suspended') await context.resume();
   state.outputGain = context.createGain();
   state.outputGain.gain.value = S.speaker ? 1 : 0;
   state.outputGain.connect(context.destination);
@@ -680,18 +796,32 @@ function recoverGeminiSession(state, error) {
   }
 }
 
-async function startGeminiLiveSession(generation, pendingText, voiceKey = '') {
-  const statusResponse = await fetch('/api/voice/gemini-live/status', {
-    credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }
-  });
-  const status = await statusResponse.json().catch(() => ({}));
-  if (!statusResponse.ok || !status.enabled) {
+async function startGeminiLiveSession(generation, pendingText, voiceKey = '', timing = null) {
+  markVoiceTiming(timing, 'start');
+  // Capture and audio-device initialization begin synchronously from the user's
+  // conversation-mode gesture, in parallel with the cached server status check.
+  const audioResourcesPromise = prepareGeminiAudioResources(generation, timing);
+  // Attach a rejection observer immediately; the status fetch below may still be
+  // pending when microphone permission fails. The original promise remains rejecting
+  // and is awaited by the session setup path.
+  audioResourcesPromise.catch(() => {});
+  let status;
+  try {
+    status = await getGeminiStatus();
+    markVoiceTiming(timing, 'status-ready');
+  } catch (error) {
+    void audioResourcesPromise.then(() => {
+      if (generation === S.generation && S.wanted && S.provider === 'gemini') releaseGeminiAudioResources();
+    }).catch(() => {});
+    throw error;
+  }
+  if (!status.enabled) {
+    void audioResourcesPromise.then(() => {
+      if (generation === S.generation && S.wanted && S.provider === 'gemini') releaseGeminiAudioResources();
+    }).catch(() => {});
     throw Object.assign(new Error('Google Gemini Live is not configured.'), {
       code: status.code || 'GEMINI_NOT_CONFIGURED'
     });
-  }
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    throw Object.assign(new Error('Secure microphone access is required.'), { code: 'GEMINI_AUDIO_UNAVAILABLE' });
   }
   const selectedGeminiProfile = GEMINI_VOICE_PROFILES[String(voiceKey || '').trim().toLowerCase()] || null;
   const requestedGeminiModel = selectedGeminiProfile?.model || String(status.model || 'gemini-4-live');
@@ -702,12 +832,17 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '') {
     socket, generation, manual: false, disposed: false, setupSent: false, setupComplete: false,
     voiceKey: String(voiceKey || '').trim().toLowerCase(),
     inputStream: null, inputSource: null, processor: null, silentGain: null, outputGain: null,
-    audioContext: null, sources: new Set(), playhead: 0, inputLevel: 0, outputLevel: 0,
+    audioContext: null, sharedAudioResources: true, audioReadyPromise: null,
+    sources: new Set(), playhead: 0, inputLevel: 0, outputLevel: 0,
     inputText: '', outputText: '', seededUserText: String(pendingText || '').trim(),
     inputStreamKey: '', outputStreamKey: '', streamSequence: 0,
-    lastCommittedOutput: '', turnComplete: false, turnTimer: 0, setupTimer: 0, audioStarting: false
+    lastCommittedOutput: '', turnComplete: false, turnTimer: 0, setupTimer: 0,
+    audioStarting: false, timing
   };
   S.gemini = state;
+  state.audioReadyPromise = audioResourcesPromise
+    .then(resources => initializeGeminiAudio(state, resources))
+    .then(() => markVoiceTiming(timing, 'audio-graph-ready'));
   return new Promise((resolve, reject) => {
     let settled = false;
     const fail = error => {
@@ -718,38 +853,52 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '') {
       if (S.gemini === state) S.gemini = null;
       reject(error);
     };
+    state.audioReadyPromise.catch(error => {
+      if (!settled) fail(error);
+    });
     state.setupTimer = window.setTimeout(() => {
       fail(Object.assign(new Error('Gemini Live connection timed out.'), { code: 'GEMINI_CONNECT_TIMEOUT' }));
     }, 20000);
-    socket.onopen = () => {};
+    const sendSetup = () => {
+      if (state.setupSent || socket.readyState !== WebSocket.OPEN || state.disposed) return;
+      state.setupSent = true;
+      const setup = {
+        setup: {
+          model: 'models/' + requestedGeminiModel,
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            ...(selectedGeminiProfile ? {
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: selectedGeminiProfile.voiceName }
+                }
+              }
+            } : {})
+          },
+          systemInstruction: { parts: [{ text: makeGeminiSystemInstruction(pendingText) }] },
+          inputAudioTranscription: {},
+          outputAudioTranscription: {}
+        }
+      };
+      markVoiceTiming(timing, 'setup-sent');
+      try { socket.send(JSON.stringify(setup)); }
+      catch (_) { fail(Object.assign(new Error('Could not send Gemini setup.'), { code: 'GEMINI_SETUP_FAILED' })); }
+    };
+    socket.onopen = () => {
+      markVoiceTiming(timing, 'client-websocket-open');
+      // The proxy queues this first setup frame while its upstream Google socket opens.
+      // This removes an additional browser round trip from the critical path.
+      sendSetup();
+    };
     socket.onmessage = async event => {
       if (generation !== S.generation || !S.wanted || state.disposed) return;
       let payload;
       try { payload = JSON.parse(typeof event.data === 'string' ? event.data : await event.data.text()); }
       catch (_) { return; }
       if (payload?.orbitx?.type === 'proxy_ready') {
-        if (state.setupSent) return;
-        state.setupSent = true;
-        const setup = {
-          setup: {
-            model: 'models/' + requestedGeminiModel,
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              ...(selectedGeminiProfile ? {
-                speechConfig: {
-                  voiceConfig: {
-                    prebuiltVoiceConfig: { voiceName: selectedGeminiProfile.voiceName }
-                  }
-                }
-              } : {})
-            },
-            systemInstruction: { parts: [{ text: makeGeminiSystemInstruction(pendingText) }] },
-            inputAudioTranscription: {},
-            outputAudioTranscription: {}
-          }
-        };
-        try { socket.send(JSON.stringify(setup)); }
-        catch (_) { fail(Object.assign(new Error('Could not send Gemini setup.'), { code: 'GEMINI_SETUP_FAILED' })); }
+        markVoiceTiming(timing, 'google-upstream-open');
+        // Compatibility with proxies or cached clients that signal readiness first.
+        sendSetup();
         return;
       }
       if (payload?.orbitx?.type === 'proxy_error') {
@@ -768,12 +917,15 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '') {
         if (state.audioStarting || state.setupComplete) return;
         state.audioStarting = true;
         try {
-          await initializeGeminiAudio(state);
+          // Microphone permission and AudioContext graph are already prepared in parallel
+          // with the network handshake; setupComplete no longer starts audio initialization.
+          await state.audioReadyPromise;
           if (generation !== S.generation || !S.wanted || state.disposed) {
             disposeGeminiState(state);
             return;
           }
           state.setupComplete = true;
+          markVoiceTiming(timing, 'google-setup-complete');
           if (state.setupTimer) window.clearTimeout(state.setupTimer);
           state.setupTimer = 0;
           const facade = {
@@ -806,6 +958,7 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '') {
               if (generation === S.generation && S.session === facade) S.reconnectAttempts = 0;
             }, 30000);
           }
+          completeVoiceTiming(timing);
           settled = true;
           resolve();
         } catch (error) {
@@ -845,7 +998,7 @@ function shouldRetryGeminiStart(error) {
     'GEMINI_RATE_LIMITED', 'GEMINI_DAILY_LIMIT', 'GEMINI_CAPACITY_LIMIT',
     'GEMINI_MODEL_INVALID', 'GEMINI_MODEL_UNAVAILABLE', 'GEMINI_ORIGIN_FORBIDDEN',
     'GEMINI_AUDIO_UNAVAILABLE', 'GEMINI_SETUP_INVALID',
-    'NotAllowedError', 'NotFoundError', 'NotReadableError', 'SecurityError'
+    'NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError', 'SecurityError'
   ].includes(code);
 }
 async function activateGeminiFallback(reason, pendingText) {
@@ -869,7 +1022,7 @@ async function activateGeminiFallback(reason, pendingText) {
   S.geminiVoiceKey = '';
   S.fallbackActive = true;
   try {
-    await startGeminiLiveSession(generation, String(pendingText || S.lastUserText || '').trim(), S.geminiVoiceKey);
+    await startGeminiLiveSession(generation, String(pendingText || S.lastUserText || '').trim(), S.geminiVoiceKey, createVoiceTiming('gemini-fallback'));
   } catch (error) {
     if (generation !== S.generation || !S.wanted) return;
     S.starting = false;
@@ -915,6 +1068,7 @@ function finishVoiceSession(generation, message) {
     try { void S.fallbackAudioContext.close(); } catch (_) {}
     S.fallbackAudioContext = null;
   }
+  releaseGeminiAudioResources();
   setState('');
   if (message) toast(message);
   closeUi();
@@ -1006,6 +1160,7 @@ async function stop() {
     try { await S.fallbackAudioContext.close(); } catch (_) {}
     S.fallbackAudioContext = null;
   }
+  releaseGeminiAudioResources();
 }
 
 function explain(error) {
@@ -1050,6 +1205,8 @@ async function start(options = {}) {
   }
   if (!S.wanted) return;
 
+  const timing = createVoiceTiming(S.provider);
+  S.activeTiming = timing;
   if (S.provider === 'gemini') {
     S.starting = true;
     S.muted = !!OC.isMuted?.();
@@ -1057,17 +1214,23 @@ async function start(options = {}) {
     setState('thinking');
     const generation = S.generation;
     try {
-      await startGeminiLiveSession(generation, '', S.geminiVoiceKey);
+      await startGeminiLiveSession(generation, '', S.geminiVoiceKey, timing);
     } catch (error) {
       if (generation !== S.generation || !S.wanted) return;
       S.starting = false;
-      console.warn('[ORBIT X] Gemini Live reconnect failed:', String(error?.code || error?.name || 'Error'));
-      scheduleReconnect(generation, { reason: 'error' });
+      const startCode = String(error?.code || error?.name || 'Error');
+      console.warn('[ORBIT X] Gemini Live reconnect failed:', startCode);
+      if (shouldRetryGeminiStart(error)) {
+        scheduleReconnect(generation, { reason: 'error' });
+      } else {
+        finishVoiceSession(generation, explain(error));
+      }
     }
     return;
   }
 
   S.provider = 'elevenlabs';
+  releaseGeminiAudioResources();
   S.starting = true;
   const generation = S.generation;
   const attemptId = ++S.attempt;
@@ -1078,19 +1241,28 @@ async function start(options = {}) {
   setState('thinking');
 
   try {
-    await ensureMic();
     const voiceKey = String(OC.getVoice?.() || '').trim().toLowerCase();
-    const modulePromise = loadSdk();
-    let token;
-    try {
-      token = await fetchVoiceToken(voiceKey);
-    } catch (error) {
-      if (voiceKey && error?.code === 'VOICE_ENGINE_NOT_READY') {
-        toast(T('این صدا هنوز روی سرور آماده نیست؛ صدای پیش‌فرض استفاده می‌شود.', 'This voice is not ready yet; using the default voice.'));
-        token = await fetchVoiceToken('');
-      } else throw error;
-    }
-    const module = await modulePromise;
+    // Start the SDK download and private conversation-token request immediately,
+    // while the browser is acquiring/validating microphone permission.
+    const modulePromise = loadSdk().then(module => {
+      markVoiceTiming(timing, 'sdk-ready');
+      return module;
+    });
+    const tokenPromise = (async () => {
+      let token;
+      try {
+        token = await fetchVoiceToken(voiceKey);
+      } catch (error) {
+        if (voiceKey && error?.code === 'VOICE_ENGINE_NOT_READY') {
+          toast(T('این صدا هنوز روی سرور آماده نیست؛ صدای پیش‌فرض استفاده می‌شود.', 'This voice is not ready yet; using the default voice.'));
+          token = await fetchVoiceToken('');
+        } else throw error;
+      }
+      markVoiceTiming(timing, 'token-ready');
+      return token;
+    })();
+    const micPromise = ensureMic().then(() => markVoiceTiming(timing, 'microphone-ready'));
+    const [module, token] = await Promise.all([modulePromise, tokenPromise, micPromise]);
     if (generation !== S.generation || attemptId !== S.attempt || !S.wanted || S.provider !== 'elevenlabs') return;
 
     clearConnectionWatchdog();
@@ -1105,11 +1277,17 @@ async function start(options = {}) {
     const session = await module.Conversation.startSession({
       conversationToken: token,
       connectionType: 'webrtc',
+      // The pinned @elevenlabs/client 1.44.0 SDK uses a 3s Android audio-mode
+      // settling delay by default. Keep 1.5s to retain a safety margin while
+      // reducing the fixed startup wait without changing iOS/desktop behavior.
+      connectionDelay: { android: 1500, ios: 0, default: 0 },
       onConnect: () => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         connected = true;
         clearConnectionWatchdog();
         S.starting = false;
+        markVoiceTiming(timing, 'provider-connected');
+        completeVoiceTiming(timing);
         setState('listening');
       },
       onDisconnect: details => {
@@ -1158,6 +1336,8 @@ async function start(options = {}) {
         else if (status === 'connected') {
           connected = true;
           clearConnectionWatchdog();
+          markVoiceTiming(timing, 'provider-connected');
+          completeVoiceTiming(timing);
           setState('listening');
         }
       }
@@ -1281,5 +1461,6 @@ window.OrbitConversationEngine = {
   stop
 };
 warmVoiceTransport();
+warmGeminiStatus();
 if (OC.isActive()) void start();
 })();

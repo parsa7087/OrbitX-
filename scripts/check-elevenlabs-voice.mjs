@@ -252,6 +252,15 @@ assert.match(client, /fetchVoiceToken\(voiceKey\)/);
 assert.match(client, /const modulePromise = loadSdk\(\)/);
 assert.match(client, /orbitx:conversation-voice/);
 assert.match(client, /restartForVoice/);
+const voiceTokenClient = client.slice(client.indexOf('async function fetchVoiceToken'), client.indexOf('async function loadVoices'));
+assert.match(voiceTokenClient, /await memoryBridge\.ready/,
+  'Voice-token issuance must preserve the identity bootstrap so transcripts attach to the final conversation ID.');
+assert.match(client, /const \[module, token\] = await Promise\.all\(\[modulePromise, tokenPromise, micPromise\]\)/,
+  'SDK load, token issuance and microphone preflight must overlap.');
+assert.match(client, /connectionDelay: \{ android: 1500, ios: 0, default: 0 \}/,
+  'Keep a shorter Android audio settling delay while preserving iOS and desktop defaults.');
+assert.match(client, /requestIdleCallback\(warm, \{ timeout: 400 \}\)/,
+  'The browser SDK should be prewarmed promptly without blocking page rendering.');
 assert.match(client, /const voiceSheet = document\.querySelector\('body \.ob-vwrap'\)/);
 assert.match(client, /!voiceSheet\.classList\.contains\('open'\)/);
 assert.match(client, /observer\.observe\(voiceSheet, \{ attributes: true, attributeFilter: \['class'\] \}\)/);
@@ -264,6 +273,6 @@ assert.match(client, /orbitx:conversation-speaker/);
 assert.match(client, /orbitx:conversation-preview/);
 assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
-assert.match(server, /orbit-voice\.js\?v=1\.5\.4/);
+assert.match(server, /orbit-voice\.js\?v=1\.5\.5/);
 
 console.log('[ORBIT X] Speech Engine checks passed: live user/assistant transcript streaming, client-event reconciliation, WebSocket verification, reconnect safety, voice isolation, token routing, and server-only credentials.');
