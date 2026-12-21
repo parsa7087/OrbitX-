@@ -105,11 +105,11 @@ assert.ok(apiLimiterAt < cspApiRouteAt && cspApiRouteAt < defaultParserAt,
   'CSP report receiver must be rate-limited and parsed before generic API JSON middleware');
 assert.match(server, /Content-Security-Policy-Report-Only/);
 assert.match(server, /Reporting-Endpoints/);
-assert.match(server, /\\['GET', 'HEAD'\\]\\.includes\\(req\\.method\\)/,
+assert.ok(server.includes("['GET', 'HEAD'].includes(req.method)"),
   'Report-Only headers must be consistent across GET and HEAD document requests');
-assert.ok(server.includes("text\\\\/html") && server.includes("req.get('accept')"),
+assert.ok(server.includes("text\\/html") && server.includes("req.get('accept')"),
   'only explicit HTML Accept requests should receive Report-Only headers');
-assert.ok(server.includes('req.originalUrl.split(\\'?\\')[0] === CSP_REPORT_PATH'),
+assert.ok(server.includes("req.originalUrl.split('?')[0] === CSP_REPORT_PATH"),
   'CSP intake must use its dedicated finite limiter, not the general API budget');
 assert.ok(server.includes('reportOnly: true') && server.includes('useDefaults: false'),
   'Helmet must enable Report-Only and preserve the explicit directive set');
@@ -129,7 +129,10 @@ assert.ok(cspLimiterSource.includes('windowMs: 15 * 60 * 1000'),
   'CSP intake must use a bounded time window');
 assert.ok(server.includes("type: ['application/csp-report', 'application/reports+json']"),
   'both legacy and Reporting API content types must be accepted');
-assert.ok(server.includes("'script-src': [\\"'self'\\", 'https://cdn.jsdelivr.net']"),
+const scriptDirectiveAt = server.indexOf("'script-src':");
+const styleDirectiveAt = server.indexOf("'style-src':", scriptDirectiveAt);
+const scriptDirective = server.slice(scriptDirectiveAt, styleDirectiveAt);
+assert.ok(scriptDirectiveAt >= 0 && styleDirectiveAt > scriptDirectiveAt && !scriptDirective.includes("'unsafe-inline'"),
   'the monitored script policy must not allow inline script execution');
 assert.ok(!cspReporting.includes("body['original-policy']") && !cspReporting.includes("body['referrer']"),
   'the sanitizer must not read raw policy or referrer fields');
