@@ -52,7 +52,54 @@ assert.equal(updated.attachments[0].data.length, largeAttachment.length + 'data:
 assert.equal(updated.conversationId, '00000000-0000-4000-8000-000000000001');
 assert.equal(updated.history[0].content, longMessage);
 
-assert.match(studio, /init\.body\.length <= 131072/);
+assert.match(studio, /init\.body\.length <= 24 \* 1024 \* 1024/);
+assert.ok(studio.includes('function findJSONStringField('));
+assert.ok(studio.includes('function rewriteJSONStringField('));
+const fetchHookStart = studio.indexOf('const nativeFetch = window.fetch.bind(window);');
+const fetchHookEnd = studio.indexOf('window.OrbitFiles =', fetchHookStart);
+assert.ok(fetchHookStart >= 0 && fetchHookEnd > fetchHookStart);
+const fetchHook = studio.slice(fetchHookStart, fetchHookEnd);
+assert.ok(fetchHook.includes("findJSONStringField(init.body, 'message')"));
+assert.ok(fetchHook.includes("rewriteJSONStringField(init.body, 'message'"));
+assert.doesNotMatch(fetchHook, /JSON\.parse\(init\.body\)/,
+  'large attachment bodies must not be fully parsed and serialized just to add file-delivery instructions');
+assert.doesNotMatch(fetchHook, /131072/,
+  'file-delivery instructions must not be silently skipped on requests containing large attachments');
+
+// Exercise the exact JSON-string patcher against a multi-megabyte attachment payload.
+const helperStart = studio.indexOf('function findJSONStringField(');
+const helperEnd = studio.indexOf('const css =', helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart);
+const helperContext = {};
+vm.runInNewContext(
+  studio.slice(helperStart, helperEnd) +
+    '\nglobalThis.__findJSONStringField=findJSONStringField;' +
+    '\nglobalThis.__rewriteJSONStringField=rewriteJSONStringField;',
+  helperContext,
+  { timeout: 1000 }
+);
+const hugeAttachment = 'A'.repeat(7 * 1024 * 1024);
+const originalMessage = 'لطفاً فایل html و csv را بساز و به‌صورت دانلودی ارسال کن';
+const originalChatBody = JSON.stringify({
+  message: originalMessage,
+  attachments: [{ name: 'large-context.txt', type: 'text/plain', data: hugeAttachment }],
+  history: [{ role: 'user', content: originalMessage }]
+});
+assert.ok(originalChatBody.length > 131072);
+const deliveryHint = '\n\n[ORBIT X file delivery: use orbitfile blocks for downloadable files.]';
+const patchedChatBody = helperContext.__rewriteJSONStringField(
+  originalChatBody, 'message', value => value + deliveryHint
+);
+const parsedPatchedBody = JSON.parse(patchedChatBody);
+assert.equal(parsedPatchedBody.message, originalMessage + deliveryHint);
+assert.equal(parsedPatchedBody.attachments[0].data.length, hugeAttachment.length,
+  'the large base64 attachment must remain byte-for-byte unchanged');
+assert.deepEqual(
+  Array.from(parsedPatchedBody.history),
+  [{ role: 'user', content: originalMessage }],
+  'the existing history field must remain unchanged'
+);
+assert.equal(helperContext.__findJSONStringField(patchedChatBody, 'message').value, parsedPatchedBody.message);
 assert.match(server, /express\.json\(\{ limit: '24mb'/);
 assert.ok(server.includes('<script defer src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>'), 'legacy v1428 page must retain its embedded bridge URL');
 assert.ok(server.includes(`const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.1-upload-nonblocking"></script>';`), 'v1495 page must use the updated non-blocking bridge URL');
@@ -74,7 +121,7 @@ assert.doesNotMatch(plus, /im\.src=small\.src/);
 assert.ok(!imageStudio.includes('function zoom(view, image, alt)'), 'AI image preview restored');
 assert.ok(!studio.includes('const MAX_PREVIEW_CHARS'), 'server file preview restored');
 assert.ok(server.includes('<script src="/orbitx-image-studio.js?v=1.0.0"></script>'));
-assert.ok(server.includes('<script src="/orbitx-file-studio.js?v=1.0.4"></script>'));
+assert.ok(server.includes('<script src="/orbitx-file-studio.js?v=1.0.5"></script>'));
 
 /* The sent-message click path is handled by the global viewer in part-066, not part-064. */
 const viewerStart = viewer.indexOf('function open(card){');

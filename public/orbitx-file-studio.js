@@ -71,6 +71,52 @@
     RULE_FENCE + 'orbitfile filename.ext\n(full file content)\n' + RULE_FENCE + '\n' +
     'Allowed extensions: ' + Object.keys(EXT).join(', ') + '. Use a real filename and never use placeholders.]';
 
+  /* Locate a JSON string property without parsing/re-serializing the whole chat body.
+     Chat requests may contain several megabytes of base64 attachments. */
+  function findJSONStringField(source, name) {
+    const text = String(source || ''), token = JSON.stringify(name);
+    let at = text.indexOf(token);
+    while (at >= 0) {
+      const previous = text.slice(0, at).trimEnd().slice(-1);
+      if (previous !== '{' && previous !== ',') {
+        at = text.indexOf(token, at + token.length);
+        continue;
+      }
+      let pos = at + token.length;
+      while (pos < text.length && /\s/.test(text[pos])) pos++;
+      if (text[pos++] !== ':') {
+        at = text.indexOf(token, at + token.length);
+        continue;
+      }
+      while (pos < text.length && /\s/.test(text[pos])) pos++;
+      if (text[pos] !== '"') {
+        at = text.indexOf(token, at + token.length);
+        continue;
+      }
+      const start = pos++;
+      let escaped = false;
+      for (; pos < text.length; pos++) {
+        const ch = text[pos];
+        if (escaped) { escaped = false; continue; }
+        if (ch === '\\') { escaped = true; continue; }
+        if (ch === '"') break;
+      }
+      if (pos >= text.length) return null;
+      try {
+        return { start, end: pos + 1, value: JSON.parse(text.slice(start, pos + 1)) };
+      } catch (_) { return null; }
+    }
+    return null;
+  }
+
+  function rewriteJSONStringField(source, name, transform) {
+    const text = String(source || ''), field = findJSONStringField(text, name);
+    if (!field || typeof field.value !== 'string') return source;
+    const updated = transform(field.value);
+    if (typeof updated !== 'string' || updated === field.value) return source;
+    return text.slice(0, field.start) + JSON.stringify(updated) + text.slice(field.end);
+  }
+
   const css = `
 .oxf{flex:none;align-self:flex-start;width:min(92%,440px);margin:6px 0 8px;display:flex;align-items:center;gap:12px;padding:10px 12px;box-sizing:border-box;
  border-radius:14px;background:var(--panel,rgba(127,127,127,.1));border:1px solid var(--line,rgba(127,127,127,.28));color:var(--text,inherit);cursor:pointer;
@@ -490,14 +536,13 @@
     try { pathname = new URL(rawUrl, document.baseURI).pathname; } catch (_) {}
     const method = String(init?.method || input?.method || 'GET').toUpperCase();
     if (method === 'POST' && /^\/api\/chat(?:\/|$)/.test(pathname) &&
-        typeof init?.body === 'string' && init.body.length <= 131072) {
-      try {
-        const payload = JSON.parse(init.body);
-        if (typeof payload.message === 'string' && payload.message.length <= 6000 &&
-            wants(payload.message) && !payload.message.includes('[ORBIT X file delivery:')) {
-          init = { ...init, body: JSON.stringify({ ...payload, message: payload.message + RULE }) };
-        }
-      } catch (_) {}
+        typeof init?.body === 'string' && init.body.length <= 24 * 1024 * 1024) {
+      const message = findJSONStringField(init.body, 'message')?.value;
+      if (typeof message === 'string' && message.length <= 6000 &&
+          wants(message) && !message.includes('[ORBIT X file delivery:')) {
+        const body = rewriteJSONStringField(init.body, 'message', value => value + RULE);
+        if (body !== init.body) init = { ...init, body };
+      }
     }
     return nativeFetch(input, init);
   };
