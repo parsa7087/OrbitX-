@@ -76,6 +76,37 @@ class FakePool {
   }
 }
 
+
+const originalPgssl = process.env.PGSSL;
+let strictTlsInstance;
+class StrictTlsPool extends FakePool {
+  constructor(options) {
+    super(options);
+    strictTlsInstance = this;
+  }
+}
+try {
+  process.env.PGSSL = 'true';
+  createMemoryStore({
+    databaseUrl: direct,
+    secret: 'test-only-secret',
+    poolFactory: StrictTlsPool
+  });
+  assert.equal(
+    strictTlsInstance.options.ssl,
+    undefined,
+    'PGSSL must not disable PostgreSQL TLS certificate verification'
+  );
+  assert.match(
+    strictTlsInstance.options.connectionString,
+    /sslmode=verify-full/,
+    'Neon connections must retain full certificate and hostname verification'
+  );
+} finally {
+  if (originalPgssl === undefined) delete process.env.PGSSL;
+  else process.env.PGSSL = originalPgssl;
+}
+
 const store = createMemoryStore({
   databaseUrl: direct,
   secret: 'test-only-secret',

@@ -68,8 +68,8 @@ export function createMemoryStore({ databaseUrl, secret, poolFactory = Pool } = 
     maxUses: 7500,
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000,
-    application_name: 'orbitx-ai-memory',
-    ...(process.env.PGSSL === 'true' ? { ssl: { rejectUnauthorized: false } } : {})
+    // Neon URLs are normalized to sslmode=verify-full above. Never expose a flag that disables certificate checks.
+    application_name: 'orbitx-ai-memory'
   }) : null;
   if (pool && typeof pool.on === 'function') {
     // pg automatically removes broken idle clients; this listener prevents an
