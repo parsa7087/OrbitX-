@@ -29,8 +29,8 @@ const bootstrapParserAt = at("app.use('/api/memory/bootstrap', memoryBootstrapJs
 const restoreParserAt = at("app.use('/api/memory/conversation/:conversationId/restore', memoryRestoreJsonParser);");
 const smallParserAt = at('return smallJsonParser(req, res, next);');
 
-assert.ok(apiLimiterAt < chatStatusLimiterAt && chatStatusLimiterAt < chatStatusAt,
-  'chat status polling must have a dedicated limiter registered after global API protection');
+assert.ok(chatStatusLimiterAt < apiLimiterAt && apiLimiterAt < chatStatusAt,
+  'chat status limiter must be defined before the route and the route must sit behind the global API middleware');
 assert.ok(server.includes("skip: req => req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status'"),
   'chat status polling must be excluded from the lower general API budget');
 assert.match(server, /const chatStatusLimiter = rateLimit\(\{[\s\S]*?limit: 1800/,
