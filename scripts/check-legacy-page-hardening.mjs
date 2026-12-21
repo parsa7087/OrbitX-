@@ -34,7 +34,6 @@ assert.ok(assembledSource.length > 5_000_000, 'the full legacy page source must 
 // legally contain whitespace and ignored attributes (for example </script\t\n data-x>),
 // so a simplified closing-tag regexp is not a safe parser.
 function isHtmlSpace(char) {
-function isHtmlSpace(char) {
   const code = String(char || '').charCodeAt(0);
   return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d || code === 0x0c;
 }
