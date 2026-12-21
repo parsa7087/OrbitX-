@@ -176,7 +176,7 @@ assert.ok(imageHydrate.includes('message.dataset.src ?? message.textContent'),
   'legacy image markers must remain discoverable when no renderer source is present');
 assert.ok(imageHydrate.includes("MARK.exec(raw || '')"),
   'image marker detection must remain functional');
-assert.ok(!/message\\.dataset\\.orbitRaw\\s*=\\s*raw/.test(imageHydrate),
+assert.ok(!imageHydrate.includes('message.dataset.orbitRaw = raw'),
   'DOM-derived image text must not be assigned to the renderer-owned HTML source');
 assert.ok(imageStudio.includes("message.dataset.orbitRaw = caption + ' ⟦oximg:' + id + '⟧';"),
   'newly generated image messages must keep their original, app-created raw source');
