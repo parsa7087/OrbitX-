@@ -155,6 +155,10 @@ html.orbitx-reduce-motion .ob-dock,html.orbitx-reduce-motion .ob-db,html.orbitx-
 .ob-vrow:active .ob-vorb{scale:.94}
 .ob-vrow{min-height:68px}
 html.orbitx-reduce-motion .ob-vorb{animation:none!important}
+/* WebGL liquid body: when it is running, the CSS blobs and ribbons below it are switched off (they stay as the fallback) */
+.ob-vdot .gl-c,.ob-vorb .gl-c{position:absolute;inset:0;z-index:1;display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}
+.ob-vdot.gl .pl,.ob-vdot.gl .sw,.ob-vorb.gl .pl,.ob-vorb.gl .sw{display:none}
+.ob-vorb.gl{filter:none}
 @media(prefers-reduced-motion:reduce){.ob-vorb{animation:none!important}}
 /* ── voice sheet ── */
 .ob-vwrap{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:inherit;z-index:9100;pointer-events:none;overflow:hidden}
@@ -487,11 +491,114 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
    * and spread / swell with the voice; the silk ribbons and the hot core follow the same clock. */
   const ORB_W = [[.37, .53, .61, .29, .43], [.51, .41, .33, .57, .47], [.31, .27, .39, .23, .35], [.43, .49, .37, .55, .29]];
   const ORB_R = [22, 27, 30, 24, 12];
+
+  /* WebGL liquid body for every orb: domain-warped noise flows through the sphere, colours come from the voice hue (analogous +
+   * complementary partners), bright veins and a breathing core react to the voice level. One tiny context per canvas size renders the
+   * orb and it is copied into the orb's own canvas; if WebGL is missing or lost, the CSS blobs above simply keep running. */
+  const GL_VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  const GL_FS = [
+    'precision highp float;uniform vec2 uR;uniform float uT,uE,uH;',
+    'float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
+    'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),f.x),f.y);}',
+    'float fb(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<3;i++){v+=a*nz(p);p=m*p;a*=.46;}return v*1.18;}',
+    'vec3 hv(float h,float s,float v){vec3 k=clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);return v*mix(vec3(1.),k,s);}',
+    'void main(){',
+    ' vec2 uv=gl_FragCoord.xy/uR*2.-1.;float r=length(uv);float z=sqrt(max(0.,1.-r*r));',
+    ' vec2 p=uv/(.66+.34*z)*.78;float t=uT*.5;',
+    ' p+=uv*sin(r*8.-uT*5.)*.05*uE;',
+    ' vec2 q=vec2(fb(p+vec2(0.,t)),fb(p+vec2(5.2,1.3)-vec2(t*.8,0.)));',
+    ' vec2 w=vec2(fb(p+2.4*q+vec2(1.7,9.2)+.5*t),fb(p+2.4*q+vec2(8.3,2.8)-.45*t));',
+    ' float f=fb(p+(2.1+1.3*uE)*w);',
+    ' float h0=uH/360.;',
+    ' vec3 deep=hv(h0+.03,.9,.3);',
+    ' vec3 c1=hv(h0+.017,1.,1.),c2=hv(h0+.144,.9,1.),c3=hv(h0-.128,1.,.95),c4=hv(h0+.29,.55,1.);',
+    ' vec3 col=mix(deep,c1,smoothstep(.1,.6,f));',
+    ' col=mix(col,c2,smoothstep(.2,.8,q.x)*.85);',
+    ' col=mix(col,c3,smoothstep(.25,.85,w.y)*.8);',
+    ' float rg=smoothstep(.55,1.05,f*(.8+.5*w.x));',
+    ' col=mix(col,c4,rg*.5);',
+    ' col+=vec3(1.,.96,.92)*rg*rg*(.3+.5*uE);',
+    ' col+=c4*exp(-r*r*4.)*(.3+.35*uE+.08*sin(uT*2.4));',
+    ' col*=1.02+.4*uE;',
+    ' col*=mix(1.,.62,smoothstep(.55,1.,r));',
+    ' col+=hv(h0+.1,.7,1.)*pow(1.-z,3.)*.35;',
+    ' col=1.-exp(-col*1.7);',
+    ' col+=(hs(gl_FragCoord.xy+uT)-.5)*.015;',
+    ' float px=2./uR.x;float m=1.-smoothstep(1.-1.2*px,1.,r);',
+    ' gl_FragColor=vec4(col*m,m);}'
+  ].join('\n');
+  const glCache = {};
+  let glDead = false;
+  function glFor(px) {
+    if (glDead) return null;
+    if (glCache[px]) return glCache[px].lost ? null : glCache[px];
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = px;
+      const gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
+      if (!gl) throw 0;
+      const sh = (ty, src) => { const x = gl.createShader(ty); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw 0; return x; };
+      const pr = gl.createProgram();
+      gl.attachShader(pr, sh(gl.VERTEX_SHADER, GL_VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, GL_FS));
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw 0;
+      gl.useProgram(pr);
+      const bf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, bf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(pr, 'p');
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      gl.viewport(0, 0, px, px);
+      gl.uniform2f(gl.getUniformLocation(pr, 'uR'), px, px);
+      const G = { cv, gl, uT: gl.getUniformLocation(pr, 'uT'), uE: gl.getUniformLocation(pr, 'uE'), uH: gl.getUniformLocation(pr, 'uH'), lost: false };
+      cv.addEventListener('webglcontextlost', ev => { ev.preventDefault(); G.lost = true; glDead = true; }, false);
+      return (glCache[px] = G);
+    } catch (_) { glDead = true; return null; }
+  }
+  function glOff(o) {
+    o.g = false;
+    o.e.classList.remove('gl');
+    if (o.gc) o.gc.remove();
+  }
+  function glInit(o) {
+    if (glDead) return;
+    try {
+      o.gc = document.createElement('canvas');
+      o.gc.className = 'gl-c';
+      o.gc.setAttribute('aria-hidden', 'true');
+      o.c2 = o.gc.getContext('2d');
+      if (!o.c2) throw 0;
+      o.e.insertBefore(o.gc, o.e.querySelector('u'));
+      o.e.classList.add('gl');
+      o.g = true;
+    } catch (_) { glOff(o); }
+  }
+  function glPaint(o) {
+    if (!o.g) return;
+    if (glDead) { glOff(o); return; }
+    const d = Math.min(3, Math.max(1, window.devicePixelRatio || 1)), px = Math.round(o.e.clientWidth * d);
+    if (px < 8) return;
+    const G = glFor(px);
+    if (!G) { glOff(o); return; }
+    if (o.gc.width !== px) { o.gc.width = px; o.gc.height = px; }
+    const row = o.row, sel = row && row.getAttribute('aria-checked') === 'true';
+    const e = Math.min(1, .14 + o.lv * 1.1 + (sel ? .2 : 0));
+    G.gl.uniform1f(G.uT, o.t);
+    G.gl.uniform1f(G.uE, e);
+    G.gl.uniform1f(G.uH, o.hc);
+    G.gl.drawArrays(G.gl.TRIANGLE_STRIP, 0, 4);
+    o.c2.clearRect(0, 0, px, px);
+    o.c2.drawImage(G.cv, 0, 0);
+  }
+  const hueTarget = o => hueOf(o.row ? o.row.dataset.id : curVoice().id);
   function mkOrb(e) {
     const id = (e.closest('.ob-vrow') || {}).dataset ? e.closest('.ob-vrow').dataset.id : '', seed = [...String(id || 'chip')].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 997, 7);
     const o = { e, pl: e.querySelector('.pl'), b: [...e.querySelectorAll('.pl i')], s1: e.querySelector('.s1'), s2: e.querySelector('.s2'), row: e.closest('.ob-vrow'),
       a1: (seed * 13) % 360, a2: (seed * 29) % 360, ph: [0, 1, 2, 3, 4].map(k => ((seed * (k + 3) * 0.61803) % 1) * 6.2832), t: (seed % 40) * 0.7, sp: .86 + (seed % 31) / 100, rate: 1, lv: 0, q: -1 };
     orbPlace(o);
+    o.hc = o.hT = hueTarget(o);
+    glInit(o);
+    glPaint(o);
     return o;
   }
   function orbPlace(o) {
@@ -517,6 +624,11 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
       o.a1 = (o.a1 + dt * .001 * 19 * o.rate) % 360; o.a2 = (o.a2 - dt * .001 * 27 * o.rate) % 360;
       o.s1.style.rotate = o.a1.toFixed(1) + 'deg'; o.s2.style.rotate = o.a2.toFixed(1) + 'deg';
       orbPlace(o);
+      if (o.g) {
+        const ht = o.row ? o.hT : (o.hT = hueTarget(o)), dh = ((ht - o.hc + 540) % 360) - 180;
+        o.hc = Math.abs(dh) < .05 ? ht : (o.hc + dh * (1 - Math.exp(-dt / 260)) + 360) % 360;
+        glPaint(o);
+      }
       const q = Math.round(o.lv * 40);
       if (q !== o.q) { o.q = q; o.e.style.setProperty('--lv', (q / 40).toFixed(2)); }
     }
@@ -535,7 +647,11 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
   chip.innerHTML = '<span class="ob-vdot"><em class="pl"><i></i><i></i><i></i><i></i><i></i></em><b class="sw s1"></b><b class="sw s2"></b><u></u></span><span class="ob-vname"><span></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
   const nameBox = chip.querySelector('.ob-vname');
   const dotOrb = mkOrb(chip.querySelector('.ob-vdot'));
-  const setHue = () => chip.style.setProperty('--vh', hueOf(curVoice().id));
+  const setHue = () => {
+    chip.style.setProperty('--vh', hueOf(curVoice().id));
+    dotOrb.hT = hueTarget(dotOrb);
+    if (still()) { dotOrb.hc = dotOrb.hT; glPaint(dotOrb); }
+  };
   function paintChip(animate, dir) {
     const v = curVoice(), old = nameBox.firstElementChild;
     chip.setAttribute('aria-label', T('تنظیمات صدا: ', 'Voice settings: ') + v.name);
