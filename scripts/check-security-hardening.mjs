@@ -18,7 +18,8 @@ const at = marker => {
 
 // Verify the API and upload limits execute before body parsers.
 const apiLimiterAt = at("app.use('/api', apiRequestLimiter);");
-const chatStatusAt = at("app.get('/api/chat/status', (req, res) => {");
+const chatStatusLimiterAt = at('const chatStatusLimiter = rateLimit({');
+const chatStatusAt = at("app.get('/api/chat/status', chatStatusLimiter, (req, res) => {");
 const memoryBoundaryAt = at("app.use('/api/memory', memoryReadLimiter, memoryWriteLimiter, protectMemoryMutation);");
 const fileLimiterAt = at("app.use('/api/files', fileUploadPreParserLimiter);");
 const chatLimiterAt = at("app.use('/api/chat', chatLargeBodyLimiter);");
@@ -28,8 +29,12 @@ const bootstrapParserAt = at("app.use('/api/memory/bootstrap', memoryBootstrapJs
 const restoreParserAt = at("app.use('/api/memory/conversation/:conversationId/restore', memoryRestoreJsonParser);");
 const smallParserAt = at('return smallJsonParser(req, res, next);');
 
-assert.ok(apiLimiterAt < chatStatusAt,
-  'chat status polling must be protected by the global API limiter');
+assert.ok(apiLimiterAt < chatStatusLimiterAt && chatStatusLimiterAt < chatStatusAt,
+  'chat status polling must have a dedicated limiter registered after global API protection');
+assert.ok(server.includes("skip: req => req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status'"),
+  'chat status polling must be excluded from the lower general API budget');
+assert.match(server, /const chatStatusLimiter = rateLimit\(\{[\s\S]*?limit: 1800/,
+  'chat status polling must have its own higher but finite request budget');
 assert.ok(apiLimiterAt < fileLimiterAt && fileLimiterAt < mountFilesAt,
   'API and file upload limiters must be installed before file routes');
 assert.ok(apiLimiterAt < chatLimiterAt && chatLimiterAt < chatParserAt,
