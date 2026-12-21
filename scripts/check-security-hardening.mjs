@@ -111,7 +111,10 @@ assert.ok(server.includes("text\\/html") && server.includes("req.get('accept')")
   'only explicit HTML Accept requests should receive Report-Only headers');
 assert.ok(server.includes('req.originalUrl.split(\'?\')[0] === CSP_REPORT_PATH'),
   'CSP intake must use its dedicated finite limiter, not the general API budget');
-assert.match(server, /const cspReportLimiter = rateLimit\\(\\{[\\s\\S]*?limit: 600/,
+const cspLimiterStart = at('const cspReportLimiter = rateLimit({');
+const cspParserStart = at('const cspReportJsonParser = express.json({');
+const cspLimiterSource = server.slice(cspLimiterStart, cspParserStart);
+assert.ok(cspLimiterSource.includes('limit: 600') && cspLimiterSource.includes('CSP_REPORT_RATE_LIMITED'),
   'CSP reporting must have enough bounded capacity for inline script reports');
 assert.match(server, /report-to csp/);
 assert.ok(server.includes('"report-uri " + CSP_REPORT_PATH'), 'legacy report-uri must point to the local report receiver');
