@@ -80,6 +80,14 @@ assert.ok(files.includes("app.get('/api/files/status'"));
 assert.ok(files.includes('/ai/tomarkdown'));
 assert.ok(files.includes('/ai/tomarkdown/supported'));
 
+const officeParser = await readFile(new URL('../src/files.cjs', import.meta.url), 'utf8');
+assert.ok(officeParser.includes('allowRemoteAssets: false'), 'local Office parsing must not fetch remote assets');
+assert.ok(officeParser.includes('abortSignal: parseController.signal'), 'local Office parsing must expose a cancellation signal');
+assert.ok(officeParser.includes('maxUncompressedBytes: 64 * 1024 * 1024'), 'Office archive expansion must have a bounded output size');
+assert.ok(officeParser.includes('maxZipEntries: 1500'), 'Office archive entry count must be bounded');
+assert.ok(officeParser.includes('maxXmlElements: 200000'), 'Office XML element count must be bounded');
+assert.ok(officeParser.includes('CLOUDFLARE_LOCAL_PARSER_TIMEOUT'), 'Office parser timeout must return a bounded error');
+
 assert.ok(part.indexOf("if(extra.tools.includes('image')&&!extra.attachments.length)") >= 0);
 assert.ok(!part.includes('editing an attached image is not enabled yet.'));
 console.log('[ORBIT X] Provider-independent file routing, MIME inference, OfficeParser fallbacks, Cloudflare dynamic formats and file-creation checks passed.');
