@@ -155,10 +155,17 @@ assert.ok(htmlPreview.includes("f.setAttribute('sandbox', '')"),
   'uploaded HTML previews must use an empty sandbox token set');
 assert.ok(htmlPreview.includes("script-src 'none'") && htmlPreview.includes("connect-src 'none'"),
   'uploaded HTML previews must block scripts and network connections through CSP');
-assert.ok(htmlPreview.includes("f.srcdoc = '<!doctype html><meta http-equiv=\"Content-Security-Policy\""),
-  'the preview CSP must precede the untrusted document content');
-assert.ok(!htmlPreview.includes('allow-scripts') && !htmlPreview.includes('allow-same-origin'),
-  'untrusted uploaded HTML must not receive script or same-origin capabilities');
+assert.ok(htmlPreview.includes("URL.createObjectURL(new Blob([previewDocument]"),
+  'the preview document must be loaded through an isolated Blob URL');
+assert.ok(htmlPreview.includes("f.src = previewBlobUrl"),
+  'the iframe must navigate to the sandboxed Blob URL, not parse source through srcdoc');
+assert.ok(!fileStudio.includes('.srcdoc'),
+  'untrusted uploaded HTML must never be assigned to an iframe srcdoc sink');
+assert.ok(fileStudio.includes('root._revokePreview = revokePreviewBlob'),
+  'Blob URLs must be revoked when the preview dialog is removed');
+assert.ok(fileStudio.includes('revokePreviewBlob();'),
+  'Blob URLs must be revoked when switching preview/code tabs');
+
 
 // Image history preserves the raw-text contract; the shared renderer disables raw HTML
 // and KaTeX trusted commands, so the data-src text cannot become executable HTML.
