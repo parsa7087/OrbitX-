@@ -12,7 +12,7 @@ const totalRoutes = (pagesSource.match(/app\.get\(/g) || []).length;
 const protectedRoutes = (pagesSource.match(/app\.get\(['"][^'"]+['"],\s*pageLimiter,\s*async\s*\(/g) || []).length;
 assert.ok(totalRoutes > 0, 'page routes must be registered');
 assert.equal(protectedRoutes, totalRoutes, 'every assembled page route must pass through the page limiter');
-assert.ok(pagesSource.includes("import { rateLimit from 'express-rate-limit';"), 'page module must import express-rate-limit');
+assert.ok(pagesSource.includes("import { rateLimit } from 'express-rate-limit';"), 'page module must import express-rate-limit');
 assert.ok(pagesSource.includes('const pageLimiter = rateLimit({'), 'the production page limiter must be instantiated beside the page routes');
 assert.ok(pagesSource.includes('limit: 300,'), 'the production page request budget must remain bounded');
 
