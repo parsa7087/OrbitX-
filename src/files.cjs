@@ -173,12 +173,31 @@ function createTools(options) {
       if (!parser || typeof parser.parseOffice !== 'function') {
         throw new Error('officeparser does not expose parseOffice');
       }
-      const ast = await parser.parseOffice(file.buffer, {
-        extractAttachments: true,
-        ocr: false,
-        ignoreNotes: false,
-        newlineDelimiter: '\\n\\n'
-      });
+      const parseController = new AbortController();
+      const parseTimeout = setTimeout(() => parseController.abort(), 30000);
+      let ast;
+      try {
+        ast = await parser.parseOffice(file.buffer, {
+          extractAttachments: true,
+          ocr: false,
+          ignoreNotes: false,
+          allowRemoteAssets: false,
+          abortSignal: parseController.signal,
+          // Uploaded Office archives are untrusted. Keep decompression and AST growth
+          // well below the parser defaults while retaining room for normal documents.
+          decompressionLimits: {
+            maxUncompressedBytes: 64 * 1024 * 1024,
+            maxZipEntries: 1500,
+            maxTableCells: 100000,
+            maxXmlElements: 200000,
+            maxRepeatedContent: 4 * 1024 * 1024,
+            maxRawContentLength: 8 * 1024 * 1024
+          },
+          newlineDelimiter: '\\n\\n'
+        });
+      } finally {
+        clearTimeout(parseTimeout);
+      }
       let body = '';
       if (typeof ast?.to === 'function') {
         const converted = await ast.to('text', { includeImages: false, textConfig: { preserveLayout: true } });
@@ -203,7 +222,17 @@ function createTools(options) {
       }
       return result;
     } catch (error) {
-      console.warn('[ORBIT X files] local office parser failed:', { extension: file.ext, name: String(error?.name || 'Error').slice(0, 50) });
+      const timedOut = error?.name === 'AbortError';
+      console.warn('[ORBIT X files] local office parser failed:', {
+        extension: file.ext,
+        name: String(error?.name || 'Error').slice(0, 50),
+        timedOut
+      });
+      if (timedOut) {
+        throw Object.assign(new Error('پردازش فایل بیش از زمان مجاز طول کشید.'), {
+          status: 504, code: 'CLOUDFLARE_LOCAL_PARSER_TIMEOUT'
+        });
+      }
       throw Object.assign(new Error('خواندن ساختار فایل «' + file.ext + '» ناموفق بود. فایل ممکن است خراب، رمزگذاری‌شده یا دارای محتوای ناسازگار باشد.'), {
         status: 422, code: 'CLOUDFLARE_LOCAL_PARSER_FAILED'
       });

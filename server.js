@@ -18,6 +18,7 @@ import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError, parseCillaMode
 import { createFarsiHooshProvider } from './src/farsihoosh-tts.js';
 import mountFiles from './src/files.cjs';
 import { mountOrbitPages } from './src/pages.js';
+import { sameOriginStateChangeAllowed } from './src/security-boundaries.js';
 
 const { verifyElevenLabsVoice } = elevenLabsDiagnostics;
 
@@ -174,9 +175,101 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
 app.use(compression({ threshold: 1024, level: 6 }));
-// Mount the file-analysis endpoint before the global JSON parser; files.cjs owns its bounded parser.
+
+// Keep this private marker available before request limiters are registered.
+// Internal voice-to-chat requests are server-local and must not consume visitor quotas.
+const voiceInternalRequestSecret = randomUUID();
+
+const apiRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'تعداد درخواست‌ها در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'API_RATE_LIMITED' }
+});
+const memoryReadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 180,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: req => req.method !== 'GET',
+  message: { error: 'تعداد درخواست‌های خواندن حافظه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'MEMORY_READ_RATE_LIMITED' }
+});
+const memoryWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 45,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: req => ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
+  message: { error: 'تعداد درخواست‌های تغییر حافظه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'MEMORY_WRITE_RATE_LIMITED' }
+});
+
+function protectMemoryMutation(req, res, next) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  if (!sameOriginStateChangeAllowed(req)) {
+    return res.status(403).json({
+      error: 'درخواست تغییر حافظه باید از مبدأ خود ORBIT X ارسال شود.',
+      code: 'MEMORY_ORIGIN_FORBIDDEN'
+    });
+  }
+  return next();
+}
+
+// All API traffic is counted before any JSON parser can buffer or decode a body.
+app.use('/api', apiRequestLimiter);
+// Memory reads and writes have separate budgets; state-changing calls also receive an origin check.
+app.use('/api/memory', memoryReadLimiter, memoryWriteLimiter, protectMemoryMutation);
+
+// These paths accept larger JSON only because the current UI sends base64 file/image attachments.
+// Apply their limits before their route-specific body parsers.
+const fileUploadPreParserLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 6,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: req => req.method !== 'POST',
+  message: { error: 'تعداد درخواست‌های فایل زیاد است؛ یک دقیقه دیگر تلاش کنید.', code: 'FILE_PRE_PARSE_RATE_LIMITED' }
+});
+app.use('/api/files', fileUploadPreParserLimiter);
+
+const chatLargeBodyLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 8,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: req => {
+    if (req.method !== 'POST' || req.get('x-orbit-voice-internal') === voiceInternalRequestSecret) return true;
+    const length = Number(req.get('content-length'));
+    // Ordinary text chats stay on their existing provider limits. Unknown-length
+    // and large requests count here, before the 24 MB upload-capable parser.
+    return Number.isFinite(length) && length > 0 && length < 1024 * 1024;
+  },
+  message: { error: 'تعداد درخواست‌های دارای پیوست زیاد است؛ یک دقیقه دیگر تلاش کنید.', code: 'CHAT_PAYLOAD_RATE_LIMITED' }
+});
+app.use('/api/chat', chatLargeBodyLimiter);
+
+// Mount files.cjs before the generic parser: /api/files has its own smaller route-specific limits.
 const cloudflareFileTools = mountFiles(app, { client: cloudflareClient, accountId: cloudflareAccountId, apiToken: cloudflareApiToken, model: cloudflareTextModel });
-app.use(express.json({ limit: '24mb', strict: true }));
+
+// Keep the large body allowance exclusively on the upload-capable chat routes.
+// Ordinary APIs use 1 MB; deleted-chat restore keeps an 8 MB ceiling for existing history recovery.
+const chatJsonParser = express.json({ limit: '24mb', strict: true });
+const memoryBootstrapJsonParser = express.json({ limit: '2mb', strict: true });
+const memoryRestoreJsonParser = express.json({ limit: '8mb', strict: true });
+const smallJsonParser = express.json({ limit: '1mb', strict: true });
+app.use('/api/chat', chatJsonParser);
+app.use('/api/memory/bootstrap', memoryBootstrapJsonParser);
+app.use('/api/memory/conversation/:conversationId/restore', memoryRestoreJsonParser);
+app.use((req, res, next) => {
+  const pathname = String(req.path || '');
+  if (
+    pathname === '/api/chat' ||
+    pathname.startsWith('/api/chat/') ||
+    pathname === '/api/memory/bootstrap' ||
+    /^\/api\/memory\/conversation\/[^/]+\/restore$/.test(pathname)
+  ) return next();
+  return smallJsonParser(req, res, next);
+});
 
 app.use('/api/voice', voiceRouter);
 app.get('/api/voice/gemini-live/status', geminiLiveStatus);
@@ -332,8 +425,6 @@ app.post('/api/voice/setup', voiceSetupLimiter, async (req,res)=>{
 
 app.use('/vendor/katex', express.static(path.join(__dirname, 'node_modules', 'katex', 'dist'), { maxAge: '7d', immutable: true }));
 app.use('/vendor/markdown-it', express.static(path.join(__dirname, 'node_modules', 'markdown-it', 'dist', 'browser'), { maxAge: '7d', immutable: true }));
-
-const voiceInternalRequestSecret = randomUUID();
 
 const chatLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
