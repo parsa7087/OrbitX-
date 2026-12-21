@@ -561,7 +561,6 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
   /* — the sheet — */
   const wrap = el('div', 'ob-vwrap');
   wrap.hidden = true;
-  if ('popover' in wrap) wrap.popover = 'manual';
   const bd = el('div', 'ob-vbd');
   const sheet = el('div', 'ob-vsheet');
   sheet.setAttribute('role', 'dialog');
@@ -692,26 +691,36 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
     voicesState = st === 'error' || st === 'ready' ? st : 'loading';
     renderVoices();
   }
+  const cancelSheetMotion = () => {
+    [sheet, bd].forEach(node => {
+      if (!node || typeof node.getAnimations !== 'function') return;
+      node.getAnimations().forEach(animation => { try { animation.cancel(); } catch (_) {} });
+    });
+  };
   function openSheet() {
     if (!active || sheetOpen) return;
-    sheetOpen = true; closeTok++;
+    sheetOpen = true;
+    const tok = ++closeTok;
+    cancelSheetMotion();
     wrap.hidden = false;
-    try { if (wrap.showPopover && !wrap.matches(':popover-open')) wrap.showPopover(); } catch (_) {}
-    renderVoices();
     wrap.classList.add('open');
+    renderVoices();
     chip.classList.remove('show');
     sheet.style.translate = '';
+    bd.style.opacity = '';
     if (!still() && sheet.animate) {
       try {
         sheet.animate([{ translate: '0 105%' }, { translate: '0 0' }], { duration: 560, easing: EASE });
         bd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out', fill: 'forwards' });
-        [...list.querySelectorAll('.ob-vrow')].forEach((r, i) => r.animate([{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { duration: 480, delay: 120 + i * 45, easing: EASE, fill: 'backwards' }));
-      } catch (_) {}
+        [...list.querySelectorAll('.ob-vrow')].forEach((r, i) => r.animate([{ opacity: 0, translate: '0 16px' }, { opacity: 1, translate: '0 0' }], { duration: 480, delay: 120 + i * 45, easing: EASE, fill: 'both' }));
+      } catch (_) { bd.style.opacity = 1; }
     } else bd.style.opacity = 1;
     placePill(false);
     buzz(6);
     const f = list.querySelector('.ob-vrow[aria-checked=true]') || list.querySelector('.ob-vrow,.ob-verr');
-    setTimeout(() => { if (sheetOpen && f && f.focus) f.focus({ preventScroll: true }); }, 260);
+    setTimeout(() => {
+      if (sheetOpen && tok === closeTok && f && f.isConnected && f.focus) f.focus({ preventScroll: true });
+    }, 260);
   }
   function closeSheet(refocus) {
     if (!sheetOpen) return;
@@ -719,14 +728,21 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
     stopPreview();
     const tok = ++closeTok;
     wrap.classList.remove('open');
-    const done = () => { if (tok !== closeTok) return; try { if (wrap.matches(':popover-open')) wrap.hidePopover(); } catch (_) {} wrap.hidden = true; bd.style.opacity = ''; sheet.style.translate = ''; };
+    const done = () => {
+      if (tok !== closeTok) return;
+      cancelSheetMotion();
+      wrap.hidden = true;
+      bd.style.opacity = '';
+      sheet.style.translate = '';
+    };
     if (active) chip.classList.add('show');
     if (still() || !sheet.animate) done();
     else {
       try {
         const from = drag ? drag.y : 0;
-        sheet.animate([{ translate: '0 ' + from + 'px' }, { translate: '0 105%' }], { duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished.then(done, done);
+        const closing = sheet.animate([{ translate: '0 ' + from + 'px' }, { translate: '0 105%' }], { duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
         bd.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+        closing.finished.then(done, done);
       } catch (_) { done(); }
     }
     drag = null;
