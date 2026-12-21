@@ -34,7 +34,9 @@ assert.ok(assembledSource.length > 5_000_000, 'the full legacy page source must 
 // legally contain whitespace and ignored attributes (for example </script\t\n data-x>),
 // so a simplified closing-tag regexp is not a safe parser.
 function isHtmlSpace(char) {
-  return char === ' ' || char === '\\t' || char === '\\n' || char === '\\r' || char === '\\f';
+function isHtmlSpace(char) {
+  const code = String(char || '').charCodeAt(0);
+  return code === 0x20 || code === 0x09 || code === 0x0a || code === 0x0d || code === 0x0c;
 }
 function findHtmlTagEnd(source, start) {
   let quote = '';
@@ -148,7 +150,8 @@ function compileInlineScripts(source) {
   }
   return compiled;
 }
-const parserRegression = compileInlineScripts('<script>globalThis.probe = 1;</script\\t\\n data-x="ignored">');
+const oddScriptEnd = '</script' + String.fromCharCode(0x09, 0x0a) + ' data-x>';
+const parserRegression = compileInlineScripts('<script>globalThis.probe = 1;' + oddScriptEnd);
 assert.equal(parserRegression.length, 1, 'script end tags with whitespace and ignored attributes must be recognized');
 let compiledScripts = 0;
 for (const body of compileInlineScripts(assembledSource)) {
