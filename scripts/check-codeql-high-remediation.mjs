@@ -3,13 +3,18 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
-const [suffixPart, translationPart, markerPart, historyPart, meanPart, fileStudio, imageStudio, renderer, ttsCheck, server] =
+const [suffixPart, translationPart, markerPart, historyPart, meanPart, legacySuffixPart, legacyTranslationPart, legacyMarkerPart, legacyHistoryPart, legacyMeanPart, fileStudio, imageStudio, renderer, ttsCheck, server] =
   await Promise.all([
     read('client/parts/v1495/part-027.txt'),
     read('client/parts/v1495/part-033.txt'),
     read('client/parts/v1495/part-043.txt'),
     read('client/parts/v1495/part-044.txt'),
     read('client/parts/v1495/part-056.txt'),
+    read('client/parts/v1346/part-01.txt'),
+    read('client/parts/v1346/part-02.txt'),
+    read('client/parts/v1346/part-04.txt'),
+    read('client/parts/v1346/part-04.txt'),
+    read('client/parts/v1346/part-05.txt'),
     read('public/orbitx-file-studio.js'),
     read('public/orbitx-image-studio.js'),
     read('public/orbitx-message-renderer.js'),
@@ -56,6 +61,12 @@ const adversarial = '1' + ' +'.repeat(12000) + '  ';
 const started = Date.now();
 assert.equal(stripSuffix(adversarial), '1');
 assert.ok(Date.now() - started < 250, 'suffix scanner should remain bounded on long operator input');
+assert.ok(legacySuffixPart.includes('stripTrailingCalculatorOperators(candidate)'));
+assert.ok(!legacySuffixPart.includes('const shorter=candidate.replace('));
+const legacyStripSuffix = evaluateFunction(legacySuffixPart, 'stripTrailingCalculatorOperators');
+for (const [input, expected] of [['3 + ', '3'], ['3 mod', '3'], ['4 * / ', '4']]) {
+  assert.equal(legacyStripSuffix(input), expected, 'legacy suffix stripping: ' + input);
+}
 
 // Mean parsing now validates individually-bounded numeric tokens, rather than a nested repeated group.
 assert.ok(meanPart.includes('function parseMeanValues(query)'));
@@ -68,6 +79,13 @@ assert.equal(meanSandbox.__parseMean('mean 1'), null);
 assert.equal(meanSandbox.__parseMean('mean 1 two'), null);
 assert.equal(meanSandbox.__parseMean('mean 1 Infinity'), null);
 assert.equal(meanSandbox.__parseMean('mean ' + Array.from({length:257}, () => '1').join(' ')), null);
+assert.ok(legacyMeanPart.includes('function parseMeanValues(query)'));
+assert.ok(!legacyMeanPart.includes('((?:-?\\d+(?:\\.\\d+)?\\s*)+)'));
+const legacyMeanHelper = extractFunction(legacyMeanPart, 'parseMeanValues');
+const legacyMeanSandbox = { NUM: /^-?\\d+(?:\\.\\d+)?$/ };
+vm.runInNewContext(legacyMeanHelper + '\\nglobalThis.__parseMean = parseMeanValues;', legacyMeanSandbox);
+assert.deepEqual(Array.from(legacyMeanSandbox.__parseMean('mean 2 4.5')), [2, 4.5]);
+assert.equal(legacyMeanSandbox.__parseMean('mean 2 one'), null);
 
 // Translation entities are decoded in one pass, so nested entities cannot cascade.
 const decoderStart = translationPart.indexOf('const ONLINE_TRANSLATION_ENTITIES=');
@@ -79,6 +97,13 @@ assert.equal(decoderSandbox.__decode('&amp;lt;'), '&lt;');
 assert.equal(decoderSandbox.__decode('&amp;amp;'), '&amp;');
 assert.equal(decoderSandbox.__decode('&lt;'), '<');
 assert.equal(decoderSandbox.__decode('A &amp; B'), 'A & B');
+const legacyDecoderStart = legacyTranslationPart.indexOf('const ONLINE_TRANSLATION_ENTITIES=');
+const legacyDecoderEnd = legacyTranslationPart.indexOf('function applyTarget', legacyDecoderStart);
+assert.ok(legacyDecoderStart >= 0 && legacyDecoderEnd > legacyDecoderStart);
+const legacyDecoderSandbox = {};
+vm.runInNewContext(legacyTranslationPart.slice(legacyDecoderStart, legacyDecoderEnd) + '\\nglobalThis.__decode = decode;', legacyDecoderSandbox);
+assert.equal(legacyDecoderSandbox.__decode('&amp;lt;'), '&lt;');
+assert.equal(legacyDecoderSandbox.__decode('&amp;amp;'), '&amp;');
 
 // Stray markers are literal DOM text checks, not HTML-filtering regexes.
 const isMarker = evaluateFunction(markerPart, 'isStrayCommentMarker');
@@ -89,6 +114,10 @@ assert.equal(isMarker('-->'), true);
 assert.equal(isMarker('<  --'), true);
 assert.equal(isMarker('<script>'), false);
 assert.equal(isMarker('text<!--comment-->'), false);
+const legacyIsMarker = evaluateFunction(legacyMarkerPart, 'isStrayCommentMarker');
+assert.ok(!legacyMarkerPart.includes('const marker='));
+assert.equal(legacyIsMarker(' <!-- '), true);
+assert.equal(legacyIsMarker('<script>'), false);
 
 // History button label/count content is inserted as text nodes.
 const buildStart = historyPart.indexOf('function build(){');
@@ -101,6 +130,14 @@ assert.ok(buildSource.includes('heading.textContent=t[k][0]'));
 assert.ok(buildSource.includes('sub.textContent=t[k][1]'));
 assert.ok(buildSource.includes('count.textContent=cnt'));
 assert.ok(buildSource.includes('b.replaceChildren(ico,label,count)'));
+const legacyBuildStart = legacyHistoryPart.indexOf('function build(){');
+const legacyBuildEnd = legacyHistoryPart.indexOf('function place(', legacyBuildStart);
+assert.ok(legacyBuildStart >= 0 && legacyBuildEnd > legacyBuildStart);
+const legacyBuildSource = legacyHistoryPart.slice(legacyBuildStart, legacyBuildEnd);
+assert.doesNotMatch(legacyBuildSource, /\\.innerHTML\\s*=/);
+assert.ok(legacyBuildSource.includes('document.createElementNS'));
+assert.ok(legacyBuildSource.includes('count.textContent=cnt'));
+assert.ok(legacyBuildSource.includes('b.replaceChildren(ico,label,count)'));
 
 // File-studio Markdown links must be parsed, credential-free absolute HTTP(S) URLs.
 const safeHref = evaluateFunction(fileStudio, 'safeHttpHref', { URL });
