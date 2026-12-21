@@ -31,13 +31,13 @@ const assembledSource = rawParts.join('');
 assert.ok(assembledSource.length > 5_000_000, 'the full legacy page source must be preserved');
 
 // Parse, but never execute, all inline JavaScript in the reconstructed legacy page.
-const scriptRe = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi;
+const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
 let scriptMatch, compiledScripts = 0;
 while ((scriptMatch = scriptRe.exec(assembledSource))) {
   const attrs = scriptMatch[1] || '';
   const body = scriptMatch[2] || '';
-  if (/\\bsrc\\s*=/.test(attrs) || !body.trim()) continue;
-  const type = /\\btype\\s*=\\s*["']([^"']+)["']/i.exec(attrs)?.[1]?.toLowerCase() || '';
+  if (/\bsrc\s*=/.test(attrs) || !body.trim()) continue;
+  const type = /\btype\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1]?.toLowerCase() || '';
   if (type && !['text/javascript', 'application/javascript'].includes(type)) continue;
   new Script(body, { filename: 'ORBIT_X_v1357-inline-' + (compiledScripts + 1) + '.js' });
   compiledScripts++;
