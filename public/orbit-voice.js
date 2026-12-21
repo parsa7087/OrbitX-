@@ -376,9 +376,10 @@ function warmVoiceTransport() {
 
 async function fetchVoiceToken(voiceKey) {
   const memoryBridge = window.ORBITAI_CHAT_MEMORY;
-  // The bridge exposes the active conversation ID synchronously. Waiting for its
-  // database/bootstrap promise here serialized voice-token issuance behind memory
-  // initialization even though the token endpoint can establish the identity itself.
+  // Wait only for the lightweight identity/bootstrap handshake so voice transcripts
+  // always bind to the final conversation ID if a deleted conversation was replaced.
+  // SDK download and microphone permission are already running in parallel with this wait.
+  if (memoryBridge?.ready?.then) await memoryBridge.ready.catch(() => false);
   const conversationId = typeof memoryBridge?.conversationId === 'function' ? memoryBridge.conversationId() : '';
   const params = new URLSearchParams();
   if (conversationId) params.set('conversationId', conversationId);
@@ -1219,13 +1220,10 @@ async function start(options = {}) {
       S.starting = false;
       const startCode = String(error?.code || error?.name || 'Error');
       console.warn('[ORBIT X] Gemini Live reconnect failed:', startCode);
-      if ([
-        'GEMINI_AUDIO_UNAVAILABLE', 'NotAllowedError', 'NotFoundError',
-        'NotReadableError', 'OverconstrainedError', 'SecurityError'
-      ].includes(startCode)) {
-        finishVoiceSession(generation, explain(error));
-      } else {
+      if (shouldRetryGeminiStart(error)) {
         scheduleReconnect(generation, { reason: 'error' });
+      } else {
+        finishVoiceSession(generation, explain(error));
       }
     }
     return;
@@ -1279,6 +1277,10 @@ async function start(options = {}) {
     const session = await module.Conversation.startSession({
       conversationToken: token,
       connectionType: 'webrtc',
+      // The pinned @elevenlabs/client 1.44.0 SDK uses a 3s Android audio-mode
+      // settling delay by default. Keep 1.5s to retain a safety margin while
+      // reducing the fixed startup wait without changing iOS/desktop behavior.
+      connectionDelay: { android: 1500, ios: 0, default: 0 },
       onConnect: () => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         connected = true;
