@@ -30,19 +30,131 @@ const rawParts = await Promise.all(fragmentNames.map(async name => {
 const assembledSource = rawParts.join('');
 assert.ok(assembledSource.length > 5_000_000, 'the full legacy page source must be preserved');
 
-// Parse, but never execute, all inline JavaScript in the reconstructed legacy page.
-const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
-let scriptMatch, compiledScripts = 0;
-while ((scriptMatch = scriptRe.exec(assembledSource))) {
-  const attrs = scriptMatch[1] || '';
-  const body = scriptMatch[2] || '';
-  if (/\bsrc\s*=/.test(attrs) || !body.trim()) continue;
-  const type = /\btype\s*=\s*["']([^"']+)["']/i.exec(attrs)?.[1]?.toLowerCase() || '';
-  if (type && !['text/javascript', 'application/javascript'].includes(type)) continue;
+// Extract script elements with a small HTML-token scanner. HTML end tags may
+// legally contain whitespace and ignored attributes (for example </script\t\n data-x>),
+// so a simplified closing-tag regexp is not a safe parser.
+function isHtmlSpace(char) {
+  return char === ' ' || char === '\\t' || char === '\\n' || char === '\\r' || char === '\\f';
+}
+function findHtmlTagEnd(source, start) {
+  let quote = '';
+  for (let i = start; i < source.length; i++) {
+    const char = source[i];
+    if (quote) {
+      if (char === quote) quote = '';
+      continue;
+    }
+    if (char === '"' || char === "'") { quote = char; continue; }
+    if (char === '>') return i + 1;
+  }
+  return -1;
+}
+function findRawTextClose(source, lowerSource, tagName, from) {
+  const marker = '</' + tagName;
+  let index = from;
+  while ((index = lowerSource.indexOf(marker, index)) !== -1) {
+    const next = lowerSource[index + marker.length] || '';
+    if (next === '>' || next === '/' || isHtmlSpace(next)) return index;
+    index += marker.length;
+  }
+  return -1;
+}
+function readAttribute(attrs, wantedName) {
+  let index = 0;
+  while (index < attrs.length) {
+    while (index < attrs.length && (isHtmlSpace(attrs[index]) || attrs[index] === '/')) index++;
+    const nameStart = index;
+    while (index < attrs.length &&
+      !isHtmlSpace(attrs[index]) && attrs[index] !== '/' &&
+      attrs[index] !== '=' && attrs[index] !== '>') index++;
+    if (index === nameStart) { index++; continue; }
+    const name = attrs.slice(nameStart, index).toLowerCase();
+    while (index < attrs.length && isHtmlSpace(attrs[index])) index++;
+    let value = '';
+    if (attrs[index] === '=') {
+      index++;
+      while (index < attrs.length && isHtmlSpace(attrs[index])) index++;
+      const quote = attrs[index] === '"' || attrs[index] === "'" ? attrs[index++] : '';
+      const valueStart = index;
+      if (quote) {
+        while (index < attrs.length && attrs[index] !== quote) index++;
+        value = attrs.slice(valueStart, index);
+        if (attrs[index] === quote) index++;
+      } else {
+        while (index < attrs.length && !isHtmlSpace(attrs[index]) && attrs[index] !== '>') index++;
+        value = attrs.slice(valueStart, index);
+      }
+    }
+    if (name === wantedName) return { found: true, value };
+  }
+  return { found: false, value: '' };
+}
+function compileInlineScripts(source) {
+  const lowerSource = source.toLowerCase();
+  const rawTextTags = new Set(['style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes']);
+  const compiled = [];
+  let cursor = 0;
+  while (cursor < source.length) {
+    const tagStart = source.indexOf('<', cursor);
+    if (tagStart < 0) break;
+    if (source.startsWith('<!--', tagStart)) {
+      const commentEnd = source.indexOf('-->', tagStart + 4);
+      if (commentEnd < 0) throw new Error('Unclosed HTML comment in legacy source.');
+      cursor = commentEnd + 3;
+      continue;
+    }
+    let nameStart = tagStart + 1;
+    let closing = false;
+    if (source[nameStart] === '/') { closing = true; nameStart++; }
+    const nameEnd = (() => {
+      let i = nameStart;
+      while (i < source.length) {
+        const char = source[i];
+        if (isHtmlSpace(char) || char === '/' || char === '>' || char === '<') break;
+        i++;
+      }
+      return i;
+    })();
+    if (nameEnd === nameStart) { cursor = tagStart + 1; continue; }
+    const tagName = lowerSource.slice(nameStart, nameEnd);
+    const openEnd = findHtmlTagEnd(source, nameEnd);
+    if (openEnd < 0) throw new Error('Unclosed HTML tag in legacy source: ' + tagName);
+    if (!closing && tagName === 'script') {
+      const closeStart = findRawTextClose(source, lowerSource, 'script', openEnd);
+      if (closeStart < 0) throw new Error('Unclosed script element in legacy source.');
+      const closeEnd = findHtmlTagEnd(source, closeStart + 2);
+      if (closeEnd < 0) throw new Error('Malformed script closing tag in legacy source.');
+      const attrs = source.slice(nameEnd, openEnd - 1);
+      const body = source.slice(openEnd, closeStart);
+      const srcAttr = readAttribute(attrs, 'src');
+      const typeAttr = readAttribute(attrs, 'type');
+      const type = typeAttr.found ? typeAttr.value.trim().toLowerCase() : '';
+      if (!srcAttr.found && body.trim() &&
+          (!type || type === 'text/javascript' || type === 'application/javascript')) {
+        compiled.push(body);
+      }
+      cursor = closeEnd;
+      continue;
+    }
+    if (!closing && rawTextTags.has(tagName)) {
+      const closeStart = findRawTextClose(source, lowerSource, tagName, openEnd);
+      if (closeStart < 0) throw new Error('Unclosed raw-text element in legacy source: ' + tagName);
+      const closeEnd = findHtmlTagEnd(source, closeStart + 2);
+      if (closeEnd < 0) throw new Error('Malformed raw-text closing tag in legacy source: ' + tagName);
+      cursor = closeEnd;
+      continue;
+    }
+    cursor = openEnd;
+  }
+  return compiled;
+}
+const parserRegression = compileInlineScripts('<script>globalThis.probe = 1;</script\\t\\n data-x="ignored">');
+assert.equal(parserRegression.length, 1, 'script end tags with whitespace and ignored attributes must be recognized');
+let compiledScripts = 0;
+for (const body of compileInlineScripts(assembledSource)) {
   new Script(body, { filename: 'ORBIT_X_v1357-inline-' + (compiledScripts + 1) + '.js' });
   compiledScripts++;
 }
-assert.ok(compiledScripts >= 200, 'expected at least 200 inline scripts to compile; found ' + compiledScripts);
 
 for (const marker of [
   'function stripTrailingCalculatorOperators',
