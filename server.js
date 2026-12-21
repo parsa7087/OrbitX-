@@ -208,7 +208,7 @@ const apiRequestLimiter = rateLimit({
   // separate, higher budget below so polling cannot starve normal chat APIs.
   skip: req =>
     (req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status') ||
-    req.path === CSP_REPORT_PATH,
+    req.originalUrl.split('?')[0] === CSP_REPORT_PATH,
   message: { error: 'تعداد درخواست‌ها در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'API_RATE_LIMITED' }
 });
 const memoryReadLimiter = rateLimit({
