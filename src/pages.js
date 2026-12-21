@@ -54,7 +54,7 @@ let orbitV1357Html = null;
 app.get('/ORBIT_X_v1357.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1357Html === null) {
-      const file = hardenLegacyV1357Html(await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8'));
+      const file = await readLegacyV1357Html(__dirname);
       const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
       const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
       if (countOccurrences(file, disabledConfig) !== 1) throw new Error('ORBIT X v1357 remote config marker was not found exactly once.');
@@ -82,7 +82,7 @@ let orbitV1358Html = null;
 app.get('/ORBIT_X_v1358.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1358Html === null) {
-      const file = hardenLegacyV1357Html(await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8'));
+      const file = await readLegacyV1357Html(__dirname);
       const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
       const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
       if (countOccurrences(file, disabledConfig) !== 1) throw new Error('ORBIT X v1357 remote config marker was not found exactly once.');
@@ -153,121 +153,47 @@ function countOccurrences(source, needle) {
   }
   return count;
 }
-// The v1357 HTML is a legacy, checked-in snapshot still used by three routes.
-// Harden the exact legacy constructs as the HTML is read, and fail closed if
-// the source drifts so a future snapshot cannot silently bypass these guards.
-function hardenLegacyV1357Html(source) {
-  let html = String(source ?? '');
-  const replaceExactly = (oldValue, newValue, label) => {
-    const count = countOccurrences(html, oldValue);
-    if (count !== 1) throw new Error('Legacy v1357 hardening expected one ' + label + ' marker; found ' + count + '.');
-    html = html.replace(oldValue, newValue);
-  };
+// The legacy v1357 page is split into reviewable HTML fragments so each
+// inline script stays visible to CodeQL while no single GitHub upload is oversized.
+const LEGACY_V1357_PART_COUNT = 9;
+const LEGACY_V1357_FRAGMENT_PREFIX = '<!doctype html><html><head></head><body><!-- ORBIT-X-LEGACY-FRAGMENT:START -->\n';
+const LEGACY_V1357_FRAGMENT_SUFFIX = '\n<!-- ORBIT-X-LEGACY-FRAGMENT:END --></body></html>';
 
-  const suffixStart = html.indexOf('const shorter=candidate.replace(');
-  const suffixEnd = suffixStart < 0 ? -1 : html.indexOf(';', suffixStart);
-  if (suffixStart < 0 || suffixEnd < 0) throw new Error('Legacy v1357 calculator suffix marker is missing.');
-  const oldSuffix = html.slice(suffixStart, suffixEnd + 1);
-  replaceExactly(oldSuffix, 'const shorter=stripTrailingCalculatorOperators(candidate);', 'calculator suffix');
+async function readLegacyV1357Html(rootDir) {
+  const partNames = Array.from({ length: LEGACY_V1357_PART_COUNT }, (_, index) =>
+    'part-' + String(index + 1).padStart(2, '0') + '.html'
+  );
+  const parts = await Promise.all(partNames.map(name =>
+    readFile(path.join(rootDir, 'public', 'orbitx-v1357-fragments', name), 'utf8')
+  ));
+  const html = parts.map((part, index) => {
+    if (!part.startsWith(LEGACY_V1357_FRAGMENT_PREFIX) || !part.endsWith(LEGACY_V1357_FRAGMENT_SUFFIX)) {
+      throw new Error('ORBIT X legacy v1357 fragment ' + (index + 1) + ' failed its boundary check.');
+    }
+    return part.slice(LEGACY_V1357_FRAGMENT_PREFIX.length, -LEGACY_V1357_FRAGMENT_SUFFIX.length);
+  }).join('');
 
-  const previewState = 'let previewFrame=0,previewVersion=0;';
-  const scannerHelpers = [
-    "let previewFrame=0,previewVersion=0;",
-    "function stripTrailingCalculatorOperators(value) {",
-    "  const text = String(value ?? '');",
-    "  let end = text.length;",
-    "  while (end > 0) {",
-    "    while (end > 0 && /\\s/.test(text[end - 1])) end--;",
-    "    if (end >= 3 && text.slice(end - 3, end).toLowerCase() === 'mod') { end -= 3; continue; }",
-    "    const last = text[end - 1];",
-    "    if ('+-*/^%'.includes(last || '')) { end--; continue; }",
-    "    break;",
-    "  }",
-    "  return text.slice(0, end).trim();",
-    "}"
-  ].join('\n');
-  replaceExactly(previewState, scannerHelpers, 'bounded calculator helpers');
-
-  const decoderStart = html.indexOf('function decode(value){');
-  const decoderEnd = decoderStart < 0 ? -1 : html.indexOf('\nfunction applyTarget', decoderStart);
-  if (decoderStart < 0 || decoderEnd < 0) throw new Error('Legacy v1357 translation decoder boundaries are missing.');
-  const oldDecoder = html.slice(decoderStart, decoderEnd);
-  if (!oldDecoder.includes(".replace(/&amp;/g") || !oldDecoder.includes(".replace(/&lt;/g")) {
-    throw new Error('Legacy v1357 translation decoder did not match the reviewed chained decoder.');
+  const required = [
+    'function stripTrailingCalculatorOperators',
+    'const ONLINE_TRANSLATION_ENTITIES=',
+    'function isStrayCommentMarker',
+    'b.replaceChildren(ico,label,count)',
+    'function parseLegacyMeanValues'
+  ];
+  for (const marker of required) {
+    if (!html.includes(marker)) throw new Error('ORBIT X legacy page is missing hardened source marker: ' + marker);
   }
-  const newDecoder = [
-    "const ONLINE_TRANSLATION_ENTITIES=Object.freeze({amp:'&',quot:'\"', '#39':\"'\",'#x27':\"'\",lt:'<',gt:'>'});",
-    "function decode(value){return String(value??'').replace(/&(amp|quot|#39|#x27|lt|gt);/g,(_match,name)=>ONLINE_TRANSLATION_ENTITIES[name]);}"
-  ].join('\n');
-  replaceExactly(oldDecoder, newDecoder, 'single-pass entity decoder');
-
-  const markerStart = html.indexOf('const marker=/');
-  const markerEnd = markerStart < 0 ? -1 : html.indexOf(';', markerStart);
-  if (markerStart < 0 || markerEnd < 0) throw new Error('Legacy v1357 marker regexp is missing.');
-  const oldMarker = html.slice(markerStart, markerEnd + 1);
-  replaceExactly(oldMarker, '', 'HTML marker regexp');
-  const markerHelper = [
-    '  function isStrayCommentMarker(value) {',
-    "    const text = String(value ?? '').trim();",
-    "    return text === '<!--' || text === '-->' || (text.startsWith('<') && text.slice(1).trimStart() === '--');",
-    '  }',
-    '  const cleanTrailingMarkers=()=>{'
-  ].join('\n');
-  replaceExactly('  const cleanTrailingMarkers=()=>{', markerHelper, 'literal marker helper');
-  const markerTests = countOccurrences(html, 'marker.test(value)');
-  if (markerTests !== 2) throw new Error('Legacy v1357 marker tests expected twice; found ' + markerTests + '.');
-  html = html.replaceAll('marker.test(value)', 'isStrayCommentMarker(value)');
-
-  const iconStart = html.indexOf('const ICON={all:');
-  const iconEnd = iconStart < 0 ? -1 : html.indexOf(';\nconst lang', iconStart) + 1;
-  if (iconStart < 0 || iconEnd <= iconStart) throw new Error('Legacy v1357 history icon map boundaries are missing.');
-  const oldIcon = html.slice(iconStart, iconEnd);
-  const newIcon = "const ICON_PATH={all:'M4 7h16M4 12h16M4 17h10',exact:'m5 12.5 4.5 4.5L19 7.5',approx:'M5 9.5c2-2 4-2 7 0s5 2 7 0M5 15.5c2-2 4-2 7 0s5 2 7 0'};";
-  replaceExactly(oldIcon, newIcon, 'history icon map');
-
-  const historyStart = html.indexOf("const k=b.dataset.historyFilter,old=b.querySelector('.hx-count')");
-  const historyInner = html.indexOf("b.innerHTML='<span class=\"hx-fi\"", historyStart);
-  const historyEnd = historyInner < 0 ? -1 : html.indexOf(';', historyInner) + 1;
-  if (historyStart < 0 || historyInner < 0 || historyEnd <= historyInner) throw new Error('Legacy v1357 history-filter HTML sink boundaries are missing.');
-  const oldHistoryBuild = html.slice(historyStart, historyEnd);
-  const newHistoryBuild = [
-    "const k=b.dataset.historyFilter,old=b.querySelector('.hx-count'),cnt=old?old.textContent:'';",
-    "  if(!Object.hasOwn(ICON_PATH,k)||!Object.hasOwn(t,k))return;",
-    "  const ico=document.createElement('span');ico.className='hx-fi';ico.setAttribute('aria-hidden','true');",
-    "  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');",
-    "  const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',ICON_PATH[k]);svg.append(path);ico.append(svg);",
-    "  const label=document.createElement('span');label.className='hx-ft';",
-    "  const heading=document.createElement('b');heading.textContent=t[k][0];",
-    "  const sub=document.createElement('small');sub.textContent=t[k][1];label.append(heading,sub);",
-    "  const count=document.createElement('b');count.className='hx-count';count.textContent=cnt;",
-    "  b.replaceChildren(ico,label,count);"
-  ].join('\n');
-  replaceExactly(oldHistoryBuild, newHistoryBuild, 'history filter HTML sink');
-
-  const meanStart = html.indexOf('m=qn.match(/^(?:میانگین');
-  const meanEnd = meanStart < 0 ? -1 : html.indexOf('\n  m=qn.match(/^(?:دایره', meanStart);
-  if (meanStart < 0 || meanEnd < 0) throw new Error('Legacy v1357 mean parser boundaries are missing.');
-  const oldMean = html.slice(meanStart, meanEnd);
-  if (!oldMean.includes('((?:-?\\d+(?:\\.\\d+)?\\s*)+)')) {
-    throw new Error('Legacy v1357 mean parser did not match the reviewed nested expression.');
+  const forbidden = [
+    'const shorter=candidate.replace(',
+    'function decode(value){return String(value||\'\').replace(/&amp;/g',
+    'const marker=/',
+    'marker.test(value)',
+    'b.innerHTML=\'<span class="hx-fi"',
+    'm=qn.match(/^(?:میانگین|متوسط|معدل|average|avg|mean|miangin)\\s+((?:-?\\d+(?:\\.\\d+)?\\s*)+)$/);'
+  ];
+  for (const marker of forbidden) {
+    if (html.includes(marker)) throw new Error('ORBIT X legacy page contains an unsafe source marker.');
   }
-  const newMean = [
-    'function parseLegacyMeanValues(query) {',
-    '  const match = /^(?:میانگین|متوسط|معدل|average|avg|mean|miangin)\\s+(.+)$/.exec(String(query ?? \'\').trim());',
-    '  if (!match) return null;',
-    '  const tokens = match[1].trim().split(/\\s+/);',
-    '  const numeric = /^-?\\d+(?:\\.\\d+)?$/;',
-    '  if (tokens.length < 2 || tokens.length > 256 || tokens.some(token => !numeric.test(token))) return null;',
-    '  const values = tokens.map(Number);',
-    '  return values.every(Number.isFinite) ? values : null;',
-    '}',
-    'const meanValues=parseLegacyMeanValues(qn);',
-    '  if(meanValues){const a=meanValues,s=a.reduce((x,y)=>x+y,0),mu=s/a.length;',
-    "    return{tool:'mean',title:L?'Mean of '+a.length+' numbers':'میانگین '+fmt(a.length)+' عدد',main:fmt(mu),copy:rawNum(mu),",
-    "      alts:[[L?'Sum':'جمع',fmt(s)],[L?'Count':'تعداد',fmt(a.length)],['min',fmt(Math.min(...a))],['max',fmt(Math.max(...a))]]};}"
-  ].join('\n  ');
-  replaceExactly(oldMean, newMean, 'bounded mean parser');
-
   return html;
 }
 
@@ -364,12 +290,12 @@ let orbitV1360Html = null;
 app.get('/ORBIT_X_v1360.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1360Html === null) {
-      const originalFile = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
+      const originalFile = await readLegacyV1357Html(__dirname);
       const delayOld = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(900+Math.round(Math.random()*500));";
       const delayNew = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:90;";
       if (countOccurrences(originalFile, delayOld) !== 1) throw new Error('ORBIT X artificial delay marker was not found exactly once.');
       const delayedFile = originalFile.replace(delayOld, delayNew);
-      const file = hardenLegacyV1357Html(patchOrbitV1360Startup(patchOrbitV1357AI(delayedFile)));
+      const file = patchOrbitV1360Startup(patchOrbitV1357AI(delayedFile));
       const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
       const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
       if (countOccurrences(file, disabledConfig) !== 1) throw new Error('ORBIT X v1357 remote config marker was not found exactly once.');
