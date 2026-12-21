@@ -678,7 +678,13 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
     voices = (Array.isArray(listIn) ? listIn : []).filter(v => v && v.id != null && v.name).map(v => ({
       id: String(v.id), name: String(v.name), desc: String(v.desc || ''), descEn: String(v.descEn || ''), preview: v.preview ? String(v.preview) : ''
     }));
-    if (voices.length && !voices.some(v => v.id === voiceId)) voiceId = voices[0].id;
+    if (!voices.some(v => v.id === voiceId)) {
+      voiceId = voices[0]?.id || '';
+      try {
+        if (voiceId) localStorage.setItem(VKEY, voiceId);
+        else localStorage.removeItem(VKEY);
+      } catch (_) {}
+    }
     if (voices.length && voicesState === 'loading') voicesState = 'ready';
     stopPreview(); renderVoices(); paintChip(false);
   }
