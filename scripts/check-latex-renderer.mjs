@@ -243,7 +243,7 @@ function makeStaleMessage(raw){
   },
   classList:{add(name){classes.add(name);},remove(name){classes.delete(name);},contains(name){return classes.has(name);}},
   get childNodes(){return nodes;},get children(){return nodes;},
-  get innerHTML(){return html;},set innerHTML(value){html=String(value);plain=html.replace(/<[^>]*>/g,'');nodes=html?[{}]:[];},
+  get innerHTML(){return html;},set innerHTML(value){html=String(value);plain=String(value);nodes=html?[{}]:[];},
   get textContent(){return plain;},set textContent(value){plain=String(value);html='';nodes=[{}];}
  };
  return el;
