@@ -998,7 +998,7 @@ function shouldRetryGeminiStart(error) {
     'GEMINI_RATE_LIMITED', 'GEMINI_DAILY_LIMIT', 'GEMINI_CAPACITY_LIMIT',
     'GEMINI_MODEL_INVALID', 'GEMINI_MODEL_UNAVAILABLE', 'GEMINI_ORIGIN_FORBIDDEN',
     'GEMINI_AUDIO_UNAVAILABLE', 'GEMINI_SETUP_INVALID',
-    'NotAllowedError', 'NotFoundError', 'NotReadableError', 'SecurityError'
+    'NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError', 'SecurityError'
   ].includes(code);
 }
 async function activateGeminiFallback(reason, pendingText) {
