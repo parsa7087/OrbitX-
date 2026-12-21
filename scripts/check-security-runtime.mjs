@@ -121,15 +121,16 @@ async function main() {
     });
     assert.equal(cspPage.status, 200);
     const reportPolicy = cspPage.headers.get('content-security-policy-report-only') || '';
-    assert.match(reportPolicy, /default-src 'self'/);
-    assert.match(reportPolicy, /object-src 'none'/);
-    assert.match(reportPolicy, /script-src 'self' https:\\/\\/cdn\\.jsdelivr\\.net/);
-    assert.match(reportPolicy, /report-to csp/);
-    assert.match(reportPolicy, /report-uri \\/api\\/security\\/csp-report/);
+    assert.ok(reportPolicy.includes("default-src 'self'"));
+    assert.ok(reportPolicy.includes("object-src 'none'"));
+    assert.ok(reportPolicy.includes("script-src 'self' https://cdn.jsdelivr.net"));
+    assert.ok(reportPolicy.includes('report-to csp'));
+    assert.ok(reportPolicy.includes('report-uri /api/security/csp-report'));
     assert.equal(cspPage.headers.get('content-security-policy'), null,
       'CSP must not be enforced during the observation phase');
-    assert.match(cspPage.headers.get('reporting-endpoints') || '',
-      /csp="https:\\/\\/orbit-x-ai\\.onrender\\.com\\/api\\/security\\/csp-report"/);
+    assert.ok((cspPage.headers.get('reporting-endpoints') || '').includes(
+      'csp="https://orbit-x-ai.onrender.com/api/security/csp-report"'
+    ));
 
     // Both modern Reporting API and legacy CSP report payloads are accepted.
     const modernCspReport = await api('/api/security/csp-report', {
