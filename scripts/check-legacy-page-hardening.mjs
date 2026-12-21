@@ -198,7 +198,7 @@ try {
   const base = 'http://127.0.0.1:' + server.address().port;
   const v1325Response = await fetch(base + '/ORBIT_X_v1325_bot_gemini_motion.html');
   assert.equal(v1325Response.status, 200, 'the historical v1325 URL must remain served');
-  assert.match(v1325Response.headers.get('content-type') || '', /text\\/html/i);
+  assert.match(v1325Response.headers.get('content-type') || '', /text\/html/i);
   const v1325Html = await v1325Response.text();
   for (const marker of [
     'function stripTrailingCalculatorOperators',
@@ -212,8 +212,8 @@ try {
     "function decode(value){return String(value||'').replace(/&amp;/g",
     'const marker=/',
     'marker.test(value)',
-    "b.innerHTML='<span class=\\"hx-fi\\"",
-    '((?:-?\\\\d+(?:\\\\.\\\\d+)?\\\\s*)+)'
+    String.raw`b.innerHTML='<span class="hx-fi"`,
+    String.raw`m=qn.match(/^(?:میانگین|متوسط|معدل|average|avg|mean|miangin)\s+((?:-?\d+(?:\.\d+)?\s*)+)$/);`
   ]) assert.ok(!v1325Html.includes(marker), 'v1325 route returned an obsolete unsafe pattern: ' + marker);
 
   for (const route of ['/ORBIT_X_v1357.html', '/ORBIT_X_v1358.html', '/ORBIT_X_v1360.html']) {
