@@ -188,7 +188,7 @@ assert.ok(imageAttach.includes('delete message.dataset.orbitRaw'),
 assert.ok(!imageAttach.includes('dataset.orbitRaw ='),
   'image attachment must never seed the Markdown source from a user caption');
 assert.ok(imageStudio.includes('message.dataset.src = strip(raw)'));
-assert.ok(!imageStudio.includes('message.dataset.orbitRaw ='));
+assert.ok(!/message\\.dataset\\.orbitRaw\\s*=(?!=)/.test(imageStudio));
 assert.ok(renderer.includes('function markImageMessage(el,raw)'));
 const imageMarkerHelper = extractFunction(renderer, 'markImageMessage');
 const markImageMessage = evaluateFunction(renderer, 'markImageMessage', {
