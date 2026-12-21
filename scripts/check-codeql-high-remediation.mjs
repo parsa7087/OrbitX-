@@ -167,8 +167,19 @@ assert.ok(fileStudio.includes('revokePreviewBlob();'),
   'Blob URLs must be revoked when switching preview/code tabs');
 
 
-// Image history preserves the raw-text contract; the shared renderer disables raw HTML
-// and KaTeX trusted commands, so the data-src text cannot become executable HTML.
+// Image marker hydration may inspect the original source, but must never copy DOM text
+// back into the renderer-owned data-orbit-raw property (the rich-HTML renderer sink).
+const imageHydrate = extractFunction(imageStudio, 'hydrate');
+assert.ok(imageHydrate.includes("typeof message.dataset.orbitRaw === 'string'"),
+  'image hydration must prefer the original renderer-owned source when available');
+assert.ok(imageHydrate.includes('message.dataset.src ?? message.textContent'),
+  'legacy image markers must remain discoverable when no renderer source is present');
+assert.ok(imageHydrate.includes("MARK.exec(raw || '')"),
+  'image marker detection must remain functional');
+assert.ok(!imageHydrate.includes('message.dataset.orbitRaw = raw'),
+  'DOM-derived image text must not be assigned to the renderer-owned HTML source');
+assert.ok(imageStudio.includes("message.dataset.orbitRaw = caption + ' ⟦oximg:' + id + '⟧';"),
+  'newly generated image messages must keep their original, app-created raw source');
 assert.ok(imageStudio.includes('message.dataset.src = strip(raw)'));
 assert.ok(renderer.includes('new window.markdownit({html:false,linkify:false'));
 assert.ok(renderer.includes('trust:false'));

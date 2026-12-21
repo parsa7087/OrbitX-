@@ -411,13 +411,14 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
   /* Restored messages (chat switch, reload, server history) carry only the marker. */
   function hydrate(message) {
     if (!message.classList.contains('bot') || !message.isConnected) return;
-    const raw = message.dataset.src ?? message.textContent;
+    const raw = typeof message.dataset.orbitRaw === 'string'
+      ? message.dataset.orbitRaw
+      : (message.dataset.src ?? message.textContent);
     const match = MARK.exec(raw || '');
     if (!match) {
       if (message.dataset.oxImg) mount(message, message.dataset.oxImg);
       return;
     }
-    message.dataset.orbitRaw = raw;
     if (message.dataset.src != null) message.dataset.src = strip(raw);
     const walker = document.createTreeWalker(message, NodeFilter.SHOW_TEXT);
     for (let node; (node = walker.nextNode());) {
