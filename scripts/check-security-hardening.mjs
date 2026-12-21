@@ -108,7 +108,7 @@ assert.match(server, /Reporting-Endpoints/);
 assert.match(server, /\['GET', 'HEAD'\]\.includes\(req\.method\)/,
   'Report-Only headers must be consistent across GET and HEAD document requests');
 assert.match(server, /report-to csp/);
-assert.ok(server.includes('report-uri ' + CSP_REPORT_PATH), 'legacy report-uri must point to the local report receiver');
+assert.ok(server.includes('"report-uri " + CSP_REPORT_PATH'), 'legacy report-uri must point to the local report receiver');
 assert.match(server, /limit: '16kb'/, 'CSP reports need a small dedicated body limit');
 assert.ok(server.includes('limit: 60') && server.includes('CSP_REPORT_RATE_LIMITED'),
   'CSP reporting must have its own rate limit');
