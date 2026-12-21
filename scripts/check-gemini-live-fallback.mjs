@@ -66,6 +66,10 @@ assert.match(client, /if \(!S\.wanted \|\| S\.provider !== 'gemini'\)/,
 assert.match(client, /if \(shouldRetryGeminiStart\(error\)\)/,
   'Permanent setup and microphone permission failures must not trigger repeated reconnect attempts.');
 assert.match(client, /finishVoiceSession\(generation, explain\(error\)\)/);
+const geminiRetryHelper = client.slice(client.indexOf('function shouldRetryGeminiStart'), client.indexOf('async function activateGeminiFallback'));
+assert.match(geminiRetryHelper, /OverconstrainedError/);
+assert.match(geminiRetryHelper, /NotAllowedError/);
+assert.match(geminiRetryHelper, /GEMINI_AUDIO_UNAVAILABLE/);
 assert.doesNotMatch(client, /state\.inputStream = await navigator\.mediaDevices\.getUserMedia/,
   'Microphone acquisition must not begin only after Gemini setupComplete.');
 assert.match(proxy, /let pendingSetupMessage = null/);
