@@ -680,10 +680,10 @@
     window.clearTimeout(expiry);
     expiry=window.setTimeout(()=>{if(observer){observer.disconnect();observer=null;}before=null;},1200);
   },{capture:true,passive:true});
-  const isStrayCommentMarker=value=>{
+  function isStrayCommentMarker(value){
     const text=String(value??'').trim();
     return text==='<!--'||text==='-->'||(text.startsWith('<')&&text.slice(1).trimStart()==='--');
-  };
+  }
   const cleanTrailingMarkers=()=>{
     const footer=document.querySelector('.app .footer');
     const scope=footer?.closest('.app')?.parentNode||footer?.parentNode;
