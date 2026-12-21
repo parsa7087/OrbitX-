@@ -11,7 +11,7 @@ assert.ok(pagesSource.includes('readLegacyV1357Html'));
 assert.ok(!pagesSource.includes("public', 'ORBIT_X_v1357.html'"),
   'the removed monolithic snapshot must not be referenced by page routes');
 
-const fragmentsDir = path.join(root, 'public', 'orbitx-v1357-fragments');
+const fragmentsDir = path.join(root, 'legacy-pages', 'v1357-fragments');
 const fragmentNames = (await readdir(fragmentsDir)).filter(name => /^part-\d{2}\.html$/.test(name)).sort();
 assert.equal(fragmentNames.length, 9, 'the legacy page must remain in nine source HTML fragments');
 const fragmentPrefix = '<!doctype html><html><head></head><body><!-- ORBIT-X-LEGACY-FRAGMENT:START -->\n';
