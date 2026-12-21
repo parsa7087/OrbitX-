@@ -184,7 +184,7 @@ const CSP_REPORT_ONLY_POLICY = [
   "report-uri " + CSP_REPORT_PATH
 ].join('; ');
 app.use((req, res, next) => {
-  if (req.method === 'GET' && !String(req.path || '').startsWith('/api/') && req.accepts('html')) {
+  if (['GET', 'HEAD'].includes(req.method) && !String(req.path || '').startsWith('/api/') && req.accepts('html')) {
     res.set('Reporting-Endpoints', 'csp="https://orbit-x-ai.onrender.com' + CSP_REPORT_PATH + '"');
     res.set('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY_POLICY);
   }
