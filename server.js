@@ -254,15 +254,18 @@ const cloudflareFileTools = mountFiles(app, { client: cloudflareClient, accountI
 // Keep the large body allowance exclusively on the upload-capable chat routes.
 // Ordinary APIs use 1 MB; deleted-chat restore keeps an 8 MB ceiling for existing history recovery.
 const chatJsonParser = express.json({ limit: '24mb', strict: true });
+const memoryBootstrapJsonParser = express.json({ limit: '2mb', strict: true });
 const memoryRestoreJsonParser = express.json({ limit: '8mb', strict: true });
 const smallJsonParser = express.json({ limit: '1mb', strict: true });
 app.use('/api/chat', chatJsonParser);
+app.use('/api/memory/bootstrap', memoryBootstrapJsonParser);
 app.use('/api/memory/conversation/:conversationId/restore', memoryRestoreJsonParser);
 app.use((req, res, next) => {
   const pathname = String(req.path || '');
   if (
     pathname === '/api/chat' ||
     pathname.startsWith('/api/chat/') ||
+    pathname === '/api/memory/bootstrap' ||
     /^\/api\/memory\/conversation\/[^/]+\/restore$/.test(pathname)
   ) return next();
   return smallJsonParser(req, res, next);
