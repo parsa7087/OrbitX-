@@ -400,7 +400,7 @@ function markImageMessage(el,raw){
  const match=IMAGE_MARKER.exec(source);
  const id=match?match[1]:String(el.dataset.oxImg||'');
  if(id.length<6||id.length>32||!/^[a-z0-9]+$/.test(id))return false;
- const clean=match?source.replace(IMAGE_MARKER,'').replace(/\\s+$/,''):String(el.dataset.src??el.textContent??'');
+ const clean=match?source.replace(IMAGE_MARKER,'').replace(/\s+$/,''):String(el.dataset.src??el.textContent??'');
  pendingRenders.delete(el);
  el.dataset.oxImg=id;
  el.dataset.src=clean;
