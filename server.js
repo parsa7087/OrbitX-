@@ -146,21 +146,6 @@ function trackChatProgress(req, initialPhase = 'thinking') {
   setProgress(initialPhase);
   return setProgress;
 }
-app.get('/api/chat/status', (req, res) => {
-  const id = String(req.query?.id || '');
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ phase: 'failed' });
-  const state = chatProgress.get(id);
-  if (!state) return res.json({ phase: 'pending' });
-  if (Date.now() - state.updatedAt > 60000) {
-    chatProgress.delete(id);
-    return res.json({ phase: 'complete' });
-  }
-  res.set('Cache-Control', 'no-store');
-  const phase = state.phase;
-  if (phase === 'complete' || phase === 'failed') chatProgress.delete(id);
-  res.json({ phase });
-});
-
 // Prepare the database schema during process startup, not on the first chat request.
 void memory.init().then(() => {
   if (memory.enabled) {
@@ -217,6 +202,21 @@ function protectMemoryMutation(req, res, next) {
 
 // All API traffic is counted before any JSON parser can buffer or decode a body.
 app.use('/api', apiRequestLimiter);
+app.get('/api/chat/status', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const id = String(req.query?.id || '');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ phase: 'failed' });
+  const state = chatProgress.get(id);
+  if (!state) return res.json({ phase: 'pending' });
+  if (Date.now() - state.updatedAt > 60000) {
+    chatProgress.delete(id);
+    return res.json({ phase: 'complete' });
+  }
+  const phase = state.phase;
+  if (phase === 'complete' || phase === 'failed') chatProgress.delete(id);
+  res.json({ phase });
+});
+
 // Memory reads and writes have separate budgets; state-changing calls also receive an origin check.
 app.use('/api/memory', memoryReadLimiter, memoryWriteLimiter, protectMemoryMutation);
 
@@ -279,9 +279,7 @@ const geminiVoiceMemoryLimiter = rateLimit({
 });
 app.post('/api/voice/gemini-live/transcript', geminiVoiceMemoryLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const origin = String(req.get('origin') || '');
-  const localOrigin = req.protocol + '://' + req.get('host');
-  if ((origin && origin !== localOrigin) || String(req.get('sec-fetch-site') || '').toLowerCase() === 'cross-site') {
+  if (!sameOriginStateChangeAllowed(req)) {
     return res.status(403).json({ error: 'درخواست ذخیره‌سازی صوتی از مبدأ مجاز ارسال نشده است.', code: 'GEMINI_MEMORY_ORIGIN' });
   }
   if (!memory.enabled || !memory.pool) {
@@ -343,10 +341,7 @@ app.post('/api/voice/setup', voiceSetupLimiter, async (req,res)=>{
   if(!secret||secret.length<24)return res.status(404).json({error:'راه‌اندازی اولیه صوتی روی سرور فعال نیست.',code:'VOICE_SETUP_DISABLED'});
   const expected=Buffer.from(secret),provided=Buffer.from(supplied);
   if(expected.length!==provided.length||!timingSafeEqual(expected,provided))return res.status(403).json({error:'کد راه‌اندازی معتبر نیست.',code:'VOICE_SETUP_FORBIDDEN'});
-  const origin=String(req.get('origin')||'');
-  const localOrigin=req.protocol+'://'+req.get('host');
-  if(origin&&origin!==localOrigin)return res.status(403).json({error:'درخواست از مبدأ مجاز ارسال نشده است.',code:'VOICE_SETUP_ORIGIN'});
-  if(req.get('sec-fetch-site')==='cross-site')return res.status(403).json({error:'درخواست بین‌سایتی مجاز نیست.',code:'VOICE_SETUP_ORIGIN'});
+  if(!sameOriginStateChangeAllowed(req))return res.status(403).json({error:'درخواست از مبدأ مجاز ارسال نشده است.',code:'VOICE_SETUP_ORIGIN'});
   if(process.env.ELEVENLABS_SPEECH_ENGINE_ID||voiceSetupCreated)return res.status(409).json({error:'موتور صوتی قبلاً ساخته شده است؛ شناسه موجود را در Render تنظیم کنید.',code:'VOICE_ENGINE_EXISTS'});
   const apiKey=String(process.env.ELEVENLABS_API_KEY||'').trim();
   if(!apiKey)return res.status(503).json({error:'ELEVENLABS_API_KEY در Render تنظیم نشده است.',code:'ELEVENLABS_NOT_CONFIGURED'});
@@ -655,6 +650,7 @@ app.get('/api/memory/conversations', async (req, res) => {
 });
 
 app.get('/api/memory/export', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   if (!memory.enabled) return res.status(503).json({ error: 'ذخیره‌سازی دائمی هنوز فعال نشده است.' });
   try {
     await memory.init();
