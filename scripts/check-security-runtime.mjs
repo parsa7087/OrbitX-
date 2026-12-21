@@ -252,26 +252,42 @@ async function main() {
     assert.equal(exportResponse.response.status, 503);
     assert.equal(exportResponse.response.headers.get('cache-control'), 'no-store');
 
-    // The shared API limiter must also cover the chat status polling route.
-    let apiRateLimited = false;
+    // High-frequency chat progress polling has a dedicated finite budget.
+    let chatStatusLimited = false;
     let statusPollRequests = 0;
     const validId = '00000000-0000-4000-8000-000000000001';
-    for (let batch = 0; batch < 14 && !apiRateLimited; batch++) {
+    for (let batch = 0; batch < 40 && !chatStatusLimited; batch++) {
       const results = await Promise.all(Array.from({ length: 50 }, () =>
         api('/api/chat/status?id=' + validId)
       ));
       statusPollRequests += results.length;
+      chatStatusLimited = results.some(x =>
+        x.response.status === 429 && x.json?.code === 'CHAT_STATUS_RATE_LIMITED'
+      );
+    }
+    assert.equal(chatStatusLimited, true,
+      'chat status polling must enforce its own higher finite request budget');
+
+    // Other API routes remain subject to the lower general API request budget.
+    let apiRateLimited = false;
+    let generalApiRequests = 0;
+    for (let batch = 0; batch < 14 && !apiRateLimited; batch++) {
+      const results = await Promise.all(Array.from({ length: 50 }, () =>
+        api('/api/voice/gemini-live/status')
+      ));
+      generalApiRequests += results.length;
       apiRateLimited = results.some(x =>
         x.response.status === 429 && x.json?.code === 'API_RATE_LIMITED'
       );
     }
     assert.equal(apiRateLimited, true,
-      'chat status polling must be protected by the global API rate limiter');
+      'ordinary API routes must remain protected by the global API rate limiter');
 
     console.log(
       'Dynamic security runtime checks passed: server startup, Helmet headers, CSRF boundaries, signed cookies, ' +
-      'memory/API throttling, voice mutation guards, and no-store export (' +
-      memoryWriteRequests + ' memory writes; ' + statusPollRequests + ' status polls).'
+      'memory/API/status throttling, voice mutation guards, and no-store export (' +
+      memoryWriteRequests + ' memory writes; ' + statusPollRequests + ' status polls; ' +
+      generalApiRequests + ' general API requests).'
     );
   } catch (error) {
     throw new Error(
