@@ -4,6 +4,7 @@ const GEMINI_LIVE_PATH = '/api/voice/gemini-live';
 const GEMINI_LIVE_ENDPOINT = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 const GEMINI_SUPPORTED_MODELS = new Set(['gemini-4-live', 'gemini-3.8-live']);
 const GEMINI_DEFAULT_MODEL = 'gemini-4-live';
+const GEMINI_PERSIAN_VOICE_NAMES = new Set(['Achird', 'Algieba', 'Sulafat']);
 const MAX_ACTIVE_SESSIONS = 5;
 const MAX_STARTS_PER_MINUTE = 5;
 const SESSION_START_WINDOW_MS = 60000;
@@ -231,7 +232,13 @@ export function attachGeminiLiveProxy(httpServer) {
         }
         if (keys[0] === 'setup') {
           const requested = String(payload.setup?.model || '').replace(/^models\//, '');
-          if (setupReceived || requested !== model) {
+          const requestedVoiceName = String(
+            payload.setup?.generationConfig?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName || ''
+          ).trim();
+          const isAllowedVoice = !requestedVoiceName || GEMINI_PERSIAN_VOICE_NAMES.has(requestedVoiceName);
+          const isDedicatedPersianVoiceSession =
+            requested === 'gemini-3.8-live' && GEMINI_PERSIAN_VOICE_NAMES.has(requestedVoiceName);
+          if (setupReceived || !isAllowedVoice || (requested !== model && !isDedicatedPersianVoiceSession)) {
             safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_MODEL_INVALID' } });
             cleanup();
             return;
