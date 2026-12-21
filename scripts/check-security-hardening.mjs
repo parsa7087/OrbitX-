@@ -109,7 +109,7 @@ assert.match(server, /\['GET', 'HEAD'\]\.includes\(req\.method\)/,
   'Report-Only headers must be consistent across GET and HEAD document requests');
 assert.ok(server.includes("text\\\\/html") && server.includes("req.get('accept')"),
   'only explicit HTML Accept requests should receive Report-Only headers');
-assert.ok(server.includes('req.path === CSP_REPORT_PATH'),
+assert.ok(server.includes('req.originalUrl.split(\'?\')[0] === CSP_REPORT_PATH'),
   'CSP intake must use its dedicated finite limiter, not the general API budget');
 assert.match(server, /const cspReportLimiter = rateLimit\\(\\{[\\s\\S]*?limit: 600/,
   'CSP reporting must have enough bounded capacity for inline script reports');
