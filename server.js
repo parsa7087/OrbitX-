@@ -193,7 +193,7 @@ app.use(compression({ threshold: 1024, level: 6 }));
 app.use((req, res, next) => {
   const isHtmlNavigation = ['GET', 'HEAD'].includes(req.method) &&
     !String(req.path || '').startsWith('/api/') &&
-    /(?:^|,)\\s*text\\/html(?:\\s*;|\\s*,|$)/i.test(String(req.get('accept') || ''));
+    /(?:^|,)\s*text\/html(?:\s*;|\s*,|$)/i.test(String(req.get('accept') || ''));
   if (isHtmlNavigation) {
     res.set('Reporting-Endpoints', 'csp="https://orbit-x-ai.onrender.com' + CSP_REPORT_PATH + '"');
   } else {
