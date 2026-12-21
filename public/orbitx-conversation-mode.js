@@ -129,8 +129,33 @@ html.orbitx-reduce-motion .ob-dock,html.orbitx-reduce-motion .ob-db,html.orbitx-
 .ob-vchip svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;opacity:.62;flex:none}
 .ob-vname{position:relative;display:grid;overflow:hidden;height:18px;align-items:center}
 .ob-vname>span{grid-area:1/1;line-height:18px}
-.ob-vdot,.ob-vorb{flex:none;border-radius:50%;background:radial-gradient(circle at 32% 26%,hsl(var(--vh,215) 95% 84%),hsl(var(--vh,215) 88% 62%) 54%,hsl(calc(var(--vh,215) + 30) 80% 42%))}
-.ob-vdot{width:18px;height:18px;box-shadow:0 0 0 calc(1px + var(--lv,0) * 3px) color-mix(in srgb,hsl(var(--vh,215) 95% 70%) 40%,transparent)}
+/* ── voice orbs: a glass sphere with liquid light inside — five soft colour bodies drift, stretch and merge on their own paths,
+ *    two silk ribbons turn in opposite directions, a hot core breathes, and a fresnel rim + specular glints sit on top.
+ *    All motion is driven from JS with an integrated clock, so it speeds up and swells with the voice and never jumps. ── */
+.ob-vdot,.ob-vorb{--os:54px;--lv:0;--a1:0deg;--a2:0deg;position:relative;flex:none;border-radius:50%;overflow:hidden;isolation:isolate;transform:translateZ(0);background:radial-gradient(circle at 50% 66%,hsl(var(--vh,215) 72% 24%),hsl(calc(var(--vh,215) + 30) 88% 6%) 82%)}
+.ob-vdot .pl,.ob-vorb .pl{position:absolute;inset:-16%;display:block;border-radius:50%;filter:blur(calc(var(--os) * .13)) saturate(calc(1.3 + var(--lv) * .5)) brightness(calc(1 + var(--lv) * .22))}
+.ob-vdot .pl i,.ob-vorb .pl i{position:absolute;left:50%;top:50%;display:block;border-radius:50%;mix-blend-mode:screen;will-change:transform}
+.ob-vdot .pl i:nth-child(1),.ob-vorb .pl i:nth-child(1){width:84%;height:84%;margin:-42% 0 0 -42%;background:radial-gradient(circle,hsla(calc(var(--vh,215) + 6),100%,60%,.95),hsla(calc(var(--vh,215) + 6),100%,52%,0) 70%)}
+.ob-vdot .pl i:nth-child(2),.ob-vorb .pl i:nth-child(2){width:72%;height:72%;margin:-36% 0 0 -36%;background:radial-gradient(circle,hsla(calc(var(--vh,215) + 52),100%,64%,.92),hsla(calc(var(--vh,215) + 52),100%,56%,0) 70%)}
+.ob-vdot .pl i:nth-child(3),.ob-vorb .pl i:nth-child(3){width:66%;height:66%;margin:-33% 0 0 -33%;background:radial-gradient(circle,hsla(calc(var(--vh,215) - 46),100%,60%,.9),hsla(calc(var(--vh,215) - 46),100%,52%,0) 70%)}
+.ob-vdot .pl i:nth-child(4),.ob-vorb .pl i:nth-child(4){width:58%;height:58%;margin:-29% 0 0 -29%;background:radial-gradient(circle,hsla(calc(var(--vh,215) + 104),100%,72%,.8),hsla(calc(var(--vh,215) + 104),100%,62%,0) 70%)}
+.ob-vdot .pl i:nth-child(5),.ob-vorb .pl i:nth-child(5){width:40%;height:40%;margin:-20% 0 0 -20%;background:radial-gradient(circle,hsla(calc(var(--vh,215) + 12),100%,92%,.95),hsla(calc(var(--vh,215) + 12),100%,76%,0) 72%)}
+.ob-vdot .sw,.ob-vorb .sw{position:absolute;inset:-30%;display:block;border-radius:50%;mix-blend-mode:soft-light;filter:blur(calc(var(--os) * .05));will-change:transform}
+.ob-vdot .s1,.ob-vorb .s1{rotate:var(--a1);opacity:.78;background:conic-gradient(from 0deg,transparent 0,hsla(calc(var(--vh,215) + 60),100%,82%,.95) 14%,transparent 31%,hsla(calc(var(--vh,215) - 40),100%,72%,.85) 52%,transparent 69%,hsla(calc(var(--vh,215) + 20),100%,90%,.9) 86%,transparent)}
+.ob-vdot .s2,.ob-vorb .s2{rotate:var(--a2);scale:.8;opacity:.5;background:conic-gradient(from 150deg,transparent 0,hsla(calc(var(--vh,215) + 90),100%,80%,.9) 20%,transparent 44%,hsla(calc(var(--vh,215) - 20),100%,78%,.9) 70%,transparent 92%)}
+.ob-vdot u,.ob-vorb u{position:absolute;inset:0;z-index:2;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse 40% 24% at 32% 17%,rgba(255,255,255,.88),rgba(255,255,255,0) 72%),radial-gradient(ellipse 17% 10% at 68% 79%,rgba(255,255,255,.3),transparent 74%),radial-gradient(ellipse 58% 32% at 52% 104%,hsla(calc(var(--vh,215) + 20),100%,80%,.6),transparent 72%),radial-gradient(circle,transparent 52%,hsla(calc(var(--vh,215) + 10),100%,84%,.5) 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 calc(var(--os) * -.16) calc(var(--os) * .3) rgba(0,0,0,.34)}
+.ob-vdot{--os:18px;width:18px;height:18px;box-shadow:0 0 0 calc(1px + var(--lv,0) * 3px) color-mix(in srgb,hsl(var(--vh,215) 95% 70%) 40%,transparent)}
+.ob-vorb{width:54px;height:54px;filter:saturate(1.1) brightness(.94);box-shadow:0 0 0 1px hsl(var(--vh,215) 95% 80%/.18),0 8px 20px -8px hsl(var(--vh,215) 90% 55%/.6),0 0 calc(8px + var(--lv,0) * 26px) hsl(var(--vh,215) 100% 62%/calc(.12 + var(--lv,0) * .5));transition:scale .6s cubic-bezier(.34,1.5,.5,1),filter .5s}
+.ob-vrow[aria-checked=true] .ob-vorb{scale:1.08;filter:none;animation:obGlow 2.6s ease-in-out infinite alternate}
+@keyframes obGlow{from{box-shadow:0 0 0 2px hsl(var(--vh,215) 95% 70%/.25),0 8px 22px -6px hsl(var(--vh,215) 90% 55%/.6)}to{box-shadow:0 0 0 5px hsl(var(--vh,215) 95% 70%/.12),0 10px 30px -4px hsl(var(--vh,215) 90% 58%/.9)}}
+.ob-vrow.burst[aria-checked=true] .ob-vorb{animation:obBurst .8s cubic-bezier(.3,1.4,.5,1),obRing .95s ease-out}
+@keyframes obBurst{0%{scale:.8;filter:brightness(1.7)}45%{scale:1.28;filter:brightness(1.4)}100%{scale:1.08;filter:none}}
+@keyframes obRing{0%{box-shadow:0 0 0 0 hsl(var(--vh,215) 100% 72%/.7)}100%{box-shadow:0 0 0 30px hsl(var(--vh,215) 100% 72%/0)}}
+.ob-vrow.playing .ob-vorb{animation:none;filter:brightness(calc(1 + var(--lv,0) * .3));scale:calc(1.08 + var(--lv,0) * .12);transition:none;box-shadow:0 0 0 calc(2px + var(--lv,0) * 5px) hsl(var(--vh,215) 100% 72%/calc(.2 + var(--lv,0) * .4)),0 0 calc(12px + var(--lv,0) * 30px) hsl(var(--vh,215) 100% 60%/.6)}
+.ob-vrow:active .ob-vorb{scale:.94}
+.ob-vrow{min-height:68px}
+html.orbitx-reduce-motion .ob-vorb{animation:none!important}
+@media(prefers-reduced-motion:reduce){.ob-vorb{animation:none!important}}
 /* ── voice sheet ── */
 .ob-vwrap{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:inherit;z-index:9100;pointer-events:none;overflow:hidden}
 .ob-vwrap[hidden]{display:none}
@@ -148,8 +173,6 @@ html.orbitx-reduce-motion .ob-dock,html.orbitx-reduce-motion .ob-db,html.orbitx-
 .ob-vrow{position:relative;display:flex;align-items:center;gap:14px;min-height:62px;padding:8px 12px;margin:0;border:0;border-radius:18px;background:none;font:inherit;color:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:scale .35s cubic-bezier(.34,1.5,.5,1)}
 .ob-vrow:active{scale:.975}
 .ob-vrow:focus-visible{outline:2px solid color-mix(in srgb,var(--a,#65eadb) 70%,transparent);outline-offset:-2px}
-.ob-vorb{position:relative;width:38px;height:38px;transition:scale .5s cubic-bezier(.34,1.5,.5,1),box-shadow .4s}
-.ob-vrow[aria-checked=true] .ob-vorb{scale:1.07;box-shadow:0 0 0 3px color-mix(in srgb,hsl(var(--vh,215) 95% 70%) 30%,transparent),0 8px 20px -6px hsl(var(--vh,215) 90% 55%/.7)}
 .ob-vtxt{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
 .ob-vtxt b{font-size:15.5px;font-weight:650;line-height:1.1}
 .ob-vtxt small{font-size:12.5px;line-height:1.2;color:var(--muted,#8fa1bb);transition:color .3s}
@@ -276,6 +299,7 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
     if (now - lastHist >= 46) { lastHist = now; hist.push(L); hist.shift(); }
     intro += ((active ? 1 : 0) - intro) * (1 - Math.exp(-dt / (active ? 300 : 160)));
     haloStep(now, t, dt);
+    orbStep(t, dt);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, SIZE, SIZE);
@@ -456,6 +480,47 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
     if (vq !== hvq) { hvq = vq; halo.style.setProperty('--hv', (vq / 100).toFixed(2)); halo.classList.toggle('on', vq > 0); }
     if (cols !== hcs) { hcs = cols; cols.split('|').forEach((c, i) => halo.style.setProperty('--hc' + (i + 1), c)); }
   }
+  /* orb engine: every orb's colour swirls and light blobs are moved here (not by CSS keyframes) so their speed and swell follow the voice level */
+  let orbs = [];
+  /* orb engine. Every orb has ONE integrated clock (o.t): the voice level only changes how fast it advances (and that speed is itself
+   * eased), so nothing ever jumps when the level moves. Five colour bodies follow their own slow looping paths, stretch like liquid,
+   * and spread / swell with the voice; the silk ribbons and the hot core follow the same clock. */
+  const ORB_W = [[.37, .53, .61, .29, .43], [.51, .41, .33, .57, .47], [.31, .27, .39, .23, .35], [.43, .49, .37, .55, .29]];
+  const ORB_R = [22, 27, 30, 24, 12];
+  function mkOrb(e) {
+    const id = (e.closest('.ob-vrow') || {}).dataset ? e.closest('.ob-vrow').dataset.id : '', seed = [...String(id || 'chip')].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 997, 7);
+    const o = { e, pl: e.querySelector('.pl'), b: [...e.querySelectorAll('.pl i')], s1: e.querySelector('.s1'), s2: e.querySelector('.s2'), row: e.closest('.ob-vrow'),
+      a1: (seed * 13) % 360, a2: (seed * 29) % 360, ph: [0, 1, 2, 3, 4].map(k => ((seed * (k + 3) * 0.61803) % 1) * 6.2832), t: (seed % 40) * 0.7, sp: .86 + (seed % 31) / 100, rate: 1, lv: 0, q: -1 };
+    orbPlace(o);
+    return o;
+  }
+  function orbPlace(o) {
+    const t = o.t, s = 1 + o.lv * .6;
+    for (let k = 0; k < 5; k++) {
+      const W = ORB_W, R = ORB_R[k] * s, p = o.ph[k];
+      const x = Math.cos(t * W[0][k] + p) * R + Math.sin(t * W[2][k] * 1.7 + p * 2.3) * R * .35;
+      const y = Math.sin(t * W[1][k] + p * 1.7) * R * .9 + Math.cos(t * W[3][k] * 1.3 + p) * R * .3;
+      const sx = 1 + .24 * Math.sin(t * W[2][k] * 2.1 + p) + o.lv * .3, sy = 1 + .24 * Math.cos(t * W[3][k] * 1.8 + p * 1.4) + o.lv * .22;
+      const core = k === 4 ? 1 + o.lv * .8 + .1 * Math.sin(t * 2.6 + p) : 1;
+      o.b[k].style.transform = 'translate(' + x.toFixed(2) + '%,' + y.toFixed(2) + '%) rotate(' + ((t * W[1][k] * 40 + p * 57.3) % 360).toFixed(1) + 'deg) scale(' + (sx * core).toFixed(3) + ',' + (sy * core).toFixed(3) + ')';
+    }
+  }
+  function orbStep(t, dt) {
+    if (still()) return;
+    const list_ = sheetOpen ? orbs.concat(dotOrb) : [dotOrb], tt = performance.now() / 1000;
+    for (const o of list_) {
+      const r = o.row, sel = r && r.getAttribute('aria-checked') === 'true', pl = r && r.classList.contains('playing');
+      const tg = pl ? hl : sel ? .1 + .06 * Math.sin(tt * 2.1 + o.ph[0]) : r ? 0 : hl * .8;
+      o.lv += (tg - o.lv) * (1 - Math.exp(-dt / 110));
+      o.rate += ((1 + o.lv * 2.6 + (sel ? .55 : 0)) * o.sp - o.rate) * (1 - Math.exp(-dt / 420));
+      o.t += dt * .001 * o.rate;
+      o.a1 = (o.a1 + dt * .001 * 19 * o.rate) % 360; o.a2 = (o.a2 - dt * .001 * 27 * o.rate) % 360;
+      o.s1.style.rotate = o.a1.toFixed(1) + 'deg'; o.s2.style.rotate = o.a2.toFixed(1) + 'deg';
+      orbPlace(o);
+      const q = Math.round(o.lv * 40);
+      if (q !== o.q) { o.q = q; o.e.style.setProperty('--lv', (q / 40).toFixed(2)); }
+    }
+  }
   function bloom() {
     kick = 1; run();
     if (still()) return;
@@ -467,8 +532,9 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
   const chip = el('button', 'ob-vchip');
   chip.type = 'button';
   chip.setAttribute('aria-haspopup', 'dialog');
-  chip.innerHTML = '<span class="ob-vdot"></span><span class="ob-vname"><span></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
+  chip.innerHTML = '<span class="ob-vdot"><em class="pl"><i></i><i></i><i></i><i></i><i></i></em><b class="sw s1"></b><b class="sw s2"></b><u></u></span><span class="ob-vname"><span></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>';
   const nameBox = chip.querySelector('.ob-vname');
+  const dotOrb = mkOrb(chip.querySelector('.ob-vdot'));
   const setHue = () => chip.style.setProperty('--vh', hueOf(curVoice().id));
   function paintChip(animate, dir) {
     const v = curVoice(), old = nameBox.firstElementChild;
@@ -526,7 +592,8 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
   }
   function paintSelection(anim) {
     list.querySelectorAll('.ob-vrow').forEach(r => {
-      const on = r.dataset.id === voiceId;
+      const on = r.dataset.id === voiceId, was = r.getAttribute('aria-checked') === 'true';
+      if (on && !was && anim && !still()) { r.classList.add('burst'); setTimeout(() => r.classList.remove('burst'), 950); }
       r.setAttribute('aria-checked', String(on));
       r.tabIndex = on ? 0 : -1;
     });
@@ -534,6 +601,7 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
   }
   function renderVoices() {
     list.textContent = '';
+    orbs = [];
     list.append(pill);
     paintSheetText();
     if (voicesState === 'loading') {
@@ -542,7 +610,7 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
       return;
     }
     if (voicesState === 'error' || !voices.length) {
-      const b = el('button', 'ob-verr', T('صدای تأییدشده‌ای در دسترس نیست یا بارگذاری ناموفق بود؛ دوباره تلاش کن', 'No verified voices are available or the list could not load. Tap to retry.'));
+      const b = el('button', 'ob-verr', T('بارگذاری صداها انجام نشد، دوباره تلاش کن', 'Could not load voices, tap to retry'));
       b.type = 'button';
       b.addEventListener('click', () => btn.dispatchEvent(new CustomEvent('orbitx:conversation-voices-retry', { bubbles: true })));
       list.append(b);
@@ -555,12 +623,13 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
       r.dataset.id = v.id;
       r.setAttribute('role', 'radio');
       r.style.setProperty('--vh', hueOf(v.id));
-      r.innerHTML = '<span class="ob-vorb"></span><span class="ob-vtxt"><b></b><small></small></span><span class="ob-veq"><i></i><i></i><i></i></span>' +
+      r.innerHTML = '<span class="ob-vorb"><em class="pl"><i></i><i></i><i></i><i></i><i></i></em><b class="sw s1"></b><b class="sw s2"></b><u></u></span><span class="ob-vtxt"><b></b><small></small></span><span class="ob-veq"><i></i><i></i><i></i></span>' +
         '<svg class="ob-vchk" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5 10 17.5 19 7"/></svg>';
-      r.querySelector('b').textContent = v.name;
+      r.querySelector('.ob-vtxt b').textContent = v.name;
       r.querySelector('small').textContent = vdesc(v);
       list.append(r);
     });
+    orbs = [...list.querySelectorAll('.ob-vorb')].map(mkOrb);
     paintSelection(false);
   }
   const previewEvt = playing => btn.dispatchEvent(new CustomEvent('orbitx:conversation-preview', { bubbles: true, detail: { playing } }));
@@ -609,13 +678,7 @@ html.orbitx-reduce-motion .ob-halo i,html.orbitx-reduce-motion .ob-vrow *,html.o
     voices = (Array.isArray(listIn) ? listIn : []).filter(v => v && v.id != null && v.name).map(v => ({
       id: String(v.id), name: String(v.name), desc: String(v.desc || ''), descEn: String(v.descEn || ''), preview: v.preview ? String(v.preview) : ''
     }));
-    if (!voices.some(v => v.id === voiceId)) {
-      voiceId = voices[0]?.id || '';
-      try {
-        if (voiceId) localStorage.setItem(VKEY, voiceId);
-        else localStorage.removeItem(VKEY);
-      } catch (_) {}
-    }
+    if (voices.length && !voices.some(v => v.id === voiceId)) voiceId = voices[0].id;
     if (voices.length && voicesState === 'loading') voicesState = 'ready';
     stopPreview(); renderVoices(); paintChip(false);
   }
