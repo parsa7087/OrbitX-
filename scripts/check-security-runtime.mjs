@@ -364,7 +364,7 @@ async function main() {
       'Dynamic security runtime checks passed: server startup, Helmet headers, CSRF boundaries, signed cookies, ' +
       'memory/API/status/CSP throttling, voice mutation guards, and privacy-safe reports (' +
       memoryWriteRequests + ' memory writes; ' + statusPollRequests + ' status polls; ' +
-      generalApiRequests + ' general API requests; 65 CSP reports attempted).';
+      generalApiRequests + ' general API requests; 65 CSP reports attempted).'
     );
   } catch (error) {
     throw new Error(
