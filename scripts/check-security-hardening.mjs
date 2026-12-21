@@ -94,40 +94,43 @@ assert.match(
 
 const site = 'https://orbit-x-ai.onrender.com';
 
-// CSP must be report-only, scoped to HTML navigations, and provide both reporting transports.
-const cspPolicyAt = at('const CSP_REPORT_ONLY_POLICY = [');
-const cspHeaderAt = at("res.set('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY_POLICY);");
+// CSP is managed by Helmet in report-only mode and scoped to HTML navigations.
+const cspPolicyAt = at('const CSP_REPORT_ONLY_DIRECTIVES = Object.freeze({');
+const cspHeaderAt = at('app.use(helmet({');
 const cspApiRouteAt = at("app.post(CSP_REPORT_PATH, cspReportLimiter, cspReportJsonParser, (req, res) => {");
 const defaultParserAt = at('return smallJsonParser(req, res, next);');
 assert.ok(cspPolicyAt < cspHeaderAt && cspHeaderAt < apiLimiterAt,
-  'CSP Report-Only headers must be registered before API routes');
+  'Helmet Report-Only CSP must be registered before API routes');
 assert.ok(apiLimiterAt < cspApiRouteAt && cspApiRouteAt < defaultParserAt,
   'CSP report receiver must be rate-limited and parsed before generic API JSON middleware');
 assert.match(server, /Content-Security-Policy-Report-Only/);
 assert.match(server, /Reporting-Endpoints/);
-assert.match(server, /\['GET', 'HEAD'\]\.includes\(req\.method\)/,
+assert.match(server, /\\['GET', 'HEAD'\\]\\.includes\\(req\\.method\\)/,
   'Report-Only headers must be consistent across GET and HEAD document requests');
-assert.ok(server.includes("text\\/html") && server.includes("req.get('accept')"),
+assert.ok(server.includes("text\\\\/html") && server.includes("req.get('accept')"),
   'only explicit HTML Accept requests should receive Report-Only headers');
-assert.ok(server.includes('req.originalUrl.split(\'?\')[0] === CSP_REPORT_PATH'),
+assert.ok(server.includes('req.originalUrl.split(\\'?\\')[0] === CSP_REPORT_PATH'),
   'CSP intake must use its dedicated finite limiter, not the general API budget');
+assert.ok(server.includes('reportOnly: true') && server.includes('useDefaults: false'),
+  'Helmet must enable Report-Only and preserve the explicit directive set');
+assert.ok(server.includes("'report-to': ['csp']"));
+assert.ok(server.includes("'report-uri': [CSP_REPORT_PATH]"));
+assert.ok(server.includes("res.removeHeader('Content-Security-Policy-Report-Only')"),
+  'non-document responses must not inherit the document-only Report-Only header');
+assert.ok(server.includes("res.set('Reporting-Endpoints'"),
+  'HTML navigation responses must keep the Reporting API endpoint');
 const cspLimiterStart = at('const cspReportLimiter = rateLimit({');
 const cspParserStart = at('const cspReportJsonParser = express.json({');
 const cspLimiterSource = server.slice(cspLimiterStart, cspParserStart);
 assert.ok(cspLimiterSource.includes('limit: 600') && cspLimiterSource.includes('CSP_REPORT_RATE_LIMITED'),
   'CSP reporting must have enough bounded capacity for inline script reports');
-assert.match(server, /report-to csp/);
-assert.ok(server.includes('"report-uri " + CSP_REPORT_PATH'), 'legacy report-uri must point to the local report receiver');
 assert.match(server, /limit: '16kb'/, 'CSP reports need a small dedicated body limit');
 assert.ok(cspLimiterSource.includes('windowMs: 15 * 60 * 1000'),
   'CSP intake must use a bounded time window');
 assert.ok(server.includes("type: ['application/csp-report', 'application/reports+json']"),
   'both legacy and Reporting API content types must be accepted');
-assert.doesNotMatch(
-  server.slice(cspPolicyAt, cspHeaderAt),
-  /"script-src[^"]*unsafe-inline/,
-  'the monitored script policy should expose inline-script violations without enforcing them'
-);
+assert.ok(server.includes("'script-src': [\\"'self'\\", 'https://cdn.jsdelivr.net']"),
+  'the monitored script policy must not allow inline script execution');
 assert.ok(!cspReporting.includes("body['original-policy']") && !cspReporting.includes("body['referrer']"),
   'the sanitizer must not read raw policy or referrer fields');
 assert.ok(cspReporting.includes('blockedOrigin') && cspReporting.includes('documentOrigin'),
