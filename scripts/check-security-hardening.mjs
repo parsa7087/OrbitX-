@@ -119,8 +119,8 @@ assert.ok(cspLimiterSource.includes('limit: 600') && cspLimiterSource.includes('
 assert.match(server, /report-to csp/);
 assert.ok(server.includes('"report-uri " + CSP_REPORT_PATH'), 'legacy report-uri must point to the local report receiver');
 assert.match(server, /limit: '16kb'/, 'CSP reports need a small dedicated body limit');
-assert.match(server, /const cspReportLimiter = rateLimit\\(\\{[\\s\\S]*?limit: 600,[\\s\\S]*?CSP_REPORT_RATE_LIMITED/,
-  'CSP reporting must have its own bounded intake rate limit');
+assert.ok(cspLimiterSource.includes('windowMs: 15 * 60 * 1000'),
+  'CSP intake must use a bounded time window');
 assert.ok(server.includes("type: ['application/csp-report', 'application/reports+json']"),
   'both legacy and Reporting API content types must be accepted');
 assert.doesNotMatch(
