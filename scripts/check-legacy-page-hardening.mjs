@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readdir, readFile } from 'node:fs/promises';
 import express from 'express';
+import { Script } from 'node:vm';
 import { mountOrbitPages } from '../src/pages.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,6 +29,21 @@ const rawParts = await Promise.all(fragmentNames.map(async name => {
 }));
 const assembledSource = rawParts.join('');
 assert.ok(assembledSource.length > 5_000_000, 'the full legacy page source must be preserved');
+
+// Parse, but never execute, all inline JavaScript in the reconstructed legacy page.
+const scriptRe = /<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi;
+let scriptMatch, compiledScripts = 0;
+while ((scriptMatch = scriptRe.exec(assembledSource))) {
+  const attrs = scriptMatch[1] || '';
+  const body = scriptMatch[2] || '';
+  if (/\\bsrc\\s*=/.test(attrs) || !body.trim()) continue;
+  const type = /\\btype\\s*=\\s*["']([^"']+)["']/i.exec(attrs)?.[1]?.toLowerCase() || '';
+  if (type && !['text/javascript', 'application/javascript'].includes(type)) continue;
+  new Script(body, { filename: 'ORBIT_X_v1357-inline-' + (compiledScripts + 1) + '.js' });
+  compiledScripts++;
+}
+assert.ok(compiledScripts >= 200, 'expected at least 200 inline scripts to compile; found ' + compiledScripts);
+
 for (const marker of [
   'function stripTrailingCalculatorOperators',
   'const ONLINE_TRANSLATION_ENTITIES=',
