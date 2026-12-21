@@ -30,17 +30,19 @@ assert.match(source, /dMic\.getBoundingClientRect\(\)/);
 assert.match(source, /fly\(false\)/);
 assert.match(source, /fly\(true\)/);
 
-/* Voice sheet is a manual popover: it remains a top-layer child when opened. */
-assert.match(source, /if \('popover' in wrap\) wrap\.popover = 'manual'/);
+/* The voice sheet uses one app-owned visibility state, not the browser Popover API. */
 assert.match(source, /\.ob-vwrap\{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:inherit;z-index:9100;pointer-events:none;overflow:hidden\}/);
 assert.match(source, /function openSheet\(\)/);
 assert.match(source, /wrap\.hidden = false/);
-assert.match(source, /wrap\.showPopover\(\)/);
 assert.match(source, /wrap\.classList\.add\('open'\)/);
 assert.match(source, /chip\.classList\.remove\('show'\)/);
 assert.match(source, /function closeSheet\(refocus\)/);
-assert.match(source, /wrap\.hidePopover\(\)/);
+assert.match(source, /wrap\.classList\.remove\('open'\)/);
 assert.match(source, /wrap\.hidden = true/);
+assert.match(source, /const cancelSheetMotion = \(\) =>/);
+assert.match(source, /cancelSheetMotion\(\)/);
+assert.match(source, /const tok = \+\+closeTok/);
+assert.doesNotMatch(source, /showPopover|hidePopover|:popover-open|wrap\.popover/);
 assert.match(source, /chip\.addEventListener\('click', \(\) => \{ sheetOpen \? closeSheet\(true\) : openSheet\(\); \}\)/);
 
 /* Prevent the page/bot outside-click handlers from treating dock, voice chip or sheet taps as outside taps. */
@@ -72,4 +74,4 @@ const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''
 assert.doesNotMatch(code, /getUserMedia|WebSocket|fetch\(|apiKey/i);
 assert.match(source, /prefers-reduced-motion/);
 
-console.log('[ORBIT X] conversation-mode checks passed: cache ?v=3, bottom dock, mic handoff, persistent voice popover, outside-click isolation, and engine hooks.');
+console.log('[ORBIT X] conversation-mode checks passed: cache ?v=3, bottom dock, mic handoff, stable custom voice overlay, outside-click isolation, and engine hooks.');
