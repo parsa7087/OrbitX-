@@ -1,11 +1,21 @@
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { rateLimit } from 'express-rate-limit';
+
+const pageLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  // Page assembly may read many files on a cold request. Bound page generation
+  // per visitor while keeping API, WebSocket, and static assets independent.
+  limit: 300,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'تعداد درخواست‌های صفحه در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'PAGE_RATE_LIMITED' }
+});
 
 // Serves the assembled ORBIT X pages (/ORBIT_X_v*.html). Each page is built from the text parts in
 // client/parts/<version>/ plus small server-side patches, then cached in memory.
 // Moved verbatim from server.js; route registration order is unchanged.
-export function mountOrbitPages(app, { __dirname, pageLimiter }) {
-  if (typeof pageLimiter !== 'function') throw new TypeError('ORBIT X page rate limiter is required.');
+export function mountOrbitPages(app, { __dirname }) {
 let orbitClientHtml = null;
 app.get('/ORBIT_X_v1325_bot_gemini_motion.html', pageLimiter, async (_req, res, next) => {
   try {
