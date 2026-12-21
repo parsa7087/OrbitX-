@@ -164,7 +164,7 @@ async function readLegacyV1357Html(rootDir) {
     'part-' + String(index + 1).padStart(2, '0') + '.html'
   );
   const parts = await Promise.all(partNames.map(name =>
-    readFile(path.join(rootDir, 'public', 'orbitx-v1357-fragments', name), 'utf8')
+    readFile(path.join(rootDir, 'legacy-pages', 'v1357-fragments', name), 'utf8')
   ));
   const html = parts.map((part, index) => {
     if (!part.startsWith(LEGACY_V1357_FRAGMENT_PREFIX) || !part.endsWith(LEGACY_V1357_FRAGMENT_SUFFIX)) {
