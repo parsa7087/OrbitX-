@@ -380,8 +380,14 @@
       else if (d.ext === 'csv') body.append(table(file.text));
       else if (d.ext === 'svg') { const w = el('div', 'oxv-img'), im = el('img'); im.alt = file.name; im.src = URL.createObjectURL(new Blob([file.text], { type: 'image/svg+xml' })); im.onload = () => URL.revokeObjectURL(im.src); w.append(im); body.append(w); }
       else {
-        /* No allow-same-origin: AI code can never reach the app's data. */
-        const f = el('iframe', 'oxv-frame'); f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = file.name; f.srcdoc = file.text; body.append(f);
+        /* HTML previews are isolated: no scripts, forms, plugins, frames, or network fetches. */
+        const f = el('iframe', 'oxv-frame');
+        const previewCsp = "default-src 'none'; script-src 'none'; connect-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+        f.setAttribute('sandbox', '');
+        f.setAttribute('referrerpolicy', 'no-referrer');
+        f.title = file.name;
+        f.srcdoc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + previewCsp + '">' + file.text;
+        body.append(f);
       }
       body.scrollTop = 0;
       if (animate && !still() && body.animate) body.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
