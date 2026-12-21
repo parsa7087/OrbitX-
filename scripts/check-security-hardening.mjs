@@ -139,7 +139,7 @@ const sanitizedCsp = normalizeCspReportBatch([{
 }]);
 assert.equal(sanitizedCsp[0].blockedOrigin, 'https://tracker.invalid');
 assert.equal(sanitizedCsp[0].documentOrigin, site);
-assert.doesNotMatch(JSON.stringify(sanitizedCsp), /secret|private|script\\.js/);
+assert.doesNotMatch(JSON.stringify(sanitizedCsp), /secret|private|script\.js/);
 
 // Exercise the actual same-origin guard, including the missing-header fallback.
 const request = headers => ({
