@@ -252,6 +252,11 @@ assert.match(client, /fetchVoiceToken\(voiceKey\)/);
 assert.match(client, /const modulePromise = loadSdk\(\)/);
 assert.match(client, /orbitx:conversation-voice/);
 assert.match(client, /restartForVoice/);
+assert.match(client, /const voiceSheet = document\.querySelector\('body \.ob-vwrap'\)/);
+assert.match(client, /!voiceSheet\.classList\.contains\('open'\)/);
+assert.match(client, /observer\.observe\(voiceSheet, \{ attributes: true, attributeFilter: \['class'\] \}\)/);
+assert.doesNotMatch(client, /querySelector\('#botPanel \.ob-vs'\)|classList\.contains\('sheet-open'\)/,
+  'Voice changes must observe the actual picker wrapper and its actual open-state class.');
 assert.doesNotMatch(client, /ELEVENLABS_API_KEY|xi-api-key/);
 assert.match(client, /\/api\/voice\/token/);
 assert.match(client, /orbitx:conversation-mute/);
@@ -259,6 +264,6 @@ assert.match(client, /orbitx:conversation-speaker/);
 assert.match(client, /orbitx:conversation-preview/);
 assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
-assert.match(server, /orbit-voice\.js\?v=1\.5\.3/);
+assert.match(server, /orbit-voice\.js\?v=1\.5\.4/);
 
 console.log('[ORBIT X] Speech Engine checks passed: live user/assistant transcript streaming, client-event reconciliation, WebSocket verification, reconnect safety, voice isolation, token routing, and server-only credentials.');
