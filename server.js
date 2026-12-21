@@ -159,38 +159,45 @@ void memory.init().then(() => {
 // Render terminates TLS at its edge and forwards traffic to this process.
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: false }));
+const CSP_REPORT_PATH = '/api/security/csp-report';
+const CSP_REPORT_ONLY_DIRECTIVES = Object.freeze({
+  'default-src': ["'self'"],
+  'base-uri': ["'self'"],
+  'object-src': ["'none'"],
+  'frame-ancestors': ["'self'"],
+  'form-action': ["'self'"],
+  'script-src': ["'self'", 'https://cdn.jsdelivr.net'],
+  'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+  'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
+  'img-src': ["'self'", 'data:', 'blob:', 'https://www.google.com'],
+  'connect-src': ["'self'", 'wss://orbit-x-ai.onrender.com', 'https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.hf.co'],
+  'worker-src': ["'self'", 'blob:'],
+  'media-src': ["'self'", 'data:', 'blob:'],
+  'frame-src': ["'self'"],
+  'manifest-src': ["'self'"],
+  'report-to': ['csp'],
+  'report-uri': [CSP_REPORT_PATH]
+});
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: CSP_REPORT_ONLY_DIRECTIVES,
+    reportOnly: true
+  },
+  crossOriginResourcePolicy: false
+}));
 app.use(compression({ threshold: 1024, level: 6 }));
 
-// Stage CSP in report-only mode on HTML navigations. It does not block scripts,
-// styles, media, or connections; the policy is intentionally tested before enforcement.
-const CSP_REPORT_PATH = '/api/security/csp-report';
-const CSP_REPORT_ONLY_POLICY = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "object-src 'none'",
-  "frame-ancestors 'self'",
-  "form-action 'self'",
-  "script-src 'self' https://cdn.jsdelivr.net",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://www.google.com",
-  "connect-src 'self' wss://orbit-x-ai.onrender.com https://cdn.jsdelivr.net https://huggingface.co https://*.hf.co",
-  "worker-src 'self' blob:",
-  "media-src 'self' data: blob:",
-  "frame-src 'self'",
-  "manifest-src 'self'",
-  "report-to csp",
-  "report-uri " + CSP_REPORT_PATH
-].join('; ');
+// Keep the Report-Only policy and reporting endpoint on HTML navigations only.
+// Remove Helmet's report-only header from APIs, assets, and other non-document responses.
 app.use((req, res, next) => {
-  if (
-    ['GET', 'HEAD'].includes(req.method) &&
+  const isHtmlNavigation = ['GET', 'HEAD'].includes(req.method) &&
     !String(req.path || '').startsWith('/api/') &&
-    /(?:^|,)\s*text\/html(?:\s*;|\s*,|$)/i.test(String(req.get('accept') || ''))
-  ) {
+    /(?:^|,)\\s*text\\/html(?:\\s*;|\\s*,|$)/i.test(String(req.get('accept') || ''));
+  if (isHtmlNavigation) {
     res.set('Reporting-Endpoints', 'csp="https://orbit-x-ai.onrender.com' + CSP_REPORT_PATH + '"');
-    res.set('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY_POLICY);
+  } else {
+    res.removeHeader('Content-Security-Policy-Report-Only');
   }
   return next();
 });
