@@ -105,6 +105,8 @@ async function main() {
           assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
           assert.equal(response.headers.get('Content-Security-Policy-Report-Only'), null,
             'API health responses must not receive document-only CSP policies');
+          assert.equal(response.headers.get('Reporting-Endpoints'), null,
+            'API health responses must not receive document reporting endpoints');
           ready = true;
           break;
         }
@@ -112,6 +114,16 @@ async function main() {
       await wait(200);
     }
     assert.equal(ready, true, 'isolated production server must start and expose healthz');
+
+    // Browser-like HTML requests receive Report-Only; wildcard API probes and health do not.
+    const nonDocumentProbe = await fetch(base + '/healthz', {
+      headers: { Accept: '*/*' }, signal: AbortSignal.timeout(1500)
+    });
+    assert.equal(nonDocumentProbe.headers.get('content-security-policy-report-only'), null);
+    const apiLikeProbe = await fetch(base + '/healthz', {
+      headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(1500)
+    });
+    assert.equal(apiLikeProbe.headers.get('content-security-policy-report-only'), null);
 
     // The main document receives a report-only policy, never an enforced CSP.
     const cspPage = await fetch(base + '/ORBIT_X_v1495.html', {
@@ -177,7 +189,7 @@ async function main() {
     assert.equal(unsupportedCspType.response.status, 415);
 
     // The report endpoint itself is bounded and returns 429 instead of growing unbounded logs.
-    const reportBursts = await Promise.all(Array.from({ length: 65 }, () => api('/api/security/csp-report', {
+    const reportBursts = await Promise.all(Array.from({ length: 605 }, () => api('/api/security/csp-report', {
       method: 'POST',
       headers: { 'Content-Type': 'application/reports+json' },
       body: JSON.stringify([{
@@ -365,7 +377,7 @@ async function main() {
       'Dynamic security runtime checks passed: server startup, Helmet headers, CSRF boundaries, signed cookies, ' +
       'memory/API/status/CSP throttling, voice mutation guards, and privacy-safe reports (' +
       memoryWriteRequests + ' memory writes; ' + statusPollRequests + ' status polls; ' +
-      generalApiRequests + ' general API requests; 65 CSP reports attempted).'
+      generalApiRequests + ' general API requests; 605 CSP reports attempted).'
     );
   } catch (error) {
     throw new Error(
