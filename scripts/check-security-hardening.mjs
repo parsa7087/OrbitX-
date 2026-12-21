@@ -105,6 +105,8 @@ assert.ok(apiLimiterAt < cspApiRouteAt && cspApiRouteAt < defaultParserAt,
   'CSP report receiver must be rate-limited and parsed before generic API JSON middleware');
 assert.match(server, /Content-Security-Policy-Report-Only/);
 assert.match(server, /Reporting-Endpoints/);
+assert.match(server, /\['GET', 'HEAD'\]\.includes\(req\.method\)/,
+  'Report-Only headers must be consistent across GET and HEAD document requests');
 assert.match(server, /report-to csp/);
 assert.ok(server.includes('report-uri ' + CSP_REPORT_PATH), 'legacy report-uri must point to the local report receiver');
 assert.match(server, /limit: '16kb'/, 'CSP reports need a small dedicated body limit');
