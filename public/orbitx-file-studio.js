@@ -309,6 +309,7 @@
     if (!v || v._gone) return;
     v._gone = true; clearTimeout(v._t);
     document.removeEventListener('keydown', v._key, true);
+    v._revokePreview?.();
     v.remove();
     if (openView === v) openView = null;
     if (restoreFocus) v._back?.focus?.({ preventScroll: true });
@@ -372,21 +373,30 @@
     head.append(iconTile(d), ttl, bCopy, ...(bShare ? [bShare] : []), bDl, bClose);
     const body = el('div', 'oxv-body'), foot = el('div', 'oxv-foot');
     foot.append(el('span', '', sizeText(d.blob.size)), el('span', '', file.text.split('\n').length + ' lines'));
+    let previewBlobUrl = null;
+    const revokePreviewBlob = () => {
+      if (!previewBlobUrl) return;
+      URL.revokeObjectURL(previewBlobUrl);
+      previewBlobUrl = null;
+    };
 
     const show = (mode, animate) => {
+      revokePreviewBlob();
       body.replaceChildren();
       if (mode === 'code' || !rich) body.append(codeView(file.text, root));
       else if (d.ext === 'md') body.append(markdown(file.text));
       else if (d.ext === 'csv') body.append(table(file.text));
       else if (d.ext === 'svg') { const w = el('div', 'oxv-img'), im = el('img'); im.alt = file.name; im.src = URL.createObjectURL(new Blob([file.text], { type: 'image/svg+xml' })); im.onload = () => URL.revokeObjectURL(im.src); w.append(im); body.append(w); }
       else {
-        /* HTML previews are isolated: no scripts, forms, plugins, frames, or network fetches. */
+        /* A sandboxed Blob URL avoids assigning untrusted source text to an HTML parser sink. */
         const f = el('iframe', 'oxv-frame');
         const previewCsp = "default-src 'none'; script-src 'none'; connect-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+        const previewDocument = '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + previewCsp + '">' + file.text;
         f.setAttribute('sandbox', '');
         f.setAttribute('referrerpolicy', 'no-referrer');
         f.title = file.name;
-        f.srcdoc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + previewCsp + '">' + file.text;
+        previewBlobUrl = URL.createObjectURL(new Blob([previewDocument], { type: 'text/html;charset=utf-8' }));
+        f.src = previewBlobUrl;
         body.append(f);
       }
       body.scrollTop = 0;
@@ -404,6 +414,7 @@
     } else show('code');
     box.append(body, foot); root.append(scrim, box);
     root._box = box; root._scrim = scrim; root._dy = 0;
+    root._revokePreview = revokePreviewBlob;
 
     bCopy.onclick = () => navigator.clipboard?.writeText(file.text).then(() => flash(bCopy, true)).catch(() => {});
     bDl.onclick = () => save(file, d);
