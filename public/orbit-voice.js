@@ -1246,17 +1246,26 @@ document.addEventListener('orbitx:conversation-preview', event => {
   S.previewing = !!event.detail?.playing;
   void applyMic();
 });
+/* The voice picker is rendered as .ob-vwrap directly under <body>, not inside
+   #botPanel. Its actual open-state class is "open". Keep the active session alive
+   while the picker is open so users can preview several choices, then reconnect once
+   the sheet closes with the last selected voice. */
+const voiceSheet = document.querySelector('body .ob-vwrap');
 document.addEventListener('orbitx:conversation-voice', event => {
-  S.pendingVoice = !!event.detail?.changed;
+  if (!event.detail?.changed) {
+    S.pendingVoice = false;
+    return;
+  }
+  S.pendingVoice = true;
+  // Also cover programmatic setVoice() calls made while the picker is already closed.
+  if (!voiceSheet || !voiceSheet.classList.contains('open')) {
+    S.pendingVoice = false;
+    queueVoiceRestart();
+  }
 });
-
-/* Defer reconnect until the voice sheet closes so previewing multiple options never
-   tears down the live call repeatedly. The new token maps to the same ORBIT X chat ID,
-   preserving the transcript and long-term memory when the new session starts. */
-const voiceSheet = document.querySelector('#botPanel .ob-vs');
 if (voiceSheet && window.MutationObserver) {
   const observer = new MutationObserver(() => {
-    if (!voiceSheet.classList.contains('sheet-open') && S.pendingVoice) {
+    if (!voiceSheet.classList.contains('open') && S.pendingVoice) {
       S.pendingVoice = false;
       queueVoiceRestart();
     }
