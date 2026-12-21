@@ -12,10 +12,10 @@ assert.ok(!pagesSource.includes("public', 'ORBIT_X_v1357.html'"),
   'the removed monolithic snapshot must not be referenced by page routes');
 
 const fragmentsDir = path.join(root, 'public', 'orbitx-v1357-fragments');
-const fragmentNames = (await readdir(fragmentsDir)).filter(name => /^part-\\d{2}\\.html$/.test(name)).sort();
+const fragmentNames = (await readdir(fragmentsDir)).filter(name => /^part-\d{2}\.html$/.test(name)).sort();
 assert.equal(fragmentNames.length, 9, 'the legacy page must remain in nine source HTML fragments');
-const fragmentPrefix = '<!doctype html><html><head></head><body><!-- ORBIT-X-LEGACY-FRAGMENT:START -->\\n';
-const fragmentSuffix = '\\n<!-- ORBIT-X-LEGACY-FRAGMENT:END --></body></html>';
+const fragmentPrefix = '<!doctype html><html><head></head><body><!-- ORBIT-X-LEGACY-FRAGMENT:START -->\n';
+const fragmentSuffix = '\n<!-- ORBIT-X-LEGACY-FRAGMENT:END --></body></html>';
 const rawParts = await Promise.all(fragmentNames.map(async name => {
   const part = await readFile(path.join(fragmentsDir, name), 'utf8');
   assert.ok(part.startsWith(fragmentPrefix) && part.endsWith(fragmentSuffix), name + ' wrapper must be intact');
