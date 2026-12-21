@@ -87,7 +87,7 @@ for(const marker of ['normalizeTtsProviderOrder(process.env.TTS_PROVIDER_ORDER)'
 for(const marker of ['normalizeTtsProviderOrder','Gemini -> Cilla -> FarsiHoosh -> ElevenLabs'])if(!ttsImplementation.includes(marker)&&!server.includes(marker))throw new Error('Provider priority support is incomplete: '+marker);
 for(const marker of ['falling back to Cilla','credentialRejected','if (res.destroyed || res.writableEnded) return;'])if(!ttsImplementation.includes(marker))throw new Error('Gemini-to-Cilla TTS fallback guard is missing: '+marker);
 
-if(!ttsImplementation.includes("https://generativelanguage.googleapis.com/v1beta/interactions"))throw new Error('Gemini 3.8 TTS must use the documented Interactions endpoint.');
+if(!/fetch\('https:\/\/generativelanguage\.googleapis\.com\/v1beta\/interactions'\s*,/.test(ttsImplementation))throw new Error('Gemini 3.8 TTS must use the documented Interactions endpoint.');
 if(!ttsImplementation.includes("response_format: { type: 'audio' }")||!ttsImplementation.includes("speech_config: [{ voice: geminiVoiceName }]"))throw new Error('Gemini Interactions speech configuration is invalid.');
 if(!ttsImplementation.includes("payload.steps.flatMap")||!ttsImplementation.includes("item?.type === 'audio'"))throw new Error('Gemini Interactions audio response parsing is missing.');
 if(/temperature\s*:\s*1/.test(ttsImplementation)||ttsImplementation.includes('generateContent'))throw new Error('Unsupported legacy Gemini TTS request format remains.');
