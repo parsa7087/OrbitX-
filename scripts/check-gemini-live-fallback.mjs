@@ -61,6 +61,11 @@ assert.match(client, /function releaseGeminiAudioResources\(\)/);
 assert.match(client, /socket\.onopen = \(\) => \{/);
 assert.match(client, /sendSetup\(\);/);
 assert.match(client, /audio-resources-ready/);
+assert.match(client, /if \(!S\.wanted \|\| S\.provider !== 'gemini'\)/,
+  'An in-flight microphone permission request must remain reusable across rapid voice restarts.');
+assert.match(client, /if \(shouldRetryGeminiStart\(error\)\)/,
+  'Permanent setup and microphone permission failures must not trigger repeated reconnect attempts.');
+assert.match(client, /finishVoiceSession\(generation, explain\(error\)\)/);
 assert.doesNotMatch(client, /state\.inputStream = await navigator\.mediaDevices\.getUserMedia/,
   'Microphone acquisition must not begin only after Gemini setupComplete.');
 assert.match(proxy, /let pendingSetupMessage = null/);
