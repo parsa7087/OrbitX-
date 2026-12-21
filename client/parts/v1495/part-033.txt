@@ -961,7 +961,8 @@ function eligibleAttribute(el,attr){
  if(el.closest(attrBlocked))return false;
  return textSafe(originalAttribute(el,attr).trim());
 }
-function decode(value){return String(value||'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&#x27;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');}
+const ONLINE_TRANSLATION_ENTITIES=Object.freeze({amp:'&',quot:'"', '#39':"'",'#x27':"'",lt:'<',gt:'>'});
+function decode(value){return String(value??'').replace(/&(amp|quot|#39|#x27|lt|gt);/g,(_match,name)=>ONLINE_TRANSLATION_ENTITIES[name]);}
 function applyTarget(target,source,translated,runEpoch){
  if(runEpoch!==epoch||root.lang!=='en'||!target||!target.node||!target.node.isConnected)return;
  if(target.attr){
