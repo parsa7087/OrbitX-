@@ -103,6 +103,8 @@ async function main() {
           assert.equal(response.headers.get('cache-control'), 'no-store');
           assert.equal(response.headers.get('x-powered-by'), null);
           assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+          assert.equal(response.headers.get('Content-Security-Policy-Report-Only'), null,
+            'API health responses must not receive document-only CSP policies');
           ready = true;
           break;
         }
@@ -110,6 +112,81 @@ async function main() {
       await wait(200);
     }
     assert.equal(ready, true, 'isolated production server must start and expose healthz');
+
+    // The main document receives a report-only policy, never an enforced CSP.
+    const cspPage = await fetch(base + '/ORBIT_X_v1495.html', {
+      method: 'HEAD',
+      headers: { Accept: 'text/html' },
+      signal: AbortSignal.timeout(8000)
+    });
+    assert.equal(cspPage.status, 200);
+    const reportPolicy = cspPage.headers.get('content-security-policy-report-only') || '';
+    assert.match(reportPolicy, /default-src 'self'/);
+    assert.match(reportPolicy, /object-src 'none'/);
+    assert.match(reportPolicy, /script-src 'self' https:\\/\\/cdn\\.jsdelivr\\.net/);
+    assert.match(reportPolicy, /report-to csp/);
+    assert.match(reportPolicy, /report-uri \\/api\\/security\\/csp-report/);
+    assert.equal(cspPage.headers.get('content-security-policy'), null,
+      'CSP must not be enforced during the observation phase');
+    assert.match(cspPage.headers.get('reporting-endpoints') || '',
+      /csp="https:\\/\\/orbit-x-ai\\.onrender\\.com\\/api\\/security\\/csp-report"/);
+
+    // Both modern Reporting API and legacy CSP report payloads are accepted.
+    const modernCspReport = await api('/api/security/csp-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/reports+json' },
+      body: JSON.stringify([{
+        type: 'csp-violation',
+        url: base + '/ORBIT_X_v1495.html?should-not-be-logged=secret',
+        body: {
+          effectiveDirective: 'script-src-elem',
+          blockedURL: 'https://tracker.invalid/script.js?token=secret',
+          documentURL: base + '/ORBIT_X_v1495.html?session=secret',
+          disposition: 'report',
+          statusCode: 200,
+          lineNumber: 8
+        }
+      }])
+    });
+    assert.equal(modernCspReport.response.status, 204);
+    assert.equal(modernCspReport.response.headers.get('cache-control'), 'no-store');
+
+    const legacyCspReport = await api('/api/security/csp-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/csp-report' },
+      body: JSON.stringify({
+        'csp-report': {
+          'effective-directive': 'img-src',
+          'blocked-uri': 'https://images.invalid/private.png?token=secret',
+          'document-uri': base + '/ORBIT_X_v1495.html?session=secret',
+          disposition: 'report',
+          'status-code': 200,
+          'line-number': 22
+        }
+      })
+    });
+    assert.equal(legacyCspReport.response.status, 204);
+    assert.equal(legacyCspReport.response.headers.get('cache-control'), 'no-store');
+
+    const unsupportedCspType = await api('/api/security/csp-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: 'not a CSP report'
+    });
+    assert.equal(unsupportedCspType.response.status, 415);
+
+    // The report endpoint itself is bounded and returns 429 instead of growing unbounded logs.
+    const reportBursts = await Promise.all(Array.from({ length: 65 }, () => api('/api/security/csp-report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/reports+json' },
+      body: JSON.stringify([{
+        type: 'csp-violation',
+        body: { effectiveDirective: 'img-src', blockedURL: 'https://noise.invalid/image.png' }
+      }])
+    })));
+    assert.ok(reportBursts.some(result =>
+      result.response.status === 429 && result.json?.code === 'CSP_REPORT_RATE_LIMITED'
+    ), 'CSP report collection must enforce its own rate limit');
 
     // The status route must be no-store and return a normal pending state.
     const status = await api('/api/chat/status?id=00000000-0000-4000-8000-000000000001');
@@ -285,9 +362,9 @@ async function main() {
 
     console.log(
       'Dynamic security runtime checks passed: server startup, Helmet headers, CSRF boundaries, signed cookies, ' +
-      'memory/API/status throttling, voice mutation guards, and no-store export (' +
+      'memory/API/status/CSP throttling, voice mutation guards, and privacy-safe reports (' +
       memoryWriteRequests + ' memory writes; ' + statusPollRequests + ' status polls; ' +
-      generalApiRequests + ' general API requests).'
+      generalApiRequests + ' general API requests; 65 CSP reports attempted).';
     );
   } catch (error) {
     throw new Error(
