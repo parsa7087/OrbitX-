@@ -184,7 +184,11 @@ const CSP_REPORT_ONLY_POLICY = [
   "report-uri " + CSP_REPORT_PATH
 ].join('; ');
 app.use((req, res, next) => {
-  if (['GET', 'HEAD'].includes(req.method) && !String(req.path || '').startsWith('/api/') && req.accepts('html')) {
+  if (
+    ['GET', 'HEAD'].includes(req.method) &&
+    !String(req.path || '').startsWith('/api/') &&
+    /(?:^|,)\s*text\/html(?:\s*;|\s*,|$)/i.test(String(req.get('accept') || ''))
+  ) {
     res.set('Reporting-Endpoints', 'csp="https://orbit-x-ai.onrender.com' + CSP_REPORT_PATH + '"');
     res.set('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY_POLICY);
   }
@@ -202,7 +206,9 @@ const apiRequestLimiter = rateLimit({
   legacyHeaders: false,
   // Chat progress is polled every 650 ms while a reply is active; use its
   // separate, higher budget below so polling cannot starve normal chat APIs.
-  skip: req => req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status',
+  skip: req =>
+    (req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status') ||
+    req.path === CSP_REPORT_PATH,
   message: { error: 'تعداد درخواست‌ها در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'API_RATE_LIMITED' }
 });
 const memoryReadLimiter = rateLimit({
@@ -244,7 +250,9 @@ function protectMemoryMutation(req, res, next) {
 app.use('/api', apiRequestLimiter);
 const cspReportLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 60,
+  // A first visit may report hundreds of inline script elements. Keep a
+  // separate finite budget that can receive an entire initial page report batch.
+  limit: 600,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { error: 'گزارش‌های امنیت محتوا بیش از حد ارسال شده‌اند.', code: 'CSP_REPORT_RATE_LIMITED' }
