@@ -19,6 +19,14 @@
     html: ['Web page', 'صفحه وب', 18], svg: ['Image', 'تصویر', 285], css: ['Code', 'کد', 265],
     js: ['Code', 'کد', 50], mjs: ['Code', 'کد', 50], ts: ['Code', 'کد', 215], py: ['Code', 'کد', 205], sql: ['Code', 'کد', 190]
   };
+  /* Which line-icon (see ICON below) each extension uses. This helper was missing, which made every card throw. */
+  const ICON_KEY = {
+    md: 'doc', txt: 'doc', tex: 'doc', srt: 'sub',
+    json: 'data', xml: 'data', yaml: 'data', yml: 'data',
+    csv: 'sheet', html: 'web', svg: 'image',
+    css: 'code', js: 'code', mjs: 'code', ts: 'code', py: 'code', sql: 'code'
+  };
+  const iconKey = ext => ICON_KEY[String(ext || '').toLowerCase()] || 'code';
   /* Accept the dedicated file transport block and fall back to ordinary code fences
      only when the preceding user message explicitly requested a file. */
   const BLOCK = /\x60{4}orbitfile[ \t]+([^\n\x60]{1,100})\r?\n([\s\S]*?)\r?\n\x60{4}(?!\x60)/gi;
@@ -216,11 +224,12 @@
     }
     return s;
   };
-  const DL = '<path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14"/>';
-  const CP = '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M5.5 15.5v-9a2 2 0 0 1 2-2h9"/>';
-  const OK = '<path d="m5 12.5 4.5 4.5L19 7.5"/>';
-  const SH = '<path d="M12 15V4m0 0L8 8m4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>';
-  const X = '<path d="M6 6l12 12M18 6 6 18"/>';
+  /* Plain SVG path data only: icon() assigns these to a path's "d" attribute. */
+  const DL = 'M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 19.5h14';
+  const CP = 'M10.5 8.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM5.5 15.5v-9a2 2 0 0 1 2-2h9';
+  const OK = 'm5 12.5 4.5 4.5L19 7.5';
+  const SH = 'M12 15V4m0 0L8 8m4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5';
+  const X = 'M6 6l12 12M18 6 6 18';
   const icon = d => {
     const s = document.createElementNS(SVG_NS, 'svg');
     s.setAttribute('viewBox', '0 0 24 24');
@@ -512,15 +521,22 @@
       if (g.hidden !== hidden) g.hidden = hidden;
     });
     log.querySelectorAll('.obot-msg.bot').forEach(message => {
-      const raw = message.dataset.orbitRaw || message.dataset.orbitxRenderedRaw || message.dataset.src || message.textContent || '';
-      const files = parse(raw, wants(previousUserText(message)));
-      const key = JSON.stringify(files);
-      if (message._oxf?.isConnected && message._oxfKey === key) return;
-      message._oxf?.remove(); message._oxf = null;
-      if (!files.length) return;
-      const group = el('div', 'oxf-group'); group.style.display = 'contents';
-      group._owner = message; group.append(...files.map(card));
-      message._oxf = group; message._oxfKey = key; message.after(group);
+      /* One broken message must never stop the cards of the other messages. */
+      try {
+        const raw = message.dataset.orbitRaw || message.dataset.orbitxRenderedRaw || message.dataset.src || message.textContent || '';
+        const files = parse(raw, wants(previousUserText(message)));
+        const key = JSON.stringify(files);
+        if (message._oxf?.isConnected && message._oxfKey === key) return;
+        message._oxf?.remove(); message._oxf = null;
+        if (!files.length) return;
+        const group = el('div', 'oxf-group'); group.style.display = 'contents';
+        group._owner = message;
+        for (const file of files) {
+          try { group.append(card(file)); } catch (err) { console.error('[OrbitFiles] card failed:', file.name, err); }
+        }
+        if (!group.childNodes.length) return;
+        message._oxf = group; message._oxfKey = key; message.after(group);
+      } catch (err) { console.error('[OrbitFiles] sweep failed:', err); }
     });
   }
   let queued = false;

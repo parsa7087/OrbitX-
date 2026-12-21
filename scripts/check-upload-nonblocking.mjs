@@ -55,6 +55,13 @@ assert.equal(updated.history[0].content, longMessage);
 assert.match(studio, /init\.body\.length <= 24 \* 1024 \* 1024/);
 assert.ok(studio.includes('function findJSONStringField('));
 assert.ok(studio.includes('function rewriteJSONStringField('));
+assert.ok(studio.includes('const ICON_KEY = {'), 'file extensions must have an SVG icon mapping');
+assert.ok(studio.includes("const iconKey = ext => ICON_KEY[String(ext || '').toLowerCase()] || 'code';"),
+  'file cards must resolve an icon key before rendering');
+assert.ok(studio.includes("const DL = 'M12 4v11"), 'download icon must use valid SVG path data');
+assert.ok(!studio.includes("const DL = '<path"), 'SVG markup must not be assigned as path data');
+assert.ok(studio.includes('One broken message must never stop the cards of the other messages.'),
+  'one card rendering error must not stop other file cards');
 const fetchHookStart = studio.indexOf('const nativeFetch = window.fetch.bind(window);');
 const fetchHookEnd = studio.indexOf('window.OrbitFiles =', fetchHookStart);
 assert.ok(fetchHookStart >= 0 && fetchHookEnd > fetchHookStart);
@@ -121,7 +128,7 @@ assert.doesNotMatch(plus, /im\.src=small\.src/);
 assert.ok(!imageStudio.includes('function zoom(view, image, alt)'), 'AI image preview restored');
 assert.ok(!studio.includes('const MAX_PREVIEW_CHARS'), 'server file preview restored');
 assert.ok(server.includes('<script src="/orbitx-image-studio.js?v=1.0.0"></script>'));
-assert.ok(server.includes('<script src="/orbitx-file-studio.js?v=1.0.5"></script>'));
+assert.ok(server.includes('<script src="/orbitx-file-studio.js?v=1.0.6"></script>'));
 
 /* The sent-message click path is handled by the global viewer in part-066, not part-064. */
 const viewerStart = viewer.indexOf('function open(card){');
