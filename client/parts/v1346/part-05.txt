@@ -9084,6 +9084,14 @@ function unitAt(toks,i){
   return null;
 }
 const NUM=/^-?\d+(?:\.\d+)?$/;
+function parseMeanValues(query){
+  const match=/^(?:میانگین|متوسط|معدل|average|avg|mean|miangin)\s+(.+)$/.exec(String(query??'').trim());
+  if(!match)return null;
+  const tokens=match[1].trim().split(/\s+/);
+  if(tokens.length<2||tokens.length>256||tokens.some(token=>!NUM.test(token)))return null;
+  const values=tokens.map(Number);
+  return values.every(Number.isFinite)?values:null;
+}
 const SEP=new Set(['to','into','in','as','=','->','به','تا','برابر','معادل','چنده','چند','چی','میشه','می‌شود','is','equals','how','many']);
 const LEAD=new Set(['convert','تبدیل','چند','how','many','what','is','whats','what\'s','معادل','بگو','نشان','بده']);
 function parseUnits(qn){
@@ -9917,11 +9925,10 @@ function quickAnswerCore(qn,src,L){
     return{tool:'percent',title:L?`${fmt(p)}% off ${fmt(n)}`:`تخفیف ${fmt(p)}٪ روی ${fmt(n)}`,main:fmt(r),copy:rawNum(r),
       alts:[[L?'You save':'صرفه‌جویی',fmt(n-r)],[L?'Original':'قیمت اصلی',fmt(n)]],lab:L?'Final price':'قیمت نهایی'};}
    
-  m=qn.match(/^(?:میانگین|متوسط|معدل|average|avg|mean|miangin)\s+((?:-?\d+(?:\.\d+)?\s*)+)$/);
-  if(m){const a=m[1].trim().split(/\s+/).map(Number);if(a.length>=2){const s=a.reduce((x,y)=>x+y,0),mu=s/a.length;
-    return{tool:'mean',title:L?`Mean of ${a.length} numbers`:`میانگین ${fmt(a.length)} عدد`,main:fmt(mu),copy:rawNum(mu),
-      alts:[[L?'Sum':'جمع',fmt(s)],[L?'Count':'تعداد',fmt(a.length)],['min',fmt(Math.min(...a))],['max',fmt(Math.max(...a))]]};}}
-   
+  const meanValues=parseMeanValues(qn);
+  if(meanValues){const a=meanValues,s=a.reduce((x,y)=>x+y,0),mu=s/a.length;
+    return{tool:'mean',title:L?'Mean of '+a.length+' numbers':'میانگین '+fmt(a.length)+' عدد',main:fmt(mu),copy:rawNum(mu),
+      alts:[[L?'Sum':'جمع',fmt(s)],[L?'Count':'تعداد',fmt(a.length)],['min',fmt(Math.min(...a))],['max',fmt(Math.max(...a))]]};}
   m=qn.match(/^(?:دایره|circle)\s*(?:(شعاع|radius|r|قطر|diameter|d)\s*)?=?\s*(-?\d+(?:\.\d+)?)$/)||qn.match(/^(?:(شعاع|radius|قطر|diameter)\s*)(-?\d+(?:\.\d+)?)\s*(?:دایره|circle)?$/);
   if(m&&+m[2]>0){const dia=/قطر|diameter|^d$/.test(m[1]||''),r=dia?+m[2]/2:+m[2];
     return{tool:'circle',title:L?`Circle · r = ${fmt(r)}`:`دایره · شعاع ${fmt(r)}`,main:fmt(Math.PI*r*r),copy:rawNum(Math.PI*r*r),lab:L?'Area':'مساحت',

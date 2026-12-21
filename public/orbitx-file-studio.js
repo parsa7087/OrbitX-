@@ -203,6 +203,15 @@
   const canShare = (file, d) => { try { const f = new File([d.blob], file.name, { type: d.blob.type }); return navigator.canShare?.({ files: [f] }) ? f : null; } catch (_) { return null; } };
   const flash = (btn, ok) => { btn.classList.add('ok'); const old = btn.firstChild; btn.replaceChildren(icon(OK)); setTimeout(() => { btn.classList.remove('ok'); btn.replaceChildren(old); }, 1400); };
 
+  /* Parse and validate absolute HTTP(S) links before assigning an href. */
+  function safeHttpHref(value) {
+    try {
+      const url = new URL(String(value));
+      if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return null;
+      return url.href;
+    } catch (_) { return null; }
+  }
+
   /* Small, safe markdown: every piece of text goes through textContent, never innerHTML. */
   function inline(parent, s) {
     const re = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g;
@@ -213,7 +222,11 @@
       if (m[1]) parent.append(el('code', '', x.slice(1, -1)));
       else if (m[2]) parent.append(el('strong', '', x.slice(2, -2)));
       else if (m[3]) parent.append(el('em', '', x.slice(1, -1)));
-      else { const i = x.indexOf(']('), a = el('a', '', x.slice(1, i)); a.href = x.slice(i + 2, -1); a.target = '_blank'; a.rel = 'noopener noreferrer'; parent.append(a); }
+      else {
+        const i = x.indexOf(']('), href = safeHttpHref(x.slice(i + 2, -1));
+        if (!href) parent.append(x);
+        else { const a = el('a', '', x.slice(1, i)); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.referrerPolicy = 'no-referrer'; parent.append(a); }
+      }
       last = m.index + x.length;
     }
     if (last < s.length) parent.append(s.slice(last));
@@ -296,6 +309,7 @@
     if (!v || v._gone) return;
     v._gone = true; clearTimeout(v._t);
     document.removeEventListener('keydown', v._key, true);
+    v._revokePreview?.();
     v.remove();
     if (openView === v) openView = null;
     if (restoreFocus) v._back?.focus?.({ preventScroll: true });
@@ -359,16 +373,31 @@
     head.append(iconTile(d), ttl, bCopy, ...(bShare ? [bShare] : []), bDl, bClose);
     const body = el('div', 'oxv-body'), foot = el('div', 'oxv-foot');
     foot.append(el('span', '', sizeText(d.blob.size)), el('span', '', file.text.split('\n').length + ' lines'));
+    let previewBlobUrl = null;
+    const revokePreviewBlob = () => {
+      if (!previewBlobUrl) return;
+      URL.revokeObjectURL(previewBlobUrl);
+      previewBlobUrl = null;
+    };
 
     const show = (mode, animate) => {
+      revokePreviewBlob();
       body.replaceChildren();
       if (mode === 'code' || !rich) body.append(codeView(file.text, root));
       else if (d.ext === 'md') body.append(markdown(file.text));
       else if (d.ext === 'csv') body.append(table(file.text));
       else if (d.ext === 'svg') { const w = el('div', 'oxv-img'), im = el('img'); im.alt = file.name; im.src = URL.createObjectURL(new Blob([file.text], { type: 'image/svg+xml' })); im.onload = () => URL.revokeObjectURL(im.src); w.append(im); body.append(w); }
       else {
-        /* No allow-same-origin: AI code can never reach the app's data. */
-        const f = el('iframe', 'oxv-frame'); f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = file.name; f.srcdoc = file.text; body.append(f);
+        /* A sandboxed Blob URL avoids assigning untrusted source text to an HTML parser sink. */
+        const f = el('iframe', 'oxv-frame');
+        const previewCsp = "default-src 'none'; script-src 'none'; connect-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; media-src data: blob:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+        const previewDocument = '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + previewCsp + '">' + file.text;
+        f.setAttribute('sandbox', '');
+        f.setAttribute('referrerpolicy', 'no-referrer');
+        f.title = file.name;
+        previewBlobUrl = URL.createObjectURL(new Blob([previewDocument], { type: 'text/html;charset=utf-8' }));
+        f.src = previewBlobUrl;
+        body.append(f);
       }
       body.scrollTop = 0;
       if (animate && !still() && body.animate) body.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
@@ -385,6 +414,7 @@
     } else show('code');
     box.append(body, foot); root.append(scrim, box);
     root._box = box; root._scrim = scrim; root._dy = 0;
+    root._revokePreview = revokePreviewBlob;
 
     bCopy.onclick = () => navigator.clipboard?.writeText(file.text).then(() => flash(bCopy, true)).catch(() => {});
     bDl.onclick = () => save(file, d);

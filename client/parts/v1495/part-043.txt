@@ -680,11 +680,14 @@
     window.clearTimeout(expiry);
     expiry=window.setTimeout(()=>{if(observer){observer.disconnect();observer=null;}before=null;},1200);
   },{capture:true,passive:true});
+  function isStrayCommentMarker(value){
+    const text=String(value??'').trim();
+    return text==='<!--'||text==='-->'||(text.startsWith('<')&&text.slice(1).trimStart()==='--');
+  }
   const cleanTrailingMarkers=()=>{
     const footer=document.querySelector('.app .footer');
     const scope=footer?.closest('.app')?.parentNode||footer?.parentNode;
     if(!footer||!scope)return;
-    const marker=/^\s*(?:<\s*--|<!--|-->)\s*$/;
     const walker=document.createTreeWalker(scope,NodeFilter.SHOW_TEXT);
     const remove=[];
     let node,afterFooter=false,previousLess=null;
@@ -692,7 +695,7 @@
       if(node.parentElement?.closest('script,style,textarea,code,pre'))continue;
       if(node.parentNode===footer||footer.contains(node)){
         const value=node.nodeValue.trim();
-        if(marker.test(value))remove.push(node);
+        if(isStrayCommentMarker(value))remove.push(node);
         continue;
       }
       if(!afterFooter){
@@ -701,7 +704,7 @@
       }
       if(!afterFooter)continue;
       const value=node.nodeValue.trim();
-      if(marker.test(value)){remove.push(node);previousLess=null;continue;}
+      if(isStrayCommentMarker(value)){remove.push(node);previousLess=null;continue;}
       if(value==='<'){previousLess=node;continue;}
       if(value==='--'&&previousLess){remove.push(previousLess,node);previousLess=null;continue;}
       if(value)previousLess=null;

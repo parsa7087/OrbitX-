@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { normalizeCspReportBatch } from '../src/csp-reporting.js';
 
@@ -73,5 +74,18 @@ assert.equal(normalizeCspReportBatch(Array.from({ length: 20 }, () => ({
 assert.equal(normalizeCspReportBatch({
   body: { effectiveDirective: 'invalid directive with spaces', blockedURL: 'https://evil.invalid/x' }
 }).length, 0, 'reports with malformed directive strings must be discarded');
+
+const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
+assert.ok(server.includes('contentSecurityPolicy: {'));
+assert.ok(server.includes('useDefaults: false'));
+assert.ok(server.includes('directives: CSP_REPORT_ONLY_DIRECTIVES'));
+assert.ok(server.includes('reportOnly: true'));
+assert.ok(server.includes("'report-to': ['csp']"));
+assert.ok(server.includes("'report-uri': [CSP_REPORT_PATH]"));
+assert.ok(!server.includes('contentSecurityPolicy: false'));
+assert.ok(server.includes("res.removeHeader('Content-Security-Policy-Report-Only')"),
+  'the report-only policy must remain limited to HTML navigations');
+assert.ok(server.includes("res.set('Reporting-Endpoints'"),
+  'HTML navigation responses must keep the CSP reporting endpoint');
 
 console.log('CSP reporting privacy checks passed: modern and legacy payloads, origin-only URLs, bounded batches, and sensitive-field removal.');

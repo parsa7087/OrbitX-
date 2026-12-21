@@ -54,7 +54,7 @@ let orbitV1357Html = null;
 app.get('/ORBIT_X_v1357.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1357Html === null) {
-      const file = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
+      const file = await readLegacyV1357Html(__dirname);
       const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
       const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
       if (countOccurrences(file, disabledConfig) !== 1) throw new Error('ORBIT X v1357 remote config marker was not found exactly once.');
@@ -82,7 +82,7 @@ let orbitV1358Html = null;
 app.get('/ORBIT_X_v1358.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1358Html === null) {
-      const file = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
+      const file = await readLegacyV1357Html(__dirname);
       const disabledConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};";
       const activeConfig = "let ORBIT_REMOTE_CONFIG={endpoint:'/api/chat',model:'',enabled:true};";
       if (countOccurrences(file, disabledConfig) !== 1) throw new Error('ORBIT X v1357 remote config marker was not found exactly once.');
@@ -152,6 +152,49 @@ function countOccurrences(source, needle) {
     offset = index + needle.length;
   }
   return count;
+}
+// The legacy v1357 page is split into reviewable HTML fragments so each
+// inline script stays visible to CodeQL while no single GitHub upload is oversized.
+const LEGACY_V1357_PART_COUNT = 9;
+const LEGACY_V1357_FRAGMENT_PREFIX = '<!doctype html><html><head></head><body><!-- ORBIT-X-LEGACY-FRAGMENT:START -->\n';
+const LEGACY_V1357_FRAGMENT_SUFFIX = '\n<!-- ORBIT-X-LEGACY-FRAGMENT:END --></body></html>';
+
+async function readLegacyV1357Html(rootDir) {
+  const partNames = Array.from({ length: LEGACY_V1357_PART_COUNT }, (_, index) =>
+    'part-' + String(index + 1).padStart(2, '0') + '.html'
+  );
+  const parts = await Promise.all(partNames.map(name =>
+    readFile(path.join(rootDir, 'legacy-pages', 'v1357-fragments', name), 'utf8')
+  ));
+  const html = parts.map((part, index) => {
+    if (!part.startsWith(LEGACY_V1357_FRAGMENT_PREFIX) || !part.endsWith(LEGACY_V1357_FRAGMENT_SUFFIX)) {
+      throw new Error('ORBIT X legacy v1357 fragment ' + (index + 1) + ' failed its boundary check.');
+    }
+    return part.slice(LEGACY_V1357_FRAGMENT_PREFIX.length, -LEGACY_V1357_FRAGMENT_SUFFIX.length);
+  }).join('');
+
+  const required = [
+    'function stripTrailingCalculatorOperators',
+    'const ONLINE_TRANSLATION_ENTITIES=',
+    'function isStrayCommentMarker',
+    'b.replaceChildren(ico,label,count)',
+    'function parseLegacyMeanValues'
+  ];
+  for (const marker of required) {
+    if (!html.includes(marker)) throw new Error('ORBIT X legacy page is missing hardened source marker: ' + marker);
+  }
+  const forbidden = [
+    'const shorter=candidate.replace(',
+    'function decode(value){return String(value||\'\').replace(/&amp;/g',
+    'const marker=/',
+    'marker.test(value)',
+    'b.innerHTML=\'<span class="hx-fi"',
+    'm=qn.match(/^(?:میانگین|متوسط|معدل|average|avg|mean|miangin)\\s+((?:-?\\d+(?:\\.\\d+)?\\s*)+)$/);'
+  ];
+  for (const marker of forbidden) {
+    if (html.includes(marker)) throw new Error('ORBIT X legacy page contains an unsafe source marker.');
+  }
+  return html;
 }
 
 function patchOrbitV1357AI(source) {
@@ -247,7 +290,7 @@ let orbitV1360Html = null;
 app.get('/ORBIT_X_v1360.html', pageLimiter, async (_req, res, next) => {
   try {
     if (orbitV1360Html === null) {
-      const originalFile = await readFile(path.join(__dirname, 'public', 'ORBIT_X_v1357.html'), 'utf8');
+      const originalFile = await readLegacyV1357Html(__dirname);
       const delayOld = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:(900+Math.round(Math.random()*500));";
       const delayNew = "const delay=window.__orbitxMotion&&window.__orbitxMotion.reduced()?0:90;";
       if (countOccurrences(originalFile, delayOld) !== 1) throw new Error('ORBIT X artificial delay marker was not found exactly once.');

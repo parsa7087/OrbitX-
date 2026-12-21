@@ -8564,6 +8564,18 @@ function memoryAction(kind){
  
  
 let previewFrame=0,previewVersion=0;
+function stripTrailingCalculatorOperators(value){
+ const text=String(value??'');
+ let end=text.length;
+ while(end>0){
+  while(end>0&&/\s/.test(text[end-1]))end--;
+  if(end>=3&&text.slice(end-3,end).toLowerCase()==='mod'){end-=3;continue;}
+  const last=text[end-1];
+  if('+-*/^%'.includes(last||'')){end--;continue;}
+  break;
+ }
+ return text.slice(0,end).trim();
+}
 function showWaitingDots(answer){
   
  const live=answer.firstElementChild;
@@ -8618,7 +8630,7 @@ function render(){
     if(/تقسیم بر صفر|بیش از ظرفیت|فاکتوریل برای اعداد صحیح|فاکتوریل دقیق|توان دقیق|نتیجه در اعداد حقیقی|تعریف نشده/.test(e.message||''))break;
    }
     
-   const shorter=candidate.replace(/(?:\s*(?:mod|[+\-*/^%])\s*)+$/i,'').trim();
+   const shorter=stripTrailingCalculatorOperators(candidate);
    if(shorter===candidate)break;
    candidate=shorter;
   }
