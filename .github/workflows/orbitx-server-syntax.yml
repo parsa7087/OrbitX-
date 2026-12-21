@@ -40,9 +40,13 @@ on:
       - render.yaml
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   syntax:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Download source archive using GitHub API
         env:
@@ -62,11 +66,13 @@ jobs:
           test -n "$source_dir"
           cp -a "$source_dir"/. .
           rm -rf /tmp/orbitx-source /tmp/orbitx-source.zip
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0, immutable upstream commit
         with:
           node-version: 26.15.1
-      - name: Install runtime packages for renderer regression tests
-        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Install locked runtime packages for renderer regression tests
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit locked runtime dependencies
+        run: npm audit --audit-level=high
       - name: Validate server JavaScript syntax
         run: node --check server.js
       - name: Validate assembled client and LaTeX-history regression checks
