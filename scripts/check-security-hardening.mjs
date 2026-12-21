@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { sameOriginStateChangeAllowed } from '../src/security-boundaries.js';
+import { isAllowedGeminiOrigin } from '../src/gemini-live-proxy.js';
+import { createMemoryStore } from '../src/memory.js';
 
 const [server, files, packageJson] = await Promise.all([
   readFile(new URL('../server.js', import.meta.url), 'utf8'),
@@ -16,6 +18,8 @@ const at = marker => {
 
 // Verify the API and upload limits execute before body parsers.
 const apiLimiterAt = at("app.use('/api', apiRequestLimiter);");
+const chatStatusLimiterAt = at('const chatStatusLimiter = rateLimit({');
+const chatStatusAt = at("app.get('/api/chat/status', chatStatusLimiter, (req, res) => {");
 const memoryBoundaryAt = at("app.use('/api/memory', memoryReadLimiter, memoryWriteLimiter, protectMemoryMutation);");
 const fileLimiterAt = at("app.use('/api/files', fileUploadPreParserLimiter);");
 const chatLimiterAt = at("app.use('/api/chat', chatLargeBodyLimiter);");
@@ -25,6 +29,12 @@ const bootstrapParserAt = at("app.use('/api/memory/bootstrap', memoryBootstrapJs
 const restoreParserAt = at("app.use('/api/memory/conversation/:conversationId/restore', memoryRestoreJsonParser);");
 const smallParserAt = at('return smallJsonParser(req, res, next);');
 
+assert.ok(chatStatusLimiterAt < apiLimiterAt && apiLimiterAt < chatStatusAt,
+  'chat status limiter must be defined before the route and the route must sit behind the global API middleware');
+assert.ok(server.includes("skip: req => req.method === 'GET' && req.originalUrl.split('?')[0] === '/api/chat/status'"),
+  'chat status polling must be excluded from the lower general API budget');
+assert.match(server, /const chatStatusLimiter = rateLimit\(\{[\s\S]*?limit: 1800/,
+  'chat status polling must have its own higher but finite request budget');
 assert.ok(apiLimiterAt < fileLimiterAt && fileLimiterAt < mountFilesAt,
   'API and file upload limiters must be installed before file routes');
 assert.ok(apiLimiterAt < chatLimiterAt && chatLimiterAt < chatParserAt,
@@ -55,7 +65,30 @@ assert.match(server, /limit: 8,[\s\S]*?CHAT_PAYLOAD_RATE_LIMITED/,
 assert.ok(server.includes("req.get('x-orbit-voice-internal') === voiceInternalRequestSecret"),
   'internal voice turns must not be blocked by the large-payload limiter');
 assert.ok(server.includes('sameOriginStateChangeAllowed(req)'),
-  'state-changing memory routes must use the shared same-origin guard');
+  'state-changing routes must use the shared same-origin guard');
+const transcriptRoute = server.slice(
+  server.indexOf("app.post('/api/voice/gemini-live/transcript'"),
+  server.indexOf('const voiceSetupLimiter')
+);
+const voiceSetupRoute = server.slice(
+  server.indexOf("app.post('/api/voice/setup'"),
+  server.indexOf("const cillaTtsLimiter")
+);
+const exportRoute = server.slice(
+  server.indexOf("app.get('/api/memory/export'"),
+  server.indexOf("app.delete('/api/memory'")
+);
+assert.match(transcriptRoute, /sameOriginStateChangeAllowed\(req\)/,
+  'Gemini transcript persistence must fail closed on missing or foreign origin metadata');
+assert.match(voiceSetupRoute, /sameOriginStateChangeAllowed\(req\)/,
+  'voice setup must use the shared same-origin guard');
+assert.match(exportRoute, /Cache-Control', 'no-store'/,
+  'private memory exports must not be cached');
+assert.match(
+  server.slice(chatStatusAt, memoryBoundaryAt),
+  /res\.set\('Cache-Control', 'no-store'\)/,
+  'chat status responses must be no-store, including invalid and pending responses'
+);
 
 // Exercise the actual same-origin guard, including the missing-header fallback.
 const request = headers => ({
@@ -101,6 +134,47 @@ assert.equal(sameOriginStateChangeAllowed(request({
   origin: site,
   'sec-fetch-site': 'same-origin'
 })), false, 'ambiguous forwarded Host values must fail closed');
+assert.equal(sameOriginStateChangeAllowed(request({
+  host: 'orbit-x-ai.onrender.com'
+})), false, 'state-changing requests with no origin, referrer, or Fetch Metadata must fail closed');
+
+// A malformed percent-encoded cookie must be treated as an invalid session,
+// not allowed to throw a URIError and turn memory APIs into a 500 response.
+const memoryStore = createMemoryStore({ databaseUrl: '', secret: 'security-hardening-test-secret' });
+const malformedCookieResponse = {
+  setHeader(name, value) { if (name === 'Set-Cookie') this.cookie = value; }
+};
+assert.doesNotThrow(() => memoryStore.identity({
+  headers: { cookie: 'orbitx_memory=%ZZ' }
+}, malformedCookieResponse), 'malformed memory cookies must not throw');
+assert.match(malformedCookieResponse.cookie || '',
+  /^orbitx_memory=[0-9a-f-]{36}\.[a-f0-9]{64};/,
+  'invalid memory cookies must receive a fresh signed browser identity');
+const validCookie = malformedCookieResponse.cookie.split(';', 1)[0];
+const validCookieResponse = {
+  setHeader(name, value) { if (name === 'Set-Cookie') this.cookie = value; }
+};
+const validIdentity = memoryStore.identity({ headers: { cookie: validCookie } }, validCookieResponse);
+assert.match(validIdentity, /^[0-9a-f-]{36}$/i, 'a valid signed cookie must preserve its identity');
+assert.equal(validCookieResponse.cookie, undefined, 'a valid cookie must not be rotated unnecessarily');
+
+// Gemini WebSocket Origins must come only from the explicit allowlist, not the Host header.
+const previousVoiceAllowedOrigins = process.env.VOICE_ALLOWED_ORIGINS;
+process.env.VOICE_ALLOWED_ORIGINS = site;
+try {
+  assert.equal(isAllowedGeminiOrigin({
+    headers: { origin: site, host: 'orbit-x-ai.onrender.com', 'x-forwarded-proto': 'https' }
+  }), true, 'the production origin must remain allowed');
+  assert.equal(isAllowedGeminiOrigin({
+    headers: { origin: 'https://attacker.invalid', host: 'attacker.invalid', 'x-forwarded-proto': 'https' }
+  }), false, 'a forged Host must not authorize its matching untrusted Origin');
+  assert.equal(isAllowedGeminiOrigin({
+    headers: { origin: 'https://attacker.invalid', host: 'orbit-x-ai.onrender.com', 'x-forwarded-proto': 'https' }
+  }), false, 'an attacker Origin must not pass when the target Host is trusted');
+} finally {
+  if (previousVoiceAllowedOrigins === undefined) delete process.env.VOICE_ALLOWED_ORIGINS;
+  else process.env.VOICE_ALLOWED_ORIGINS = previousVoiceAllowedOrigins;
+}
 
 // Uploaded office files must have bounded decompression and no implicit remote asset fetches.
 assert.match(files, /allowRemoteAssets: false/);
