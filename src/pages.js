@@ -184,15 +184,6 @@ function hardenLegacyV1357Html(source) {
     "    break;",
     "  }",
     "  return text.slice(0, end).trim();",
-    "}",
-    "function parseLegacyMeanValues(query) {",
-    "  const match = /^(?:میانگین|متوسط|معدل|average|avg|mean|miangin)\\s+(.+)$/.exec(String(query ?? '').trim());",
-    "  if (!match) return null;",
-    "  const tokens = match[1].trim().split(/\\s+/);",
-    "  const numeric = /^-?\\d+(?:\\.\\d+)?$/;",
-    "  if (tokens.length < 2 || tokens.length > 256 || tokens.some(token => !numeric.test(token))) return null;",
-    "  const values = tokens.map(Number);",
-    "  return values.every(Number.isFinite) ? values : null;",
     "}"
   ].join('\n');
   replaceExactly(previewState, scannerHelpers, 'bounded calculator helpers');
@@ -261,6 +252,15 @@ function hardenLegacyV1357Html(source) {
     throw new Error('Legacy v1357 mean parser did not match the reviewed nested expression.');
   }
   const newMean = [
+    'function parseLegacyMeanValues(query) {',
+    '  const match = /^(?:میانگین|متوسط|معدل|average|avg|mean|miangin)\\s+(.+)$/.exec(String(query ?? \'\').trim());',
+    '  if (!match) return null;',
+    '  const tokens = match[1].trim().split(/\\s+/);',
+    '  const numeric = /^-?\\d+(?:\\.\\d+)?$/;',
+    '  if (tokens.length < 2 || tokens.length > 256 || tokens.some(token => !numeric.test(token))) return null;',
+    '  const values = tokens.map(Number);',
+    '  return values.every(Number.isFinite) ? values : null;',
+    '}',
     'const meanValues=parseLegacyMeanValues(qn);',
     '  if(meanValues){const a=meanValues,s=a.reduce((x,y)=>x+y,0),mu=s/a.length;',
     "    return{tool:'mean',title:L?'Mean of '+a.length+' numbers':'میانگین '+fmt(a.length)+' عدد',main:fmt(mu),copy:rawNum(mu),",
