@@ -28,8 +28,16 @@ try {
   assert.equal(first.status, 200, 'the active page must load through the new limiter');
   const html = await first.text();
   assert.ok(html.includes('ORBIT X'), 'the active page response must remain intact');
-  const second = await fetch(url);
-  assert.equal(second.status, 429, 'repeated page reads must be bounded per visitor');
+  // The production route budget is 300 requests per 15 minutes. Use HEAD for
+  // the remaining requests so the test exercises the real limiter without
+  // repeatedly transferring the assembled HTML body.
+  for (let request = 1; request < 300; request++) {
+    const response = await fetch(url, { method: 'HEAD' });
+    assert.equal(response.status, 200, 'page request ' + (request + 1) + ' must remain within the configured budget');
+    await response.body?.cancel();
+  }
+  const blocked = await fetch(url, { method: 'HEAD' });
+  assert.equal(blocked.status, 429, 'the request beyond the 300-request budget must be throttled');
 } finally {
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
 }
