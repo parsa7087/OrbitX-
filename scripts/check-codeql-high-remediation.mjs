@@ -179,7 +179,7 @@ assert.ok(imageHydrate.includes('message.dataset.oxImg = match[1]'),
   'legacy markers must be migrated to the dedicated image-ID attribute');
 assert.ok(imageHydrate.includes('delete message.dataset.orbitRaw'),
   'image hydration must clear the old renderer-source property');
-assert.ok(!imageHydrate.includes('message.dataset.orbitRaw ='),
+assert.ok(!/message\\.dataset\\.orbitRaw\\s*=(?!=)/.test(imageHydrate),
   'image hydration must never write DOM-derived text into the renderer-source property');
 assert.ok(imageAttach.includes('message.dataset.oxImg = id'),
   'new image messages must set their independent image ID before text mutation');
