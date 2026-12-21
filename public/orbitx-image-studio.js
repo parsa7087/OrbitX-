@@ -411,14 +411,18 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
   /* Restored messages (chat switch, reload, server history) carry only the marker. */
   function hydrate(message) {
     if (!message.classList.contains('bot') || !message.isConnected) return;
+    if (message.dataset.oxImg) {
+      delete message.dataset.orbitRaw;
+      mount(message, message.dataset.oxImg);
+      return;
+    }
     const raw = typeof message.dataset.orbitRaw === 'string'
       ? message.dataset.orbitRaw
       : (message.dataset.src ?? message.textContent);
     const match = MARK.exec(raw || '');
-    if (!match) {
-      if (message.dataset.oxImg) mount(message, message.dataset.oxImg);
-      return;
-    }
+    if (!match) return;
+    message.dataset.oxImg = match[1];
+    delete message.dataset.orbitRaw;
     if (message.dataset.src != null) message.dataset.src = strip(raw);
     const walker = document.createTreeWalker(message, NodeFilter.SHOW_TEXT);
     for (let node; (node = walker.nextNode());) {
@@ -501,11 +505,12 @@ html.orbitx-reduce-motion .oxim,html.orbitx-reduce-motion .oxim-zoom{animation:n
       return;
     }
     const caption = t('تصویر ساخته شد: ', 'Image created: ') + record.prompt;
-    /* The caption is user text: show it literally, never as Markdown. */
-    message.textContent = caption;
+    /* The caption is user text: keep it literal and outside the Markdown source channel. */
+    delete message.dataset.orbitRaw;
+    message.dataset.oxImg = id;
     message.dataset.fmt = '1';
     message.dataset.src = caption;
-    message.dataset.orbitRaw = caption + ' ⟦oximg:' + id + '⟧';
+    message.textContent = caption;
     mount(message, id, record, pending?.isConnected ? pending : null);
     put(record);
     requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
