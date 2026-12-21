@@ -20,6 +20,7 @@ const fileLimiterAt = at("app.use('/api/files', fileUploadPreParserLimiter);");
 const chatLimiterAt = at("app.use('/api/chat', chatLargeBodyLimiter);");
 const mountFilesAt = at('const cloudflareFileTools = mountFiles(app,');
 const chatParserAt = at("app.use('/api/chat', chatJsonParser);");
+const bootstrapParserAt = at("app.use('/api/memory/bootstrap', memoryBootstrapJsonParser);");
 const restoreParserAt = at("app.use('/api/memory/conversation/:conversationId/restore', memoryRestoreJsonParser);");
 const smallParserAt = at('return smallJsonParser(req, res, next);');
 const memoryBoundaryAt = at("app.use('/api/memory', memoryReadLimiter, memoryWriteLimiter, protectMemoryMutation);");
@@ -30,9 +31,11 @@ assert.ok(apiLimiterAt < chatLimiterAt && chatLimiterAt < chatParserAt,
   'large chat bodies must be rate-limited before JSON parsing');
 assert.ok(chatParserAt < smallParserAt && restoreParserAt < smallParserAt,
   'specialized route parsers must be installed before the default JSON parser');
+assert.ok(bootstrapParserAt < smallParserAt, 'bootstrap parser must be installed before the default JSON parser');
 assert.ok(memoryBoundaryAt < smallParserAt,
   'memory rate limits and origin checks must run before the body is parsed');
 assert.match(server, /limit: '24mb'/, 'attachment-capable chat routes must retain their existing payload allowance');
+assert.match(server, /limit: '2mb'/, 'memory bootstrap history must retain a dedicated bounded parser');
 assert.match(server, /limit: '8mb'/, 'large conversation restore requests must retain a dedicated bounded parser');
 assert.match(server, /limit: '1mb'/, 'ordinary API JSON bodies must use the smaller default limit');
 assert.match(server, /app.use\('\/api\/chat', chatJsonParser\)/);
@@ -47,7 +50,8 @@ assert.match(server, /limit: 8,[\s\S]*?CHAT_PAYLOAD_RATE_LIMITED/,
   'large chat payloads must have a pre-parser request budget');
 assert.match(server, /req.get\('x-orbit-voice-internal'\) === voiceInternalRequestSecret/,
   'internal voice turns must not be blocked by the large-payload limiter');
-assert.ok(server.includes('sameOriginStateChangeAllowed(req)'),
+assert.ok(server.includes('sameOriginStateChangeAllowed(req)'),assert.ok(server.includes("pathname === '/api/memory/bootstrap'"), 'bootstrap must bypass the small default parser');
+
   'state-changing memory routes must use the shared same-origin guard');
 
 // Exercise the actual origin helper instead of only checking for source strings.
