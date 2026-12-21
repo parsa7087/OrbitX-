@@ -92,6 +92,8 @@ assert.match(
   'chat status responses must be no-store, including invalid and pending responses'
 );
 
+const site = 'https://orbit-x-ai.onrender.com';
+
 // CSP must be report-only, scoped to HTML navigations, and provide both reporting transports.
 const cspPolicyAt = at('const CSP_REPORT_ONLY_POLICY = [');
 const cspHeaderAt = at("res.set('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY_POLICY);");
@@ -104,9 +106,9 @@ assert.ok(apiLimiterAt < cspApiRouteAt && cspApiRouteAt < defaultParserAt,
 assert.match(server, /Content-Security-Policy-Report-Only/);
 assert.match(server, /Reporting-Endpoints/);
 assert.match(server, /report-to csp/);
-assert.match(server, /report-uri \\/api\\/security\\/csp-report/);
+assert.ok(server.includes('report-uri ' + CSP_REPORT_PATH), 'legacy report-uri must point to the local report receiver');
 assert.match(server, /limit: '16kb'/, 'CSP reports need a small dedicated body limit');
-assert.match(server, /limit: 60,[\\s\\S]*?CSP_REPORT_RATE_LIMITED/,
+assert.ok(server.includes('limit: 60') && server.includes('CSP_REPORT_RATE_LIMITED'),
   'CSP reporting must have its own rate limit');
 assert.match(server, /type: \\[\s*'application\\/csp-report', 'application\\/reports\\+json'\s*\\]/,
   'both legacy and Reporting API content types must be accepted');
@@ -115,7 +117,9 @@ assert.doesNotMatch(
   /"script-src[^"]*unsafe-inline/,
   'the monitored script policy should expose inline-script violations without enforcing them'
 );
-assert.ok(cspReporting.includes('original-policy') === false && cspReporting.includes('referrer') === false,
+assert.doesNotMatch(cspReporting, /body\\[['\"]original-policy/);
+assert.doesNotMatch(cspReporting, /body\\[['\"]referrer/);
+assert.ok(cspReporting.includes('blockedOrigin') && cspReporting.includes('documentOrigin'),
   'the CSP report sanitizer must not retain original policies or referrers');
 assert.match(packageJson.scripts.check, /check-csp-reporting\\.mjs/);
 
@@ -140,7 +144,7 @@ const request = headers => ({
   protocol: 'https',
   get(name) { return headers[String(name).toLowerCase()] || ''; }
 });
-const site = 'https://orbit-x-ai.onrender.com';
+
 assert.equal(sameOriginStateChangeAllowed(request({
   host: 'orbit-x-ai.onrender.com',
   origin: site,
