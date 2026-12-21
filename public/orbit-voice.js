@@ -103,7 +103,10 @@ function prepareGeminiAudioResources(generation, timing) {
     S.geminiInputPromise = navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     }).then(stream => {
-      if (generation !== S.generation || !S.wanted || S.provider !== 'gemini') {
+      // Keep an in-flight permission request shareable across a rapid stop/start
+      // or voice switch. Each caller still checks its own generation before it can
+      // attach the prepared resources to a live WebSocket session.
+      if (!S.wanted || S.provider !== 'gemini') {
         stream.getTracks().forEach(track => track.stop());
         throw Object.assign(new Error('Gemini audio preparation was superseded.'), { code: 'GEMINI_START_SUPERSEDED' });
       }
@@ -797,6 +800,10 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
   // Capture and audio-device initialization begin synchronously from the user's
   // conversation-mode gesture, in parallel with the cached server status check.
   const audioResourcesPromise = prepareGeminiAudioResources(generation, timing);
+  // Attach a rejection observer immediately; the status fetch below may still be
+  // pending when microphone permission fails. The original promise remains rejecting
+  // and is awaited by the session setup path.
+  audioResourcesPromise.catch(() => {});
   let status;
   try {
     status = await getGeminiStatus();
@@ -1210,8 +1217,16 @@ async function start(options = {}) {
     } catch (error) {
       if (generation !== S.generation || !S.wanted) return;
       S.starting = false;
-      console.warn('[ORBIT X] Gemini Live reconnect failed:', String(error?.code || error?.name || 'Error'));
-      scheduleReconnect(generation, { reason: 'error' });
+      const startCode = String(error?.code || error?.name || 'Error');
+      console.warn('[ORBIT X] Gemini Live reconnect failed:', startCode);
+      if ([
+        'GEMINI_AUDIO_UNAVAILABLE', 'NotAllowedError', 'NotFoundError',
+        'NotReadableError', 'OverconstrainedError', 'SecurityError'
+      ].includes(startCode)) {
+        finishVoiceSession(generation, explain(error));
+      } else {
+        scheduleReconnect(generation, { reason: 'error' });
+      }
     }
     return;
   }
