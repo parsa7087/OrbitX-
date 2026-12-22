@@ -58,7 +58,8 @@ assert.ok(studio.includes('function rewriteJSONStringField('));
 assert.ok(studio.includes('const ICON_KEY = {'), 'file extensions must have an SVG icon mapping');
 assert.ok(studio.includes("const iconKey = ext => ICON_KEY[String(ext || '').toLowerCase()] || 'code';"),
   'file cards must resolve an icon key before rendering');
-assert.ok(studio.includes("const DL = 'M12 4v11"), 'download icon must use valid SVG path data');
+assert.ok(studio.includes("dl: 'M12 4v11"), 'download icon must use valid SVG path data');
+assert.ok(studio.includes('const DL = P.dl'), 'download button must reuse the shared SVG path mapping');
 assert.ok(!studio.includes("const DL = '<path"), 'SVG markup must not be assigned as path data');
 assert.ok(studio.includes('One broken message must never stop the cards of the other messages.'),
   'one card rendering error must not stop other file cards');
