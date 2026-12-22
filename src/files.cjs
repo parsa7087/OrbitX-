@@ -6,6 +6,7 @@ const MAX_TOTAL_BYTES = 16 * 1024 * 1024;
 const MAX_FILES = 5;
 const MAX_EXTRACTED_CHARS = 140000;
 const MAX_PROMPT_CHARS = 6000;
+const FILE_PROCESSING_TIMEOUT_MS = 5 * 60 * 1000;
 const MODEL_DEFAULT = '@cf/google/gemma-4-26b-a4b-it';
 
 const TEXT_EXT = new Set(['.txt', '.md', '.json', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.css', '.scss', '.py', '.sql', '.yaml', '.yml', '.toml', '.ini', '.log', '.tex']);
@@ -245,7 +246,7 @@ function createTools(options) {
     form.append('files', new Blob([file.buffer], { type: file.type }), file.name);
     form.append('conversionOptions', JSON.stringify({ output: { format: 'markdown' }, pdf: { metadata: false } }));
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 120000);
+    const timeout = setTimeout(() => controller.abort(), FILE_PROCESSING_TIMEOUT_MS);
     let response;
     try {
       response = await fetch('https://api.cloudflare.com/client/v4/accounts/' + accountId + '/ai/tomarkdown', {
@@ -363,7 +364,7 @@ function createTools(options) {
       ],
       max_completion_tokens: 8192,
       chat_template_kwargs: { enable_thinking: false }
-    }, { timeout: 90000, maxRetries: 0 });
+    }, { timeout: FILE_PROCESSING_TIMEOUT_MS, maxRetries: 0 });
     const raw = completion.choices?.[0]?.message?.content;
     const answer = typeof raw === 'string' ? raw.trim() : Array.isArray(raw) ? raw.map(x => x?.text || '').join('').trim() : '';
     if (!answer) throw Object.assign(new Error('Cloudflare پاسخ تحلیلی متنی برنگرداند.'), { status: 502, code: 'CLOUDFLARE_FILE_EMPTY' });
@@ -389,7 +390,7 @@ function createTools(options) {
       max_completion_tokens: 6000,
       temperature: 0.2,
       chat_template_kwargs: { enable_thinking: false }
-    }, { timeout: 90000, maxRetries: 0 });
+    }, { timeout: FILE_PROCESSING_TIMEOUT_MS, maxRetries: 0 });
     const raw = completion.choices?.[0]?.message?.content;
     let text = typeof raw === 'string' ? raw.trim() : Array.isArray(raw) ? raw.map(x => x?.text || '').join('').trim() : '';
     if (!text) throw Object.assign(new Error('Cloudflare محتوای فایل را تولید نکرد.'), { status: 502, code: 'CLOUDFLARE_CREATE_EMPTY' });
