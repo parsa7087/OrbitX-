@@ -333,11 +333,6 @@ window.addEventListener('orbitx:server-conversation-restored',event=>{
    if(item.h)node.dataset.t=item.h;
    if(item.s)node.dataset.websrc=item.s;
   });
-  if(!visible.length&&current.msgs.length){
-   // showActive() will mount the complete local history; do not replace it
-   // with a possibly shorter server snapshot while its initial render is pending.
-   current.server=true;persist();return;
-  }
   if(normalized.length>visible.length){
    log.querySelector('.ocx-welcome')?.remove();
    log.append(restoredHistoryFragment(normalized,visible.length));
