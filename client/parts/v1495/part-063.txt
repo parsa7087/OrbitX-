@@ -281,11 +281,14 @@ function mergeServerRestoredMessages(remoteMessages,localMessages){
   };
  }).filter(Boolean);
 }
+const cleanHistoryText=value=>String(value||'').replace(/\u00a0/g,' ').replace(/\r\n?/g,'\n').replace(/[ \t]+/g,' ').trim();
 function sameVisibleHistoryItem(node,item){
  const role=node.classList.contains('me')?'me':'bot';
  const raw=node.dataset?.orbitRaw??node.dataset?.src??node.textContent??'';
- const clean=value=>String(value||'').replace(/\u00a0/g,' ').replace(/\r\n?/g,'\n').replace(/[ \t]+/g,' ').trim();
- return role===item.r&&clean(raw)===clean(item.t);
+ return role===item.r&&cleanHistoryText(raw)===cleanHistoryText(item.t);
+}
+function sameStoredHistoryItem(left,right){
+ return left?.r===right?.r&&cleanHistoryText(left?.t)===cleanHistoryText(right?.t);
 }
 function restoredHistoryFragment(items,start=0){
  const fragment=document.createDocumentFragment();
@@ -312,6 +315,17 @@ window.addEventListener('orbitx:server-conversation-restored',event=>{
  // and append only a missing server tail when the visible sequence is a prefix.
  const prefixMatches=visible.length<=normalized.length&&visible.every((node,index)=>sameVisibleHistoryItem(node,normalized[index]));
  if(prefixMatches){
+  if(!visible.length&&current.msgs.length){
+   const localPrefix=current.msgs.length<=normalized.length&&current.msgs.every((item,index)=>sameStoredHistoryItem(item,normalized[index]));
+   const renderItems=localPrefix?normalized:current.msgs;
+   if(localPrefix){current.msgs=normalized;current.at=Date.now();}
+   log.querySelector('.ocx-welcome')?.remove();
+   log.append(restoredHistoryFragment(renderItems));
+   window.ORBITXMessageRenderer?.enqueue?.(log);
+   panel.classList.add('obot-started');panel.classList.remove('obot-thinking','obot-typing');
+   log.scrollTop=log.scrollHeight;obot.scrollTop=obot.scrollHeight;
+   current.server=true;persist();return;
+  }
   visible.forEach((node,index)=>{
    const item=normalized[index];
    node.dataset.orbitMemoryRestored='1';
