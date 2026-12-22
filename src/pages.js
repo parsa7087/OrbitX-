@@ -445,7 +445,7 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       // image placed inside it. orbitx-image-studio.js keeps the image outside the message.
       orbitV1495Html = patchOrbitV1495Images(orbitV1495Html);
 
-      const chatTableDragScript = '<script src="/orbitx-file-studio.js?v=1.0.6"></script>\n<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
+      const chatTableDragScript = '<script src="/orbitx-file-studio.js?v=1.0.7"></script>\n<script src="/orbitx-chat-table-drag.js?v=1.0.0"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-chat-table-drag.js') !== 0 ||
           countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X v1495 chat table drag injection point is invalid or duplicated.');
