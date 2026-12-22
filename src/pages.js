@@ -358,7 +358,7 @@ app.get('/ORBIT_X_v1428.html', pageLimiter, async (_req, res, next) => {
         '<script defer src="/vendor/markdown-it/markdown-it.umd.min.js?v=15.0.3"></script>',
         '<script defer src="/vendor/katex/katex.min.js?v=0.19.1"></script>',
         '<script defer src="/orbitx-latex-document-renderer.js?v=1.1.0-mixed-doc-math-env"></script>',
-        '<script defer src="/orbitx-message-renderer.js?v=2.1.0-incremental-history-render"></script>',
+        '<script defer src="/orbitx-message-renderer.js?v=2.2.0-optimized-history-queue"></script>',
         '<script defer src="/orbitx-memory-bridge-v1428.js?v=1.5.0-tombstone-conversation-rebind"></script>'
       ];
       for (const asset of rendererAssets) {
