@@ -281,6 +281,25 @@ function mergeServerRestoredMessages(remoteMessages,localMessages){
   };
  }).filter(Boolean);
 }
+function sameVisibleHistoryItem(node,item){
+ const role=node.classList.contains('me')?'me':'bot';
+ const raw=node.dataset?.orbitRaw??node.dataset?.src??node.textContent??'';
+ const clean=value=>String(value||'').replace(/\u00a0/g,' ').replace(/\r\n?/g,'\n').replace(/[ \t]+/g,' ').trim();
+ return role===item.r&&clean(raw)===clean(item.t);
+}
+function restoredHistoryFragment(items,start=0){
+ const fragment=document.createDocumentFragment();
+ for(let i=start;i<items.length;i++){
+  const item=items[i],node=el('div','obot-msg obot-in '+(item.r==='me'?'me':'bot'));
+  node.dataset.orbitMemoryRestored='1';
+  if(item.r==='me')node.dir='auto';
+  if(item.h)node.dataset.t=item.h;
+  if(item.s)node.dataset.websrc=item.s;
+  node.textContent=item.t;fragment.append(node);
+  if(item.r!=='me')fragment.append(el('div','obot-tools'));
+ }
+ return fragment;
+}
 window.addEventListener('orbitx:server-conversation-restored',event=>{
  const detail=event.detail||{};
  if(String(detail.id||'')!==String(id)||!Array.isArray(detail.messages)||!detail.messages.length)return;
@@ -288,21 +307,43 @@ window.addEventListener('orbitx:server-conversation-restored',event=>{
  const normalized=mergeServerRestoredMessages(detail.messages,current?.msgs);
  if(!normalized.length)return;
  if(!current){current={id,at:Date.now(),title:'',msgs:[]};store.unshift(current);}
- if(messages().length&&current.msgs.length>=normalized.length){current.server=true;persist();return;}
+ const visible=messages();
+ // A local history can already be visible before Neon returns. Keep its DOM
+ // and append only a missing server tail when the visible sequence is a prefix.
+ const prefixMatches=visible.length<=normalized.length&&visible.every((node,index)=>sameVisibleHistoryItem(node,normalized[index]));
+ if(prefixMatches){
+  visible.forEach((node,index)=>{
+   const item=normalized[index];
+   node.dataset.orbitMemoryRestored='1';
+   if(item.r==='me')node.dir='auto';
+   if(item.h)node.dataset.t=item.h;
+   if(item.s)node.dataset.websrc=item.s;
+  });
+  if(!visible.length&&current.msgs.length){
+   // showActive() will mount the complete local history; do not replace it
+   // with a possibly shorter server snapshot while its initial render is pending.
+   current.server=true;persist();return;
+  }
+  if(normalized.length>visible.length){
+   log.querySelector('.ocx-welcome')?.remove();
+   log.append(restoredHistoryFragment(normalized,visible.length));
+   window.ORBITXMessageRenderer?.enqueue?.(log);
+   panel.classList.add('obot-started');
+   panel.classList.remove('obot-thinking','obot-typing');
+   log.scrollTop=log.scrollHeight;obot.scrollTop=obot.scrollHeight;
+  }
+  if(current.msgs.length<normalized.length){current.msgs=normalized;current.at=Date.now();}
+  current.server=true;persist();return;
+ }
+ if(visible.length&&current.msgs.length>=normalized.length){current.server=true;persist();return;}
  current.msgs=normalized;current.at=Date.now();current.server=true;
  persist();
  window.__oxRestoring=true;
  try{
+  window.ORBITXMessageRenderer?.cancelQueued?.();
   log.querySelectorAll('.obot-msg,.obot-tools,.obx-bar,.obx-fb,.ocx-welcome,.obu-row,.obu-ed').forEach(node=>node.remove());
-  normalized.forEach(item=>{
-   const node=el('div','obot-msg obot-in '+(item.r==='me'?'me':'bot'));
-   node.dataset.orbitMemoryRestored='1';if(item.r==='me')node.dir='auto';if(item.s)node.dataset.websrc=item.s;
-   if(item.r==='bot'&&window.ORBITXMessageRenderer?.render){
-    try{window.ORBITXMessageRenderer.render(node,item.t);}catch(_){node.textContent=item.t;}
-   }else node.textContent=item.t;
-   log.append(node);
-   if(item.r!=='me')log.append(el('div','obot-tools'));
-  });
+  log.append(restoredHistoryFragment(normalized));
+  window.ORBITXMessageRenderer?.enqueue?.(log);
   panel.classList.add('obot-started');
   panel.classList.remove('obot-thinking','obot-typing');
   log.scrollTop=log.scrollHeight;obot.scrollTop=obot.scrollHeight;
@@ -314,14 +355,10 @@ function showActive(){
  const c=store.find(x=>String(x.id)===String(id));
  if(!c||!c.msgs?.length||messages().length||panel.classList.contains('obot-thinking'))return;
  window.__oxRestoring=true;
+ window.ORBITXMessageRenderer?.cancelQueued?.();
  log.querySelectorAll('.obot-msg,.obot-tools,.obx-bar,.obx-fb,.ocx-welcome').forEach(node=>node.remove());
- c.msgs.forEach(m=>{
-  const node=el('div','obot-msg obot-in '+(m.r==='me'?'me':'bot'));
-  node.dataset.orbitMemoryRestored='1';if(m.r==='me')node.dir='auto';
-  node.textContent=m.t;if(m.h)node.dataset.t=m.h;if(m.s)node.dataset.websrc=m.s;
-  log.append(node);
-  if(m.r!=='me')log.append(el('div','obot-tools'));
- });
+ log.append(restoredHistoryFragment(c.msgs));
+ window.ORBITXMessageRenderer?.enqueue?.(log);
  panel.classList.add('obot-started');
  setTimeout(()=>{window.__oxRestoring=false;log.scrollTop=log.scrollHeight;},60);
 }
