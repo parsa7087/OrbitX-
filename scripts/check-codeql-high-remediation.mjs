@@ -148,24 +148,32 @@ for (const bad of ['javascript:alert(1)', 'data:text/html,<svg>', '//example.com
   assert.equal(safeHref(bad), null, 'unsafe URL must be rejected: ' + bad);
 }
 assert.ok(!fileStudio.includes('a.href = x.slice(i + 2, -1)'));
-const htmlPreviewStart = fileStudio.indexOf("const previewCsp =");
-const htmlPreviewEnd = fileStudio.indexOf("body.append(f);", htmlPreviewStart);
+const htmlPreviewStart = fileStudio.indexOf("function previewHtml(file, ctx) {");
+const htmlPreviewEnd = fileStudio.indexOf("\n  const PREVIEW =", htmlPreviewStart);
 assert.ok(htmlPreviewStart >= 0 && htmlPreviewEnd > htmlPreviewStart);
 const htmlPreview = fileStudio.slice(htmlPreviewStart, htmlPreviewEnd);
-assert.ok(htmlPreview.includes("f.setAttribute('sandbox', '')"),
-  'uploaded HTML previews must use an empty sandbox token set');
-assert.ok(htmlPreview.includes("script-src 'none'") && htmlPreview.includes("connect-src 'none'"),
-  'uploaded HTML previews must block scripts and network connections through CSP');
-assert.ok(htmlPreview.includes("URL.createObjectURL(new Blob([previewDocument]"),
+assert.ok(fileStudio.includes("const CSP_STATIC = \"default-src 'none'; script-src 'none'; connect-src 'none';"),
+  'HTML previews must default to a deny-by-default CSP with scripts and network connections disabled');
+assert.ok(fileStudio.includes("const CSP_LIVE = \"default-src 'none'; script-src 'unsafe-inline' "),
+  'script execution may only use the explicitly selected isolated preview policy');
+assert.ok(htmlPreview.includes("const live = !!ctx.state.run"),
+  'HTML scripts must remain disabled until the explicit Run scripts action is selected');
+assert.ok(htmlPreview.includes("frame.setAttribute('sandbox', live ? 'allow-scripts' : '')"),
+  'the iframe must have an empty sandbox by default and may receive allow-scripts only when explicitly enabled');
+assert.ok(!htmlPreview.includes('allow-same-origin') && !htmlPreview.includes('allow-top-navigation') && !htmlPreview.includes('allow-popups'),
+  'the isolated HTML preview must never gain same-origin, top-navigation, or popup permissions');
+assert.ok(htmlPreview.includes("frame.setAttribute('referrerpolicy', 'no-referrer')"),
+  'HTML previews must not send a referrer');
+assert.ok(htmlPreview.includes("new Blob([doc], { type: 'text/html;charset=utf-8' })"),
   'the preview document must be loaded through an isolated Blob URL');
-assert.ok(htmlPreview.includes("f.src = previewBlobUrl"),
-  'the iframe must navigate to the sandboxed Blob URL, not parse source through srcdoc');
+assert.ok(htmlPreview.includes("frame.src = url"),
+  'the iframe must navigate to its Blob URL rather than assigning untrusted source to srcdoc');
 assert.ok(!fileStudio.includes('.srcdoc'),
-  'untrusted uploaded HTML must never be assigned to an iframe srcdoc sink');
-assert.ok(fileStudio.includes('root._revokePreview = revokePreviewBlob'),
-  'Blob URLs must be revoked when the preview dialog is removed');
-assert.ok(fileStudio.includes('revokePreviewBlob();'),
-  'Blob URLs must be revoked when switching preview/code tabs');
+  'untrusted HTML must never be assigned to an iframe srcdoc sink');
+assert.ok(htmlPreview.includes("dispose() { if (url) URL.revokeObjectURL(url); url = null; }"),
+  'the preview Blob URL must be revoked when its preview is disposed');
+assert.ok(fileStudio.includes('cur?.dispose?.(); cur = null;'),
+  'switching preview/code tabs must dispose the previous preview and revoke its Blob URL');
 
 
 // Image marker hydration may inspect the original source, but must never copy DOM text
