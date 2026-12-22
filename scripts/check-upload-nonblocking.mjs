@@ -129,7 +129,7 @@ assert.doesNotMatch(plus, /im\.src=small\.src/);
 assert.ok(!imageStudio.includes('function zoom(view, image, alt)'), 'AI image preview restored');
 assert.ok(!studio.includes('const MAX_PREVIEW_CHARS'), 'server file preview restored');
 assert.ok(server.includes('<script src="/orbitx-image-studio.js?v=1.0.0"></script>'));
-assert.ok(server.includes('<script src="/orbitx-file-studio.js?v=1.0.6"></script>'));
+assert.ok(server.includes('<script src="/orbitx-file-studio.js?v=1.0.7"></script>'));
 
 /* The sent-message click path is handled by the global viewer in part-066, not part-064. */
 const viewerStart = viewer.indexOf('function open(card){');
