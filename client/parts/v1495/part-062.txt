@@ -1106,7 +1106,11 @@ function save(){
  const ms=messages();if(!ms.some(m=>m.classList.contains('me')))return;
  const msgs=ms.map(m=>({r:m.classList.contains('me')?'me':'bot',t:textOf(m),h:m.dataset.t||'',...(m.dataset.websrc?{s:m.dataset.websrc}:{})}));
  const old=store.find(c=>c.id===id);
- if(old&&JSON.stringify(old.msgs)===JSON.stringify(msgs))return;
+ const same=old&&Array.isArray(old.msgs)&&old.msgs.length===msgs.length&&old.msgs.every((item,i)=>{
+  const next=msgs[i];
+  return item.r===next.r&&item.t===next.t&&(item.h||'')===(next.h||'')&&(item.s||'')===(next.s||'');
+ });
+ if(same)return;
  let n=0;store=[{...old,id,at:Date.now(),msgs},...store.filter(c=>c.id!==id)].filter(c=>c.pin||++n<=MAX);persist();
 }
 function welcome(){
@@ -1215,14 +1219,15 @@ function openChat(c){
   (Array.isArray(c.msgs)?c.msgs:[]).forEach(m=>{
    const d=el('div','obot-msg obot-in '+(m.r==='me'?'me':'bot'));
    d.textContent=m.t;if(m.h)d.dataset.t=m.h;if(m.s)d.dataset.websrc=m.s;
-   fragment.append(d);made.push([d,m]);
+   fragment.append(d);
+   if(m.r!=='me')fragment.append(el('div','obot-tools'));
+   made.push(d);
   });
   log.append(fragment);
   window.ORBITXMessageRenderer?.enqueue?.(log);
   panel.classList.add('obot-started');
-  if(!still())made.slice(-10).forEach(([d],i)=>d.animate?.([{opacity:0,translate:'0 34px',scale:.94,filter:'blur(8px)'},{opacity:1,translate:'0 0',scale:1,filter:'blur(0)'}],{duration:520,delay:i*55,easing:'cubic-bezier(.22,1.15,.36,1)',fill:'backwards'}));
+  if(!still())made.slice(-10).forEach((d,i)=>d.animate?.([{opacity:0,translate:'0 34px',scale:.94,filter:'blur(8px)'},{opacity:1,translate:'0 0',scale:1,filter:'blur(0)'}],{duration:520,delay:i*55,easing:'cubic-bezier(.22,1.15,.36,1)',fill:'backwards'}));
   setTimeout(()=>{
-   made.forEach(([d,m])=>{if(m.r!=='me'&&d.isConnected)d.after(el('div','obot-tools'));});
    window.__oxRestoring=false;log.scrollTop=log.scrollHeight;obot.scrollTop=obot.scrollHeight;
   },60);
  });

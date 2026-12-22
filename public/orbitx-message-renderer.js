@@ -6,7 +6,7 @@ let md=null,observer=null,observedLog=null,bootPromise=null,cssReady=false,nextR
 const pendingRenders=new Map();
 const renderQueue=new Map();
 let renderQueueScheduled=false;
-const RENDER_BATCH_LIMIT=2,RENDER_FRAME_BUDGET_MS=7;
+const RENDER_BATCH_LIMIT=2,RENDER_FRAME_BUDGET_MS=7,RENDER_SCAN_LIMIT=16;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nextFrame=fn=>typeof requestAnimationFrame==='function'?requestAnimationFrame(fn):fn();
 function loadScript(src,test){if(test())return Promise.resolve(true);return new Promise(resolve=>{const script=document.createElement('script');script.src=src;script.async=true;script.onload=()=>resolve(!!test());script.onerror=()=>resolve(false);document.head.appendChild(script);});}
@@ -20,7 +20,7 @@ function attachTableDrag(panel){
  panel.addEventListener('pointermove',event=>{if(!active||event.pointerId!==active.pointerId)return;const dx=event.clientX-active.startX,dy=event.clientY-active.startY;if(!active.dragging){if(Math.abs(dx)<7&&Math.abs(dy)<7)return;if(Math.abs(dy)>Math.abs(dx)*1.15){finish(event);return;}if(Math.abs(dx)<=Math.abs(dy)*1.15)return;active.dragging=true;if(active.viewport.classList)active.viewport.classList.add(active.dragClass);}active.viewport.scrollLeft=active.startScrollLeft-dx;if(event.cancelable&&typeof event.preventDefault==='function')event.preventDefault();},{passive:false});
  panel.addEventListener('pointerup',finish,{passive:true});panel.addEventListener('pointercancel',finish,{passive:true});panel.addEventListener('lostpointercapture',finish,{passive:true});
 }
-function syncChatTouchPolicy(){if(typeof document.getElementById!=='function')return;const panel=document.getElementById('botPanel');if(!panel)return;attachTableDrag(panel);if(policyPanel!==panel){if(touchPolicyObserver)touchPolicyObserver.disconnect();touchPolicyObserver=null;policyPanel=panel;}if(touchPolicyObserver||typeof MutationObserver==='undefined')return;const body=document.body;if(!body||!panel.classList||!body.classList)return;const update=()=>{const active=panel.classList.contains('active');if(active){body.classList.add('orbitx-chat-pan-both');queueRefresh();}else body.classList.remove('orbitx-chat-pan-both');};update();touchPolicyObserver=new MutationObserver(update);touchPolicyObserver.observe(panel,{attributes:true,attributeFilter:['class']});}
+function syncChatTouchPolicy(){if(typeof document.getElementById!=='function')return;const panel=document.getElementById('botPanel');if(!panel)return;attachTableDrag(panel);if(policyPanel!==panel){if(touchPolicyObserver)touchPolicyObserver.disconnect();touchPolicyObserver=null;policyPanel=panel;}if(touchPolicyObserver||typeof MutationObserver==='undefined')return;const body=document.body;if(!body||!panel.classList||!body.classList)return;const update=()=>{const active=panel.classList.contains('active');if(active)body.classList.add('orbitx-chat-pan-both');else body.classList.remove('orbitx-chat-pan-both');};update();touchPolicyObserver=new MutationObserver(update);touchPolicyObserver.observe(panel,{attributes:true,attributeFilter:['class']});}
 function watchChatMounts(){const root=document.documentElement;if(mountObserver||!root||typeof MutationObserver==='undefined')return;const isChatMount=node=>{if(!node||node.nodeType!==1)return false;if(node.id==='botPanel'||node.matches&&node.matches('.obot-log'))return true;return !!(node.querySelector&&node.querySelector('#botPanel,.obot-log'));};mountObserver=new MutationObserver(records=>{if(records.some(record=>[...(record.addedNodes||[]),...(record.removedNodes||[])].some(isChatMount)))queueRefresh();});mountObserver.observe(root,{childList:true,subtree:true});}
 function readBalancedGroup(src,openAt){return readBalancedPair(src,openAt,'(',')');}
 function readBalancedPair(src,openAt,openChar,closeChar){
@@ -390,7 +390,7 @@ async function ensure(){
   loadStyle();md=createMarkdown();nextRetry=0;return true;
  })();
  const ok=await bootPromise;bootPromise=null;
- if(ok){syncChatTouchPolicy();observe();enqueueScan(document);flushPendingRenders();watchChatMounts();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
+ if(ok){syncChatTouchPolicy();observe();flushPendingRenders();watchChatMounts();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
  return ok;
 }
 // Markdown images are disabled, so any media inside a message was added by the app and must survive re-rendering.
@@ -450,18 +450,13 @@ function scheduleRenderQueue(){
 function drainRenderQueue(){
  renderQueueScheduled=false;
  if(!md||document.hidden||!renderQueue.size)return;
- const tasks=[...renderQueue.entries()];
- // The chat is normally anchored at its newest message; render those first.
- tasks.sort(([a],[b])=>{
-  if(a===b)return 0;
-  if(a?.isConnected===false)return 1;
-  if(b?.isConnected===false)return -1;
-  try{const position=a.compareDocumentPosition(b);return position&4?1:position&2?-1:0;}catch(_){return 0;}
- });
- const started=performance.now();let processed=0;
- for(const [el,state] of tasks){
-  if(processed>=RENDER_BATCH_LIMIT)break;
-  if(processed&&performance.now()-started>=RENDER_FRAME_BUDGET_MS)break;
+ // Map insertion order is already newest-first (enqueueScan reverses DOM order).
+ // Consume only the next few entries; never copy/sort the full backlog per frame.
+ const iterator=renderQueue.entries(),started=performance.now();
+ let processed=0,visited=0;
+ while(processed<RENDER_BATCH_LIMIT&&visited<RENDER_SCAN_LIMIT){
+  const next=iterator.next();if(next.done)break;
+  const [el,state]=next.value;visited++;
   if(renderQueue.get(el)!==state)continue;
   renderQueue.delete(el);
   if(!el||el.isConnected===false||el.dataset?.orbitRaw!==state.raw){pendingRenders.delete(el);continue;}
@@ -501,7 +496,7 @@ function renderedDOMIntact(el,raw){
  return true;
 }
 function flushPendingRenders(){
- for(const [el,state] of [...pendingRenders]){
+ for(const [el,state] of pendingRenders){
   if(!el||el.isConnected===false||el.dataset&&el.dataset.orbitRaw!==state.raw){pendingRenders.delete(el);continue;}
   if(md)queueRender(el,state.raw,state.force);
  }
@@ -523,19 +518,41 @@ function scan(root,force=false){if(!md){void ensure();return 0;}let count=0;cand
 function observe(){
  const log=document.querySelector('#botPanel .obot-log');if(!log){if(observer)observer.disconnect();observer=null;observedLog=null;return;}if(observer&&observedLog===log)return;if(observer)observer.disconnect();observer=null;observedLog=log;
  let queued=false,roots=new Set();
- const queue=node=>{if(node&&node.nodeType===3)node=node.parentElement;if(!node||node.nodeType!==1)return;const msg=node.matches&&node.matches('.obot-msg.bot')?node:node.closest&&node.closest('.obot-msg.bot');if(msg)roots.add(msg);if(node.querySelectorAll)node.querySelectorAll('.obot-msg.bot').forEach(x=>roots.add(x));if(queued)return;queued=true;nextFrame(()=>{queued=false;const list=[...roots];roots.clear();list.forEach(el=>enqueueScan(el));});};
+ const queue=node=>{
+  if(node&&node.nodeType===3)node=node.parentElement;
+  if(!node||node.nodeType!==1)return;
+  const msg=node.matches&&node.matches('.obot-msg.bot')?node:node.closest&&node.closest('.obot-msg.bot');
+  if(msg)roots.add(msg);
+  else if(node.querySelectorAll)node.querySelectorAll('.obot-msg.bot').forEach(x=>roots.add(x));
+  if(queued)return;queued=true;
+  nextFrame(()=>{
+   queued=false;
+   const list=[...roots];roots.clear();
+   // Sort only the changed roots once per mutation batch, not the entire
+   // render backlog on every animation frame.
+   list.sort((a,b)=>{
+    if(a===b)return 0;
+    if(a?.isConnected===false)return 1;
+    if(b?.isConnected===false)return -1;
+    try{const position=a.compareDocumentPosition(b);return position&4?1:position&2?-1:0;}catch(_){return 0;}
+   });
+   list.forEach(el=>enqueueScan(el));
+  });
+ };
  observer=new MutationObserver(records=>records.forEach(record=>{if(record.type==='attributes'){queue(record.target);return;}if(record.type==='childList'){const target=record.target;if(target&&target.nodeType===1&&(target.matches&&target.matches('.obot-msg.bot')||target.closest&&target.closest('.obot-msg.bot')))queue(target);record.addedNodes&&record.addedNodes.forEach(queue);return;}if(record.type==='characterData'&&record.target.parentElement)queue(record.target.parentElement);}));
  observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});enqueueScan(log);
 }
-window.ORBITXMessageRenderer={render,scan,enqueue:enqueueScan,cancelQueued:cancelQueuedRenders,retry:ensure,refresh:queueRefresh,version:'2.1.0-incremental-history-render'};
+window.ORBITXMessageRenderer={render,scan,enqueue:enqueueScan,cancelQueued:cancelQueuedRenders,retry:ensure,refresh:queueRefresh,version:'2.2.0-optimized-history-queue'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void ensure();},{once:true});
 else void ensure();
-window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
+window.addEventListener('load',()=>{void ensure();enqueueScan(document);},{once:true});
 window.addEventListener('pageshow',queueRefresh);
 window.addEventListener('focus',queueRefresh);
 window.addEventListener('popstate',queueRefresh);
 window.addEventListener('hashchange',queueRefresh);
-window.addEventListener('resize',queueRefresh,{passive:true});
+let resizePolicyQueued=false;
+function queueTouchPolicy(){if(resizePolicyQueued)return;resizePolicyQueued=true;nextFrame(()=>{resizePolicyQueued=false;syncChatTouchPolicy();});}
+window.addEventListener('resize',queueTouchPolicy,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueRefresh();});
 document.addEventListener('orbitx:chat-history-restored',queueRefresh);
 document.addEventListener('orbitx:navigation-complete',queueRefresh);
