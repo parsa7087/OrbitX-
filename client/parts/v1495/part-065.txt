@@ -351,7 +351,7 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.t
 const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
 function normalize(data,answer){
  const m=data?.choices?.[0]?.message;
- let list=[data?.sources,data?.citations,data?.search_results,m?.annotations,data?.annotations].find(a=>Array.isArray(a)&&a.length)
+ let list=[data?.webSources,data?.sources,data?.citations,data?.search_results,m?.annotations,data?.annotations].find(a=>Array.isArray(a)&&a.length)
   ||(String(answer||'').match(/https?:\/\/[^\s<>()\[\]"'«»،]+/g)||[]).map(u=>u.replace(/[.,;:!?؟]+$/,''));
  const seen=new Set(),out=[];
  for(let s of list){
@@ -359,7 +359,7 @@ function normalize(data,answer){
   let u;try{u=new URL(s?.url||s?.link);}catch(_){continue;}
   if(!/^https?:$/.test(u.protocol)||seen.has(u.href))continue;seen.add(u.href);
   const d=u.hostname.replace(/^www\./,'');
-  out.push({url:u.href,d,title:str(s.title,160)||d,snippet:str(s.snippet||s.description,260),date:str(s.date||s.published_date,30)});
+  out.push({url:u.href,d,title:str(s.title,160)||d,snippet:str(s.snippet||s.description,260),date:str(s.date||s.published_date||s.lastModifiedDate,30)});
   if(out.length===20)break;
  }
  return out;
