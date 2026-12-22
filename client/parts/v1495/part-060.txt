@@ -12,6 +12,7 @@
  return{total:results.length,passed:results.filter(x=>x.passed).length,failed:results.filter(x=>!x.passed).length,results};
 }
 let ORBIT_REMOTE_CONFIG={endpoint:'',model:'',enabled:false};
+const ORBIT_CHAT_TIMEOUT_MS=5*60*1000;
 const ORBIT_PROVIDER_ENDPOINTS=Object.freeze({gemini:'/api/chat/gemini',gapgpt:'/api/chat/gapgpt',groq:'/api/chat',cloudflare:'/api/chat/cloudflare'});
 function orbitSetRemote(config){const endpoint=String(config?.endpoint||'').trim();if(endpoint&&!Object.values(ORBIT_PROVIDER_ENDPOINTS).includes(endpoint))throw new Error('این مسیر سرویس در سرور ORBIT X مجاز نیست.');ORBIT_REMOTE_CONFIG={endpoint,model:String(config?.model||''),enabled:!!endpoint};return {enabled:!!endpoint,endpoint,note:'اعتبارنامه‌ها فقط در محیط امن سرور نگهداری می‌شوند.'};}
 function orbitPickText(d){
@@ -42,8 +43,7 @@ async function orbitReadBody(response){
 async function orbitRemoteReply(message,extra){
  if(!ORBIT_REMOTE_CONFIG.enabled||!ORBIT_REMOTE_CONFIG.endpoint)return null;
  const endpoint=ORBIT_REMOTE_CONFIG.endpoint,controller=new AbortController();orbitRemoteReply.abort=()=>controller.abort();
- const needsLong=extra?.attachments?.length||extra?.tools?.includes('web_search')||extra?.tools?.includes('deep_think');
- const timer=setTimeout(()=>controller.abort(),needsLong?90000:45000);
+ const timer=setTimeout(()=>controller.abort(),ORBIT_CHAT_TIMEOUT_MS);
  try{
   const payload={message,model:ORBIT_REMOTE_CONFIG.model||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments:extra?.attachments||[]};
   if(endpoint==='/api/chat/gapgpt')payload.stream=true;

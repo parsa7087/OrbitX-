@@ -27,6 +27,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const port = Number(process.env.PORT || 10000);
 
+const CHAT_UPSTREAM_TIMEOUT_MS = 5 * 60 * 1000;
+const CHAT_PROGRESS_TTL_MS = CHAT_UPSTREAM_TIMEOUT_MS + 30_000;
+
 // Select the provider from Render's environment without ever exposing credentials.
 const configuredProvider = String(process.env.AI_PROVIDER || '').trim().toLowerCase();
 const groqKey = String(process.env.GROQ_API_KEY || '').trim();
@@ -44,7 +47,7 @@ const client = apiKey && model
   ? new OpenAI({
       apiKey,
       ...(useGroq ? { baseURL: 'https://api.groq.com/openai/v1' } : {}),
-      timeout: 90000,
+      timeout: CHAT_UPSTREAM_TIMEOUT_MS,
       maxRetries: 0
     })
   : null;
@@ -69,7 +72,7 @@ const cloudflareClient = cloudflareAccountIdValid && cloudflareApiToken
   ? new OpenAI({
       apiKey: cloudflareApiToken,
       baseURL: 'https://api.cloudflare.com/client/v4/accounts/' + cloudflareAccountId + '/ai/v1',
-      timeout: 90000,
+      timeout: CHAT_UPSTREAM_TIMEOUT_MS,
       maxRetries: 0
     })
   : null;
@@ -100,7 +103,7 @@ const gapgptClient = gapgptApiKey
   ? new OpenAI({
       apiKey: gapgptApiKey,
       baseURL: GAPGPT_BASE_URL,
-      timeout: 90000,
+      timeout: CHAT_UPSTREAM_TIMEOUT_MS,
       maxRetries: 0
     })
   : null;
@@ -141,7 +144,7 @@ function trackChatProgress(req, initialPhase = 'thinking') {
     const now = Date.now();
     chatProgress.set(requestId, { phase, updatedAt: now });
     if (chatProgress.size > 500) {
-      for (const [id, state] of chatProgress) if (now - state.updatedAt > 60000) chatProgress.delete(id);
+      for (const [id, state] of chatProgress) if (now - state.updatedAt > CHAT_PROGRESS_TTL_MS) chatProgress.delete(id);
     }
   };
   setProgress(initialPhase);
@@ -284,7 +287,7 @@ app.get('/api/chat/status', chatStatusLimiter, (req, res) => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ phase: 'failed' });
   const state = chatProgress.get(id);
   if (!state) return res.json({ phase: 'pending' });
-  if (Date.now() - state.updatedAt > 60000) {
+  if (Date.now() - state.updatedAt > CHAT_PROGRESS_TTL_MS) {
     chatProgress.delete(id);
     return res.json({ phase: 'complete' });
   }
@@ -1860,7 +1863,7 @@ const cloudflareChatLimiter = rateLimit({
 // enabled search provider (or credits). Keep queries and returned source data bounded.
 async function cloudflareWebSearch(query) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), CHAT_UPSTREAM_TIMEOUT_MS);
   try {
     const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${cloudflareAccountId}/ai/websearch/`, {
       method: 'POST',
@@ -2410,7 +2413,7 @@ app.post('/api/images/cloudflare', cloudflareImageLimiter, async (req, res) => {
 });
 
 // Gemini text chat for the first AI slot. The key stays on the server.
-const GEMINI_CHAT_TIMEOUT_MS = 5 * 60 * 1000;
+const GEMINI_CHAT_TIMEOUT_MS = CHAT_UPSTREAM_TIMEOUT_MS;
 
 const geminiChatLimiter = rateLimit({
   windowMs: 60 * 1000,

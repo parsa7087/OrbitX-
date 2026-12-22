@@ -11,10 +11,11 @@ assert.ok(routeEnd > routeStart, 'Gemini route boundary must exist.');
 
 const geminiRoute = server.slice(routeStart, routeEnd);
 assert.equal(
-  server.split('const GEMINI_CHAT_TIMEOUT_MS = 5 * 60 * 1000;').length - 1,
+  server.split('const CHAT_UPSTREAM_TIMEOUT_MS = 5 * 60 * 1000;').length - 1,
   1,
-  'Gemini timeout must be exactly five minutes.'
+  'All chat providers must share the five-minute upstream timeout.'
 );
+assert.ok(server.includes('const GEMINI_CHAT_TIMEOUT_MS = CHAT_UPSTREAM_TIMEOUT_MS;'), 'Gemini must use the shared five-minute timeout.');
 assert.equal(
   geminiRoute.split('AbortSignal.timeout(').length - 1,
   1,
