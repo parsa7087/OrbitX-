@@ -139,4 +139,19 @@ for (const marker of ['.ob-tbl', '.ox-math', 'pointerdown', 'pointermove', 'poin
   assert.ok(chatTableDrag.includes(marker), 'chat table drag runtime marker missing: ' + marker);
 }
 
-console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, and v1428 preservation.');
+
+const fileStudio = await readFile(path.join(root, 'public', 'orbitx-file-studio.js'), 'utf8');
+assert.ok(server.includes('/orbitx-file-studio.js?v=1.0.7'), 'the active page must load the new file-studio version');
+assert.equal(count(server, 'orbitx-file-studio.js?v=1.0.7'), 1, 'file-studio must be injected exactly once');
+new vm.Script(fileStudio, { filename: 'public/orbitx-file-studio.js' });
+for (const marker of [
+  'const ICON_KEY = {',
+  'const CSP_STATIC = "default-src ',
+  "frame.setAttribute('sandbox', live ? 'allow-scripts' : '')",
+  'new MutationObserver(',
+  'window.OrbitFiles = { parse, wants, close: closeView }'
+]) assert.ok(fileStudio.includes(marker), 'file preview runtime marker missing: ' + marker);
+assert.ok(!fileStudio.includes('.innerHTML =') && !fileStudio.includes('document.write(') && !fileStudio.includes('eval('),
+  'file previews must not inject content through innerHTML, document.write, or eval');
+
+console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, v1428 preservation, and safe file previews.');
