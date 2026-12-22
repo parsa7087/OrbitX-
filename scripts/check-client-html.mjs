@@ -120,7 +120,7 @@ if(!renderer.includes('function mathFence(state,startLine,endLine,silent)') ||
    !renderer.includes('class="ox-math-unparsed"')) {
   throw new Error('LaTeX recovery must parse explicit math fences and avoid code-styled parse-error output.');
 }
-if(!renderer.includes('const text=String(raw??\'\');el.dataset.orbitRaw=text;') ||
+if(!renderer.includes('const text=String(raw??\'\');renderQueue.delete(el);pendingRenders.delete(el);el.dataset.orbitRaw=text;') ||
    !renderer.includes('const adapter=window.ORBITXLatexDocument;') ||
    !renderer.includes('const prepared=adapter&&typeof adapter.preprocess===\'function\'?adapter.preprocess(text):text;') ||
    !renderer.includes('const renderEnv={orbitMathMacros:{},orbitMathCache:new Map(),orbitMathRevision:0};') ||

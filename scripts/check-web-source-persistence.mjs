@@ -69,7 +69,7 @@ assert.ok(history.includes('mergeServerRestoredMessages(detail.messages,current?
 assert.ok(history.includes('if(item.s)node.dataset.websrc=item.s;'), 'Restored assistant DOM nodes must receive saved source metadata.');
 assert.ok(chatStore.includes("...(m.dataset.websrc?{s:m.dataset.websrc}:{})"), 'Local chat history must keep the web-source field.');
 assert.ok(chatStore.includes('if(m.s)d.dataset.websrc=m.s;'), 'Opening an existing conversation must restore the source attribute.');
-assert.ok(history.includes('if(m.s)node.dataset.websrc=m.s;'), 'Startup local-history restoration must restore the source attribute.');
+assert.ok(history.includes('if(item.s)node.dataset.websrc=item.s;'), 'Startup local-history fragment restoration must restore the source attribute.');
 assert.ok(sourceUi.includes("if(!m?.dataset.websrc)return;"), 'The unchanged existing source-panel decorator must consume restored metadata.');
 
 console.log('[ORBIT X] Web-source persistence checks passed: local/Neon history merge, duplicate-answer pairing, source isolation, local startup restore and conversation switching.');
