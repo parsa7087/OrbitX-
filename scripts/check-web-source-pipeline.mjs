@@ -13,7 +13,7 @@ const [client, chatRuntime, sourceUi, chatHistory, plusUi, server, packageText] 
 ]);
 
 const start = client.indexOf('function normalize(data,answer){');
-const end = client.indexOf('\\nfunction demo(q){', start);
+const end = client.indexOf('\nfunction demo(q){', start);
 assert.ok(start >= 0 && end > start, 'The active source normalizer must exist in v1495 part 065.');
 const normalizerSource = client.slice(start, end);
 const normalize = vm.runInNewContext(
