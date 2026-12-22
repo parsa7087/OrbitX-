@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-const [client, chatRuntime, sourceUi, chatHistory, plusUi, server, packageText] = await Promise.all([
+const [client, chatRuntime, sourceUi, chatHistory, actionToolbar, plusUi, server, packageText] = await Promise.all([
   readFile(new URL('../client/parts/v1495/part-065.txt', import.meta.url), 'utf8'),
   readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8'),
   readFile(new URL('../client/parts/v1495/part-065.txt', import.meta.url), 'utf8'),
   readFile(new URL('../client/parts/v1495/part-062.txt', import.meta.url), 'utf8'),
+  readFile(new URL('../client/parts/v1495/part-061.txt', import.meta.url), 'utf8'),
   readFile(new URL('../client/parts/v1495/part-064.txt', import.meta.url), 'utf8'),
   readFile(new URL('../server.js', import.meta.url), 'utf8'),
   readFile(new URL('../package.json', import.meta.url), 'utf8')
@@ -58,7 +59,7 @@ assert.ok(sourceUi.includes("if(!m?.dataset.websrc)return;"), 'The source panel 
 assert.ok(sourceUi.includes("el('button','ox-src')"), 'The existing sources button/modal UI must remain active.');
 assert.ok(sourceUi.includes('window.orbitxSources=Object.freeze({normalize,demo,close})'), 'The normalizer must remain exported for the chat runtime.');
 assert.ok(chatHistory.includes("m.dataset.websrc?{s:m.dataset.websrc}:{}"), 'Chat history must preserve source metadata.');
-assert.ok(chatHistory.includes('bar._m=msg'), 'The answer toolbar must retain the owning message for source decoration.');
+assert.ok(actionToolbar.includes('bar._m=msg'), 'The answer toolbar must retain the owning message for source decoration.');
 assert.ok(plusUi.includes("['web_search','🌐 جستجو در وب'"), 'The web-search tool must remain available in the plus panel.');
 assert.ok(plusUi.includes("tools.has(id)?tools.delete(id):tools.add(id)"), 'The plus panel must preserve tool selection toggling.');
 assert.ok(plusUi.includes('tools:[...tools]'), 'Selected tools must be forwarded into the chat request.');
