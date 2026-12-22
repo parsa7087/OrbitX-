@@ -4,11 +4,14 @@ const SCRIPT_TEX='/vendor/katex/katex.min.js?v=0.19.1';
 const STYLE_TEX='/vendor/katex/katex.min.css?v=0.19.1';
 let md=null,observer=null,observedLog=null,bootPromise=null,cssReady=false,nextRetry=0,touchPolicyObserver=null,policyPanel=null,tableDragPanel=null,mountObserver=null,refreshQueued=false;
 const pendingRenders=new Map();
+const renderQueue=new Map();
+let renderQueueScheduled=false;
+const RENDER_BATCH_LIMIT=2,RENDER_FRAME_BUDGET_MS=7;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nextFrame=fn=>typeof requestAnimationFrame==='function'?requestAnimationFrame(fn):fn();
 function loadScript(src,test){if(test())return Promise.resolve(true);return new Promise(resolve=>{const script=document.createElement('script');script.src=src;script.async=true;script.onload=()=>resolve(!!test());script.onerror=()=>resolve(false);document.head.appendChild(script);});}
 function loadStyle(){if(cssReady||document.querySelector('link[href="'+STYLE_TEX+'"]')){cssReady=true;return;}const link=document.createElement('link');link.rel='stylesheet';link.href=STYLE_TEX;link.onload=()=>{cssReady=true;};document.head.appendChild(link);}
-function queueRefresh(){if(refreshQueued)return;refreshQueued=true;nextFrame(()=>nextFrame(()=>{syncChatTouchPolicy();observe();scan(document);refreshQueued=false;}));}
+function queueRefresh(){if(refreshQueued)return;refreshQueued=true;nextFrame(()=>nextFrame(()=>{syncChatTouchPolicy();observe();enqueueScan(document);scheduleRenderQueue();refreshQueued=false;}));}
 function dragRegion(target,panel){if(!target||typeof target.closest!=='function')return null;const table=target.closest('.ox-table-scroll');if(table)return{viewport:table,dragClass:'ox-table-dragging'};const code=target.closest('pre');if(code&&typeof code.closest==='function'&&code.closest('.obot-msg.bot.ox-markdown'))return{viewport:code,dragClass:'ox-code-dragging'};return null;}
 function attachTableDrag(panel){
  if(!panel||tableDragPanel===panel||typeof panel.addEventListener!=='function')return;tableDragPanel=panel;let active=null;
@@ -387,7 +390,7 @@ async function ensure(){
   loadStyle();md=createMarkdown();nextRetry=0;return true;
  })();
  const ok=await bootPromise;bootPromise=null;
- if(ok){syncChatTouchPolicy();observe();scan(document);flushPendingRenders();watchChatMounts();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
+ if(ok){syncChatTouchPolicy();observe();enqueueScan(document);flushPendingRenders();watchChatMounts();try{document.dispatchEvent(new CustomEvent('orbitx:message-renderer-ready'));}catch(_){}}
  return ok;
 }
 // Markdown images are disabled, so any media inside a message was added by the app and must survive re-rendering.
@@ -395,7 +398,7 @@ function isKeptChild(child){return !!(child.hasAttribute&&(child.hasAttribute('d
 function messageText(el){return Array.from(el.childNodes||[]).filter(node=>!(node.nodeType===1&&isKeptChild(node))).map(node=>node.textContent||'').join('');}
 function render(el,raw,force=false){
  if(!el)return false;
- const text=String(raw??'');el.dataset.orbitRaw=text;
+ const text=String(raw??'');renderQueue.delete(el);pendingRenders.delete(el);el.dataset.orbitRaw=text;
  // Preserve explicitly marked media nodes across Markdown DOM replacement.
  const preservedChildren=Array.from(el.children||[]).filter(isKeptChild);
  const restorePreservedChildren=()=>{for(const child of preservedChildren){if(child.parentNode!==el)el.appendChild(child);}};
@@ -422,6 +425,57 @@ function render(el,raw,force=false){
  }
 }
 function ensureReady(){if(md)return true;void ensure();return false;}
+// History and restored messages are rendered incrementally so Markdown/KaTeX work
+// cannot monopolize the first frame after opening a conversation.
+function queueRender(el,raw,force=false){
+ if(!el)return false;
+ const text=String(raw??'');
+ if(!text.trim())return false;
+ if(!md)return render(el,text,force);
+ if(el.dataset)el.dataset.orbitRaw=text;
+ if(!force&&el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===text&&renderedDOMIntact(el,text)){
+  renderQueue.delete(el);pendingRenders.delete(el);return true;
+ }
+ pendingRenders.delete(el);
+ renderQueue.set(el,{raw:text,force:!!force});
+ scheduleRenderQueue();
+ return true;
+}
+function scheduleRenderQueue(){
+ if(renderQueueScheduled||!renderQueue.size||!md||document.hidden)return;
+ renderQueueScheduled=true;
+ nextFrame(drainRenderQueue);
+}
+function drainRenderQueue(){
+ renderQueueScheduled=false;
+ if(!md||document.hidden||!renderQueue.size)return;
+ const tasks=[...renderQueue.entries()];
+ // The chat is normally anchored at its newest message; render those first.
+ tasks.sort(([a],[b])=>{
+  if(a===b)return 0;
+  if(a?.isConnected===false)return 1;
+  if(b?.isConnected===false)return -1;
+  try{const position=a.compareDocumentPosition(b);return position&4?1:position&2?-1:0;}catch(_){return 0;}
+ });
+ const started=performance.now();let processed=0;
+ for(const [el,state] of tasks){
+  if(processed>=RENDER_BATCH_LIMIT)break;
+  if(processed&&performance.now()-started>=RENDER_FRAME_BUDGET_MS)break;
+  if(renderQueue.get(el)!==state)continue;
+  renderQueue.delete(el);
+  if(!el||el.isConnected===false||el.dataset?.orbitRaw!==state.raw){pendingRenders.delete(el);continue;}
+  render(el,state.raw,state.force);processed++;
+  if(performance.now()-started>=RENDER_FRAME_BUDGET_MS)break;
+ }
+ if(renderQueue.size)scheduleRenderQueue();
+}
+function cancelQueuedRenders(root){
+ const contains=el=>!root||el===root||!!(root.contains&&root.contains(el));
+ let removed=0;
+ for(const el of renderQueue.keys())if(contains(el)){renderQueue.delete(el);removed++;}
+ for(const el of pendingRenders.keys())if(contains(el)){pendingRenders.delete(el);removed++;}
+ return removed;
+}
 function candidates(root){const base=root&&root.querySelectorAll?root:document,out=[];if(base.matches&&base.matches('#botPanel .obot-msg.bot'))out.push(base);if(base.querySelectorAll)base.querySelectorAll('#botPanel .obot-msg.bot').forEach(el=>out.push(el));return out;}
 function containsMathSource(source){
  if(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\\\\\([\s\S]*?\\\\\)|\\\\\[[\s\S]*?\\\\\]|\$\$[\s\S]*?\$\$|\\begin\{(?:equation|align|alignat|flalign|eqnarray|gather|multline|aligned|cases|matrix|pmatrix|bmatrix)/.test(source))return true;
@@ -445,21 +499,33 @@ function renderedDOMIntact(el,raw){
  return true;
 }
 function flushPendingRenders(){
- for(const [el,state] of pendingRenders){
-  if(!el||el.isConnected===false){pendingRenders.delete(el);continue;}
-  if(el.dataset&&el.dataset.orbitRaw!==state.raw){pendingRenders.delete(el);continue;}
-  if(md){pendingRenders.delete(el);render(el,state.raw,true);}
+ for(const [el,state] of [...pendingRenders]){
+  if(!el||el.isConnected===false||el.dataset&&el.dataset.orbitRaw!==state.raw){pendingRenders.delete(el);continue;}
+  if(md)queueRender(el,state.raw,state.force);
  }
+}
+function enqueueScan(root,force=false){
+ if(!md){void ensure();return 0;}
+ let count=0;
+ const list=candidates(root).reverse();
+ list.forEach(el=>{
+  if(el.classList.contains('obot-dots')||el.classList.contains('obot-streaming'))return;
+  const raw=el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:messageText(el);
+  if(!raw.trim())return;
+  if(!force&&el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===raw&&renderedDOMIntact(el,raw))return;
+  if(queueRender(el,raw,force))count++;
+ });
+ return count;
 }
 function scan(root,force=false){if(!md){void ensure();return 0;}let count=0;candidates(root).forEach(el=>{if(el.classList.contains('obot-dots')||el.classList.contains('obot-streaming'))return;const raw=el.dataset.orbitRaw!==undefined?el.dataset.orbitRaw:messageText(el);if(!raw.trim())return;if(!force&&el.dataset.orbitxRendered==='1'&&el.dataset.orbitxRenderedRaw===raw&&renderedDOMIntact(el,raw))return;if(render(el,raw,force))count++;});return count;}
 function observe(){
  const log=document.querySelector('#botPanel .obot-log');if(!log){if(observer)observer.disconnect();observer=null;observedLog=null;return;}if(observer&&observedLog===log)return;if(observer)observer.disconnect();observer=null;observedLog=log;
  let queued=false,roots=new Set();
- const queue=node=>{if(node&&node.nodeType===3)node=node.parentElement;if(!node||node.nodeType!==1)return;const msg=node.matches&&node.matches('.obot-msg.bot')?node:node.closest&&node.closest('.obot-msg.bot');if(msg)roots.add(msg);if(node.querySelectorAll)node.querySelectorAll('.obot-msg.bot').forEach(x=>roots.add(x));if(queued)return;queued=true;nextFrame(()=>{queued=false;const list=[...roots];roots.clear();list.forEach(el=>scan(el));});};
+ const queue=node=>{if(node&&node.nodeType===3)node=node.parentElement;if(!node||node.nodeType!==1)return;const msg=node.matches&&node.matches('.obot-msg.bot')?node:node.closest&&node.closest('.obot-msg.bot');if(msg)roots.add(msg);if(node.querySelectorAll)node.querySelectorAll('.obot-msg.bot').forEach(x=>roots.add(x));if(queued)return;queued=true;nextFrame(()=>{queued=false;const list=[...roots];roots.clear();list.forEach(el=>enqueueScan(el));});};
  observer=new MutationObserver(records=>records.forEach(record=>{if(record.type==='attributes'){queue(record.target);return;}if(record.type==='childList'){const target=record.target;if(target&&target.nodeType===1&&(target.matches&&target.matches('.obot-msg.bot')||target.closest&&target.closest('.obot-msg.bot')))queue(target);record.addedNodes&&record.addedNodes.forEach(queue);return;}if(record.type==='characterData'&&record.target.parentElement)queue(record.target.parentElement);}));
- observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});scan(log);
+ observer.observe(log,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});enqueueScan(log);
 }
-window.ORBITXMessageRenderer={render,scan,retry:ensure,refresh:queueRefresh,version:'2.0.0-advanced-math-persistence'};
+window.ORBITXMessageRenderer={render,scan,enqueue:enqueueScan,cancelQueued:cancelQueuedRenders,retry:ensure,refresh:queueRefresh,version:'2.1.0-incremental-history-render'};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{void ensure();},{once:true});
 else void ensure();
 window.addEventListener('load',()=>{void ensure();scan(document);},{once:true});
