@@ -248,15 +248,45 @@ window.addEventListener('orbitx:server-conversations-loaded',event=>{
  store=[...byId.values()].sort((a,b)=>(!!b.pin-!!a.pin)||(Number(b.at)||0)-(Number(a.at)||0)).filter(c=>c.pin||++n<=MAX);
  persist();render();
 });
+function mergeServerRestoredMessages(remoteMessages,localMessages){
+ const keyOf=(role,content)=>JSON.stringify([
+  role==='me'||role==='user'?'me':'bot',
+  String(content||'').replace(/\u00a0/g,' ').replace(/\r\n?/g,'\n').replace(/[ \t]+/g,' ').trim()
+ ]);
+ const localByKey=new Map();
+ (Array.isArray(localMessages)?localMessages:[]).forEach(item=>{
+  const role=item?.r||item?.role||item?.sender||'';
+  const content=item?.t??item?.content??item?.text??'';
+  const key=keyOf(role,content);
+  if(!String(content||'').trim())return;
+  if(!localByKey.has(key))localByKey.set(key,[]);
+  localByKey.get(key).push(item);
+ });
+ return (Array.isArray(remoteMessages)?remoteMessages:[]).map(item=>{
+  const role=item?.role==='user'?'me':'bot';
+  const content=String(item?.content||'').trim();
+  if(!content)return null;
+  const previous=localByKey.get(keyOf(role,content))?.shift();
+  const rawSources=previous?.s??previous?.websrc??previous?.sources;
+  let sources='';
+  if(typeof rawSources==='string')sources=rawSources.trim();
+  else if(rawSources&&typeof rawSources==='object'){
+   try{sources=JSON.stringify(rawSources);}catch(_){}
+  }
+  return{
+   r:role,
+   t:content,
+   ...(previous?.h?{h:String(previous.h)}:{}),
+   ...(sources?{s:sources}:{})
+  };
+ }).filter(Boolean);
+}
 window.addEventListener('orbitx:server-conversation-restored',event=>{
  const detail=event.detail||{};
  if(String(detail.id||'')!==String(id)||!Array.isArray(detail.messages)||!detail.messages.length)return;
- const normalized=detail.messages.map(m=>{
-  const role=m?.role==='user'?'me':'bot',content=String(m?.content||'').trim();
-  return content?{r:role,t:content}:null;
- }).filter(Boolean);
- if(!normalized.length)return;
  let current=store.find(c=>String(c.id)===String(id));
+ const normalized=mergeServerRestoredMessages(detail.messages,current?.msgs);
+ if(!normalized.length)return;
  if(!current){current={id,at:Date.now(),title:'',msgs:[]};store.unshift(current);}
  if(messages().length&&current.msgs.length>=normalized.length){current.server=true;persist();return;}
  current.msgs=normalized;current.at=Date.now();current.server=true;
@@ -266,7 +296,7 @@ window.addEventListener('orbitx:server-conversation-restored',event=>{
   log.querySelectorAll('.obot-msg,.obot-tools,.obx-bar,.obx-fb,.ocx-welcome,.obu-row,.obu-ed').forEach(node=>node.remove());
   normalized.forEach(item=>{
    const node=el('div','obot-msg obot-in '+(item.r==='me'?'me':'bot'));
-   node.dataset.orbitMemoryRestored='1';if(item.r==='me')node.dir='auto';
+   node.dataset.orbitMemoryRestored='1';if(item.r==='me')node.dir='auto';if(item.s)node.dataset.websrc=item.s;
    if(item.r==='bot'&&window.ORBITXMessageRenderer?.render){
     try{window.ORBITXMessageRenderer.render(node,item.t);}catch(_){node.textContent=item.t;}
    }else node.textContent=item.t;
