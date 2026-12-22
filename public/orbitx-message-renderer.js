@@ -425,6 +425,7 @@ function render(el,raw,force=false){
  }
 }
 function ensureReady(){if(md)return true;void ensure();return false;}
+// ORBITX-CHAT-RENDER-QUEUE-BEGIN
 // History and restored messages are rendered incrementally so Markdown/KaTeX work
 // cannot monopolize the first frame after opening a conversation.
 function queueRender(el,raw,force=false){
@@ -476,6 +477,7 @@ function cancelQueuedRenders(root){
  for(const el of pendingRenders.keys())if(contains(el)){pendingRenders.delete(el);removed++;}
  return removed;
 }
+// ORBITX-CHAT-RENDER-QUEUE-END
 function candidates(root){const base=root&&root.querySelectorAll?root:document,out=[];if(base.matches&&base.matches('#botPanel .obot-msg.bot'))out.push(base);if(base.querySelectorAll)base.querySelectorAll('#botPanel .obot-msg.bot').forEach(el=>out.push(el));return out;}
 function containsMathSource(source){
  if(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]|\\\\\([\s\S]*?\\\\\)|\\\\\[[\s\S]*?\\\\\]|\$\$[\s\S]*?\$\$|\\begin\{(?:equation|align|alignat|flalign|eqnarray|gather|multline|aligned|cases|matrix|pmatrix|bmatrix)/.test(source))return true;
