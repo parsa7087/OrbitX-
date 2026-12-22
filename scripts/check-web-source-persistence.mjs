@@ -9,7 +9,7 @@ const [history, chatStore, sourceUi] = await Promise.all([
 ]);
 
 const helperStart = history.indexOf('function mergeServerRestoredMessages(');
-const helperEnd = history.indexOf('\\nwindow.addEventListener(\'orbitx:server-conversation-restored\'', helperStart);
+const helperEnd = history.indexOf("window.addEventListener('orbitx:server-conversation-restored'", helperStart);
 assert.ok(helperStart >= 0 && helperEnd > helperStart, 'The pure local/Neon history merge helper must exist.');
 const helperSource = history.slice(helperStart, helperEnd).trim();
 const mergeServerRestoredMessages = vm.runInNewContext('(' + helperSource + ')');
