@@ -315,11 +315,11 @@ window.addEventListener('orbitx:server-conversation-restored',event=>{
  // and append only a missing server tail when the visible sequence is a prefix.
  const prefixMatches=visible.length<=normalized.length&&visible.every((node,index)=>sameVisibleHistoryItem(node,normalized[index]));
  if(prefixMatches){
-  if(!visible.length&&current.msgs.length){
+  if(!visible.length){
    const localPrefix=current.msgs.length<=normalized.length&&current.msgs.every((item,index)=>sameStoredHistoryItem(item,normalized[index]));
-   const renderItems=localPrefix?normalized:current.msgs;
+   const renderItems=current.msgs.length&& !localPrefix?current.msgs:normalized;
    if(localPrefix){current.msgs=normalized;current.at=Date.now();}
-   log.querySelector('.ocx-welcome')?.remove();
+   log.querySelectorAll('.obot-msg,.obot-tools,.obx-bar,.obx-fb,.ocx-welcome,.obu-row,.obu-ed').forEach(node=>node.remove());
    log.append(restoredHistoryFragment(renderItems));
    window.ORBITXMessageRenderer?.enqueue?.(log);
    panel.classList.add('obot-started');panel.classList.remove('obot-thinking','obot-typing');
