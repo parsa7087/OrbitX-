@@ -281,28 +281,6 @@ function mergeServerRestoredMessages(remoteMessages,localMessages){
   };
  }).filter(Boolean);
 }
-const cleanHistoryText=value=>String(value||'').replace(/\u00a0/g,' ').replace(/\r\n?/g,'\n').replace(/[ \t]+/g,' ').trim();
-function sameVisibleHistoryItem(node,item){
- const role=node.classList.contains('me')?'me':'bot';
- const raw=node.dataset?.orbitRaw??node.dataset?.src??node.textContent??'';
- return role===item.r&&cleanHistoryText(raw)===cleanHistoryText(item.t);
-}
-function sameStoredHistoryItem(left,right){
- return left?.r===right?.r&&cleanHistoryText(left?.t)===cleanHistoryText(right?.t);
-}
-function restoredHistoryFragment(items,start=0){
- const fragment=document.createDocumentFragment();
- for(let i=start;i<items.length;i++){
-  const item=items[i],node=el('div','obot-msg obot-in '+(item.r==='me'?'me':'bot'));
-  node.dataset.orbitMemoryRestored='1';
-  if(item.r==='me')node.dir='auto';
-  if(item.h)node.dataset.t=item.h;
-  if(item.s)node.dataset.websrc=item.s;
-  node.textContent=item.t;fragment.append(node);
-  if(item.r!=='me')fragment.append(el('div','obot-tools'));
- }
- return fragment;
-}
 window.addEventListener('orbitx:server-conversation-restored',event=>{
  const detail=event.detail||{};
  if(String(detail.id||'')!==String(id)||!Array.isArray(detail.messages)||!detail.messages.length)return;
@@ -358,6 +336,29 @@ window.addEventListener('orbitx:server-conversation-restored',event=>{
   log.scrollTop=log.scrollHeight;obot.scrollTop=obot.scrollHeight;
  }finally{setTimeout(()=>{window.__oxRestoring=false;},0);}
 });
+const cleanHistoryText=value=>String(value||'').replace(/\u00a0/g,' ').replace(/\r\n?/g,'\n').replace(/[ \t]+/g,' ').trim();
+function sameVisibleHistoryItem(node,item){
+ const role=node.classList.contains('me')?'me':'bot';
+ const raw=node.dataset?.orbitRaw??node.dataset?.src??node.textContent??'';
+ return role===item.r&&cleanHistoryText(raw)===cleanHistoryText(item.t);
+}
+function sameStoredHistoryItem(left,right){
+ return left?.r===right?.r&&cleanHistoryText(left?.t)===cleanHistoryText(right?.t);
+}
+function restoredHistoryFragment(items,start=0){
+ const fragment=document.createDocumentFragment();
+ for(let i=start;i<items.length;i++){
+  const item=items[i],node=el('div','obot-msg obot-in '+(item.r==='me'?'me':'bot'));
+  node.dataset.orbitMemoryRestored='1';
+  if(item.r==='me')node.dir='auto';
+  if(item.h)node.dataset.t=item.h;
+  if(item.s)node.dataset.websrc=item.s;
+  node.textContent=item.t;fragment.append(node);
+  if(item.r!=='me')fragment.append(el('div','obot-tools'));
+ }
+ return fragment;
+}
+
 window.__orbitxCurrentChatId=id;
 label();welcome();
 function showActive(){
