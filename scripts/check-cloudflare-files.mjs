@@ -203,6 +203,11 @@ assert.ok(source.indexOf("app.use('/api/chat', chatFileLimiter") < source.indexO
 assert.ok(source.indexOf("app.use('/api/chat', chatFileLimiter") < source.indexOf("app.post('/api/chat/gapgpt'"));
 assert.ok(source.includes("req.body?.stream === true"));
 assert.ok(source.includes('messageWithFiles'));
+assert.ok(source.includes('const chatAudioLimiter = rateLimit('));
+assert.ok(source.includes('limit: 3'));
+assert.ok(source.includes('mountFiles.isAudioExtension'));
+assert.ok(source.includes('CLOUDFLARE_AUDIO_RATE_LIMITED'));
+assert.ok(source.includes('audioFiles: result.audioFiles || []'));
 const files = await readFile(new URL('../src/files.cjs', import.meta.url), 'utf8');
 assert.ok(files.includes("app.post('/api/files/create'"));
 assert.ok(files.includes('async function analyze(rawFiles, prompt, history = [])'));
@@ -218,6 +223,14 @@ assert.ok(files.includes("application/octet-stream"));
 assert.ok(files.includes("app.get('/api/files/status'"));
 assert.ok(files.includes('/ai/tomarkdown'));
 assert.ok(files.includes('/ai/tomarkdown/supported'));
+
+assert.ok(files.includes('@cf/openai/whisper-large-v3-turbo'));
+assert.ok(files.includes("'/ai/run/' + audioModel"));
+assert.ok(files.includes('initial_prompt:'));
+assert.ok(files.includes('CLOUDFLARE_AUDIO_QUOTA'));
+assert.ok(files.includes('audioAnalysis: tools.configured'));
+assert.ok(files.includes('MAX_AUDIO_FILES_PER_REQUEST = 1'));
+assert.ok(files.includes('needsDynamicFormatLookup'));
 
 const officeParser = await readFile(new URL('../src/files.cjs', import.meta.url), 'utf8');
 assert.ok(officeParser.includes('allowRemoteAssets: false'), 'local Office parsing must not fetch remote assets');
