@@ -701,5 +701,6 @@ function mountFiles(app, options = {}) {
 mountFiles.decodeAttachment = decodeAttachment;
 mountFiles.isSupportedExtension = ext => TEXT_EXT.has(String(ext).toLowerCase()) || MARKDOWN_EXT.has(String(ext).toLowerCase()) || LOCAL_PARSER_EXT.has(String(ext).toLowerCase()) || AUDIO_EXT.has(String(ext).toLowerCase());
 mountFiles.createTools = createTools;
+mountFiles.isAudioExtension = ext => AUDIO_EXT.has(String(ext).toLowerCase());
 mountFiles.mimeForExtension = ext => MIME_BY_EXT[String(ext).toLowerCase()] || '';
 module.exports = mountFiles;
