@@ -18,7 +18,7 @@
 | اسکرول افقی جدول و کد در چت | `public/orbitx-chat-table-drag.js` |
 | حافظهٔ گفتگو (Neon) در سرور | `src/memory.js` |
 | حافظهٔ گفتگو در مرورگر | `public/orbitx-memory-bridge-v1428.js` |
-| تحلیل فایل و ساخت فایل قابل‌دانلود | `src/files.cjs` |
+| تحلیل فایل‌های متنی، اسناد، تصویر و صوت (Whisper + Gemma) و ساخت فایل قابل‌دانلود | `src/files.cjs`، middleware پیوست در `server.js` |
 | کارت فایل‌ها در چت | `public/orbitx-file-studio.js` |
 | نگه‌داشتن پیوست‌ها بعد از رفرش | `public/orbitx-attachment-store.js` |
 | تصاویر ساخته‌شده | `public/orbitx-image-studio.js` و مسیر `/api/images/cloudflare` در `server.js` |

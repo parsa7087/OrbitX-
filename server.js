@@ -535,10 +535,27 @@ const chatFileLimiter = rateLimit({
     (Array.isArray(req.body.attachments) && req.body.attachments.length === 0)
 });
 
+const chatAudioLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 3,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'برای حفظ سهمیهٔ تشخیص صوت، حداکثر سه فایل صوتی در هر دقیقه قابل پردازش است.', code: 'CLOUDFLARE_AUDIO_RATE_LIMITED' },
+  skip: req => {
+    if (
+      req.get('x-orbit-voice-internal') === voiceInternalRequestSecret ||
+      req.method !== 'POST' ||
+      !FILE_ANALYSIS_CHAT_PATHS.has(String(req.originalUrl || '').split('?')[0]) ||
+      !Array.isArray(req.body?.attachments)
+    ) return true;
+    return !req.body.attachments.some(file => mountFiles.isAudioExtension(String(file?.name || '').slice(String(file?.name || '').lastIndexOf('.'))));
+  }
+});
+
 // Attachments are deliberately independent of the selected chat provider.
 // This middleware runs before Gemini, GapGPT, Groq/OpenAI and Cloudflare route handlers,
 // so none of their provider-specific image-only validation can reject a document first.
-app.use('/api/chat', chatFileLimiter, async (req, res, next) => {
+app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) => {
   if (req.method !== 'POST') return next();
   const requestPath = String(req.originalUrl || '').split('?')[0];
   if (!FILE_ANALYSIS_CHAT_PATHS.has(requestPath)) return next();
@@ -595,7 +612,7 @@ app.use('/api/chat', chatFileLimiter, async (req, res, next) => {
       provider: 'cloudflare-workers-ai',
       requestId: null,
       memory: { persistent: memoryPersisted },
-      fileAnalysis: { provider: 'cloudflare-workers-ai', files: result.files }
+      fileAnalysis: { provider: 'cloudflare-workers-ai', files: result.files, audioFiles: result.audioFiles || [], audioModel: result.audioModel || null }
     };
     setProgress('complete');
     if (req.body?.stream === true) {

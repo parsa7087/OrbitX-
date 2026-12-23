@@ -12,6 +12,145 @@ assert.equal(mountFiles.isSupportedExtension('.rtf'), true);
 assert.equal(mountFiles.isSupportedExtension('.epub'), true);
 assert.equal(mountFiles.isSupportedExtension('.odg'), true);
 assert.equal(mountFiles.isSupportedExtension('.et'), true);
+assert.equal(mountFiles.isAudioExtension('.MP3'), true);
+assert.equal(mountFiles.isAudioExtension('.pdf'), false);
+for (const extension of ['.mp3', '.mpeg', '.mpga', '.m4a', '.wav', '.flac', '.ogg', '.oga', '.opus', '.webm', '.aac']) {
+  assert.equal(mountFiles.isSupportedExtension(extension), true, extension + ' must be supported for audio analysis.');
+}
+
+const id3Audio = Buffer.alloc(32);
+id3Audio.write('ID3', 0, 'ascii');
+const decodedMp3 = mountFiles.decodeAttachment({
+  name: 'voice.mp3',
+  type: 'audio/mpeg',
+  data: id3Audio.toString('base64')
+});
+assert.equal(decodedMp3.type, 'audio/mpeg');
+assert.equal(decodedMp3.ext, '.mp3');
+
+const wavAudio = Buffer.alloc(44);
+wavAudio.write('RIFF', 0, 'ascii');
+wavAudio.write('WAVE', 8, 'ascii');
+const decodedWav = mountFiles.decodeAttachment({
+  name: 'voice.wav',
+  type: 'application/octet-stream',
+  data: wavAudio.toString('base64')
+});
+assert.equal(decodedWav.type, 'audio/wav');
+assert.equal(decodedWav.ext, '.wav');
+
+assert.throws(() => mountFiles.decodeAttachment({
+  name: 'spoofed.mp3',
+  type: 'audio/mpeg',
+  data: Buffer.from('not actually an audio container').toString('base64')
+}), /ساختار فایل صوتی/);
+
+assert.throws(() => mountFiles.decodeAttachment({
+  name: 'unsupported.aiff',
+  type: 'audio/aiff',
+  data: Buffer.from('FORM0000AIFF').toString('base64')
+}), /قالب/);
+
+const responseOf = (payload, status = 200) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => payload
+});
+const asrCalls = [];
+const formatDiscoveryCalls = [];
+let analyzedMessages = null;
+const fakeCloudflareClient = {
+  chat: {
+    completions: {
+      create: async request => {
+        analyzedMessages = request.messages;
+        return { choices: [{ message: { content: 'خلاصهٔ فایل صوتی: جلسه دربارهٔ برنامه‌ریزی است.' } }] };
+      }
+    }
+  }
+};
+const mockAudioFetch = async (url, init = {}) => {
+  if (String(url).endsWith('/ai/tomarkdown/supported')) {
+    formatDiscoveryCalls.push(String(url));
+    return responseOf({ success: true, result: [] });
+  }
+  if (String(url).includes('/ai/run/@cf/openai/whisper-large-v3-turbo')) {
+    const body = JSON.parse(init.body);
+    asrCalls.push({ url: String(url), init, body });
+    return responseOf({
+      success: true,
+      result: {
+        transcription_info: {
+          text: 'سلام. جلسه فردا ساعت پنج برگزار می‌شود.',
+          word_count: 7,
+          language: 'fa',
+          language_probability: 0.97,
+          duration: 12.5,
+          duration_after_vad: 10.8
+        },
+        vtt: 'WEBVTT\n\n00:00:00.000 --> 00:00:03.000\nسلام. جلسه فردا ساعت پنج برگزار می‌شود.'
+      }
+    });
+  }
+  throw new Error('Unexpected mocked Cloudflare URL: ' + url);
+};
+const audioTools = mountFiles.createTools({
+  accountId: 'a'.repeat(32),
+  apiToken: 'test-token-not-a-real-secret',
+  client: fakeCloudflareClient,
+  fetchImpl: mockAudioFetch
+});
+const audioAttachment = {
+  name: 'meeting.mp3',
+  type: 'audio/mpeg',
+  data: 'data:audio/mpeg;base64,' + id3Audio.toString('base64')
+};
+const preparedAudio = await audioTools.prepareAttachments([audioAttachment]);
+assert.match(preparedAudio.text, /سلام\. جلسه فردا ساعت پنج برگزار می‌شود/);
+assert.match(preparedAudio.text, /WEBVTT/);
+assert.equal(preparedAudio.audioFiles.length, 1);
+assert.equal(preparedAudio.audioFiles[0].language, 'fa');
+assert.equal(preparedAudio.audioFiles[0].duration, 12.5);
+assert.equal(preparedAudio.audioFiles[0].wordCount, 7);
+assert.equal(asrCalls.length, 1);
+assert.equal(formatDiscoveryCalls.length, 0, 'Audio-only uploads must not call the unrelated Markdown-format discovery endpoint.');
+assert.equal(asrCalls[0].body.task, 'transcribe');
+assert.equal(asrCalls[0].body.vad_filter, true);
+assert.equal(asrCalls[0].body.beam_size, 5);
+assert.equal(asrCalls[0].body.language, undefined, 'Whisper should detect the spoken language instead of forcing Persian.');
+assert.equal(asrCalls[0].body.audio, id3Audio.toString('base64'));
+assert.equal(asrCalls[0].init.headers.Authorization, 'Bearer test-token-not-a-real-secret');
+
+const analyzedAudio = await audioTools.analyze([audioAttachment], 'فایل صوتی را خلاصه کن');
+assert.match(analyzedAudio.text, /خلاصهٔ فایل صوتی/);
+assert.equal(analyzedAudio.audioFiles[0].language, 'fa');
+assert.equal(analyzedAudio.audioModel, '@cf/openai/whisper-large-v3-turbo');
+assert.ok(analyzedMessages.some(message => typeof message.content === 'string' && message.content.includes('سلام. جلسه فردا ساعت پنج برگزار می‌شود.')));
+assert.ok(!analyzedMessages.some(message => typeof message.content === 'string' && message.content.includes(id3Audio.toString('base64'))),
+  'raw audio bytes must not be sent to the text analysis model.');
+
+const tooManyAudioTools = mountFiles.createTools({
+  accountId: 'a'.repeat(32), apiToken: 'test-token', client: fakeCloudflareClient,
+  fetchImpl: async url => String(url).endsWith('/ai/tomarkdown/supported')
+    ? responseOf({ success: true, result: [] })
+    : responseOf({ success: true, result: { text: 'unexpected' } })
+});
+await assert.rejects(
+  tooManyAudioTools.prepareAttachments([audioAttachment, audioAttachment]),
+  error => error?.code === 'CLOUDFLARE_AUDIO_COUNT'
+);
+
+const quotaAudioTools = mountFiles.createTools({
+  accountId: 'a'.repeat(32), apiToken: 'test-token', client: fakeCloudflareClient,
+  fetchImpl: async url => String(url).endsWith('/ai/tomarkdown/supported')
+    ? responseOf({ success: true, result: [] })
+    : responseOf({ success: false, errors: [{ code: 'quota_exceeded' }] }, 429)
+});
+await assert.rejects(
+  quotaAudioTools.prepareAttachments([audioAttachment]),
+  error => error?.code === 'CLOUDFLARE_AUDIO_QUOTA' && error?.status === 429
+);
+
 
 const base64 = Buffer.from('ORBIT X sample text', 'utf8').toString('base64');
 const decoded = mountFiles.decodeAttachment({
@@ -64,6 +203,11 @@ assert.ok(source.indexOf("app.use('/api/chat', chatFileLimiter") < source.indexO
 assert.ok(source.indexOf("app.use('/api/chat', chatFileLimiter") < source.indexOf("app.post('/api/chat/gapgpt'"));
 assert.ok(source.includes("req.body?.stream === true"));
 assert.ok(source.includes('messageWithFiles'));
+assert.ok(source.includes('const chatAudioLimiter = rateLimit('));
+assert.ok(source.includes('limit: 3'));
+assert.ok(source.includes('mountFiles.isAudioExtension'));
+assert.ok(source.includes('CLOUDFLARE_AUDIO_RATE_LIMITED'));
+assert.ok(source.includes('audioFiles: result.audioFiles || []'));
 const files = await readFile(new URL('../src/files.cjs', import.meta.url), 'utf8');
 assert.ok(files.includes("app.post('/api/files/create'"));
 assert.ok(files.includes('async function analyze(rawFiles, prompt, history = [])'));
@@ -79,6 +223,14 @@ assert.ok(files.includes("application/octet-stream"));
 assert.ok(files.includes("app.get('/api/files/status'"));
 assert.ok(files.includes('/ai/tomarkdown'));
 assert.ok(files.includes('/ai/tomarkdown/supported'));
+
+assert.ok(files.includes('@cf/openai/whisper-large-v3-turbo'));
+assert.ok(files.includes("'/ai/run/' + audioModel"));
+assert.ok(files.includes('initial_prompt:'));
+assert.ok(files.includes('CLOUDFLARE_AUDIO_QUOTA'));
+assert.ok(files.includes('audioAnalysis: tools.configured'));
+assert.ok(files.includes('MAX_AUDIO_FILES_PER_REQUEST = 1'));
+assert.ok(files.includes('needsDynamicFormatLookup'));
 
 const officeParser = await readFile(new URL('../src/files.cjs', import.meta.url), 'utf8');
 assert.ok(officeParser.includes('allowRemoteAssets: false'), 'local Office parsing must not fetch remote assets');
