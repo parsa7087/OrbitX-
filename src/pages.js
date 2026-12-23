@@ -459,7 +459,7 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=5"></script>\n</body>');
 
       // Add ElevenLabs realtime transport to the current conversation panel without creating a second UI.
-      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.5.5"></script>';
+      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.5.6"></script>';
       if (countOccurrences(orbitV1495Html, 'orbit-voice.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X voice client injection point is invalid or duplicated.');
       }

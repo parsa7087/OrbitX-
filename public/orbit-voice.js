@@ -26,6 +26,10 @@ const MAX_RECONNECT_ATTEMPTS = RECONNECT_DELAYS.length;
 let geminiStatusPromise = null;
 let geminiStatusCache = null;
 let geminiStatusCachedAt = 0;
+let voiceStartTask = null;
+let microphonePermissionReady = false;
+let microphonePermissionPromise = null;
+const MAX_PENDING_AUDIO_BYTES = 128 * 1024;
 
 function createVoiceTiming(provider) {
   return { provider, startedAt: performance.now(), marks: Object.create(null), completed: false };
@@ -413,41 +417,95 @@ async function fetchVoiceToken(voiceKey) {
   }
 }
 
-async function loadVoices() {
+let voiceCatalogReady = false;
+let voicesLoadPromise = null;
+function loadVoices() {
+  if (voiceCatalogReady) return Promise.resolve(true);
+  if (voicesLoadPromise) return voicesLoadPromise;
   OC.setVoicesState('loading');
-  try {
-    const response = await fetch('/api/voice/voices', {
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: { Accept: 'application/json' }
-    });
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const payload = await response.json();
-    const voices = (Array.isArray(payload.voices) ? payload.voices : [])
-      .filter(voice => voice && voice.available === true && voice.providerVerified === true);
-    OC.setVoices(voices.map(voice => ({
-      id: voice.id,
-      name: voice.name,
-      desc: voice.desc,
-      descEn: voice.descEn,
-      provider: voice.provider || 'elevenlabs',
-      preview: voice.preview
-    })));
-    OC.setVoicesState(voices.length ? 'ready' : 'error');
-  } catch (error) {
-    console.warn('[ORBIT X] voice list could not be loaded:', String(error?.name || 'Error'));
-    OC.setVoicesState('error');
-  }
+  const task = (async () => {
+    try {
+      const response = await fetch('/api/voice/voices', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' }
+      });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const payload = await response.json();
+      const voices = (Array.isArray(payload.voices) ? payload.voices : [])
+        .filter(voice => voice && voice.available === true && voice.providerVerified === true);
+      OC.setVoices(voices.map(voice => ({
+        id: voice.id,
+        name: voice.name,
+        desc: voice.desc,
+        descEn: voice.descEn,
+        provider: voice.provider || 'elevenlabs',
+        preview: voice.preview
+      })));
+      OC.setVoicesState(voices.length ? 'ready' : 'error');
+      voiceCatalogReady = voices.length > 0;
+      return voiceCatalogReady;
+    } catch (error) {
+      console.warn('[ORBIT X] voice list could not be loaded:', String(error?.name || 'Error'));
+      OC.setVoicesState('error');
+      return false;
+    }
+  })();
+  const tracked = task.finally(() => {
+    if (voicesLoadPromise === tracked) voicesLoadPromise = null;
+  });
+  voicesLoadPromise = tracked;
+  return tracked;
 }
 window.addEventListener('orbitx:conversation-voices-retry', loadVoices);
-void loadVoices();
 
-async function ensureMic() {
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    throw Object.assign(new Error('secure_context_required'), { code: 'secure_context_required' });
+let botVoicePrewarmPromise = null;
+function prewarmOnBotEntry() {
+  if (botVoicePrewarmPromise) return botVoicePrewarmPromise;
+  botVoicePrewarmPromise = Promise.allSettled([loadSdk(), getGeminiStatus(), loadVoices()]).then(results => {
+    const failures = results.filter(result => result.status === 'rejected').length;
+    if (failures) console.debug('[ORBIT X] bot voice prewarm completed with recoverable failures:', failures);
+    return results;
+  });
+  return botVoicePrewarmPromise;
+}
+function watchBotEntryForVoicePrewarm() {
+  if (panel.classList.contains('active')) {
+    void prewarmOnBotEntry();
+    return;
   }
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  stream.getTracks().forEach(track => track.stop());
+  if (typeof MutationObserver !== 'function') return;
+  const observer = new MutationObserver(() => {
+    if (!panel.classList.contains('active')) return;
+    observer.disconnect();
+    void prewarmOnBotEntry();
+  });
+  observer.observe(panel, { attributes: true, attributeFilter: ['class'] });
+}
+watchBotEntryForVoicePrewarm();
+
+function ensureMic() {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    return Promise.reject(Object.assign(new Error('secure_context_required'), { code: 'secure_context_required' }));
+  }
+  if (microphonePermissionReady) return Promise.resolve(true);
+  if (microphonePermissionPromise) return microphonePermissionPromise;
+  const pending = navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+  }).then(stream => {
+    const tracks = stream.getAudioTracks();
+    stream.getTracks().forEach(track => track.stop());
+    if (!tracks.length) throw Object.assign(new Error('No microphone audio track was available.'), { name: 'NotFoundError' });
+    microphonePermissionReady = true;
+    return true;
+  }).finally(() => {
+    if (microphonePermissionPromise === pending) microphonePermissionPromise = null;
+  });
+  microphonePermissionPromise = pending;
+  return pending;
+}
+if (navigator.mediaDevices?.addEventListener) {
+  navigator.mediaDevices.addEventListener('devicechange', () => { microphonePermissionReady = false; });
 }
 
 async function applyMic() {
@@ -518,6 +576,22 @@ function mergeTranscript(current, next) {
   if (!a) return b;
   if (b.startsWith(a)) return b;
   if (a.startsWith(b)) return a;
+  const left = a.match(/\S+/gu) || [];
+  const right = b.match(/\S+/gu) || [];
+  const key = value => String(value).toLocaleLowerCase()
+    .replace(/[\p{P}\p{S}]/gu, '')
+    .replace(/[\s\u200c]+/gu, '');
+  const maxOverlap = Math.min(12, left.length, right.length);
+  for (let size = maxOverlap; size > 0; size--) {
+    let matches = true;
+    for (let i = 0; i < size; i++) {
+      if (key(left[left.length - size + i]) !== key(right[i])) { matches = false; break; }
+    }
+    if (matches) {
+      const remainder = right.slice(size).join(' ');
+      return remainder ? a + ' ' + remainder : a;
+    }
+  }
   return a + ' ' + b;
 }
 function recentConversationContext(pendingText) {
@@ -544,18 +618,52 @@ function makeGeminiSystemInstruction(pendingText) {
   const context = recentConversationContext(pendingText);
   return context ? base + '\n\nزمینهٔ اخیر گفت‌وگو (برای حفظ پیوستگی):\n' + context : base;
 }
-function pcmToBase64(input, inputRate) {
-  const ratio = inputRate / 16000;
-  if (!Number.isFinite(ratio) || ratio <= 0) return '';
+function resampleTo16k(input, inputRate) {
+  const rate = Number(inputRate);
+  const ratio = rate / 16000;
+  if (!input || !input.length || !Number.isFinite(ratio) || ratio <= 0) return new Float32Array(0);
   const outputLength = Math.max(1, Math.floor(input.length / ratio));
-  const bytes = new Uint8Array(outputLength * 2);
-  const view = new DataView(bytes.buffer);
+  const output = new Float32Array(outputLength);
+  if (ratio >= 1) {
+    const cutoff = Math.min(0.499, 8000 / rate);
+    const radius = 8;
+    const pi = Math.PI;
+    for (let i = 0; i < outputLength; i++) {
+      const center = i * ratio;
+      const first = Math.max(0, Math.floor(center - radius));
+      const last = Math.min(input.length - 1, Math.ceil(center + radius));
+      let weighted = 0, weightTotal = 0;
+      for (let j = first; j <= last; j++) {
+        const distance = j - center;
+        if (Math.abs(distance) > radius) continue;
+        const x = 2 * cutoff * distance;
+        const sinc = Math.abs(x) < 1e-8 ? 1 : Math.sin(pi * x) / (pi * x);
+        const window = 0.54 + 0.46 * Math.cos(pi * distance / (radius + 1));
+        const weight = 2 * cutoff * sinc * window;
+        weighted += input[j] * weight;
+        weightTotal += weight;
+      }
+      output[i] = weightTotal ? weighted / weightTotal : input[Math.min(input.length - 1, Math.round(center))];
+    }
+    return output;
+  }
   for (let i = 0; i < outputLength; i++) {
     const position = i * ratio;
     const left = Math.min(input.length - 1, Math.floor(position));
     const right = Math.min(input.length - 1, left + 1);
     const fraction = position - left;
-    const sample = Math.max(-1, Math.min(1, input[left] + (input[right] - input[left]) * fraction));
+    output[i] = input[left] + (input[right] - input[left]) * fraction;
+  }
+  return output;
+}
+
+function pcmToBase64(input, inputRate) {
+  const samples = resampleTo16k(input, inputRate);
+  if (!samples.length) return '';
+  const bytes = new Uint8Array(samples.length * 2);
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < samples.length; i++) {
+    const sample = Math.max(-1, Math.min(1, samples[i]));
     view.setInt16(i * 2, sample < 0 ? sample * 32768 : sample * 32767, true);
   }
   let binary = '';
@@ -714,8 +822,15 @@ async function initializeGeminiAudio(state, resources) {
   state.silentGain.connect(context.destination);
   state.processor.onaudioprocess = event => {
     if (state.disposed || !state.setupComplete || !state.socket || state.socket.readyState !== WebSocket.OPEN) return;
-    if (S.muted || S.previewing || state.socket.bufferedAmount > 786432) {
+    if (S.muted || S.previewing || state.socket.bufferedAmount > MAX_PENDING_AUDIO_BYTES) {
       state.inputLevel = 0;
+      if (!S.muted && !S.previewing && state.socket.bufferedAmount > MAX_PENDING_AUDIO_BYTES) {
+        const now = performance.now();
+        if (!state.lastBackpressureWarningAt || now - state.lastBackpressureWarningAt > 5000) {
+          state.lastBackpressureWarningAt = now;
+          console.warn('[ORBIT X] Gemini Live audio backpressure; dropping stale frames to keep speech realtime.', { bufferedBytes: state.socket.bufferedAmount });
+        }
+      }
       return;
     }
     const input = event.inputBuffer.getChannelData(0);
@@ -876,7 +991,10 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
             } : {})
           },
           systemInstruction: { parts: [{ text: makeGeminiSystemInstruction(pendingText) }] },
-          inputAudioTranscription: {},
+          inputAudioTranscription: {
+            languageCodes: ['fa-IR', 'en-US'],
+            customVocabulary: ['ORBIT X', 'Gemini', 'ElevenLabs', 'ChatGPT']
+          },
           outputAudioTranscription: {}
         }
       };
@@ -1185,7 +1303,7 @@ function explain(error) {
   return T('شروع مکالمه زنده ممکن نشد. دوباره تلاش کن.', 'Could not start live conversation. Try again.');
 }
 
-async function start(options = {}) {
+async function startInternal(options = {}) {
   const retry = options?.retry === true;
   if (S.starting || S.session || (!retry && S.wanted)) return;
   if (!retry) {
@@ -1379,6 +1497,16 @@ async function start(options = {}) {
     }
   }
 }
+function start(options = {}) {
+  if (voiceStartTask) return voiceStartTask;
+  const task = startInternal(options);
+  const tracked = task.finally(() => {
+    if (voiceStartTask === tracked) voiceStartTask = null;
+  });
+  voiceStartTask = tracked;
+  return tracked;
+}
+
 async function restartForVoice() {
   if (!OC.isActive()) return;
   const generation = ++S.generation;
@@ -1386,24 +1514,62 @@ async function restartForVoice() {
   clearConnectionWatchdog();
   clearReconnectTimer();
   clearStableTimer();
+  clearReplyWatchdog();
   S.reconnectAttempts = 0;
   const current = S.session;
+  const pendingGemini = S.gemini;
   S.session = null;
+  S.gemini = null;
   S.wanted = false;
   S.starting = false;
+  S.fallbackStarting = false;
   stopMeter();
   setState('thinking');
   if (current) {
     try { await current.endSession(); } catch (_) {}
+  } else if (pendingGemini) {
+    disposeGeminiState(pendingGemini);
   }
   if (generation !== S.generation || !OC.isActive()) return;
   await start();
 }
 
-let restartPromise = null;
+function createCoalescedTaskRunner(task, shouldContinue) {
+  let queued = false;
+  let running = null;
+  return function request() {
+    queued = true;
+    if (running) return running;
+    const job = (async () => {
+      while (queued && shouldContinue()) {
+        queued = false;
+        try { await task(); }
+        catch (error) { console.warn('[ORBIT X] queued voice restart failed:', String(error?.code || error?.name || 'Error')); }
+      }
+    })();
+    let tracked;
+    tracked = job.finally(() => {
+      if (running === tracked) running = null;
+      if (queued && shouldContinue()) void request();
+    });
+    running = tracked;
+    return tracked;
+  };
+}
+
+let voiceSelectionRevision = 0;
+const runQueuedVoiceRestart = createCoalescedTaskRunner(async () => {
+  const revision = voiceSelectionRevision;
+  const pendingStart = voiceStartTask;
+  if (pendingStart) await pendingStart.catch(() => {});
+  if (revision !== voiceSelectionRevision || !OC.isActive()) return;
+  await restartForVoice();
+}, () => OC.isActive());
+
 function queueVoiceRestart() {
-  if (!OC.isActive() || restartPromise) return;
-  restartPromise = restartForVoice().finally(() => { restartPromise = null; });
+  if (!OC.isActive()) return Promise.resolve();
+  voiceSelectionRevision++;
+  return runQueuedVoiceRestart();
 }
 
 document.addEventListener('orbitx:conversation', event => {
@@ -1455,7 +1621,7 @@ if (voiceSheet && window.MutationObserver) {
 
 window.addEventListener('pagehide', () => { void stop(); }, { once: true });
 window.OrbitConversationEngine = {
-  version: '1.4.1',
+  version: '1.4.2',
   state: () => !S.wanted ? 'idle' : S.session ? 'connected' : 'connecting',
   isRunning: () => S.wanted || !!S.session,
   stop
