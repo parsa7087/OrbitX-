@@ -61,7 +61,7 @@ for (const route of ['/ws', '/ws/voices/sara', '/ws/voices/myriam', '/ws/voices/
 }
 assert.equal(validSpeechEngineRoute.test('/ws/voices/sara/extra'), false);
 
-const [server, router, client, voiceUi, setup, packageJson, memory, diagnostics] = await Promise.all([
+const [server, router, client, voiceUi, setup, packageJson, memory, diagnostics, engineConfig] = await Promise.all([
   Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
   readFile(new URL('../src/voice-router.cjs', import.meta.url), 'utf8'),
   readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8'),
@@ -69,7 +69,8 @@ const [server, router, client, voiceUi, setup, packageJson, memory, diagnostics]
   readFile(new URL('../public/voice-setup.html', import.meta.url), 'utf8'),
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
   readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8'),
-  readFile(new URL('../src/elevenlabs-diagnostics.cjs', import.meta.url), 'utf8')
+  readFile(new URL('../src/elevenlabs-diagnostics.cjs', import.meta.url), 'utf8'),
+  readFile(new URL('../src/orbit-voice-engine-config.cjs', import.meta.url), 'utf8')
 ]);
 
 assert.ok(JSON.parse(packageJson).dependencies['@elevenlabs/elevenlabs-js']);
@@ -228,8 +229,8 @@ assert.match(server, /buildOrbitVoiceSpeechEngineConfig/);
 assert.match(server, /buildOrbitVoiceSpeechEnginePatch/);
 assert.match(server, /orbitVoiceSpeechEngineConfigMatches/);
 assert.match(server, /backgroundVoiceDetection: verified\?\.vad\?\.background_voice_detection === true/);
-assert.match(server, /agent_chat_response_part/);
-assert.match(server, /tentative_user_transcript/);
+assert.match(engineConfig, /'agent_chat_response_part'/);
+assert.match(engineConfig, /'tentative_user_transcript'/);
 assert.match(server, /ensureOrbitVoiceStreamingClientEvents/);
 assert.match(server, /orbitVoiceConversationWithStreamingClientEvents/);
 assert.match(server, /verifiedDefaultWsUrl !== defaultWsUrl/);
