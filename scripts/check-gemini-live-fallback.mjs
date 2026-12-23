@@ -79,7 +79,7 @@ assert.match(proxy, /upstream\.send\(firstFrame\)/);
 assert.match(proxy, /GEMINI_PERSIAN_VOICE_NAMES/);
 assert.match(proxy, /isDedicatedPersianVoiceSession/);
 assert.match(proxy, /requestedVoiceName/);
-assert.match(client, /inputAudioTranscription: \{\s*languageCodes,\s*customVocabulary:/);
+assert.match(client, /inputAudioTranscription: \\{\\s*languageCodes: \\[\'fa-IR\', \'en-US\'\\],\\s*customVocabulary:/);
 assert.match(client, /outputAudioTranscription: \{\}/);
 assert.match(client, /audio\/pcm;rate=16000/);
 assert.match(client, /createBuffer\(1, sampleCount, 24000\)/);
