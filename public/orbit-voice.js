@@ -996,7 +996,7 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
               disabled: false,
               startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
               endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
-              prefixPaddingMs: 40,
+              prefixPaddingMs: 100,
               silenceDurationMs: 650
             },
             activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'
