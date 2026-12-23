@@ -12,6 +12,8 @@ assert.equal(mountFiles.isSupportedExtension('.rtf'), true);
 assert.equal(mountFiles.isSupportedExtension('.epub'), true);
 assert.equal(mountFiles.isSupportedExtension('.odg'), true);
 assert.equal(mountFiles.isSupportedExtension('.et'), true);
+assert.equal(mountFiles.isAudioExtension('.MP3'), true);
+assert.equal(mountFiles.isAudioExtension('.pdf'), false);
 for (const extension of ['.mp3', '.mpeg', '.mpga', '.m4a', '.wav', '.flac', '.ogg', '.oga', '.opus', '.webm', '.aac']) {
   assert.equal(mountFiles.isSupportedExtension(extension), true, extension + ' must be supported for audio analysis.');
 }
@@ -55,6 +57,7 @@ const responseOf = (payload, status = 200) => ({
   json: async () => payload
 });
 const asrCalls = [];
+const formatDiscoveryCalls = [];
 let analyzedMessages = null;
 const fakeCloudflareClient = {
   chat: {
@@ -68,6 +71,7 @@ const fakeCloudflareClient = {
 };
 const mockAudioFetch = async (url, init = {}) => {
   if (String(url).endsWith('/ai/tomarkdown/supported')) {
+    formatDiscoveryCalls.push(String(url));
     return responseOf({ success: true, result: [] });
   }
   if (String(url).includes('/ai/run/@cf/openai/whisper-large-v3-turbo')) {
@@ -76,9 +80,9 @@ const mockAudioFetch = async (url, init = {}) => {
     return responseOf({
       success: true,
       result: {
-        text: 'سلام. جلسه فردا ساعت پنج برگزار می‌شود.',
-        word_count: 7,
         transcription_info: {
+          text: 'سلام. جلسه فردا ساعت پنج برگزار می‌شود.',
+          word_count: 7,
           language: 'fa',
           language_probability: 0.97,
           duration: 12.5,
@@ -109,6 +113,7 @@ assert.equal(preparedAudio.audioFiles[0].language, 'fa');
 assert.equal(preparedAudio.audioFiles[0].duration, 12.5);
 assert.equal(preparedAudio.audioFiles[0].wordCount, 7);
 assert.equal(asrCalls.length, 1);
+assert.equal(formatDiscoveryCalls.length, 0, 'Audio-only uploads must not call the unrelated Markdown-format discovery endpoint.');
 assert.equal(asrCalls[0].body.task, 'transcribe');
 assert.equal(asrCalls[0].body.vad_filter, true);
 assert.equal(asrCalls[0].body.beam_size, 5);
