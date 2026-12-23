@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.5\.6/);
+assert.match(pages, /orbit-voice\.js\?v=1\.5\.7/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 
 const mergeStart = client.indexOf('function mergeTranscript(');
@@ -51,9 +51,20 @@ assert.match(client, /const pendingStart = voiceStartTask/);
 assert.match(client, /revision !== voiceSelectionRevision/);
 assert.match(client, /disposeGeminiState\(pendingGemini\)/);
 assert.match(client, /if \(microphonePermissionReady\) return Promise\.resolve\(true\)/);
-assert.match(client, /MAX_PENDING_AUDIO_BYTES = 128 \* 1024/);
+assert.match(client, /MAX_PENDING_AUDIO_BYTES = 64 \* 1024/);
+assert.match(client, /createScriptProcessor\(2048, 1, 1\)/);
+assert.doesNotMatch(client, /createScriptProcessor\(4096, 1, 1\)/);
+assert.match(client, /startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH'/);
+assert.match(client, /endOfSpeechSensitivity: 'END_SENSITIVITY_LOW'/);
+assert.match(client, /prefixPaddingMs: 40/);
+assert.match(client, /silenceDurationMs: 650/);
+assert.match(client, /activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
+assert.match(client, /eventType === 'interruption'/);
 assert.match(client, /languageCodes: \['fa-IR', 'en-US'\]/);
-assert.match(client, /customVocabulary: \['ORBIT X', 'Gemini', 'ElevenLabs', 'ChatGPT'\]/);
+assert.match(client, /customVocabulary: \[/);
+assert.match(client, /'اوربیت ایکس'/);
+assert.match(client, /'چت‌جی‌پی‌تی'/);
+assert.match(client, /'جمنای'/);
 const prewarmStart = client.indexOf('function prewarmOnBotEntry()');
 const prewarmEnd = client.indexOf('\nfunction watchBotEntryForVoicePrewarm', prewarmStart);
 assert.ok(prewarmStart >= 0 && prewarmEnd > prewarmStart);
