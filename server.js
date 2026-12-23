@@ -588,24 +588,6 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
     return true;
   };
 
-  // Start the stream before any database or AI work. A silent 60–90 second
-  // request can be closed by mobile browsers or intermediate network proxies.
-  if (wantsStream) {
-    res.status(200).set({
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      'X-Accel-Buffering': 'no'
-    });
-    if (typeof res.flushHeaders === 'function') res.flushHeaders();
-    res.write(': ORBIT X file analysis started\n\n');
-    if (typeof res.flush === 'function') res.flush();
-    streamHeartbeat = setInterval(() => {
-      if (res.destroyed || res.writableEnded) return;
-      res.write(': keep-alive\n\n');
-      if (typeof res.flush === 'function') res.flush();
-    }, 10000);
-  }
-
   const setProgress = trackChatProgress(req, 'reading');
   let userId = null;
   let memoryPersisted = false;
@@ -627,6 +609,23 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
         console.warn('[ORBIT X] file-analysis history lookup failed:', errorDetails(memoryError));
       }
     }
+
+  // Start the stream after conversation metadata has been resolved, but before AI processing.
+  if (wantsStream) {
+    res.status(200).set({
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no'
+    });
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    res.write(': ORBIT X file analysis started\n\n');
+    if (typeof res.flush === 'function') res.flush();
+    streamHeartbeat = setInterval(() => {
+      if (res.destroyed || res.writableEnded) return;
+      res.write(': keep-alive\n\n');
+      if (typeof res.flush === 'function') res.flush();
+    }, 10000);
+  }
 
     setProgress('thinking');
     const result = await cloudflareFileTools.analyze(rawAttachments, prompt, history);
@@ -679,7 +678,7 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
       elapsedMs: Date.now() - startedAt,
       streamed: wantsStream
     });
-    if (wantsStream) {
+    if (wantsStream && res.headersSent) {
       sendFileEvent(failure);
       if (!res.destroyed && !res.writableEnded) res.end();
       return;
