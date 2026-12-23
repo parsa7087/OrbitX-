@@ -10,8 +10,58 @@ const MAX_STARTS_PER_MINUTE = 5;
 const SESSION_START_WINDOW_MS = 60000;
 const recentStarts = [];
 const MAX_MESSAGE_BYTES = 512 * 1024;
-const MAX_MESSAGES_PER_WINDOW = 220;
+// A 2,048-sample ScriptProcessor emits about 23.4 audio frames/second at 48 kHz.
+// A single 220-message budget per 10 seconds therefore rejected healthy live audio.
+// Separate audio and control budgets, and bound audio bytes independently.
+const MAX_AUDIO_MESSAGES_PER_WINDOW = 600;
+const MAX_AUDIO_BYTES_PER_WINDOW = 2 * 1024 * 1024;
+const MAX_CONTROL_MESSAGES_PER_WINDOW = 60;
 const MESSAGE_WINDOW_MS = 10000;
+
+export function createGeminiInboundMessageGuard(options = {}) {
+  const windowMs = Math.max(1000, Number(options.windowMs) || MESSAGE_WINDOW_MS);
+  const maxAudioMessages = Math.max(1, Number(options.maxAudioMessages) || MAX_AUDIO_MESSAGES_PER_WINDOW);
+  const maxAudioBytes = Math.max(1024, Number(options.maxAudioBytes) || MAX_AUDIO_BYTES_PER_WINDOW);
+  const maxControlMessages = Math.max(1, Number(options.maxControlMessages) || MAX_CONTROL_MESSAGES_PER_WINDOW);
+  let windowStartedAt = null;
+  let audioMessages = 0;
+  let audioBytes = 0;
+  let controlMessages = 0;
+
+  return (rawBytes, payload, now = Date.now()) => {
+    const timestamp = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+    if (windowStartedAt === null || timestamp < windowStartedAt || timestamp - windowStartedAt >= windowMs) {
+      windowStartedAt = timestamp;
+      audioMessages = 0;
+      audioBytes = 0;
+      controlMessages = 0;
+    }
+
+    const audioData = payload?.realtimeInput?.audio?.data;
+    if (typeof audioData === 'string' && audioData.length > 0) {
+      audioMessages++;
+      audioBytes += Math.max(0, Number(rawBytes) || 0);
+      const allowed = audioMessages <= maxAudioMessages && audioBytes <= maxAudioBytes;
+      return {
+        allowed,
+        reason: allowed ? '' : audioMessages > maxAudioMessages ? 'audio_message_rate' : 'audio_byte_rate',
+        audioMessages,
+        audioBytes,
+        controlMessages
+      };
+    }
+
+    controlMessages++;
+    const allowed = controlMessages <= maxControlMessages;
+    return {
+      allowed,
+      reason: allowed ? '' : 'control_message_rate',
+      audioMessages,
+      audioBytes,
+      controlMessages
+    };
+  };
+}
 
 function configuredModel() {
   const value = String(process.env.GEMINI_LIVE_MODEL || '').trim();
@@ -166,8 +216,7 @@ export function attachGeminiLiveProxy(httpServer) {
       let setupReceived = false;
       let pendingSetupMessage = null;
       let closed = false;
-      let messageWindowStart = Date.now();
-      let messageCount = 0;
+      const inboundMessageGuard = createGeminiInboundMessageGuard();
       let upstreamOpened = false;
       const setupTimer = setTimeout(() => {
         if (!setupReceived && !closed) {
@@ -196,17 +245,6 @@ export function attachGeminiLiveProxy(httpServer) {
             safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_MESSAGE_INVALID' } });
             cleanup();
           }
-          return;
-        }
-        const now = Date.now();
-        if (now - messageWindowStart >= MESSAGE_WINDOW_MS) {
-          messageWindowStart = now;
-          messageCount = 0;
-        }
-        messageCount++;
-        if (messageCount > MAX_MESSAGES_PER_WINDOW) {
-          safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_RATE_LIMITED' } });
-          cleanup();
           return;
         }
         let payload;
@@ -243,6 +281,18 @@ export function attachGeminiLiveProxy(httpServer) {
           clearTimeout(setupTimer);
         } else if (!setupReceived) {
           safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_SETUP_REQUIRED' } });
+          cleanup();
+          return;
+        }
+        const traffic = inboundMessageGuard(raw.length, payload);
+        if (!traffic.allowed) {
+          console.warn('[ORBIT X] Gemini Live proxy traffic guard rejected client input:', {
+            reason: traffic.reason,
+            audioMessages: traffic.audioMessages,
+            audioBytes: traffic.audioBytes,
+            controlMessages: traffic.controlMessages
+          });
+          safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_PROXY_TRAFFIC_LIMIT' } });
           cleanup();
           return;
         }
