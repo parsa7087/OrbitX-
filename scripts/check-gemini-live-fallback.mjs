@@ -21,7 +21,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.5\.5/);
+assert.match(server, /orbit-voice\.js\?v=1\.5\.6/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
@@ -79,7 +79,7 @@ assert.match(proxy, /upstream\.send\(firstFrame\)/);
 assert.match(proxy, /GEMINI_PERSIAN_VOICE_NAMES/);
 assert.match(proxy, /isDedicatedPersianVoiceSession/);
 assert.match(proxy, /requestedVoiceName/);
-assert.match(client, /inputAudioTranscription: \{\}/);
+assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'en-US'\],\s*customVocabulary:/);
 assert.match(client, /outputAudioTranscription: \{\}/);
 assert.match(client, /audio\/pcm;rate=16000/);
 assert.match(client, /createBuffer\(1, sampleCount, 24000\)/);

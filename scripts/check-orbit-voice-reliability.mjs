@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const client = await readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8');
+const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
+const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+
+assert.match(pages, /orbit-voice\.js\?v=1\.5\.6/);
+assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
+
+const mergeStart = client.indexOf('function mergeTranscript(');
+const mergeEnd = client.indexOf('\nfunction recentConversationContext', mergeStart);
+assert.ok(mergeStart >= 0 && mergeEnd > mergeStart);
+const mergeTranscript = new Function(client.slice(mergeStart, mergeEnd) + '; return mergeTranscript;')();
+assert.equal(mergeTranscript('سلام من', 'من امروز'), 'سلام من امروز');
+assert.equal(mergeTranscript('hello world', 'world again'), 'hello world again');
+assert.equal(mergeTranscript('one two three', 'two three four'), 'one two three four');
+assert.equal(mergeTranscript('سلام', 'سلام خوبی؟'), 'سلام خوبی؟');
+assert.equal(mergeTranscript('first part', 'second part'), 'first part second part');
+
+const resampleStart = client.indexOf('function resampleTo16k(');
+const resampleEnd = client.indexOf('\nfunction pcmToBase64', resampleStart);
+assert.ok(resampleStart >= 0 && resampleEnd > resampleStart);
+const resampleTo16k = new Function(client.slice(resampleStart, resampleEnd) + '; return resampleTo16k;')();
+const dcOut = resampleTo16k(new Float32Array(4800).fill(0.25), 48000);
+assert.equal(dcOut.length, 1600);
+assert.ok(dcOut.every(value => Math.abs(value - 0.25) < 0.015));
+const tone = frequency => Float32Array.from({ length: 4800 }, (_, i) => Math.sin(2 * Math.PI * frequency * i / 48000));
+const rms = data => Math.sqrt(data.reduce((sum, value) => sum + value * value, 0) / data.length);
+const speechBand = rms(resampleTo16k(tone(1000), 48000));
+const aboveNyquist = rms(resampleTo16k(tone(12000), 48000));
+assert.ok(speechBand > 0.55);
+assert.ok(aboveNyquist < speechBand * 0.25);
+
+const queueStart = client.indexOf('function createCoalescedTaskRunner(');
+const queueEnd = client.indexOf('\nlet voiceSelectionRevision', queueStart);
+assert.ok(queueStart >= 0 && queueEnd > queueStart);
+const createCoalescedTaskRunner = new Function(client.slice(queueStart, queueEnd) + '; return createCoalescedTaskRunner;')();
+let releaseFirst;
+const gate = new Promise(resolve => { releaseFirst = resolve; });
+let runs = 0;
+const runner = createCoalescedTaskRunner(async () => { runs++; if (runs === 1) await gate; }, () => true);
+const first = runner();
+await Promise.resolve();
+await Promise.resolve();
+const second = runner();
+releaseFirst();
+await Promise.all([first, second]);
+assert.equal(runs, 2);
+
+assert.match(client, /const pendingStart = voiceStartTask/);
+assert.match(client, /revision !== voiceSelectionRevision/);
+assert.match(client, /disposeGeminiState\(pendingGemini\)/);
+assert.match(client, /if \(microphonePermissionReady\) return Promise\.resolve\(true\)/);
+assert.match(client, /MAX_PENDING_AUDIO_BYTES = 128 \* 1024/);
+assert.match(client, /languageCodes: \['fa-IR', 'en-US'\]/);
+assert.match(client, /customVocabulary: \['ORBIT X', 'Gemini', 'ElevenLabs', 'ChatGPT'\]/);
+const prewarmStart = client.indexOf('function prewarmOnBotEntry()');
+const prewarmEnd = client.indexOf('\nfunction watchBotEntryForVoicePrewarm', prewarmStart);
+assert.ok(prewarmStart >= 0 && prewarmEnd > prewarmStart);
+const prewarm = client.slice(prewarmStart, prewarmEnd);
+assert.match(prewarm, /loadSdk\(\)/);
+assert.match(prewarm, /getGeminiStatus\(\)/);
+assert.match(prewarm, /loadVoices\(\)/);
+assert.doesNotMatch(prewarm, /getUserMedia|fetchVoiceToken|startSession/);
+console.log('[ORBIT X] voice reliability checks passed: transcript overlap, anti-aliased PCM resampling, latest-wins voice switching, pending Gemini cleanup, mic permission cache, bounded audio backlog and bot-entry prewarm.');
