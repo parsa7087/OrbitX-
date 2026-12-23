@@ -863,7 +863,7 @@ function handleGeminiServerMessage(state, payload) {
     flushGeminiPlayback(state);
     setState('listening');
   }
-  const inputText = content.inputTranscription?.text || '';
+  const inputText = content.inputTranscription?.text || content.interimInputTranscription?.text || '';
   const outputText = content.outputTranscription?.text || '';
   if (inputText) {
     if (state.turnComplete) state.turnComplete = false;
