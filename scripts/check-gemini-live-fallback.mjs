@@ -21,7 +21,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.5\.6/);
+assert.match(server, /orbit-voice\.js\?v=1\.5\.7/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
