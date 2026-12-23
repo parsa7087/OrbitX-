@@ -20,6 +20,14 @@ import mountFiles from './src/files.cjs';
 import { mountOrbitPages } from './src/pages.js';
 import { sameOriginStateChangeAllowed } from './src/security-boundaries.js';
 import { normalizeCspReportBatch } from './src/csp-reporting.js';
+import orbitVoiceEngineConfig from './src/orbit-voice-engine-config.cjs';
+
+const {
+  ORBIT_VOICE_REQUIRED_CLIENT_EVENTS,
+  buildOrbitVoiceSpeechEngineConfig,
+  buildOrbitVoiceSpeechEnginePatch,
+  orbitVoiceSpeechEngineConfigMatches
+} = orbitVoiceEngineConfig;
 
 const { verifyElevenLabsVoice } = elevenLabsDiagnostics;
 
@@ -3083,7 +3091,7 @@ async function elevenLabsSpeechEngineRequest(apiKey, route, method = 'GET', body
 }
 
 
-const ORBIT_VOICE_STREAMING_CLIENT_EVENTS = ['agent_chat_response_part', 'tentative_user_transcript'];
+const ORBIT_VOICE_STREAMING_CLIENT_EVENTS = ORBIT_VOICE_REQUIRED_CLIENT_EVENTS;
 
 function orbitVoiceConversationWithStreamingClientEvents(conversation) {
   const current = conversation && typeof conversation === 'object' ? conversation : {};
@@ -3096,39 +3104,41 @@ function orbitVoiceConversationWithStreamingClientEvents(conversation) {
 
 const orbitVoiceEventSetups = new Map();
 
-/* Voice profiles that share one engine would otherwise PATCH it at the same moment; they share one attempt instead. */
-function ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, config) {
+/* Each engine is reconciled once at a time; per-voice engines retain their own TTS and WebSocket route. */
+function ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, config, baseConfig = config) {
   const key = String(engineId || '');
   const shared = orbitVoiceEventSetups.get(key);
   if (shared) return shared;
-  const run = ensureOrbitVoiceStreamingClientEventsOnce(apiKey, engineId, config);
+  const run = ensureOrbitVoiceStreamingClientEventsOnce(apiKey, engineId, config, baseConfig);
   orbitVoiceEventSetups.set(key, run);
   const forget = delay => setTimeout(() => orbitVoiceEventSetups.delete(key), delay).unref?.();
   run.then(result => forget(result === config ? 0 : 60000), () => forget(0));
   return run;
 }
 
-async function ensureOrbitVoiceStreamingClientEventsOnce(apiKey, engineId, config) {
-  const conversation = config?.conversation || {};
-  const currentEvents = Array.isArray(conversation.client_events) ? conversation.client_events : [];
-  if (ORBIT_VOICE_STREAMING_CLIENT_EVENTS.every(event => currentEvents.includes(event))) return config;
+async function ensureOrbitVoiceStreamingClientEventsOnce(apiKey, engineId, config, baseConfig = config) {
+  const patch = buildOrbitVoiceSpeechEnginePatch(baseConfig, config);
+  if (!Object.keys(patch).length) return config;
+
   const endpoint = '/v1/speech-engine/' + encodeURIComponent(engineId);
   try {
-    await elevenLabsSpeechEngineRequest(apiKey, endpoint, 'PATCH', {
-      conversation: orbitVoiceConversationWithStreamingClientEvents(conversation)
-    });
+    await elevenLabsSpeechEngineRequest(apiKey, endpoint, 'PATCH', patch);
     const verified = await elevenLabsSpeechEngineRequest(apiKey, endpoint);
-    const verifiedEvents = Array.isArray(verified?.conversation?.client_events)
-      ? verified.conversation.client_events : [];
-    if (!ORBIT_VOICE_STREAMING_CLIENT_EVENTS.every(event => verifiedEvents.includes(event))) {
-      throw new Error('ElevenLabs did not persist the live text client events.');
+    const expected = buildOrbitVoiceSpeechEngineConfig(baseConfig, verified);
+    if (!orbitVoiceSpeechEngineConfigMatches(verified, expected)) {
+      throw new Error('ElevenLabs did not persist the requested high-quality ASR, VAD and interruption configuration.');
     }
-    console.info('[ORBIT X] live voice text-streaming events enabled:', {
-      events: ORBIT_VOICE_STREAMING_CLIENT_EVENTS.length
+    const eventCount = Array.isArray(verified?.conversation?.client_events)
+      ? verified.conversation.client_events.length : 0;
+    console.info('[ORBIT X] voice ASR/VAD/interruption configuration verified:', {
+      asrQuality: verified?.asr?.quality || 'unknown',
+      vocabularyTerms: Array.isArray(verified?.asr?.keywords) ? verified.asr.keywords.length : 0,
+      backgroundVoiceDetection: verified?.vad?.background_voice_detection === true,
+      clientEvents: eventCount
     });
     return verified;
   } catch (error) {
-    console.warn('[ORBIT X] live text-streaming event setup unavailable; voice remains operational with completed-message delivery:', {
+    console.warn('[ORBIT X] voice ASR/VAD configuration could not be reconciled; current provider settings retained:', {
       status: Number(error?.status) || undefined,
       type: String(error?.name || 'Error').slice(0, 40),
       providerCode: error?.providerCode ? String(error.providerCode).slice(0, 80) : undefined,
@@ -3176,11 +3186,8 @@ async function ensureOrbitVoiceProfile(apiKey, baseConfig, key, voiceId) {
       const requestBody = {
         name: 'ORBIT X Live Voice - ' + key,
         speech_engine: { ...(baseConfig.speech_engine || {}), ws_url: target.url },
-        ...(baseConfig.asr ? { asr: baseConfig.asr } : {}),
+        ...buildOrbitVoiceSpeechEngineConfig(baseConfig, baseConfig),
         tts: { ...(baseConfig.tts || {}), voice_id: voiceId },
-        ...(baseConfig.turn ? { turn: baseConfig.turn } : {}),
-        ...(baseConfig.vad ? { vad: baseConfig.vad } : {}),
-        conversation: orbitVoiceConversationWithStreamingClientEvents(baseConfig.conversation),
         ...(baseConfig.privacy ? { privacy: baseConfig.privacy } : {}),
         ...(baseConfig.call_limits ? { call_limits: baseConfig.call_limits } : {}),
         ...(baseConfig.auth ? { auth: baseConfig.auth } : {}),
@@ -3228,7 +3235,7 @@ async function ensureOrbitVoiceProfile(apiKey, baseConfig, key, voiceId) {
         });
       }
 
-      reconciledProfileConfig = await ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, reconciledProfileConfig);
+      reconciledProfileConfig = await ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, reconciledProfileConfig, baseConfig);
 
       if (oldVoiceId !== voiceId || oldPath !== target.path || remoteNeedsPatch) {
         await db.query(

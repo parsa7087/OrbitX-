@@ -8,13 +8,60 @@ const {
   verifyElevenLabsVoice
 } = require('../src/elevenlabs-diagnostics.cjs');
 
+const {
+  ORBIT_VOICE_ASR_KEYWORDS,
+  ORBIT_VOICE_REQUIRED_CLIENT_EVENTS,
+  buildOrbitVoiceSpeechEngineConfig,
+  buildOrbitVoiceSpeechEnginePatch,
+  orbitVoiceSpeechEngineConfigMatches
+} = require('../src/orbit-voice-engine-config.cjs');
+
+const baseSpeechConfig = {
+  asr: {
+    quality: 'standard',
+    provider: 'elevenlabs',
+    user_input_audio_format: 'pcm_16000',
+    keywords: ['BaseKeyword']
+  },
+  turn: { turn_timeout: 7, turn_eagerness: 'normal' },
+  vad: { background_voice_detection: false, base_vad_option: true },
+  conversation: { client_events: ['audio', 'base_custom_event'] }
+};
+const existingVoiceConfig = {
+  asr: { quality: 'standard', keywords: ['ProfileKeyword'] },
+  turn: { turn_timeout: 11, profile_turn_option: true },
+  vad: { background_voice_detection: false, profile_vad_option: true },
+  conversation: { client_events: ['profile_custom_event'] }
+};
+const expectedVoiceConfig = buildOrbitVoiceSpeechEngineConfig(baseSpeechConfig, existingVoiceConfig);
+assert.equal(expectedVoiceConfig.asr.quality, 'high');
+assert.equal(expectedVoiceConfig.asr.provider, 'elevenlabs');
+assert.equal(expectedVoiceConfig.asr.user_input_audio_format, 'pcm_16000');
+assert.ok(expectedVoiceConfig.asr.keywords.includes('BaseKeyword'));
+assert.ok(expectedVoiceConfig.asr.keywords.includes('ProfileKeyword'));
+assert.ok(expectedVoiceConfig.asr.keywords.includes('اوربیت ایکس'));
+assert.ok(ORBIT_VOICE_ASR_KEYWORDS.length > 10);
+assert.equal(expectedVoiceConfig.turn.turn_timeout, 7);
+assert.equal(expectedVoiceConfig.turn.profile_turn_option, true);
+assert.equal(expectedVoiceConfig.vad.background_voice_detection, true);
+assert.equal(expectedVoiceConfig.vad.profile_vad_option, true);
+assert.ok(ORBIT_VOICE_REQUIRED_CLIENT_EVENTS.includes('interruption'));
+assert.ok(ORBIT_VOICE_REQUIRED_CLIENT_EVENTS.includes('tentative_user_transcript'));
+assert.ok(expectedVoiceConfig.conversation.client_events.includes('base_custom_event'));
+assert.ok(expectedVoiceConfig.conversation.client_events.includes('profile_custom_event'));
+assert.ok(expectedVoiceConfig.conversation.client_events.includes('interruption'));
+const speechConfigPatch = buildOrbitVoiceSpeechEnginePatch(baseSpeechConfig, existingVoiceConfig);
+assert.deepEqual(Object.keys(speechConfigPatch).sort(), ['asr', 'conversation', 'turn', 'vad']);
+assert.equal(orbitVoiceSpeechEngineConfigMatches({ ...existingVoiceConfig, ...expectedVoiceConfig }, expectedVoiceConfig), true);
+
+
 const validSpeechEngineRoute = /^\/ws(?:\/voices\/[a-z0-9_-]+)?$/i;
 for (const route of ['/ws', '/ws/voices/sara', '/ws/voices/myriam', '/ws/voices/javid', '/ws/voices/kasra']) {
   assert.equal(validSpeechEngineRoute.test(route), true, 'Expected valid Speech Engine route: ' + route);
 }
 assert.equal(validSpeechEngineRoute.test('/ws/voices/sara/extra'), false);
 
-const [server, router, client, voiceUi, setup, packageJson, memory, diagnostics] = await Promise.all([
+const [server, router, client, voiceUi, setup, packageJson, memory, diagnostics, engineConfig] = await Promise.all([
   Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
   readFile(new URL('../src/voice-router.cjs', import.meta.url), 'utf8'),
   readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8'),
@@ -22,7 +69,8 @@ const [server, router, client, voiceUi, setup, packageJson, memory, diagnostics]
   readFile(new URL('../public/voice-setup.html', import.meta.url), 'utf8'),
   readFile(new URL('../package.json', import.meta.url), 'utf8'),
   readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8'),
-  readFile(new URL('../src/elevenlabs-diagnostics.cjs', import.meta.url), 'utf8')
+  readFile(new URL('../src/elevenlabs-diagnostics.cjs', import.meta.url), 'utf8'),
+  readFile(new URL('../src/orbit-voice-engine-config.cjs', import.meta.url), 'utf8')
 ]);
 
 assert.ok(JSON.parse(packageJson).dependencies['@elevenlabs/elevenlabs-js']);
@@ -177,8 +225,12 @@ assert.match(server, /remoteWsUrl !== target\.url/);
 assert.match(server, /voice profile WebSocket URL reconciled/);
 assert.match(server, /default Speech Engine WebSocket URL reconciled/);
 assert.match(server, /ORBIT_VOICE_STREAMING_CLIENT_EVENTS/);
-assert.match(server, /agent_chat_response_part/);
-assert.match(server, /tentative_user_transcript/);
+assert.match(server, /buildOrbitVoiceSpeechEngineConfig/);
+assert.match(server, /buildOrbitVoiceSpeechEnginePatch/);
+assert.match(server, /orbitVoiceSpeechEngineConfigMatches/);
+assert.match(server, /backgroundVoiceDetection: verified\?\.vad\?\.background_voice_detection === true/);
+assert.match(engineConfig, /'agent_chat_response_part'/);
+assert.match(engineConfig, /'tentative_user_transcript'/);
 assert.match(server, /ensureOrbitVoiceStreamingClientEvents/);
 assert.match(server, /orbitVoiceConversationWithStreamingClientEvents/);
 assert.match(server, /verifiedDefaultWsUrl !== defaultWsUrl/);
@@ -238,6 +290,9 @@ assert.match(client, /disconnectHandled/);
 assert.match(client, /attemptId !== S\.attempt/);
 assert.match(client, /onStatusChange: statusEvent =>/);
 assert.match(client, /onAgentChatResponsePart: part =>/);
+assert.match(client, /eventType === 'interruption'/);
+assert.match(client, /eventType !== 'tentative_user_transcript' && eventType !== 'user_transcript'/);
+assert.match(client, /S\.lastUserText = text\.trim\(\)/);
 assert.match(client, /onIncomingEvent: event =>/);
 assert.match(client, /handleAgentChatResponsePart\(part\)/);
 assert.match(client, /tentative_user_transcript/);
@@ -273,6 +328,6 @@ assert.match(client, /orbitx:conversation-speaker/);
 assert.match(client, /orbitx:conversation-preview/);
 assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
-assert.match(server, /orbit-voice\.js\?v=1\.5\.6/);
+assert.match(server, /orbit-voice\.js\?v=1\.5\.7/);
 
 console.log('[ORBIT X] Speech Engine checks passed: live user/assistant transcript streaming, client-event reconciliation, WebSocket verification, reconnect safety, voice isolation, token routing, and server-only credentials.');
