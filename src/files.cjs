@@ -355,7 +355,7 @@ function createTools(options) {
     const duration = Number(info.duration);
     const durationAfterVad = Number(info.duration_after_vad);
     const languageProbability = Number(info.language_probability);
-    const wordCount = Number(result.word_count);
+    const wordCount = Number(info.word_count ?? result.word_count);
     return {
       transcript,
       vtt,
