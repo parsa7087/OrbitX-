@@ -24,6 +24,7 @@ assert.ok(html.includes("['Gemini','/api/chat/gemini'],['GapGPT','/api/chat/gapg
 assert.ok(html.includes("function aiApply(){const a=activeAI();try{window.ORBITAI.configureRemote(a?{endpoint:a.e,model:a.m}:{});"));
 const attachmentPart = parts[63];
 assert.ok(attachmentPart.includes("const bento=el('div','ox-bento');") && attachmentPart.includes("b.onclick=()=>{close();picker(a,c);};"), 'file tile must preserve the original animated ORBIT AI attachment picker');
+assert.ok(attachmentPart.includes("t('صوت، سند و متن','Audio, documents & text')"), 'the existing attachment picker must advertise audio, document, and text support');
 assert.ok(!attachmentPart.includes('OrbitFiles'), 'standalone file upload screen must not be wired into the file tile');
 assert.ok(!server.includes('orbit-files.js'), 'standalone file upload script must not be injected into the live page');
 const botStart = html.indexOf('<script id="orbitx-bot-plus-v1367-js">');
