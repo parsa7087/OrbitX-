@@ -45,7 +45,7 @@ assert.equal(updateGeminiInputTranscript(transcriptState, {
 
 assert.match(client, /myriam: Object\.freeze\(\{ voiceName: 'Sulafat', model: 'gemini-4-live' \}\)/);
 assert.match(client, /javid: Object\.freeze\(\{ voiceName: 'Achird', model: 'gemini-4-live' \}\)/);
-assert.match(client, /kasra: Object\.freeze\(\{ voiceName: 'Algieba', model: 'gemini-4-live' \}\);
+assert.match(client, /kasra: Object\.freeze\(\{ voiceName: 'Algieba', model: 'gemini-4-live' \}\)/);
 assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'en-US'\],\s*mode: 'VERBATIM'/);
 assert.match(client, /'انتگرال'/);
 assert.match(client, /'مشتق'/);
