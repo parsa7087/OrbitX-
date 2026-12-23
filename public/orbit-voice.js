@@ -29,7 +29,7 @@ let geminiStatusCachedAt = 0;
 let voiceStartTask = null;
 let microphonePermissionReady = false;
 let microphonePermissionPromise = null;
-const MAX_PENDING_AUDIO_BYTES = 128 * 1024;
+const MAX_PENDING_AUDIO_BYTES = 64 * 1024;
 
 function createVoiceTiming(provider) {
   return { provider, startedAt: performance.now(), marks: Object.create(null), completed: false };
@@ -814,7 +814,7 @@ async function initializeGeminiAudio(state, resources) {
   state.outputGain.gain.value = S.speaker ? 1 : 0;
   state.outputGain.connect(context.destination);
   state.inputSource = context.createMediaStreamSource(state.inputStream);
-  state.processor = context.createScriptProcessor(4096, 1, 1);
+  state.processor = context.createScriptProcessor(2048, 1, 1);
   state.silentGain = context.createGain();
   state.silentGain.gain.value = 0;
   state.inputSource.connect(state.processor);
@@ -991,9 +991,25 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
             } : {})
           },
           systemInstruction: { parts: [{ text: makeGeminiSystemInstruction(pendingText) }] },
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              disabled: false,
+              startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
+              endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
+              prefixPaddingMs: 40,
+              silenceDurationMs: 650
+            },
+            activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'
+          },
           inputAudioTranscription: {
             languageCodes: ['fa-IR', 'en-US'],
-            customVocabulary: ['ORBIT X', 'Gemini', 'ElevenLabs', 'ChatGPT']
+            customVocabulary: [
+              'ORBIT X', 'اوربیت ایکس',
+              'ChatGPT', 'چت‌جی‌پی‌تی', 'چت جی پی تی',
+              'Gemini', 'Google Gemini', 'جمنای', 'گوگل جمنای',
+              'ElevenLabs', 'ایلیون‌لبز',
+              'Groq', 'گروک', 'GitHub', 'گیت‌هاب', 'Render'
+            ]
           },
           outputAudioTranscription: {}
         }
@@ -1437,9 +1453,20 @@ async function startInternal(options = {}) {
       },
       onIncomingEvent: event => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
-        if (event?.type !== 'tentative_user_transcript') return;
-        const text = String(event?.tentative_user_transcription_event?.user_transcript || '');
-        if (text.trim()) updateVoiceStream('user', 'elevenlabs:user:active', text);
+        const eventType = String(event?.type || '');
+        if (eventType === 'interruption') {
+          clearReplyWatchdog();
+          setState('listening');
+          return;
+        }
+        if (eventType !== 'tentative_user_transcript' && eventType !== 'user_transcript') return;
+        const transcriptEvent = event?.tentative_user_transcription_event ||
+          event?.user_transcription_event || event?.user_transcript_event || {};
+        const text = String(transcriptEvent?.user_transcript || '');
+        if (text.trim()) {
+          S.lastUserText = text.trim();
+          updateVoiceStream('user', 'elevenlabs:user:active', text);
+        }
       },
       onModeChange: modeEvent => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
