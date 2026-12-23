@@ -29,9 +29,9 @@ function uniqueTerms(...groups) {
     if (!Array.isArray(group)) continue;
     for (const raw of group) {
       if (typeof raw !== 'string') continue;
-      const value = raw.trim().replace(/\\s+/gu, ' ');
+      const value = raw.trim().replace(/\s+/gu, ' ');
       if (!value) continue;
-      const key = value.normalize('NFKC').toLocaleLowerCase().replace(/[\\s\\u200c]+/gu, '');
+      const key = value.normalize('NFKC').toLocaleLowerCase().replace(/[\s\u200c]+/gu, '');
       if (seen.has(key)) continue;
       seen.add(key);
       values.push(value);
