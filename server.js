@@ -595,7 +595,7 @@ app.use('/api/chat', chatFileLimiter, async (req, res, next) => {
       provider: 'cloudflare-workers-ai',
       requestId: null,
       memory: { persistent: memoryPersisted },
-      fileAnalysis: { provider: 'cloudflare-workers-ai', files: result.files }
+      fileAnalysis: { provider: 'cloudflare-workers-ai', files: result.files, audioFiles: result.audioFiles || [], audioModel: result.audioModel || null }
     };
     setProgress('complete');
     if (req.body?.stream === true) {
