@@ -903,7 +903,7 @@ function recoverGeminiSession(state, error) {
   if ([
     'GEMINI_AUTH_FAILED', 'GEMINI_PERMISSION_DENIED', 'GEMINI_RATE_LIMITED',
     'GEMINI_DAILY_LIMIT', 'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_INVALID',
-    'GEMINI_MODEL_UNAVAILABLE', 'GEMINI_SETUP_INVALID'
+    'GEMINI_MODEL_UNAVAILABLE', 'GEMINI_SETUP_INVALID', 'GEMINI_PROXY_TRAFFIC_LIMIT'
   ].includes(code)) {
     finishVoiceSession(state.generation, explain(Object.assign(new Error('Gemini Live is unavailable.'), { code })));
   } else {
@@ -1131,7 +1131,7 @@ function shouldRetryGeminiStart(error) {
     'GEMINI_NOT_CONFIGURED', 'GEMINI_AUTH_FAILED', 'GEMINI_PERMISSION_DENIED',
     'GEMINI_RATE_LIMITED', 'GEMINI_DAILY_LIMIT', 'GEMINI_CAPACITY_LIMIT',
     'GEMINI_MODEL_INVALID', 'GEMINI_MODEL_UNAVAILABLE', 'GEMINI_ORIGIN_FORBIDDEN',
-    'GEMINI_AUDIO_UNAVAILABLE', 'GEMINI_SETUP_INVALID',
+    'GEMINI_AUDIO_UNAVAILABLE', 'GEMINI_SETUP_INVALID', 'GEMINI_PROXY_TRAFFIC_LIMIT',
     'NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError', 'SecurityError'
   ].includes(code);
 }
@@ -1310,7 +1310,8 @@ function explain(error) {
   if (code === 'GEMINI_PERMISSION_DENIED') return T('پروژه یا کلید Google اجازهٔ استفاده از Gemini Live را ندارد؛ دسترسی API و پروژهٔ متصل به کلید را بررسی کن.', 'The Google project or API key is not permitted to use Gemini Live. Check API access and the key’s project.');
   if (code === 'GEMINI_MODEL_UNAVAILABLE' || code === 'GEMINI_MODEL_INVALID') return T('مدل Gemini Live 1 برای این پروژه در دسترس نیست؛ دسترسی مدل را در AI Studio بررسی کن.', 'Gemini Live 1 is unavailable to this project. Check model access in AI Studio.');
   if (code === 'GEMINI_DAILY_LIMIT') return T('سهمیهٔ روزانهٔ رایگان Gemini Live تمام شده است؛ سهمیه در نیمه‌شب به وقت Pacific بازنشانی می‌شود.', 'The free Gemini Live daily quota is exhausted. It resets at midnight Pacific Time.');
-  if (code === 'GEMINI_RATE_LIMITED') return T('به محدودیت درخواست Gemini Live رسیده‌ای؛ کمی صبر کن و دوباره تلاش کن.', 'Gemini Live is rate-limited. Wait briefly, then try again.');
+  if (code === 'GEMINI_RATE_LIMITED') return T('محدودیت موقت درخواست Gemini Live فعال شده است؛ کمی صبر کن و دوباره تلاش کن.', 'Gemini Live is temporarily rate-limited. Wait briefly, then try again.');
+  if (code === 'GEMINI_PROXY_TRAFFIC_LIMIT') return T('سرعت ارسال داده‌های مکالمه از حد ایمنی بالاتر رفت؛ مکالمه را متوقف کن و دوباره شروع کن.', 'The live audio stream exceeded the proxy safety limit. Stop the conversation and start again.');
   if (code === 'GEMINI_CAPACITY_LIMIT') return T('ظرفیت پنج مکالمهٔ هم‌زمان Gemini Live پر شده است؛ پس از پایان یکی از نشست‌ها دوباره تلاش کن.', 'The five concurrent Gemini Live sessions are in use. Try again after a session ends.');
   if (code === 'GEMINI_SETUP_INVALID') return T('تنظیمات اتصال Gemini Live پذیرفته نشد؛ جزئیات خطا را در لاگ سرور بررسی می‌کنیم.', 'Google rejected the Gemini Live session setup. Check the server diagnostics.');
   if (code === 'GEMINI_TEMPORARY_OVERLOAD' || code === 'GEMINI_RATE_LIMITED' || code === 'GEMINI_CAPACITY_LIMIT') return T('ظرفیت یا محدودیت موقت Gemini Live مانع اتصال شد؛ کمی بعد دوباره تلاش کن.', 'Gemini Live is temporarily overloaded or rate-limited. Try again shortly.');

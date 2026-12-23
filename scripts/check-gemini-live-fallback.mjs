@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { geminiLiveStatus, isAllowedGeminiOrigin } from '../src/gemini-live-proxy.js';
+import { createGeminiInboundMessageGuard, geminiLiveStatus, isAllowedGeminiOrigin } from '../src/gemini-live-proxy.js';
 
 const [server, client, proxy, packageJson, envExample, memory, ui] = await Promise.all([
   Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
@@ -21,7 +21,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.5\.7/);
+assert.match(server, /orbit-voice\.js\?v=1\.5\.8/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
@@ -34,6 +34,10 @@ assert.match(proxy, /model: ' \+ configuredModel\(\)/);
 assert.doesNotMatch(proxy, /gemini-live-1/);
 assert.match(proxy, /MAX_ACTIVE_SESSIONS = 5/);
 assert.match(proxy, /MAX_STARTS_PER_MINUTE = 5/);
+assert.match(proxy, /MAX_AUDIO_MESSAGES_PER_WINDOW = 600/);
+assert.match(proxy, /MAX_AUDIO_BYTES_PER_WINDOW = 2 \* 1024 \* 1024/);
+assert.match(proxy, /MAX_CONTROL_MESSAGES_PER_WINDOW = 60/);
+assert.doesNotMatch(proxy, /MAX_MESSAGES_PER_WINDOW = 220/);
 assert.match(proxy, /classifyGoogleClose/);
 assert.match(proxy, /GEMINI_DAILY_LIMIT/);
 assert.match(proxy, /GEMINI_PERMISSION_DENIED/);
@@ -98,6 +102,7 @@ assert.match(client, /ORBITAI_CHAT_MEMORY/);
 assert.match(client, /recoverGeminiSession/);
 assert.match(client, /GEMINI_DAILY_LIMIT/);
 assert.match(client, /GEMINI_PERMISSION_DENIED/);
+assert.match(client, /GEMINI_PROXY_TRAFFIC_LIMIT/);
 assert.doesNotMatch(client, removedProvider);
 assert.doesNotMatch(client, /x-goog-api-key/);
 assert.match(memory, /recordMessage/);
@@ -108,6 +113,41 @@ assert.match(envExample, /GEMINI_API_KEY=add-google-gemini-api-key-in-render/);
 assert.match(envExample, /GEMINI_LIVE_MODEL=gemini-4-live/);
 assert.doesNotMatch(envExample, removedProvider);
 assert.doesNotMatch(proxy + client + envExample, removedProvider);
+
+// A 2,048-sample ScriptProcessor at 48 kHz emits about 23.4 audio frames/s.
+// These normal live frames exceeded the old 22-message/s aggregate limiter.
+const audioPayload = { realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: 'A'.repeat(1822) } } };
+const sampleFrameIntervalMs = 2048 / 48000 * 1000;
+const rawAudioBytes = Buffer.byteLength(JSON.stringify(audioPayload));
+const realtimeAudioGuard = createGeminiInboundMessageGuard();
+for (let frame = 0; frame < 235; frame++) {
+  const result = realtimeAudioGuard(rawAudioBytes, audioPayload, frame * sampleFrameIntervalMs);
+  assert.equal(result.allowed, true, 'Healthy 48 kHz Gemini audio frames must not be rate-limited.');
+}
+
+// The independent per-session audio message guard remains bounded.
+const boundedAudioGuard = createGeminiInboundMessageGuard({ maxAudioMessages: 600 });
+for (let frame = 0; frame < 600; frame++) {
+  assert.equal(boundedAudioGuard(rawAudioBytes, audioPayload, 0).allowed, true);
+}
+assert.equal(boundedAudioGuard(rawAudioBytes, audioPayload, 0).reason, 'audio_message_rate');
+
+// Audio bytes have their own bounded budget.
+const boundedBytesGuard = createGeminiInboundMessageGuard({ maxAudioBytes: 2 * 1024 * 1024 });
+for (let frame = 0; frame < 4; frame++) {
+  assert.equal(boundedBytesGuard(512 * 1024, audioPayload, 0).allowed, true);
+}
+assert.equal(boundedBytesGuard(512 * 1024, audioPayload, 0).reason, 'audio_byte_rate');
+
+// Control messages are limited separately from microphone frames.
+const controlGuard = createGeminiInboundMessageGuard({ maxControlMessages: 60 });
+for (let message = 0; message < 60; message++) {
+  assert.equal(controlGuard(100, { clientContent: { turns: [] } }, 0).allowed, true);
+}
+assert.equal(controlGuard(100, { clientContent: { turns: [] } }, 0).reason, 'control_message_rate');
+
+// A new 10-second window gets a fresh budget.
+assert.equal(controlGuard(100, { clientContent: { turns: [] } }, 10000).allowed, true);
 
 const originalPrimaryKey = process.env.GEMINI_API_KEY;
 const originalTtsKey = process.env.GEMINI_TTS_API_KEY;
