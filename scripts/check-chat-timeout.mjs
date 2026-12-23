@@ -56,8 +56,14 @@ assert.equal(server.split('Date.now() - state.updatedAt > CHAT_PROGRESS_TTL_MS')
 // oversized or malformed uploaded archives.
 assert.equal(files.split('const FILE_PROCESSING_TIMEOUT_MS = 5 * 60 * 1000;').length - 1, 1,
   'File processing must define one shared five-minute provider timeout.');
-assert.equal(files.split('setTimeout(() => controller.abort(), FILE_PROCESSING_TIMEOUT_MS)').length - 1, 1,
-  'Cloudflare file conversion must use the five-minute timeout.');
+assert.equal(files.split('setTimeout(() => controller.abort(), FILE_PROCESSING_TIMEOUT_MS)').length - 1, 2,
+  'Cloudflare document conversion and audio transcription must both use the five-minute timeout.');
+const conversionStart = files.indexOf('async function convertOne(file)');
+const audioStart = files.indexOf('async function transcribeAudio(file)');
+const preparationStart = files.indexOf('async function prepareAttachments(rawFiles)');
+assert.ok(conversionStart >= 0 && audioStart > conversionStart && preparationStart > audioStart);
+assert.ok(files.slice(conversionStart, audioStart).includes('setTimeout(() => controller.abort(), FILE_PROCESSING_TIMEOUT_MS)'));
+assert.ok(files.slice(audioStart, preparationStart).includes('setTimeout(() => controller.abort(), FILE_PROCESSING_TIMEOUT_MS)'));
 assert.equal(files.split('{ timeout: FILE_PROCESSING_TIMEOUT_MS, maxRetries: 0 }').length - 1, 2,
   'File analysis and generated-file completion must use the five-minute timeout.');
 assert.ok(files.includes('const parseTimeout = setTimeout(() => parseController.abort(), 30000);'),
