@@ -80,6 +80,7 @@ assert.match(proxy, /GEMINI_PERSIAN_VOICE_NAMES/);
 assert.match(proxy, /isDedicatedPersianVoiceSession/);
 assert.match(proxy, /requestedVoiceName/);
 assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'en-US'\],\s*customVocabulary:/);
+assert.match(client, /content\.inputTranscription\?\.text \|\| content\.interimInputTranscription\?\.text/);
 assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 100,\s*silenceDurationMs: 650\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /createScriptProcessor\(2048, 1, 1\)/);
 assert.match(client, /'اوربیت ایکس'/);
