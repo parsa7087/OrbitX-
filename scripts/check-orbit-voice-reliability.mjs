@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.5\.8/);
+assert.match(pages, /orbit-voice\.js\?v=1\.5\.9/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 
 const mergeStart = client.indexOf('function mergeTranscript(');
@@ -17,6 +17,39 @@ assert.equal(mergeTranscript('one two three', 'two three four'), 'one two three 
 assert.equal(mergeTranscript('سلام', 'سلام خوبی؟'), 'سلام خوبی؟');
 assert.equal(mergeTranscript('first part', 'second part'), 'first part second part');
 
+const transcriptHelperStart = client.indexOf('function mergeTranscript(');
+const transcriptHelperEnd = client.indexOf('\nfunction recentConversationContext', transcriptHelperStart);
+assert.ok(transcriptHelperStart >= 0 && transcriptHelperEnd > transcriptHelperStart);
+const updateGeminiInputTranscript = new Function(
+  client.slice(transcriptHelperStart, transcriptHelperEnd) + '\nreturn updateGeminiInputTranscript;'
+)();
+const transcriptState = { inputFinalText: '', inputInterimText: '', inputText: '' };
+assert.equal(updateGeminiInputTranscript(transcriptState, {
+  interimInputTranscription: { text: 'سلام' }
+}), 'سلام');
+assert.equal(updateGeminiInputTranscript(transcriptState, {
+  interimInputTranscription: { text: 'سلام خوبی' }
+}), 'سلام خوبی', 'Interim hypotheses are snapshots and must replace earlier hypotheses.');
+assert.equal(updateGeminiInputTranscript(transcriptState, {
+  inputTranscription: { text: 'سلام خوبی' }
+}), 'سلام خوبی', 'A finalized segment must replace its interim hypothesis.');
+assert.equal(updateGeminiInputTranscript(transcriptState, {
+  interimInputTranscription: { text: 'فردا' }
+}), 'سلام خوبی فردا');
+assert.equal(updateGeminiInputTranscript(transcriptState, {
+  interimInputTranscription: { text: 'فردا ساعت پنج' }
+}), 'سلام خوبی فردا ساعت پنج', 'A revised interim must not duplicate words.');
+assert.equal(updateGeminiInputTranscript(transcriptState, {
+  inputTranscription: { text: 'فردا ساعت پنج' }
+}), 'سلام خوبی فردا ساعت پنج');
+
+assert.match(client, /myriam: Object\.freeze\(\{ voiceName: 'Sulafat', model: 'gemini-4-live' \}\)/);
+assert.match(client, /javid: Object\.freeze\(\{ voiceName: 'Achird', model: 'gemini-4-live' \}\)/);
+assert.match(client, /kasra: Object\.freeze\(\{ voiceName: 'Algieba', model: 'gemini-4-live' \}\);
+assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'en-US'\],\s*mode: 'VERBATIM'/);
+assert.match(client, /'انتگرال'/);
+assert.match(client, /'مشتق'/);
+assert.match(client, /'معادله'/);
 const resampleStart = client.indexOf('function resampleTo16k(');
 const resampleEnd = client.indexOf('\nfunction pcmToBase64', resampleStart);
 assert.ok(resampleStart >= 0 && resampleEnd > resampleStart);
@@ -56,8 +89,8 @@ assert.match(client, /createScriptProcessor\(2048, 1, 1\)/);
 assert.doesNotMatch(client, /createScriptProcessor\(4096, 1, 1\)/);
 assert.match(client, /startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH'/);
 assert.match(client, /endOfSpeechSensitivity: 'END_SENSITIVITY_LOW'/);
-assert.match(client, /prefixPaddingMs: 100/);
-assert.match(client, /silenceDurationMs: 650/);
+assert.match(client, /prefixPaddingMs: 200/);
+assert.match(client, /silenceDurationMs: 850/);
 assert.match(client, /activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /eventType === 'interruption'/);
 assert.match(client, /languageCodes: \['fa-IR', 'en-US'\]/);
