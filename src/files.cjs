@@ -626,6 +626,7 @@ function hitAllowed(map, ip, max) {
 function mountFiles(app, options = {}) {
   const tools = createTools(options);
   const hits = new Map();
+  const audioHits = new Map();
   const getIp = req => String(req.ip || req.socket?.remoteAddress || 'unknown');
 
   app.get('/api/files/status', async (_req, res) => {
@@ -638,6 +639,9 @@ function mountFiles(app, options = {}) {
           ok: false,
           provider: 'cloudflare-workers-ai',
           analysis: false,
+          audioAnalysis: tools.configured,
+          audioModel: AUDIO_MODEL_DEFAULT,
+          audioFormats: [...AUDIO_EXT],
           fileCreation: !!options.client,
           code: auth ? 'CLOUDFLARE_FILES_PERMISSION' : state.reason === 'not_configured' ? 'CLOUDFLARE_NOT_CONFIGURED' : 'CLOUDFLARE_FILES_STATUS_UNAVAILABLE'
         });
@@ -646,6 +650,9 @@ function mountFiles(app, options = {}) {
         ok: true,
         provider: 'cloudflare-workers-ai',
         analysis: true,
+        audioAnalysis: tools.configured,
+        audioModel: AUDIO_MODEL_DEFAULT,
+        audioFormats: [...AUDIO_EXT],
         fileCreation: !!options.client,
         model: options.model || MODEL_DEFAULT,
         formats: state.formats
@@ -659,6 +666,13 @@ function mountFiles(app, options = {}) {
   app.post('/api/files', express.json({ limit: '12mb', strict: true }), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (!hitAllowed(hits, getIp(req), 6)) return res.status(429).json({ error: 'تعداد درخواست‌های تحلیل فایل زیاد است؛ یک دقیقه دیگر تلاش کنید.', code: 'CLOUDFLARE_FILES_RATE_LIMIT' });
+    const requestedFiles = Array.isArray(req.body?.files) ? req.body.files : [];
+    if (
+      requestedFiles.some(file => AUDIO_EXT.has(extOf(file?.name))) &&
+      !hitAllowed(audioHits, getIp(req), 3)
+    ) {
+      return res.status(429).json({ error: 'برای حفظ سهمیهٔ تشخیص صوت، حداکثر سه فایل صوتی در هر دقیقه قابل پردازش است.', code: 'CLOUDFLARE_AUDIO_RATE_LIMITED' });
+    }
     try {
       const result = await tools.analyze(req.body?.files, req.body?.prompt);
       return res.json({ text: result.text, provider: 'cloudflare-workers-ai', model: result.model, files: result.files, audioFiles: result.audioFiles || [], audioModel: result.audioModel || null });
