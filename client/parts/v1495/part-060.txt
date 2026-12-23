@@ -45,11 +45,15 @@ async function orbitRemoteReply(message,extra){
  const endpoint=ORBIT_REMOTE_CONFIG.endpoint,controller=new AbortController();orbitRemoteReply.abort=()=>controller.abort();
  const timer=setTimeout(()=>controller.abort(),ORBIT_CHAT_TIMEOUT_MS);
  try{
-  const payload={message,model:ORBIT_REMOTE_CONFIG.model||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments:extra?.attachments||[]};
-  if(endpoint==='/api/chat/gapgpt')payload.stream=true;
+  const attachments=Array.isArray(extra?.attachments)?extra.attachments:[];
+  const payload={message,model:ORBIT_REMOTE_CONFIG.model||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments};
+  // File analysis can take longer than a silent HTTP connection survives.
+  // Ask the server for SSE keepalives whenever an attachment is present.
+  if(endpoint==='/api/chat/gapgpt'||attachments.length)payload.stream=true;
   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'same-origin',signal:controller.signal});
   const data=await orbitReadBody(response);
   if(!response.ok){const detail=typeof data==='string'?data:(data?.error||data?.message||data?.code);throw new Error(String(detail||('سرویس هوش مصنوعی پاسخگو نبود ('+response.status+').')).slice(0,500));}
+  if(data&&typeof data==='object'&&typeof data.error==='string')throw new Error(String(data.error).slice(0,500));
   const answer=orbitPickText(data);
   if(typeof answer!=='string'||!answer.trim())throw new Error('پاسخ سرویس خالی یا با قالب ناشناخته بود.');
   orbitRemoteReply.sources=window.orbitxSources?.normalize(data,answer)||(Array.isArray(data?.webSources)?data.webSources:[]);
