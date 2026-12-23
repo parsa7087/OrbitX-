@@ -71,4 +71,27 @@ assert.ok(files.includes('const parseTimeout = setTimeout(() => parseController.
 assert.ok(packageJson.scripts?.check?.includes('node scripts/check-chat-timeout.mjs'),
   'The timeout regression test must run as part of npm run check.');
 
+
+assert.ok(remote.includes('const attachments=Array.isArray(extra?.attachments)?extra.attachments:[];'),
+  'The active client must normalize attachments before selecting the streaming transport.');
+assert.ok(remote.includes("if(endpoint==='/api/chat/gapgpt'||attachments.length)payload.stream=true;"),
+  'Every request with attachments must request the server heartbeat stream.');
+assert.ok(remote.includes("if(data&&typeof data==='object'&&typeof data.error==='string')throw new Error("),
+  'A streamed server-side analysis error must be shown as its real message.');
+const fileMiddlewareStart = server.indexOf("app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) => {");
+const fileMiddlewareEnd = server.indexOf('\\n\\nconst instructions = ', fileMiddlewareStart);
+assert.ok(fileMiddlewareStart >= 0 && fileMiddlewareEnd > fileMiddlewareStart,
+  'The provider-independent file-analysis middleware must remain present.');
+const fileMiddleware = server.slice(fileMiddlewareStart, fileMiddlewareEnd);
+assert.ok(fileMiddleware.includes('const wantsStream = req.body?.stream === true;'),
+  'The file-analysis middleware must detect the requested streaming transport.');
+assert.ok(fileMiddleware.includes("res.write(': keep-alive\\n\\n');"),
+  'Long-running file analysis must periodically write SSE heartbeats.');
+assert.ok(fileMiddleware.includes('}, 10000);'),
+  'SSE heartbeats must be sent at a bounded interval.');
+assert.ok(fileMiddleware.includes('sendFileEvent(failure);'),
+  'Errors after SSE headers are sent must reach the client in the stream.');
+assert.ok(fileMiddleware.includes('elapsedMs: Date.now() - startedAt'),
+  'File-analysis requests must log bounded timing diagnostics without file contents.');
+
 console.info('[ORBIT X] Chat timeout regression checks passed: browser, Gemini, Groq/OpenAI, Cloudflare, GapGPT, web search, file analysis and file creation all use five minutes.');
