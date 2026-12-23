@@ -14,6 +14,7 @@ server. The server also holds every API key, so no secret ever reaches the brows
   `/` (`public/index.html`) redirects to it. Older page versions are still served by their own routes.
 - Chat providers: Groq (`/api/chat`), Cloudflare Workers AI (`/api/chat/cloudflare`), Gemini (`/api/chat/gemini`),
   GapGPT (`/api/chat/gapgpt`). Persian speech: `/api/tts/persian`. Live voice: `/api/voice/*`.
+- Attachments can include audio files; Cloudflare Whisper Large V3 Turbo transcribes them, then the existing Cloudflare Gemma model analyzes the transcript. Supported audio: MP3, M4A, WAV, FLAC, OGG/OPUS, WebM, and AAC.
 - Long-term conversation memory lives in Neon Postgres (`src/memory.js`); it is optional and off without `DATABASE_URL`.
 
 ## Run locally
