@@ -444,7 +444,20 @@ function createTools(options) {
     if (!Array.isArray(rawFiles)) throw Object.assign(new Error('فهرست فایل‌ها معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_LIST' });
     if (rawFiles.length > MAX_FILES) throw Object.assign(new Error('حداکثر پنج فایل در هر درخواست قابل ارسال است.'), { status: 413, code: 'CLOUDFLARE_FILE_COUNT' });
     if (!rawFiles.length) return { text: '', imageParts: [], files: [] };
-    const liveFormats = await supportedFormats();
+    // Audio, text, image, and locally parsed Office formats do not need a
+    // Markdown-conversion capability lookup. Avoid an unrelated upstream request.
+    const needsDynamicFormatLookup = rawFiles.some(file => {
+      const ext = extOf(file?.name);
+      const type = String(file?.type || '').toLowerCase().split(';')[0].trim();
+      return !AUDIO_EXT.has(ext) &&
+        !TEXT_EXT.has(ext) &&
+        !MARKDOWN_EXT.has(ext) &&
+        !LOCAL_PARSER_EXT.has(ext) &&
+        !type.startsWith('image/');
+    });
+    const liveFormats = needsDynamicFormatLookup
+      ? await supportedFormats()
+      : { ok: false, map: new Map() };
     const formatMap = liveFormats.ok ? liveFormats.map : new Map();
     const decoded = rawFiles.map(file => decodeAttachment(file, formatMap));
     const audioCount = decoded.filter(file => AUDIO_EXT.has(file.ext)).length;
@@ -648,7 +661,7 @@ function mountFiles(app, options = {}) {
     if (!hitAllowed(hits, getIp(req), 6)) return res.status(429).json({ error: 'تعداد درخواست‌های تحلیل فایل زیاد است؛ یک دقیقه دیگر تلاش کنید.', code: 'CLOUDFLARE_FILES_RATE_LIMIT' });
     try {
       const result = await tools.analyze(req.body?.files, req.body?.prompt);
-      return res.json({ text: result.text, provider: 'cloudflare-workers-ai', model: result.model, files: result.files });
+      return res.json({ text: result.text, provider: 'cloudflare-workers-ai', model: result.model, files: result.files, audioFiles: result.audioFiles || [], audioModel: result.audioModel || null });
     } catch (error) {
       const status = Number(error?.status) || 502;
       console.warn('[ORBIT X files] analysis failed:', { status, code: error?.code || undefined, name: String(error?.name || 'Error').slice(0, 50) });
