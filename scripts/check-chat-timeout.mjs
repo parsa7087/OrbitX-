@@ -79,7 +79,7 @@ assert.ok(remote.includes("if(endpoint==='/api/chat/gapgpt'||attachments.length)
 assert.ok(remote.includes("if(data&&typeof data==='object'&&typeof data.error==='string')throw new Error("),
   'A streamed server-side analysis error must be shown as its real message.');
 const fileMiddlewareStart = server.indexOf("app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) => {");
-const fileMiddlewareEnd = server.indexOf('\\n\\nconst instructions = ', fileMiddlewareStart);
+const fileMiddlewareEnd = server.indexOf('\n\nconst instructions = ', fileMiddlewareStart);
 assert.ok(fileMiddlewareStart >= 0 && fileMiddlewareEnd > fileMiddlewareStart,
   'The provider-independent file-analysis middleware must remain present.');
 const fileMiddleware = server.slice(fileMiddlewareStart, fileMiddlewareEnd);
