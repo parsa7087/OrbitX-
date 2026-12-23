@@ -16,9 +16,9 @@ const S = {
   liveTextStreams: new Map(), completedTextStreams: new Map()
 };
 const GEMINI_VOICE_PROFILES = Object.freeze({
-  myriam: Object.freeze({ voiceName: 'Sulafat', model: 'gemini-3.8-live' }),
-  javid: Object.freeze({ voiceName: 'Achird', model: 'gemini-3.8-live' }),
-  kasra: Object.freeze({ voiceName: 'Algieba', model: 'gemini-3.8-live' })
+  myriam: Object.freeze({ voiceName: 'Sulafat', model: 'gemini-4-live' }),
+  javid: Object.freeze({ voiceName: 'Achird', model: 'gemini-4-live' }),
+  kasra: Object.freeze({ voiceName: 'Algieba', model: 'gemini-4-live' })
 });
 const RECONNECT_DELAYS = [800, 1700, 3400];
 const MAX_RECONNECT_ATTEMPTS = RECONNECT_DELAYS.length;
@@ -594,6 +594,25 @@ function mergeTranscript(current, next) {
   }
   return a + ' ' + b;
 }
+function updateGeminiInputTranscript(state, content) {
+  const finalText = String(content?.inputTranscription?.text || '').trim();
+  const interimText = String(content?.interimInputTranscription?.text || '').trim();
+
+  // Interim hypotheses are snapshots that can be revised on every audio frame.
+  // Never append one interim snapshot to the previous snapshot.
+  if (finalText) {
+    state.inputFinalText = mergeTranscript(state.inputFinalText, finalText);
+    state.inputInterimText = '';
+  } else if (interimText) {
+    state.inputInterimText = interimText;
+  }
+
+  state.inputText = state.inputInterimText
+    ? mergeTranscript(state.inputFinalText, state.inputInterimText)
+    : String(state.inputFinalText || '');
+  return state.inputText;
+}
+
 function recentConversationContext(pendingText) {
   if (!log) return '';
   const items = Array.from(log.querySelectorAll('.obot-msg.me, .obot-msg.bot'))
@@ -613,8 +632,8 @@ function recentConversationContext(pendingText) {
 function makeGeminiSystemInstruction(pendingText) {
   const isEnglish = document.documentElement.lang === 'en';
   const base = isEnglish
-    ? 'You are ORBIT X, a helpful real-time voice assistant. Continue the existing conversation naturally. Be accurate, concise when appropriate, and never claim to have used tools you did not use. Speak in the language the user uses.'
-    : 'تو دستیار صوتی ORBIT X هستی. مکالمه را طبیعی و پیوسته ادامه بده. زبان پیش‌فرض فارسی معیار ایران است؛ اگر کاربر انگلیسی صحبت کرد، انگلیسی پاسخ بده. دقیق، روشن و طبیعی حرف بزن. از تکرار بی‌دلیل سؤال کاربر خودداری کن. اگر پاسخ قبلی در دسترس نیست، صادقانه بگو. از ادعای استفاده از ابزار یا حافظه‌ای که واقعاً در اختیار این اتصال نیست خودداری کن.';
+    ? 'You are ORBIT X, a helpful real-time voice assistant. Continue the existing conversation naturally. Listen carefully to the exact words the user says. Preserve names, numbers, technical terms, and mixed Persian-English phrases; do not silently substitute or guess unclear words. Ask a brief clarification when a key word is genuinely unclear. Be accurate, concise when appropriate, and never claim to have used tools you did not use. Speak in the language the user uses.'
+    : 'تو دستیار صوتی ORBIT X هستی. مکالمه را طبیعی و پیوسته ادامه بده. زبان پیش‌فرض فارسی معیار ایران است و ممکن است کاربر واژه‌های انگلیسی را میان جملهٔ فارسی به کار ببرد. به واژه‌های دقیق گفته‌شده، نام‌ها، عددها، اصطلاحات فنی و عبارت‌های ریاضی توجه کن؛ آن‌ها را خودسرانه جایگزین یا ترجمه نکن. اگر یک واژهٔ مهم واقعاً نامفهوم بود، به‌جای حدس‌زدن کوتاه سؤال کن. اگر پاسخ قبلی در دسترس نیست، صادقانه بگو و از ادعای استفاده از ابزار یا حافظه‌ای که در این اتصال نداری خودداری کن.';
   const context = recentConversationContext(pendingText);
   return context ? base + '\n\nزمینهٔ اخیر گفت‌وگو (برای حفظ پیوستگی):\n' + context : base;
 }
@@ -742,6 +761,8 @@ function commitGeminiTranscripts(state) {
   if (persisted.length) void persistGeminiVoiceMessages(state, persisted);
   state.seededUserText = '';
   state.inputText = '';
+  state.inputFinalText = '';
+  state.inputInterimText = '';
   state.outputText = '';
   state.inputStreamKey = '';
   state.outputStreamKey = '';
@@ -863,12 +884,12 @@ function handleGeminiServerMessage(state, payload) {
     flushGeminiPlayback(state);
     setState('listening');
   }
-  const inputText = content.inputTranscription?.text || content.interimInputTranscription?.text || '';
+  const hasInputTranscription = !!(content.inputTranscription || content.interimInputTranscription);
   const outputText = content.outputTranscription?.text || '';
-  if (inputText) {
+  if (hasInputTranscription) {
     if (state.turnComplete) state.turnComplete = false;
-    state.inputText = mergeTranscript(state.inputText, inputText);
-    if (!state.seededUserText) {
+    state.inputText = updateGeminiInputTranscript(state, content);
+    if (state.inputText && !state.seededUserText) {
       state.inputStreamKey ||= 'gemini:' + state.generation + ':user:' + (++state.streamSequence);
       updateVoiceStream('user', state.inputStreamKey, state.inputText);
     }
@@ -949,7 +970,8 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     inputStream: null, inputSource: null, processor: null, silentGain: null, outputGain: null,
     audioContext: null, sharedAudioResources: true, audioReadyPromise: null,
     sources: new Set(), playhead: 0, inputLevel: 0, outputLevel: 0,
-    inputText: '', outputText: '', seededUserText: String(pendingText || '').trim(),
+    inputText: '', inputFinalText: '', inputInterimText: '',
+    outputText: '', seededUserText: String(pendingText || '').trim(),
     inputStreamKey: '', outputStreamKey: '', streamSequence: 0,
     lastCommittedOutput: '', turnComplete: false, turnTimer: 0, setupTimer: 0,
     audioStarting: false, timing
@@ -984,6 +1006,7 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
             responseModalities: ['AUDIO'],
             ...(selectedGeminiProfile ? {
               speechConfig: {
+                languageCode: 'fa-IR',
                 voiceConfig: {
                   prebuiltVoiceConfig: { voiceName: selectedGeminiProfile.voiceName }
                 }
@@ -996,19 +1019,28 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
               disabled: false,
               startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
               endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
-              prefixPaddingMs: 100,
-              silenceDurationMs: 650
+              prefixPaddingMs: 200,
+              silenceDurationMs: 850
             },
             activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'
           },
           inputAudioTranscription: {
             languageCodes: ['fa-IR', 'en-US'],
+            mode: 'VERBATIM',
             customVocabulary: [
-              'ORBIT X', 'اوربیت ایکس',
+              'ORBIT X', 'OrbitX', 'اوربیت ایکس',
               'ChatGPT', 'چت‌جی‌پی‌تی', 'چت جی پی تی',
               'Gemini', 'Google Gemini', 'جمنای', 'گوگل جمنای',
               'ElevenLabs', 'ایلیون‌لبز',
-              'Groq', 'گروک', 'GitHub', 'گیت‌هاب', 'Render'
+              'Groq', 'گروک', 'GitHub', 'گیت‌هاب', 'Render', 'Neon',
+              'JavaScript', 'جاوااسکریپت', 'TypeScript', 'تایپ‌اسکریپت',
+              'LaTeX', 'لاتک', 'KaTeX', 'کیتکس', 'WebSocket', 'وب‌سوکت',
+              'API', 'ای‌پی‌آی', 'Android', 'اندروید',
+              'معادله', 'نامعادله', 'مشتق', 'انتگرال', 'حد', 'تابع',
+              'چندجمله‌ای', 'ماتریس', 'بردار', 'لگاریتم', 'مثلثات',
+              'احتمال', 'هندسه', 'حسابان', 'کسر', 'توان', 'رادیکال',
+              'مخرج', 'صورت', 'ضریب', 'ریشه', 'نمودار', 'محاسبه',
+              'فیزیک', 'شیمی', 'فرمول', 'متغیر'
             ]
           },
           outputAudioTranscription: {}
