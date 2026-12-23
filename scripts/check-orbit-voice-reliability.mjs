@@ -56,7 +56,7 @@ assert.match(client, /createScriptProcessor\(2048, 1, 1\)/);
 assert.doesNotMatch(client, /createScriptProcessor\(4096, 1, 1\)/);
 assert.match(client, /startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH'/);
 assert.match(client, /endOfSpeechSensitivity: 'END_SENSITIVITY_LOW'/);
-assert.match(client, /prefixPaddingMs: 40/);
+assert.match(client, /prefixPaddingMs: 100/);
 assert.match(client, /silenceDurationMs: 650/);
 assert.match(client, /activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /eventType === 'interruption'/);
