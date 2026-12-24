@@ -313,7 +313,7 @@ assert.match(client, /clearReconnectTimer/);
 assert.match(client, /requestIdleCallback/);
 assert.match(client, /warmVoiceTransport\(\)/);
 assert.match(client, /fetch\('\/api\/voice\/voices'/);
-assert.match(client, /fetchVoiceToken\(voiceKey\)/);
+assert.match(client, /fetchVoiceToken\(voiceKey, transport\)/);
 assert.match(client, /const modulePromise = loadSdk\(\)/);
 assert.match(client, /orbitx:conversation-voice/);
 assert.match(client, /restartForVoice/);
