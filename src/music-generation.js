@@ -555,6 +555,25 @@ export async function generateAceMusicFlash({ prompt, token, instrumental = fals
     try {
       quotaSnapshot = await readAceMusicZeroGpuQuota({ token: secret, fetchImpl });
     } catch {}
+    if (quotaSnapshot?.code === 'MUSIC_ZERO_GPU_QUOTA_PERMISSION_REQUIRED') {
+      const error = new MusicGenerationError(
+        'توکن HF_TOKEN برای خواندن وضعیت سهمیهٔ حساب Hugging Face مجوز Billing لازم را ندارد. اگر توکن Fine-grained است، مجوز «Billing > Read billing usage and payment method status» را به همان توکن اضافه کنید یا از یک User Access Token معتبر با دسترسی خواندن سهمیه استفاده کنید. تا تأیید احراز هویت، ORBIT X درخواست GPU را ارسال نمی‌کند.',
+        503,
+        'MUSIC_ZERO_GPU_QUOTA_PERMISSION_REQUIRED'
+      );
+      error.beforeQueue = true;
+      throw error;
+    }
+    if (quotaSnapshot?.available) {
+      console.info('[ORBIT X] HF ZeroGPU quota preflight verified:', {
+        remainingSeconds: quotaSnapshot.remainingSeconds,
+        exhausted: quotaSnapshot.exhausted
+      });
+    } else if (quotaSnapshot?.code) {
+      console.warn('[ORBIT X] HF ZeroGPU quota preflight unavailable:', {
+        code: quotaSnapshot.code
+      });
+    }
     if (quotaSnapshot?.available && quotaSnapshot.exhausted) {
       const resetNote = quotaSnapshot.resetAt
         ? ' زمان بازنشانی اعلام‌شده: ' + quotaSnapshot.resetAt + '.'
