@@ -85,6 +85,116 @@ function preferredDitModelValue(component) {
     : componentDefault(component);
 }
 
+
+function initializationStatusComponent(config) {
+  const components = Array.isArray(config?.components) ? config.components : [];
+  return components.find(component => {
+    const props = component?.props || {};
+    return norm(props.label || '') === 'status' || norm(props.elem_id || '') === 'init status';
+  }) || null;
+}
+
+function sanitizeInitializationStatus(value) {
+  return String(value ?? '')
+    .replace(/Bearer\\s+[^\\s]+/gi, '[redacted]')
+    .replace(/\\bhf_[A-Za-z0-9_-]{8,}\\b/g, '[redacted]')
+    .replace(/[\\u0000-\\u0008\\u000B\\u000C-\\u001F]/g, ' ')
+    .trim()
+    .slice(0, 2400);
+}
+
+/**
+ * Read ACE-Step's startup Status textbox from Gradio /config. The official
+ * Space fills it from app.py's init_status before accepting generation calls.
+ */
+export function inspectSpaceInitialization(config) {
+  const statusComponent = initializationStatusComponent(config);
+  const props = statusComponent?.props || {};
+  const status = sanitizeInitializationStatus(props.value ?? props.default ?? '');
+  if (!status) {
+    return { known: false, debugUi: false, primaryReady: false, readyModels: [], status: '' };
+  }
+
+  const debugUi = /DEBUG_UI\\s+mode/i.test(status) &&
+    /models not loaded|generation is disabled|skipping model initialization/i.test(status);
+  const primaryReady = /model initialized successfully/i.test(status);
+  const modelComponents = (Array.isArray(config?.components) ? config.components : [])
+    .filter(component => isDitModelSelector(component, {}));
+  const primaryModel = modelComponents.length ? componentDefault(modelComponents[0]) : null;
+  const readyModels = [];
+
+  if (primaryReady && primaryModel !== null && primaryModel !== undefined && String(primaryModel).trim()) {
+    readyModels.push(String(primaryModel));
+  }
+  const secondarySuccess = status.match(/(?:✅|✓)?\\s*DiT model 2:\\s*([^\\s\\r\\n]+)/i);
+  if (secondarySuccess?.[1]) readyModels.push(secondarySuccess[1]);
+
+  const explicitFailure = /error initializing model|initialization issue|initialisation issue|DiT model [12] failed:|models not loaded|generation is disabled/i.test(status);
+  return {
+    known: debugUi || primaryReady || Boolean(secondarySuccess) || explicitFailure,
+    debugUi,
+    primaryReady,
+    primaryModel: primaryModel == null ? null : String(primaryModel),
+    readyModels: [...new Set(readyModels)],
+    status
+  };
+}
+
+function initializationFailure(readiness) {
+  const detail = cleanStatusText(readiness?.status || '');
+  if (readiness?.debugUi) {
+    return new MusicGenerationError(
+      'Space میزبان ACE-Step در حالت DEBUG_UI اجرا شده و عمداً مدل‌های تولید را بارگذاری نکرده است؛ درخواست پیش از صف متوقف شد. مدیر Space باید DEBUG_UI را خاموش یا حذف کند و Space را دوباره راه‌اندازی کند.' +
+        (detail ? ' وضعیت میزبان: ' + detail : ''),
+      503,
+      'MUSIC_PROVIDER_DEBUG_UI'
+    );
+  }
+  return new MusicGenerationError(
+    'هیچ handler آماده‌ای در Space میزبان ACE-Step شناسایی نشد؛ مدل اصلی و مدل جایگزین هنگام راه‌اندازی initialize نشده‌اند. درخواست برای جلوگیری از مصرف بیهودهٔ ظرفیت صف ارسال نشد.' +
+      (detail ? ' وضعیت میزبان: ' + detail : ''),
+    503,
+    'MUSIC_PROVIDER_MODEL_INIT_FAILED'
+  );
+}
+
+/**
+ * Use an upstream-confirmed initialized handler. Keep Turbo-first fallback
+ * only for Space revisions that do not expose their startup Status textbox.
+ */
+export function resolveInitializedDitModel(config, readiness = inspectSpaceInitialization(config)) {
+  const components = Array.isArray(config?.components) ? config.components : [];
+  const selector = components.find(component => isDitModelSelector(component, {})) || null;
+
+  if (!readiness?.known) return selector ? preferredDitModelValue(selector) : null;
+  if (readiness.debugUi || !Array.isArray(readiness.readyModels) || readiness.readyModels.length === 0) {
+    throw initializationFailure(readiness);
+  }
+  if (!selector) {
+    if (readiness.primaryReady) return null;
+    throw initializationFailure(readiness);
+  }
+
+  const choices = Array.isArray(selector?.props?.choices) ? selector.props.choices : [];
+  const ready = new Set(readiness.readyModels.map(value => norm(value)));
+  const entries = choices.map(choice => ({
+    value: componentChoiceRawValue(choice),
+    normalized: norm(componentChoiceRawValue(choice))
+  })).filter(item => item.value !== undefined && item.value !== null);
+
+  const turbo = entries.find(item => item.normalized === 'acestep v15 turbo' && ready.has(item.normalized));
+  if (turbo) return turbo.value;
+
+  const defaultValue = componentDefault(selector);
+  if (defaultValue !== null && defaultValue !== undefined && ready.has(norm(defaultValue))) return defaultValue;
+
+  const anyReady = entries.find(item => ready.has(item.normalized));
+  if (anyReady) return anyReady.value;
+  if (readiness.primaryReady && defaultValue !== null && defaultValue !== undefined) return defaultValue;
+
+  throw initializationFailure(readiness);
+}
+
 function isGenerationModeComponent(component, parameter = {}) {
   const identity = norm([parameterText(parameter), componentIdentityText(component)].filter(Boolean).join(' '));
   if (/\bgeneration mode\b/.test(identity)) return true;
@@ -200,7 +310,7 @@ function chooseValue(component, prompt, options, parameter = {}) {
   const parameterName = parameterText(parameter);
   const identity = norm([parameterName, componentIdentityText(component)].filter(Boolean).join(' '));
 
-  if (isDitModelSelector(component, parameter)) return preferredDitModelValue(component);
+  if (isDitModelSelector(component, parameter)) return options.modelValue ?? preferredDitModelValue(component);
   if (isFiveHzLmControl(component, parameter)) return false;
   if (isGenerationModeComponent(component, parameter)) return 'custom';
   if (isSimpleQueryComponent(component, parameter)) return '';
@@ -243,7 +353,7 @@ export function buildGenerationInput(config, candidate, prompt, options = {}) {
   const data = inputComponents.map((component, index) => chooseValue(
     component,
     prompt,
-    { instrumental: !!options.instrumental },
+    { instrumental: !!options.instrumental, modelValue: options.modelValue },
     parameters[index] || {}
   ));
 
@@ -670,7 +780,9 @@ export async function generateAceStepMusic({ prompt, token, instrumental = false
     const config = await checkedJson(configResponse, 'پیکربندی');
     const info = await checkedJson(infoResponse, 'API');
     const candidate = discoverGenerationDependency(config, info);
-    const data = buildGenerationInput(config, candidate, cleanPrompt, { instrumental });
+    const readiness = inspectSpaceInitialization(config);
+    const modelValue = resolveInitializedDitModel(config, readiness);
+    const data = buildGenerationInput(config, candidate, cleanPrompt, { instrumental, modelValue });
     const parameters = Array.isArray(candidate?.endpointInfo?.parameters) ? candidate.endpointInfo.parameters : [];
     const modeIndex = candidate.inputComponents.findIndex((component, index) =>
       isGenerationModeComponent(component, parameters[index] || {}));
@@ -690,6 +802,8 @@ export async function generateAceStepMusic({ prompt, token, instrumental = false
       inputCount: data.length,
       generationMode: data[modeIndex],
       selectedModel,
+      initializationStatusAvailable: readiness.known,
+      initializedModelCount: readiness.readyModels.length,
       aceStepV15Schema: aceStepV15,
       lmControlsDisabled: true
     });
