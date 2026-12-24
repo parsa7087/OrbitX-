@@ -312,8 +312,8 @@ assert.match(voiceTokenClient, /await memoryBridge\.ready/,
   'Voice-token issuance must preserve the identity bootstrap so transcripts attach to the final conversation ID.');
 assert.match(client, /const \[module, token\] = await Promise\.all\(\[modulePromise, tokenPromise, micPromise\]\)/,
   'SDK load, token issuance and microphone preflight must overlap.');
-assert.match(client, /connectionDelay: \{ android: 1500, ios: 0, default: 0 \}/,
-  'Keep a shorter Android audio settling delay while preserving iOS and desktop defaults.');
+assert.match(client, /connectionDelay: \{ android: 3000, ios: 0, default: 0 \}/,
+  'Restore the SDK Android audio-route settling delay to avoid dropping the first microphone utterance.');
 assert.match(client, /requestIdleCallback\(warm, \{ timeout: 400 \}\)/,
   'The browser SDK should be prewarmed promptly without blocking page rendering.');
 assert.match(client, /const voiceSheet = document\.querySelector\('body \.ob-vwrap'\)/);
