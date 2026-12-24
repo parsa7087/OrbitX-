@@ -19,14 +19,14 @@ assert.equal(parsed.audioParts[0].inlineData.mimeType, 'audio/mpeg');
 assert.equal(parsed.imageParts[0].inlineData.mimeType, 'image/png');
 
 for (const [name, mime, expected] of [
-  ['voice.mp3', 'audio/mp3', 'audio/mpeg'],
-  ['voice.wav', 'audio/wav', 'audio/wav'],
+  ['voice.mp3', 'audio/mp3', 'audio/mp3'],
+  ['voice.mp3', 'audio/mpeg', 'audio/mpeg'],
+  ['voice.mpga', 'audio/mpga', 'audio/mpga'],
+  ['voice.mpa', 'audio/mpa', 'audio/mpa'],
   ['voice.flac', 'audio/flac', 'audio/flac'],
-  ['voice.aac', 'audio/aac', 'audio/aac'],
-  ['voice.ogg', 'audio/ogg', 'audio/ogg'],
-  ['voice.aiff', 'audio/aiff', 'audio/aiff'],
+  ['voice.aac', 'audio/aac', 'audio/x-aac'],
   ['voice.m4a', 'audio/m4a', 'audio/m4a'],
-  ['voice.opus', 'audio/opus', 'audio/opus'],
+  ['voice.m4a', 'audio/mp4', 'audio/m4a'],
   ['voice.webm', 'audio/webm', 'audio/webm'],
   ['voice.m4a', 'application/octet-stream', 'audio/m4a']
 ]) {
@@ -40,7 +40,7 @@ assert.throws(
 );
 assert.equal(parseGeminiAttachments([file('song.m4a', 'audio/mp4')]).audioParts[0].inlineData.mimeType, 'audio/m4a');
 assert.throws(
-  () => parseGeminiAttachments([file('video.avi', 'audio/x-msvideo')]),
+  () => parseGeminiAttachments([file('voice.wav', 'audio/wav')]),
   error => error instanceof GeminiAttachmentError && error.code === 'GEMINI_AUDIO_FORMAT'
 );
 assert.throws(
