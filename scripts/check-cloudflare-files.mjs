@@ -160,7 +160,7 @@ const chunkedAudioTools = mountFiles.createTools({
 const chunkedPrepared = await chunkedAudioTools.prepareAttachments([{
   name: 'large-meeting.mp3',
   type: 'audio/mpeg',
-  'data:audio/mpeg;base64,' + largeAudioBuffer.toString('base64')
+  data: 'data:audio/mpeg;base64,' + largeAudioBuffer.toString('base64')
 }]);
 assert.deepEqual(
   largeAudioChunkCalls.map(call => call.bytes),
