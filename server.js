@@ -2685,7 +2685,7 @@ app.post('/api/chat/gemini', geminiChatLimiter, async (req, res) => {
     }
     const contents = chatHistory.map(item => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.content }] }));
     while (contents[0]?.role === 'model') contents.shift();
-    if (audioParts.length) system += '\nThe user attached one audio recording. Analyze the actual audio, not only its filename. If it contains speech, identify the spoken language and provide an accurate transcript or summary as requested; if it is music, describe its audible characteristics and answer the user's question about it.\n';
+        if (audioParts.length) system += '\nThe attached audio recording must be analyzed directly, not judged from its filename. For speech, identify the language and provide an accurate transcript or summary as requested. For music, describe audible characteristics and answer the question about the recording.\n';
     contents.push({ role: 'user', parts: [{ text: message }, ...imageParts, ...audioParts] });
     setProgress('thinking');
     const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + geminiModel + ':generateContent', {
