@@ -73,16 +73,32 @@ function decodeAttachment(file, supportedFormats = new Map()) {
   const ext = extOf(name);
   let type = String(file.type || '').toLowerCase().split(';')[0].trim();
   let encoded = file.data;
-  const dataUri = encoded.match(/^data:([^;,]+);base64,([A-Za-z0-9+/]+={0,2})$/i);
   let uriType = '';
-  if (dataUri) {
-    uriType = dataUri[1].toLowerCase();
-    encoded = dataUri[2];
+
+  // Parse data URLs by their short header only. Never run a regular expression
+  // over a multi-megabyte Base64 payload (some V8 builds can exhaust the stack).
+  if (encoded.startsWith('data:')) {
+    const comma = encoded.indexOf(',');
+    if (comma < 6) {
+      throw Object.assign(new Error('کدگذاری فایل معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_BASE64' });
+    }
+    const metadata = encoded.slice(5, comma);
+    const parameters = metadata.split(';');
+    if (parameters.length < 2 || parameters[parameters.length - 1].toLowerCase() !== 'base64') {
+      throw Object.assign(new Error('کدگذاری فایل معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_BASE64' });
+    }
+    uriType = String(parameters[0] || '').trim().toLowerCase();
+    encoded = encoded.slice(comma + 1);
   }
+
   const genericMime = !type || ['application/octet-stream', 'binary/octet-stream', 'application/x-octet-stream'].includes(type);
   if (genericMime) type = supportedFormats.get(ext) || MIME_BY_EXT[ext] || uriType || 'application/octet-stream';
-  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded) || encoded.length % 4 !== 0) {
-    throw Object.assign(new Error('کدگذاری فایل معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_BASE64' });
+
+  // Bound the encoded input before allocating its decoded Buffer, then rely on
+  // a canonical Base64 round-trip for strict validation instead of a giant regex.
+  const maxBase64Chars = Math.ceil(MAX_FILE_BYTES / 3) * 4;
+  if (!encoded || encoded.length % 4 !== 0 || encoded.length > maxBase64Chars) {
+    throw Object.assign(new Error('کدگذاری فایل معتبر نیست یا حجم آن بیش از حد مجاز است.'), { status: 413, code: 'CLOUDFLARE_FILE_SIZE' });
   }
   const buffer = Buffer.from(encoded, 'base64');
   if (!buffer.length || buffer.length > MAX_FILE_BYTES || buffer.toString('base64') !== encoded) {
