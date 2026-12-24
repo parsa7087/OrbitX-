@@ -17,16 +17,18 @@ const config = {
     { id: 6, type: 'dropdown', props: { label: 'Audio Format', value: 'mp3', choices: ['mp3', 'flac'] } },
     { id: 7, type: 'dropdown', props: { label: 'Task Type', value: 'text2music', choices: ['text2music'] } },
     { id: 8, type: 'checkbox', props: { label: 'Thinking', value: true } },
+    { id: 10, type: 'textbox', props: { label: 'Generation Status', value: '' } },
     { id: 9, type: 'audio', props: { label: 'Generated Audio' } }
   ],
   dependencies: [
-    { id: 17, api_name: '/generate_music', inputs: [1, 2, 3, 4, 5, 6, 7, 8], outputs: [9], queue: true }
+    { id: 17, api_name: '/generate_music', inputs: [1, 2, 3, 4, 5, 6, 7, 8], outputs: [10, 9], queue: true }
   ]
 };
 const info = { named_endpoints: { '/generate_music': { parameters: [{ parameter_name: 'prompt' }] } } };
 const candidate = discoverGenerationDependency(config, info);
 assert.equal(candidate.dep.id, 17);
 assert.equal(candidate.audioOutput, true);
+assert.deepEqual(candidate.audioOutputIndices, [1]);
 const input = buildGenerationInput(config, candidate, 'A calm Persian pop song', { instrumental: true });
 assert.deepEqual(input, ['A calm Persian pop song', '', true, 30, 1, 'mp3', 'text2music', true]);
 assert.deepEqual(
@@ -57,12 +59,14 @@ const fakeFetch = async (inputUrl, options = {}) => {
       msg: 'process_completed',
       success: true,
       output: {
-        data: [{
-          path: '/tmp/gradio/generated.mp3',
-          url: '/file=/tmp/gradio/generated.mp3',
-          mime_type: 'audio/mpeg',
-          orig_name: 'generated.mp3'
-        }]
+        data: [
+          'Generation completed successfully',
+          {
+            path: '/tmp/gradio/opaque-output',
+            url: '/file=/tmp/gradio/opaque-output',
+            meta: { _type: 'gradio.FileData' }
+          }
+        ]
       }
     };
     return new Response('data: ' + JSON.stringify(event) + '\r\n\r\n', {
