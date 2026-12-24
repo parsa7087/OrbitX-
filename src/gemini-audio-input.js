@@ -5,34 +5,26 @@ const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 
 const AUDIO_MIME_ALIASES = new Map([
   ['audio/mpeg', 'audio/mpeg'],
-  ['audio/mp3', 'audio/mpeg'],
-  ['audio/wav', 'audio/wav'],
-  ['audio/x-wav', 'audio/wav'],
-  ['audio/wave', 'audio/wav'],
-  ['audio/vnd.wave', 'audio/wav'],
+  ['audio/mp3', 'audio/mp3'],
+  ['audio/mpga', 'audio/mpga'],
+  ['audio/mpa', 'audio/mpa'],
   ['audio/flac', 'audio/flac'],
-  ['audio/x-flac', 'audio/flac'],
-  ['audio/aac', 'audio/aac'],
-  ['audio/x-aac', 'audio/aac'],
-  ['audio/ogg', 'audio/ogg'],
-  ['audio/aiff', 'audio/aiff'],
-  ['audio/x-aiff', 'audio/aiff'],
+  ['audio/x-aac', 'audio/x-aac'],
+  ['audio/aac', 'audio/x-aac'],
   ['audio/m4a', 'audio/m4a'],
   ['audio/x-m4a', 'audio/m4a'],
-  ['audio/opus', 'audio/opus'],
+  ['audio/mp4', 'audio/mp4'],
   ['audio/webm', 'audio/webm']
 ]);
 
 const AUDIO_EXTENSION_MIME = new Map([
-  ['mp3', 'audio/mpeg'],
-  ['wav', 'audio/wav'],
+  ['mp3', 'audio/mp3'],
+  ['mpga', 'audio/mpga'],
+  ['mpa', 'audio/mpa'],
   ['flac', 'audio/flac'],
-  ['aac', 'audio/aac'],
-  ['ogg', 'audio/ogg'],
-  ['aiff', 'audio/aiff'],
-  ['aif', 'audio/aiff'],
+  ['aac', 'audio/x-aac'],
   ['m4a', 'audio/m4a'],
-  ['opus', 'audio/opus'],
+  ['mp4', 'audio/mp4'],
   ['webm', 'audio/webm']
 ]);
 
@@ -58,7 +50,7 @@ function audioMimeFor(headerMime, name) {
   const declared = String(headerMime || '').trim().toLowerCase().split(';')[0];
   const canonical = AUDIO_MIME_ALIASES.get(declared);
   if (canonical) return canonical;
-  if (declared === 'audio/mp4' && extensionOf(name) === 'm4a') return 'audio/m4a';
+  if ((declared === 'audio/mp4' || declared === 'video/mp4') && extensionOf(name) === 'm4a') return 'audio/m4a';
   if (declared === 'application/octet-stream' || declared === 'binary/octet-stream' || !declared) {
     return AUDIO_EXTENSION_MIME.get(extensionOf(name)) || '';
   }
