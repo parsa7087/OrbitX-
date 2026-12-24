@@ -5,6 +5,8 @@ import {
   discoverGenerationDependency,
   extractCompletedQueueOutput,
   extractGenerationStatusText,
+  inspectSpaceInitialization,
+  resolveInitializedDitModel,
   generateAceStepMusic
 } from '../src/music-generation.js';
 
@@ -24,6 +26,7 @@ const config = {
     { id: 12, type: 'checkbox', props: { label: 'CaptionRewrite', value: true } },
     { id: 13, type: 'checkbox', props: { label: 'CoT Language Detection', value: true } },
     { id: 10, type: 'textbox', props: { label: 'Generation Status', value: '' } },
+    { id: 18, type: 'textbox', props: { label: 'Status', value: '✅ Model initialized successfully on cuda\n✅ DiT model 2: acestep-v15-turbo' } },
     { id: 9, type: 'audio', props: { label: 'Generated Audio' } }
   ],
   dependencies: [
@@ -214,6 +217,71 @@ assert.equal(
   'model readiness failures must be found even if the Space renames its Status output'
 );
 
+
+const readyState = inspectSpaceInitialization(config);
+assert.equal(readyState.known, true);
+assert.equal(readyState.primaryReady, true);
+assert.deepEqual(readyState.readyModels, ['acestep-v15-xl-turbo', 'acestep-v15-turbo']);
+assert.equal(resolveInitializedDitModel(config, readyState), 'acestep-v15-turbo',
+  'choose Turbo when both upstream handlers are ready');
+
+const primaryOnlyConfig = {
+  ...config,
+  components: config.components.map(component =>
+    component.id === 18
+      ? { ...component, props: { ...component.props, value: '✅ Model initialized successfully on cuda\n⚠️ DiT model 2 failed: model download failed' } }
+      : component
+  )
+};
+assert.equal(resolveInitializedDitModel(primaryOnlyConfig), 'acestep-v15-xl-turbo',
+  'use the primary model only when its initialization is confirmed');
+
+const secondaryOnlyConfig = {
+  ...config,
+  components: config.components.map(component =>
+    component.id === 18
+      ? { ...component, props: { ...component.props, value: '❌ Error initializing model: primary unavailable\n✅ DiT model 2: acestep-v15-turbo' } }
+      : component
+  )
+};
+assert.equal(resolveInitializedDitModel(secondaryOnlyConfig), 'acestep-v15-turbo',
+  'use the secondary model when only that handler initialized');
+
+const debugUiConfig = {
+  ...config,
+  components: config.components.map(component =>
+    component.id === 18
+      ? { ...component, props: { ...component.props, value: '⚠️ DEBUG_UI mode - models not loaded\nUI is functional but generation is disabled' } }
+      : component
+  )
+};
+assert.throws(
+  () => resolveInitializedDitModel(debugUiConfig),
+  error => error.code === 'MUSIC_PROVIDER_DEBUG_UI' && /DEBUG_UI/.test(error.message),
+  'do not submit generation requests when DEBUG_UI intentionally skips initialization'
+);
+
+const failedInitializationConfig = {
+  ...config,
+  components: config.components.map(component =>
+    component.id === 18
+      ? { ...component, props: { ...component.props, value: '❌ Error initializing model: download failed\n⚠️ DiT model 2 failed: shared components unavailable' } }
+      : component
+  )
+};
+assert.throws(
+  () => resolveInitializedDitModel(failedInitializationConfig),
+  error => error.code === 'MUSIC_PROVIDER_MODEL_INIT_FAILED',
+  'stop before the queue when neither handler initialized'
+);
+
+const noStatusConfig = {
+  ...config,
+  components: config.components.filter(component => component.id !== 18)
+};
+assert.equal(resolveInitializedDitModel(noStatusConfig), 'acestep-v15-turbo',
+  'keep compatibility with Spaces that omit the startup Status component');
+
 assert.deepEqual(
   extractCompletedQueueOutput([{ msg: 'process_completed', success: true, output: { data: ['audio'] } }]),
   ['audio']
@@ -224,6 +292,8 @@ assert.throws(
 );
 
 let joinPayload = null;
+let queueJoinCount = 0;
+let activeConfigJson = JSON.stringify(config);
 let shouldSimulateModelFailure = false;
 const authHeadersSeen = [];
 const configJson = JSON.stringify(config);
@@ -232,9 +302,10 @@ const fakeFetch = async (inputUrl, options = {}) => {
   const url = new URL(String(inputUrl));
   const headers = options.headers || {};
   authHeadersSeen.push(headers['X-HF-Authorization']);
-  if (url.pathname === '/config') return new Response(configJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
+  if (url.pathname === '/config') return new Response(activeConfigJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.pathname === '/gradio_api/info') return new Response(infoJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.pathname === '/gradio_api/queue/join') {
+    queueJoinCount++;
     joinPayload = JSON.parse(options.body);
     return new Response(JSON.stringify({ event_id: 'evt-1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
@@ -298,6 +369,20 @@ await assert.rejects(
   }),
   error => error.code === 'MUSIC_MODEL_NOT_READY' && error.message.includes('model not loaded')
 );
+
+const joinsBeforeDebugUi = queueJoinCount;
+activeConfigJson = JSON.stringify(debugUiConfig);
+await assert.rejects(
+  () => generateAceStepMusic({
+    prompt: 'A calm Persian pop song',
+    token: 'hf_test_token',
+    instrumental: false,
+    fetchImpl: fakeFetch
+  }),
+  error => error.code === 'MUSIC_PROVIDER_DEBUG_UI'
+);
+assert.equal(queueJoinCount, joinsBeforeDebugUi, 'DEBUG_UI preflight must stop before queue/join');
+activeConfigJson = JSON.stringify(config);
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const client = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
