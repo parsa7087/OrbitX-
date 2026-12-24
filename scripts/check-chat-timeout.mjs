@@ -23,8 +23,8 @@ assert.ok(remote.includes('const timer=setTimeout(()=>controller.abort(),ORBIT_C
   'Every remote chat request must use the shared five-minute client timeout.');
 assert.ok(!remote.includes('needsLong?90000:45000') && !remote.includes('45000') && !remote.includes('90000'),
   'No legacy 45-second or 90-second client timeout may remain in chat.');
-assert.ok(remote.includes("if(endpoint==='/api/chat/gapgpt')payload.stream=true;"),
-  'GapGPT must retain its streaming transport.');
+assert.ok(remote.includes("if(endpoint==='/api/chat/gapgpt'||attachments.length)payload.stream=true;"),
+  'GapGPT and attachment requests must retain streaming transport.');
 assert.ok(remote.includes('signal:controller.signal'),
   'The five-minute deadline must actually abort the pending network request.');
 
