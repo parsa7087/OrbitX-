@@ -1064,12 +1064,19 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
       try { payload = JSON.parse(typeof event.data === 'string' ? event.data : await event.data.text()); }
       catch (_) { return; }
       if (payload?.orbitx?.type === 'proxy_ready') {
+        state.connectionId = String(payload.orbitx.connectionId || '').slice(0, 64);
+        console.info('[ORBIT X] Gemini Live proxy ready:', { connectionId: state.connectionId || undefined });
         markVoiceTiming(timing, 'google-upstream-open');
         // Compatibility with proxies or cached clients that signal readiness first.
         sendSetup();
         return;
       }
       if (payload?.orbitx?.type === 'proxy_error') {
+        console.warn('[ORBIT X] Gemini Live proxy reported an upstream error:', {
+          code: String(payload.orbitx.code || 'GEMINI_UPSTREAM_ERROR'),
+          closeCode: Number(payload.orbitx.closeCode) || undefined,
+          connectionId: String(payload.orbitx.connectionId || state.connectionId || '').slice(0, 64) || undefined
+        });
         const error = Object.assign(new Error('Gemini Live proxy rejected the connection.'), {
           code: String(payload.orbitx.code || 'GEMINI_UPSTREAM_ERROR')
         });
@@ -1515,7 +1522,7 @@ async function startInternal(options = {}) {
         const staleSession = S.session;
         S.session = null;
         if (staleSession) void Promise.resolve(staleSession.endSession()).catch(() => {});
-        if (/\\b(401|403)\\b|unauthori[sz]ed|permission|invalid (?:api )?(?:key|token)|authentication/i.test(detail)) {
+        if (/\b(401|403)\b|unauthori[sz]ed|permission|invalid (?:api )?(?:key|token)|authentication/i.test(detail)) {
           console.warn('[ORBIT X] ElevenLabs authorization error; activating Gemini fallback:', detail);
           void activateGeminiFallback('elevenlabs_runtime_error', S.lastUserText);
         } else {
