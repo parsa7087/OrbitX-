@@ -426,6 +426,14 @@ function createTools(options) {
           );
           // Keep the timeout active until every response body has been consumed.
           payload = await response.json().catch(() => ({}));
+          console.info('[ORBIT X files] audio transcription response received:', {
+            extension: file.ext,
+            chunk: chunkIndex + 1,
+            chunkCount,
+            status: response.status,
+            elapsedMs: Date.now() - chunkStartedAt,
+            totalElapsedMs: Date.now() - startedAt
+          });
         } catch (error) {
           const elapsedMs = Date.now() - startedAt;
           if (error?.name === 'AbortError' || error?.name === 'TimeoutError' || controller.signal.aborted) {
