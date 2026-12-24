@@ -466,6 +466,13 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       // Conversation-mode button (appearance step); loads after the page scripts so the composer exists.
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=13"></script>\n</body>');
 
+      // Expose the Treblo-backed OrbitMusic client to the existing bot composer.
+      const orbitMusicScript = '<script src="/orbitx-music-client.js?v=1.0.0"></script>';
+      if (countOccurrences(orbitV1495Html, 'orbitx-music-client.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
+        throw new Error('ORBIT X music client injection point is invalid or duplicated.');
+      }
+      orbitV1495Html = orbitV1495Html.replace('</body>', orbitMusicScript + '\\n</body>');
+
       // Add ElevenLabs realtime transport to the current conversation panel without creating a second UI.
       const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.5.9"></script>';
       if (countOccurrences(orbitV1495Html, 'orbit-voice.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
