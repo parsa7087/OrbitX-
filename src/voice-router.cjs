@@ -290,6 +290,11 @@ router.get('/token', limiter, async (req, res) => {
     return res.status(503).json({ error: 'تنظیمات ElevenLabs در سرور کامل نیست.', code: 'VOICE_NOT_CONFIGURED' });
   }
 
+  const transport = String(req.query?.transport || 'webrtc').trim().toLowerCase();
+  if (!['webrtc', 'websocket'].includes(transport)) {
+    return res.status(400).json({ error: 'نوع اتصال صوتی معتبر نیست.', code: 'VOICE_TRANSPORT_INVALID' });
+  }
+
   const requestedVoice = String(req.query?.voice || '').trim().toLowerCase();
   let engineId = defaultEngineId;
   if (requestedVoice) {
@@ -307,13 +312,20 @@ router.get('/token', limiter, async (req, res) => {
   const timer = setTimeout(() => controller.abort(), 4500);
   try {
     const query = new URLSearchParams({ agent_id: engineId });
-    const upstream = await fetch('https://api.elevenlabs.io/v1/convai/conversation/token?' + query, {
+    const endpoint = transport === 'websocket'
+      ? '/v1/convai/conversation/get-signed-url'
+      : '/v1/convai/conversation/token';
+    if (transport === 'websocket') query.set('include_conversation_id', 'true');
+    const upstream = await fetch('https://api.elevenlabs.io' + endpoint + '?' + query, {
       headers: { 'xi-api-key': apiKey },
       signal: controller.signal
     });
     let data = null;
     try { data = await upstream.json(); } catch (_) {}
-    if (!upstream.ok || typeof data?.token !== 'string' || !data.token) {
+    const credential = transport === 'websocket' ? data?.signed_url : data?.token;
+    const validConversationId = transport !== 'websocket' ||
+      (typeof data?.conversation_id === 'string' && data.conversation_id.length > 0);
+    if (!upstream.ok || typeof credential !== 'string' || !credential || !validConversationId) {
       const providerFailure = classifyElevenLabsError(upstream.status, data);
       let code = 'VOICE_TOKEN_FAILED';
       let error = 'ElevenLabs نتوانست اتصال مکالمه را آماده کند.';
@@ -336,8 +348,8 @@ router.get('/token', limiter, async (req, res) => {
         code = 'VOICE_TOKEN_UNREACHABLE';
         error = 'سرویس ElevenLabs موقتاً پاسخ‌گو نیست.';
       }
-      console.warn('[ORBIT X] ElevenLabs WebRTC token preflight failed:', {
-        status: upstream.status, code
+      console.warn('[ORBIT X] ElevenLabs conversation credential preflight failed:', {
+        transport, status: upstream.status, code, hasConversationId: !!data?.conversation_id
       });
       return res.status(502).json({ error, code, upstreamStatus: upstream.status });
     }
@@ -345,11 +357,15 @@ router.get('/token', limiter, async (req, res) => {
       try { await tokenIssuedHandler(req, res, data); }
       catch (_) { console.warn('[ORBIT X] voice context setup failed.'); }
     }
-    return res.json({ token: data.token });
+    return transport === 'websocket'
+      ? res.json({ signedUrl: credential, conversationId: data.conversation_id, transport })
+      : res.json({ token: credential, transport });
   } catch (error) {
-    console.warn('[ORBIT X] ElevenLabs token request failed:', error?.name === 'AbortError' ? 'timeout' : 'network_error');
+    console.warn('[ORBIT X] ElevenLabs conversation credential request failed:', {
+      transport, reason: error?.name === 'AbortError' ? 'timeout' : 'network_error'
+    });
     return res.status(502).json({
-      error: error?.name === 'AbortError' ? 'دریافت توکن مکالمه بیش از حد طول کشید.' : 'ارتباط با ElevenLabs برقرار نشد.',
+      error: error?.name === 'AbortError' ? 'دریافت اطلاعات اتصال صوتی بیش از حد طول کشید.' : 'ارتباط با ElevenLabs برقرار نشد.',
       code: 'VOICE_TOKEN_UNREACHABLE'
     });
   } finally {
