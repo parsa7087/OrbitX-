@@ -9,8 +9,8 @@ class MusicError extends Error {
 
 function publicFailure(error) {
   const detail = String(error && error.message || error || '').slice(0, 500);
-  if (/out of credits|insufficient credits|not enough credits/i.test(detail)) {
-    return { code: 'insufficient_credits', message: 'اعتبار حساب Treblo برای ساخت یک آهنگ کافی نیست. هر آهنگ موفق ۱۰۰ اعتبار نیاز دارد؛ پس از افزایش اعتبار حساب دوباره تلاش کنید.', requiredCredits: 100 };
+  if (Number(error && error.status) === 402 || /out of credits|insufficient credits|not enough credits/i.test(detail)) {
+    return { code: 'insufficient_credits', message: 'خود API سرویس Treblo درخواست ساخت را با خطای 402 (اعتبار قابل استفاده در دسترس نیست) رد کرده است. در این تلاش task_id برنگشته و ساخت آهنگ شروع نشده؛ این پیام به‌تنهایی نشان نمی‌دهد قبلاً در ORBIT X از Treblo استفاده شده است.', requiredCredits: 100 };
   }
   if (/invalid.*api key|api key.*(?:invalid|not valid|missing)|unauthori[sz]ed|authentication failed/i.test(detail)) {
     return { code: 'provider_auth_failed', message: 'کلید TREBLO_API_KEY توسط سرویس موسیقی پذیرفته نشد؛ نام و اعتبار کلید را در تنظیمات امن Render بررسی کنید.' };
@@ -108,8 +108,9 @@ module.exports = function createMusic(options) {
       if (!taskId) throw new Error('Treblo did not return a task ID.');
       await query("UPDATE orbitx_songs SET provider=$2,task_id=$3,status='pending',started=now(),error=NULL WHERE id=$1", [job.id, provider.name, taskId]);
     } catch (error) {
-      console.error('[OrbitMusic] generation start failed:', error.status || '', error.message);
-      await query("UPDATE orbitx_songs SET status='failed',error=$2 WHERE id=$1", [job.id, String(error.message || 'provider error').slice(0, 500)]);
+      const failure = publicFailure(error);
+      console.error('[OrbitMusic] generation start failed:', { provider: provider.name, httpStatus: Number(error && error.status) || null, code: failure.code, message: String(error && error.message || 'provider error').slice(0, 240) });
+      await query("UPDATE orbitx_songs SET provider=$2,status='failed',error=$3 WHERE id=$1", [job.id, provider.name, String(error.message || 'provider error').slice(0, 500)]);
     }
   }
   const active = new Map();
@@ -168,6 +169,7 @@ module.exports = function createMusic(options) {
         if (provider.name === 'treblo' && typeof provider.balance === 'function') {
           try {
             const availableCredits = await provider.balance();
+            console.info('[OrbitMusic] Treblo credit preflight:', { availableCredits, requiredCredits: 100 });
             if (availableCredits !== null && availableCredits < 100) {
               const failure = publicFailure('Out of credits');
               return sendJson(res, 402, { error: failure.code, message: failure.message, requiredCredits: failure.requiredCredits, availableCredits }), true;
@@ -177,7 +179,7 @@ module.exports = function createMusic(options) {
               const failure = publicFailure(error);
               return sendJson(res, 402, { error: failure.code, message: failure.message, requiredCredits: failure.requiredCredits }), true;
             }
-            console.warn('[OrbitMusic] credit preflight unavailable; provider response will decide:', error.message);
+            console.warn('[OrbitMusic] Treblo credit preflight unavailable; provider response will decide:', { status: Number(error && error.status) || null, message: String(error && error.message || 'unknown').slice(0, 240) });
           }
         }
         const owner = String(ownerOf ? await ownerOf(req) : (req.ip || req.socket.remoteAddress || 'unknown')).slice(0, 160);
