@@ -457,7 +457,7 @@ const legacyQuota = await readAceMusicZeroGpuQuota({
 });
 assert.equal(legacyQuota.available, true);
 assert.equal(legacyQuota.remainingSeconds, 45);
-assert.equal(legacyQuota.resetAt, '2026-12-25T10:00:00.000Z');
+assert.equal(legacyQuota.resetAt, '2026-12-25T10:00:00Z');
 assert.equal(legacyQuota.overquotaUsedSeconds, 5);
 
 const badQuotaShape = await readAceMusicZeroGpuQuota({
