@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.5\.9/);
+assert.match(pages, /orbit-voice\.js\?v=1\.6\.0/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 
 const mergeStart = client.indexOf('function mergeTranscript(');
@@ -84,6 +84,20 @@ assert.match(client, /const pendingStart = voiceStartTask/);
 assert.match(client, /revision !== voiceSelectionRevision/);
 assert.match(client, /disposeGeminiState\(pendingGemini\)/);
 assert.match(client, /if \(microphonePermissionReady\) return Promise\.resolve\(true\)/);
+const recoveryStart = client.indexOf('function getVoiceRecoveryAction(');
+const recoveryEnd = client.indexOf('\nfunction scheduleReconnect', recoveryStart);
+assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart);
+const getVoiceRecoveryAction = new Function(client.slice(recoveryStart, recoveryEnd) + '; return getVoiceRecoveryAction;')();
+assert.equal(getVoiceRecoveryAction('elevenlabs', 0, 3), 'retry');
+assert.equal(getVoiceRecoveryAction('elevenlabs', 2, 3), 'retry');
+assert.equal(getVoiceRecoveryAction('elevenlabs', 3, 3), 'fallback');
+assert.equal(getVoiceRecoveryAction('gemini', 2, 3), 'retry');
+assert.equal(getVoiceRecoveryAction('gemini', 3, 3), 'finish');
+assert.match(client, /connectionDelay: \{ android: 3000, ios: 0, default: 0 \}/);
+assert.match(client, /\}, 18000\);/);
+assert.match(client, /if \(eventType === 'user_transcript'\) armElevenLabsReplyWatchdog\(S\.lastUserText\)/);
+assert.match(client, /if \(type === 'start'\) \{\s*\/\/ The model has begun producing a reply; do not trigger the no-reply fallback\.\s*clearReplyWatchdog\(\)/);
+assert.match(client, /pendingStart\.then\(launchRetry, launchRetry\)/);
 assert.match(client, /MAX_PENDING_AUDIO_BYTES = 64 \* 1024/);
 assert.match(client, /createScriptProcessor\(2048, 1, 1\)/);
 assert.doesNotMatch(client, /createScriptProcessor\(4096, 1, 1\)/);
