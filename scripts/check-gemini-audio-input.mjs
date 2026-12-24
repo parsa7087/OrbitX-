@@ -38,8 +38,9 @@ assert.throws(
   () => parseGeminiAttachments([file('one.mp3', 'audio/mpeg'), file('two.mp3', 'audio/mpeg')]),
   error => error instanceof GeminiAttachmentError && error.code === 'GEMINI_AUDIO_LIMIT'
 );
+assert.equal(parseGeminiAttachments([file('song.m4a', 'audio/mp4')]).audioParts[0].inlineData.mimeType, 'audio/m4a');
 assert.throws(
-  () => parseGeminiAttachments([file('song.m4a', 'audio/mp4')]),
+  () => parseGeminiAttachments([file('video.avi', 'audio/x-msvideo')]),
   error => error instanceof GeminiAttachmentError && error.code === 'GEMINI_AUDIO_FORMAT'
 );
 assert.throws(
