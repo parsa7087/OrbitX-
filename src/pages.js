@@ -480,7 +480,7 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       }
       // Keep exactly one NPC motion bundle, after all chat/bot scripts.
       orbitV1495Html = orbitV1495Html.replace(/<script\b[^>]*src=["'][^"']*orbitx-npc-(?:motion|skin)(?:-[^"']*)?\.js(?:\?[^"']*)?["'][^>]*><\/script>/gi, '');
-      orbitV1495Html += '\\n' + memoryBridge + '\\n<script src="/orbitx-npc-motion-v2.js" defer></script>\\n';
+      orbitV1495Html += '\n' + memoryBridge + '\n<script src="/orbitx-npc-motion-v2.js" defer></script>\n';
       if (countOccurrences(orbitV1495Html, memoryBridge) !== 1) {
         throw new Error('ORBIT X v1495 memory bridge injection failed.');
       }
