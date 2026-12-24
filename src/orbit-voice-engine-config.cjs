@@ -77,11 +77,10 @@ function buildOrbitVoiceSpeechEngineConfig(baseConfig, currentConfig = baseConfi
     client_events: [...new Set([...existingEvents, ...ORBIT_VOICE_REQUIRED_CLIENT_EVENTS])]
   };
 
-  const result = { asr, vad, conversation };
   const baseTurn = asRecord(base.turn);
-  if (Object.keys(baseTurn).length) {
-    result.turn = { ...asRecord(current.turn), ...baseTurn };
-  }
+  const currentTurn = asRecord(current.turn);
+  const turn = { ...currentTurn, ...baseTurn, turn_eagerness: 'eager' };
+  const result = { asr, vad, conversation, turn };
   return result;
 }
 
