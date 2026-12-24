@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import {
+  buildGenerationInput,
+  discoverGenerationDependency,
+  extractCompletedQueueOutput,
+  generateAceStepMusic
+} from '../src/music-generation.js';
+
+const config = {
+  components: [
+    { id: 1, type: 'textbox', props: { label: 'Prompt', value: '' } },
+    { id: 2, type: 'textbox', props: { label: 'Lyrics', value: '' } },
+    { id: 3, type: 'checkbox', props: { label: 'Instrumental', value: false } },
+    { id: 4, type: 'number', props: { label: 'Audio Duration (seconds)', value: -1 } },
+    { id: 5, type: 'number', props: { label: 'Batch size', value: 2 } },
+    { id: 6, type: 'dropdown', props: { label: 'Audio Format', value: 'mp3', choices: ['mp3', 'flac'] } },
+    { id: 7, type: 'dropdown', props: { label: 'Task Type', value: 'text2music', choices: ['text2music'] } },
+    { id: 8, type: 'checkbox', props: { label: 'Thinking', value: true } },
+    { id: 9, type: 'audio', props: { label: 'Generated Audio' } }
+  ],
+  dependencies: [
+    { id: 17, api_name: '/generate_music', inputs: [1, 2, 3, 4, 5, 6, 7, 8], outputs: [9], queue: true }
+  ]
+};
+const info = { named_endpoints: { '/generate_music': { parameters: [{ parameter_name: 'prompt' }] } } };
+const candidate = discoverGenerationDependency(config, info);
+assert.equal(candidate.dep.id, 17);
+assert.equal(candidate.audioOutput, true);
+const input = buildGenerationInput(config, candidate, 'A calm Persian pop song', { instrumental: true });
+assert.deepEqual(input, ['A calm Persian pop song', '', true, 30, 1, 'mp3', 'text2music', true]);
+assert.deepEqual(
+  extractCompletedQueueOutput([{ msg: 'process_completed', success: true, output: { data: ['audio'] } }]),
+  ['audio']
+);
+assert.throws(
+  () => discoverGenerationDependency({ components: [], dependencies: [] }, {}),
+  error => error.code === 'MUSIC_API_SCHEMA_UNSUPPORTED'
+);
+
+let joinPayload = null;
+const authHeadersSeen = [];
+const configJson = JSON.stringify(config);
+const infoJson = JSON.stringify(info);
+const fakeFetch = async (inputUrl, options = {}) => {
+  const url = new URL(String(inputUrl));
+  const headers = options.headers || {};
+  authHeadersSeen.push(headers['X-HF-Authorization']);
+  if (url.pathname === '/config') return new Response(configJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
+  if (url.pathname === '/gradio_api/info') return new Response(infoJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
+  if (url.pathname === '/gradio_api/queue/join') {
+    joinPayload = JSON.parse(options.body);
+    return new Response(JSON.stringify({ event_id: 'evt-1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  if (url.pathname === '/gradio_api/queue/data') {
+    const event = {
+      msg: 'process_completed',
+      success: true,
+      output: {
+        data: [{
+          path: '/tmp/gradio/generated.mp3',
+          url: '/file=/tmp/gradio/generated.mp3',
+          mime_type: 'audio/mpeg',
+          orig_name: 'generated.mp3'
+        }]
+      }
+    };
+    return new Response('data: ' + JSON.stringify(event) + '\r\n\r\n', {
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream' }
+    });
+  }
+  if (url.pathname.startsWith('/file=')) {
+    return new Response(Buffer.from('ID3' + 'ORBITX_AUDIO_FIXTURE'), {
+      status: 200,
+      headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': '23' }
+    });
+  }
+  throw new Error('Unexpected mocked URL: ' + url.href);
+};
+
+const generated = await generateAceStepMusic({
+  prompt: 'A calm Persian pop song',
+  token: 'hf_test_token',
+  instrumental: false,
+  fetchImpl: fakeFetch
+});
+assert.equal(joinPayload.fn_index, 17);
+assert.equal(joinPayload.data[0], 'A calm Persian pop song');
+assert.equal(joinPayload.data[3], 30);
+assert.equal(joinPayload.data[4], 1);
+assert.ok(joinPayload.session_hash);
+assert.ok(authHeadersSeen.length >= 5);
+assert.ok(authHeadersSeen.every(value => value === 'Bearer hf_test_token'));
+assert.equal(generated.mimeType, 'audio/mpeg');
+assert.equal(generated.filename, 'ORBIT-X-song.mp3');
+assert.equal(Buffer.from(generated.audioBase64, 'base64').toString('ascii').startsWith('ID3'), true);
+
+const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
+const client = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
+assert.ok(server.includes("import { generateAceStepMusic, MusicGenerationError } from './src/music-generation.js';"));
+assert.ok(server.includes("app.post('/api/music/generate'"));
+assert.ok(server.includes("app.get('/api/music/generate/:jobId'"));
+assert.ok(server.includes('process.env.HF_TOKEN'));
+assert.ok(server.includes("req.get('x-orbit-music-job-token')"));
+assert.ok(server.includes('MUSIC_DAILY_SERVICE_LIMIT'));
+assert.ok(client.includes('function orbitWantsMusicGeneration(message)'));
+assert.ok(client.includes("fetch('/api/music/generate'"));
+assert.ok(client.includes("createElement('audio')"));
+assert.ok(client.includes('generatedAudio.audioBase64'));
+assert.ok(client.includes('orbitGenerateMusic.abort?.()'));
+console.log('[ORBIT X] Music generation checks passed: dynamic Space schema discovery, Gradio queue, audio retrieval, daily quota guard, private job token, and in-chat playback.');

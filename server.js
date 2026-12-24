@@ -21,6 +21,7 @@ import { mountOrbitPages } from './src/pages.js';
 import { sameOriginStateChangeAllowed } from './src/security-boundaries.js';
 import { normalizeCspReportBatch } from './src/csp-reporting.js';
 import { parseGeminiAttachments, GeminiAttachmentError } from './src/gemini-audio-input.js';
+import { generateAceStepMusic, MusicGenerationError } from './src/music-generation.js';
 import orbitVoiceEngineConfig from './src/orbit-voice-engine-config.cjs';
 
 const {
@@ -412,6 +413,195 @@ app.use((req, res, next) => {
 });
 
 app.use('/api/voice', voiceRouter);
+
+const musicGenerationJobs = new Map();
+const MUSIC_GENERATION_JOB_TTL_MS = 15 * 60 * 1000;
+const MUSIC_GENERATION_JOB_MAX = 24;
+const MUSIC_DAILY_SERVICE_LIMIT = 2;
+const MUSIC_DAILY_WINDOW_MS = 24 * 60 * 60 * 1000;
+let activeMusicGenerationJobId = null;
+let musicQuotaWindowStartedAt = 0;
+let musicQuotaUsed = 0;
+
+const musicGenerationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 2,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'برای حفظ سهمیهٔ رایگان، تعداد درخواست ساخت آهنگ در هر ساعت محدود است؛ بعداً دوباره تلاش کنید.', code: 'MUSIC_REQUEST_RATE_LIMITED' }
+});
+const musicGenerationPollLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 90,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'تعداد بررسی وضعیت تولید آهنگ زیاد است؛ کمی صبر کنید.', code: 'MUSIC_POLL_RATE_LIMITED' }
+});
+
+function pruneMusicGenerationJobs() {
+  const now = Date.now();
+  for (const [id, job] of musicGenerationJobs) {
+    if (job.expiresAt && job.expiresAt <= now) musicGenerationJobs.delete(id);
+  }
+  while (musicGenerationJobs.size >= MUSIC_GENERATION_JOB_MAX) {
+    const removable = [...musicGenerationJobs].find(([, job]) =>
+      job.status === 'completed' || job.status === 'failed'
+    );
+    if (!removable) break;
+    musicGenerationJobs.delete(removable[0]);
+  }
+}
+
+function matchesMusicGenerationJobToken(supplied, expected) {
+  const actual = Buffer.from(String(supplied || ''));
+  const wanted = Buffer.from(String(expected || ''));
+  return actual.length > 0 && actual.length === wanted.length && timingSafeEqual(actual, wanted);
+}
+
+app.post('/api/music/generate', musicGenerationLimiter, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!sameOriginStateChangeAllowed(req)) {
+    return res.status(403).json({ error: 'درخواست ساخت آهنگ از مبدأ معتبر ارسال نشده است.', code: 'MUSIC_ORIGIN_REJECTED' });
+  }
+
+  const hfToken = String(process.env.HF_TOKEN || '').trim();
+  if (!hfToken) {
+    return res.status(503).json({
+      error: 'تولید آهنگ هنوز فعال نشده است؛ مدیر سرویس باید HF_TOKEN را در Environment رندر ثبت کند.',
+      code: 'MUSIC_GENERATION_NOT_CONFIGURED'
+    });
+  }
+
+  const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim().slice(0, 1400) : '';
+  if (prompt.length < 6) {
+    return res.status(400).json({ error: 'برای ساخت آهنگ، سبک، حال‌وهوا یا موضوع آن را کمی کامل‌تر توضیح دهید.', code: 'MUSIC_PROMPT_TOO_SHORT' });
+  }
+  if (activeMusicGenerationJobId) {
+    return res.status(429).json({
+      error: 'یک آهنگ دیگر در حال ساخته‌شدن است؛ بعد از پایان آن دوباره درخواست بدهید.',
+      code: 'MUSIC_GENERATION_BUSY'
+    });
+  }
+
+  const now = Date.now();
+  if (!musicQuotaWindowStartedAt || now - musicQuotaWindowStartedAt >= MUSIC_DAILY_WINDOW_MS) {
+    musicQuotaWindowStartedAt = now;
+    musicQuotaUsed = 0;
+  }
+  if (musicQuotaUsed >= MUSIC_DAILY_SERVICE_LIMIT) {
+    return res.status(429).json({
+      error: 'سقف محافظه‌کارانهٔ روزانهٔ ORBIT X برای مصرف سهمیهٔ رایگان ساخت آهنگ تکمیل شده است؛ حدود ۲۴ ساعت پس از اولین درخواست دوباره فعال می‌شود.',
+      code: 'MUSIC_DAILY_SERVICE_LIMIT'
+    });
+  }
+
+  pruneMusicGenerationJobs();
+  if (musicGenerationJobs.size >= MUSIC_GENERATION_JOB_MAX) {
+    return res.status(503).json({ error: 'ظرفیت موقت صف ساخت آهنگ پر شده است؛ بعداً دوباره تلاش کنید.', code: 'MUSIC_JOB_CAPACITY' });
+  }
+
+  const jobId = randomUUID();
+  const jobToken = randomUUID();
+  const job = {
+    token: jobToken,
+    status: 'queued',
+    createdAt: now,
+    updatedAt: now,
+    expiresAt: null,
+    result: null,
+    error: null
+  };
+  musicQuotaUsed++;
+  musicGenerationJobs.set(jobId, job);
+  activeMusicGenerationJobId = jobId;
+
+  res.status(202).json({ jobId, jobToken, status: 'queued', pollAfterMs: 2500 });
+
+  setImmediate(() => {
+    void (async () => {
+      const startedAt = Date.now();
+      job.status = 'processing';
+      job.updatedAt = startedAt;
+      const instrumental = /(instrumental|without vocals?|no vocals?|بی[\s\u200c-]?کلام|بدون[\s\u200c-]?کلام|فقط ساز|بی[\s\u200c-]?آواز)/i.test(prompt);
+      console.info('[ORBIT X] music generation started:', { jobId, instrumental });
+      try {
+        const result = await generateAceStepMusic({ prompt, token: hfToken, instrumental });
+        job.result = result;
+        job.status = 'completed';
+        job.updatedAt = Date.now();
+        job.expiresAt = job.updatedAt + MUSIC_GENERATION_JOB_TTL_MS;
+        console.info('[ORBIT X] music generation completed:', {
+          jobId,
+          sizeBytes: result.sizeBytes,
+          elapsedMs: Date.now() - startedAt
+        });
+      } catch (error) {
+        const status = error instanceof MusicGenerationError ? error.status : (Number(error?.status) || 502);
+        job.error = {
+          message: error?.message || 'ساخت آهنگ ناموفق بود؛ کمی بعد دوباره تلاش کنید.',
+          code: error?.code || 'MUSIC_GENERATION_FAILED',
+          status
+        };
+        job.status = 'failed';
+        job.updatedAt = Date.now();
+        job.expiresAt = job.updatedAt + MUSIC_GENERATION_JOB_TTL_MS;
+        console.warn('[ORBIT X] music generation failed:', {
+          jobId,
+          status,
+          code: job.error.code,
+          elapsedMs: Date.now() - startedAt
+        });
+      } finally {
+        if (activeMusicGenerationJobId === jobId) activeMusicGenerationJobId = null;
+      }
+    })().catch(unexpected => {
+      job.error = {
+        message: 'خطای پیش‌بینی‌نشده هنگام ساخت آهنگ رخ داد.',
+        code: 'MUSIC_GENERATION_UNEXPECTED',
+        status: 500
+      };
+      job.status = 'failed';
+      job.updatedAt = Date.now();
+      job.expiresAt = job.updatedAt + MUSIC_GENERATION_JOB_TTL_MS;
+      if (activeMusicGenerationJobId === jobId) activeMusicGenerationJobId = null;
+      console.error('[ORBIT X] music generation job crashed:', { jobId, name: String(unexpected?.name || 'Error').slice(0, 50) });
+    });
+  });
+});
+
+app.get('/api/music/generate/:jobId', musicGenerationPollLimiter, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const jobId = String(req.params?.jobId || '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
+    return res.status(400).json({ error: 'شناسهٔ پردازش آهنگ معتبر نیست.', code: 'MUSIC_JOB_ID_INVALID' });
+  }
+  const job = musicGenerationJobs.get(jobId);
+  if (!job || (job.expiresAt && job.expiresAt <= Date.now())) {
+    musicGenerationJobs.delete(jobId);
+    return res.status(404).json({ error: 'نتیجهٔ ساخت آهنگ منقضی شده است؛ درخواست را دوباره ارسال کنید.', code: 'MUSIC_JOB_EXPIRED' });
+  }
+  if (!matchesMusicGenerationJobToken(req.get('x-orbit-music-job-token'), job.token)) {
+    return res.status(403).json({ error: 'دسترسی به نتیجهٔ این آهنگ مجاز نیست.', code: 'MUSIC_JOB_TOKEN_INVALID' });
+  }
+  if (job.status === 'failed') {
+    return res.status(Number(job.error?.status) || 502).json({
+      status: 'failed',
+      error: job.error?.message || 'ساخت آهنگ ناموفق بود.',
+      code: job.error?.code || 'MUSIC_GENERATION_FAILED'
+    });
+  }
+  if (job.status === 'completed') {
+    return res.json({
+      status: 'completed',
+      audioBase64: job.result.audioBase64,
+      mimeType: job.result.mimeType,
+      filename: job.result.filename,
+      sizeBytes: job.result.sizeBytes
+    });
+  }
+  return res.json({ status: job.status, pollAfterMs: 2500 });
+});
+
 app.get('/api/voice/gemini-live/status', geminiLiveStatus);
 const geminiVoiceMemoryLimiter = rateLimit({
   windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false,
@@ -829,6 +1019,7 @@ app.get('/health', (_req, res) => {
     cloudflareTextModel,
     cloudflareVisionModel,
     geminiConfigured: !!(process.env.GEMINI_API_KEY || process.env.GEMINI_TTS_API_KEY),
+    musicGenerationConfigured: !!String(process.env.HF_TOKEN || '').trim(),
     gapgptConfigured: !!gapgptClient,
     gapgptTextModel,
     gapgptThinkingConfigured: !!gapgptThinkingModel,
