@@ -6,6 +6,20 @@ const API = 'https://api.treblo.com/v1';
 class MusicError extends Error {
   constructor(message, status) { super(message); this.status = status; }
 }
+
+function publicFailure(error) {
+  const detail = String(error && error.message || error || '').slice(0, 500);
+  if (/out of credits|insufficient credits|not enough credits/i.test(detail)) {
+    return { code: 'insufficient_credits', message: 'اعتبار حساب Treblo برای ساخت یک آهنگ کافی نیست. هر آهنگ موفق ۱۰۰ اعتبار نیاز دارد؛ پس از افزایش اعتبار حساب دوباره تلاش کنید.', requiredCredits: 100 };
+  }
+  if (/invalid.*api key|api key.*(?:invalid|not valid|missing)|unauthori[sz]ed|authentication failed/i.test(detail)) {
+    return { code: 'provider_auth_failed', message: 'کلید TREBLO_API_KEY توسط سرویس موسیقی پذیرفته نشد؛ نام و اعتبار کلید را در تنظیمات امن Render بررسی کنید.' };
+  }
+  if (/422|validation|invalid request|lyrics.*fit/i.test(detail)) {
+    return { code: 'invalid_music_request', message: 'درخواست ساخت آهنگ با محدودیت‌های Treblo سازگار نیست؛ متن یا تنظیمات آهنگ را کوتاه‌تر و ساده‌تر کنید.' };
+  }
+  return { code: 'generation_failed', message: 'سرویس Treblo نتوانست آهنگ را بسازد. جزئیات فنی در لاگ امن سرور ثبت شده است.' };
+}
 async function request(url, options, timeoutMs) {
   const response = await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs || 20000) });
   const data = await response.json().catch(() => null);
@@ -19,6 +33,13 @@ const treblo = {
   name: 'treblo',
   ready: () => Boolean(String(process.env.TREBLO_API_KEY || '').trim()),
   headers: extra => ({ Authorization: 'Bearer ' + String(process.env.TREBLO_API_KEY || '').trim(), ...extra }),
+  async balance() {
+    const data = await request(API + '/credits/balance', { headers: this.headers() });
+    const subscription = Number(data && data.num_credits);
+    const payg = Number(data && data.num_credits_payg);
+    if (!Number.isFinite(subscription) || !Number.isFinite(payg)) return null;
+    return Math.max(0, subscription) + Math.max(0, payg);
+  },
   async create(input, idempotencyKey) {
     const body = { prompt: input.prompt, output_format: 'mp3', output_bit_rate: 192, instrumental: input.instrumental };
     if (input.lyrics && !input.instrumental) body.lyrics = input.lyrics;
@@ -140,10 +161,25 @@ module.exports = function createMusic(options) {
         const input = {
           prompt: String(body.prompt || '').trim().slice(0, 2000),
           lyrics: String(body.lyrics || '').trim().slice(0, 5000),
-          instrumental: body.instrumental === true
+          instrumental: body.instrumental === true || /(instrumental|without vocals?|no vocals?|بی[\\s\\u200c-]?کلام|بدون[\\s\\u200c-]?کلام|فقط ساز|بی[\\s\\u200c-]?آواز)/i.test(String(body.prompt || ''))
         };
         if (!input.prompt) return sendJson(res, 400, { error: 'prompt_required' }), true;
-        if (!provider.ready()) return sendJson(res, 503, { error: 'music_provider_not_configured' }), true;
+        if (!provider.ready()) return sendJson(res, 503, { error: 'music_provider_not_configured', message: 'کلید Treblo در تنظیمات امن Render ثبت نشده است.' }), true;
+        if (provider.name === 'treblo' && typeof provider.balance === 'function') {
+          try {
+            const availableCredits = await provider.balance();
+            if (availableCredits !== null && availableCredits < 100) {
+              const failure = publicFailure('Out of credits');
+              return sendJson(res, 402, { error: failure.code, message: failure.message, requiredCredits: failure.requiredCredits, availableCredits }), true;
+            }
+          } catch (error) {
+            if (Number(error && error.status) === 402) {
+              const failure = publicFailure(error);
+              return sendJson(res, 402, { error: failure.code, message: failure.message, requiredCredits: failure.requiredCredits }), true;
+            }
+            console.warn('[OrbitMusic] credit preflight unavailable; provider response will decide:', error.message);
+          }
+        }
         const owner = String(ownerOf ? await ownerOf(req) : (req.ip || req.socket.remoteAddress || 'unknown')).slice(0, 160);
         const rows = await query(
           "SELECT count(*) FILTER (WHERE owner=$1)::int AS mine,count(*)::int AS total FROM orbitx_songs WHERE created>now()-interval '1 day'",
@@ -188,10 +224,13 @@ module.exports = function createMusic(options) {
         return true;
       }
       if (job.status === 'pending') { await refresh(job); job = await getJob(job.id); }
+      const failure = job.status === 'failed' ? publicFailure(job.error) : null;
       return sendJson(res, 200, {
         id: job.id, status: job.status, provider: job.provider, lyrics: job.lyrics,
         audio: job.status === 'done' ? '/api/music/' + job.id + '/audio' : null,
-        error: job.status === 'failed' ? 'generation_failed' : null
+        error: failure ? failure.code : null,
+        message: failure ? failure.message : null,
+        ...(failure && failure.requiredCredits ? { requiredCredits: failure.requiredCredits } : {})
       }), true;
     } catch (error) {
       console.error('[OrbitMusic] request failed:', error.message);
