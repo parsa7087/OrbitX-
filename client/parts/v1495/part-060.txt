@@ -77,8 +77,12 @@ async function orbitWaitForFileAnalysisJob(job,controller){
 
 async function orbitRemoteReply(message,extra){
  if(!ORBIT_REMOTE_CONFIG.enabled||!ORBIT_REMOTE_CONFIG.endpoint)return null;
- const endpoint=ORBIT_REMOTE_CONFIG.endpoint,controller=new AbortController();orbitRemoteReply.abort=()=>controller.abort();
  const attachments=Array.isArray(extra?.attachments)?extra.attachments:[];
+ const hasAudioAttachment=attachments.some(file=>/^audio\//i.test(String(file?.type||''))||/\.(?:mp3|mpga|mpeg|m4a|wav|flac|ogg|oga|opus|aac|aiff?|webm)$/i.test(String(file?.name||'')));
+ // Gemini is the only currently configured chat backend with native audio understanding.
+ // Route audio requests there while leaving the selected provider untouched for normal chats.
+ const endpoint=hasAudioAttachment?ORBIT_PROVIDER_ENDPOINTS.gemini:ORBIT_REMOTE_CONFIG.endpoint;
+ const controller=new AbortController();orbitRemoteReply.abort=()=>controller.abort();
  const requestTimeoutMs=attachments.length?11*60*1000:ORBIT_CHAT_TIMEOUT_MS;
  const timer=setTimeout(()=>controller.abort(),requestTimeoutMs);
  try{
