@@ -9,11 +9,17 @@ jobs:
   build-npc-bundle:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout the verified source branch
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-      - name: Extract only the chat NPC sections and build ZIP
+      - name: Fetch pinned source files directly from GitHub
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source/client/parts/v1495
+          base="https://raw.githubusercontent.com/parsa7087/OrbitX-/11ee3ab111ed2c2df5302f006c6a35f76e030ecb37dedcdcdf104f13fa1bb450/client/parts/v1495"
+          for part in 021 022 026 060 061 064 065 066 070; do
+            curl --fail --silent --show-error --location "$base/part-$part.txt" -o "source/client/parts/v1495/part-$part.txt"
+            test -s "source/client/parts/v1495/part-$part.txt"
+          done
+      - name: Extract NPC ranges and create ZIP
         shell: bash
         run: |
           set -euo pipefail
@@ -21,155 +27,94 @@ jobs:
           from pathlib import Path
           import json, zipfile
 
-          root = Path(".")
+          root = Path("source")
           out = Path("dist/orbitx-chat-npc-source-bundle")
           out.mkdir(parents=True, exist_ok=True)
 
           def excerpt(path, start, end=None):
               lines = (root / path).read_text(encoding="utf-8").splitlines()
-              if start < 1 or start > len(lines):
-                  raise RuntimeError(f"Invalid source range: {path}:{start}")
               stop = len(lines) if end is None else end
-              if stop < start or stop > len(lines):
-                  raise RuntimeError(f"Invalid source range: {path}:{start}-{stop} (file has {len(lines)} lines)")
+              if start < 1 or stop < start or stop > len(lines):
+                  raise RuntimeError(f"Bad range {path}:{start}-{stop}; file lines={len(lines)}")
               return "\n".join(lines[start-1:stop]) + "\n"
 
           def save(name, kind, sections):
               chunks = []
               for path, start, end in sections:
-                  stop = "EOF" if end is None else str(end)
-                  if kind == "css":
-                      header = f"/* SOURCE: {path}:{start}-{stop} */\n"
-                  elif kind == "html":
-                      header = f"<!-- SOURCE: {path}:{start}-{stop} -->\n"
-                  else:
-                      header = f"/* SOURCE: {path}:{start}-{stop} */\n"
+                  stop = "EOF" if end is None else end
+                  header = f"<!-- SOURCE: {path}:{start}-{stop} -->\n" if kind == "html" else f"/* SOURCE: {path}:{start}-{stop} */\n"
                   chunks.append(header + excerpt(path, start, end))
-              (out / name).write_text("\n".join(chunks), encoding="utf-8", newline="\n")
+              (out / name).write_text("\n".join(chunks), encoding="utf-8")
 
           p = "client/parts/v1495/"
-          save("01-main-chat-avatar-and-panel-styles.css", "css", [
-              (p+"part-021.txt", 660, 753),
-              (p+"part-021.txt", 872, 993),
-          ])
-          save("02-avatar-gaze-mini-avatar-and-touch-styles.css", "css", [
-              (p+"part-022.txt", 88, 150),
-              (p+"part-022.txt", 411, 414),
-          ])
-          save("03-main-chat-bot-panel-markup.html", "html", [
-              (p+"part-026.txt", 531, 545),
-          ])
-          save("04-robot-avatar-and-emotional-behaviors.js.txt", "js", [
-              (p+"part-060.txt", 485, 635),
-          ])
-          save("05-avatar-look-and-performance.js.txt", "js", [
-              (p+"part-060.txt", 965, 1068),
-          ])
-          save("06-main-avatar-morph.js.txt", "js", [
-              (p+"part-060.txt", 1069, None),
-              (p+"part-061.txt", 1, 86),
-          ])
-          save("07-message-mini-avatar-and-first-greeting.js.txt", "js", [
-              (p+"part-061.txt", 87, 255),
-          ])
-          save("08-main-chat-avatar-3d-interaction.js.txt", "js", [
-              (p+"part-061.txt", 256, 336),
-          ])
-          save("09-chat-attachment-animation-hook.js.txt", "js", [
-              (p+"part-064.txt", 680, 711),
-          ])
-          save("10-main-avatar-reaction-effects.js.txt", "js", [
-              (p+"part-064.txt", 794, 853),
-          ])
-          save("11-avatar-idle-sleep-state.js.txt", "js", [
-              (p+"part-065.txt", 791, 814),
-          ])
-          save("12-floating-attachment-npc-styles.css", "css", [
-              (p+"part-065.txt", 934, 952),
-          ])
-          save("13-floating-attachment-npc-engine.js.txt", "js", [
-              (p+"part-065.txt", 953, None),
-              (p+"part-066.txt", 1, 362),
-          ])
-          save("14-chat-bot-panel-entrance-motion.js.txt", "js", [
-              (p+"part-070.txt", 268, 302),
-          ])
+          save("01-main-chat-avatar-and-panel-styles.css", "css", [(p+"part-021.txt",660,753),(p+"part-021.txt",872,993)])
+          save("02-avatar-gaze-mini-avatar-and-touch-styles.css", "css", [(p+"part-022.txt",88,150),(p+"part-022.txt",411,414)])
+          save("03-main-chat-bot-panel-markup.html", "html", [(p+"part-026.txt",531,545)])
+          save("04-robot-avatar-and-emotional-behaviors.js.txt", "js", [(p+"part-060.txt",485,635)])
+          save("05-avatar-look-and-performance.js.txt", "js", [(p+"part-060.txt",965,1068)])
+          save("06-main-avatar-morph.js.txt", "js", [(p+"part-060.txt",1069,None),(p+"part-061.txt",1,86)])
+          save("07-message-mini-avatar-and-first-greeting.js.txt", "js", [(p+"part-061.txt",87,255)])
+          save("08-main-chat-avatar-3d-interaction.js.txt", "js", [(p+"part-061.txt",256,336)])
+          save("09-chat-attachment-animation-hook.js.txt", "js", [(p+"part-064.txt",680,711)])
+          save("10-main-avatar-reaction-effects.js.txt", "js", [(p+"part-064.txt",794,853)])
+          save("11-avatar-idle-sleep-state.js.txt", "js", [(p+"part-065.txt",791,814)])
+          save("12-floating-attachment-npc-styles.css", "css", [(p+"part-065.txt",934,952)])
+          save("13-floating-attachment-npc-engine.js.txt", "js", [(p+"part-065.txt",953,None),(p+"part-066.txt",1,362)])
+          save("14-chat-bot-panel-entrance-motion.js.txt", "js", [(p+"part-070.txt",268,302)])
 
           manifest = {
             "repository": "parsa7087/OrbitX-",
-            "branch": "orbitx-math-render-v1347",
+            "source_branch": "orbitx-math-render-v1347",
             "source_commit": "11ee3ab111ed2c2df5302f006c6a35f76e030ecb37dedcdcdf104f13fa1bb450",
-            "purpose": "Curated source excerpts for the ORBIT X main chat NPC and attachment companion; not the bot playground.",
+            "file_count": 14,
+            "note": "Curated code excerpts, not drop-in full replacement modules. Each file has original source path and line range in its header.",
+            "excluded": ["part-061.txt:337-965 (BOT-022 robot playground)", "server/API/memory files", "public/orbitx-conversation-mode.js", "part-066.txt after line 362 (attachment viewer)", "driving simulator NPCs in parts 051-055"],
             "files": [
-              {"file":"01-main-chat-avatar-and-panel-styles.css","source":["part-021.txt:660-753","part-021.txt:872-993"],"role":"Main bot header, orb, messages, effects, and mood styles"},
-              {"file":"02-avatar-gaze-mini-avatar-and-touch-styles.css","source":["part-022.txt:88-150","part-022.txt:411-414"],"role":"3D gaze, mini-avatar visuals, orb touch response"},
-              {"file":"03-main-chat-bot-panel-markup.html","source":["part-026.txt:531-545"],"role":"Main chat bot panel markup"},
-              {"file":"04-robot-avatar-and-emotional-behaviors.js.txt","source":["part-060.txt:485-635"],"role":"Main avatar interaction and emotional behavior"},
-              {"file":"05-avatar-look-and-performance.js.txt","source":["part-060.txt:965-1068"],"role":"Input tracking and render/performance behavior"},
-              {"file":"06-main-avatar-morph.js.txt","source":["part-060.txt:1069-EOF","part-061.txt:1-86"],"role":"Main avatar morph and particle system"},
-              {"file":"07-message-mini-avatar-and-first-greeting.js.txt","source":["part-061.txt:87-255"],"role":"Animated mini avatars in messages and first greeting"},
-              {"file":"08-main-chat-avatar-3d-interaction.js.txt","source":["part-061.txt:256-336"],"role":"Main chat avatar 3D interaction"},
-              {"file":"09-chat-attachment-animation-hook.js.txt","source":["part-064.txt:680-711"],"role":"Integration hook for attachment-card animation"},
-              {"file":"10-main-avatar-reaction-effects.js.txt","source":["part-064.txt:794-853"],"role":"Main avatar reaction and FX"},
-              {"file":"11-avatar-idle-sleep-state.js.txt","source":["part-065.txt:791-814"],"role":"Idle/sleep visual state"},
-              {"file":"12-floating-attachment-npc-styles.css","source":["part-065.txt:934-952"],"role":"Floating attachment companion styles"},
-              {"file":"13-floating-attachment-npc-engine.js.txt","source":["part-065.txt:953-EOF","part-066.txt:1-362"],"role":"Floating attachment companion engine and OrbitNPC API"},
-              {"file":"14-chat-bot-panel-entrance-motion.js.txt","source":["part-070.txt:268-302"],"role":"Chat panel and avatar entrance motion"}
-            ],
-            "excluded": [
-              "part-061.txt:337-965 (BOT-022 robot playground)",
-              "server.js and API/backend files",
-              "public/orbitx-conversation-mode.js (voice interface)",
-              "attachment viewer code after part-066.txt:362",
-              "driving-simulation NPCs in part-051.txt through part-055.txt"
+              ["01-main-chat-avatar-and-panel-styles.css","part-021.txt:660-753; 872-993"],
+              ["02-avatar-gaze-mini-avatar-and-touch-styles.css","part-022.txt:88-150; 411-414"],
+              ["03-main-chat-bot-panel-markup.html","part-026.txt:531-545"],
+              ["04-robot-avatar-and-emotional-behaviors.js.txt","part-060.txt:485-635"],
+              ["05-avatar-look-and-performance.js.txt","part-060.txt:965-1068"],
+              ["06-main-avatar-morph.js.txt","part-060.txt:1069-EOF; part-061.txt:1-86"],
+              ["07-message-mini-avatar-and-first-greeting.js.txt","part-061.txt:87-255"],
+              ["08-main-chat-avatar-3d-interaction.js.txt","part-061.txt:256-336"],
+              ["09-chat-attachment-animation-hook.js.txt","part-064.txt:680-711"],
+              ["10-main-avatar-reaction-effects.js.txt","part-064.txt:794-853"],
+              ["11-avatar-idle-sleep-state.js.txt","part-065.txt:791-814"],
+              ["12-floating-attachment-npc-styles.css","part-065.txt:934-952"],
+              ["13-floating-attachment-npc-engine.js.txt","part-065.txt:953-EOF; part-066.txt:1-362"],
+              ["14-chat-bot-panel-entrance-motion.js.txt","part-070.txt:268-302"]
             ]
           }
-          (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
-          readme_lines = [
-            "# ORBIT X — Chat NPC source bundle",
+          (out / "manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          readme = [
+            "# ORBIT X — Chat NPC source bundle", "",
+            "This ZIP contains curated source excerpts for the main chat NPC and floating attachment companion.",
             "",
-            "This archive contains curated, line-accurate excerpts from the Render source branch. It groups the main chat avatar, its visual states and motion, message mini-avatars, and the floating companion that animates image/file cards.",
+            "These are excerpts, not drop-in replacement modules. The live page is assembled from client/parts/v1495/part-*.txt. Use the source path and line-range headers to make targeted edits and preserve surrounding code and ordering.",
             "",
-            "## Important integration note",
-            "These files are source excerpts, not a drop-in replacement for src/pages.js or complete independent modules. The production page is assembled from client/parts/v1495/part-*.txt. Use the source ranges in each file and manifest.json to make targeted edits in the original parts, preserving surrounding code and script/style order.",
+            "Included: main bot panel markup/styles, avatar moods and expressive motion, input gaze and performance handling, morph particles, message mini avatars, main chat 3D interaction, attachment handoff and companion animation, idle state, and panel entrance motion.",
             "",
-            "## Contents",
-            "- 01–03: main bot panel markup and visual styling.",
-            "- 04–08: main avatar behavior, mood/morph, mini avatars, greeting, and 3D interaction.",
-            "- 09–11: attachment trigger, avatar FX, and idle/sleep state.",
-            "- 12–13: floating attachment companion CSS and engine (window.OrbitNPC).",
-            "- 14: entrance animation for the bot panel.",
+            "Excluded: robot playground (part-061.txt lines 337–965), backend/API/memory modules, realtime voice UI, attachment viewer after part-066.txt line 362, and driving-simulator NPCs.",
             "",
-            "## Explicit exclusions",
-            "- The robot playground begins at part-061.txt:337 (BOT-022) and is not included.",
-            "- No server, API, memory, or realtime voice files are included.",
-            "- No attachment viewer code after part-066.txt:362 is included.",
-            "",
-            "## Source",
-            "Repository: https://github.com/parsa7087/OrbitX-",
-            "Source branch: orbitx-math-render-v1347",
-            "Source commit: 11ee3ab111ed2c2df5302f006c6a35f76e030ecb37dedcdcdf104f13fa1bb450",
-            "",
-            "Each extracted segment includes its original repository path and line range in a comment at its beginning. Check the original file before replacing a whole part: several parts contain unrelated features outside the NPC ranges."
+            "Source: https://github.com/parsa7087/OrbitX-",
+            "Branch: orbitx-math-render-v1347",
+            "Commit: 11ee3ab111ed2c2df5302f006c6a35f76e030ecb37dedcdcdf104f13fa1bb450"
           ]
-          (out / "README.md").write_text("\n".join(readme_lines)+"\n", encoding="utf-8")
+          (out / "README.md").write_text("\n".join(readme)+"\n",encoding="utf-8")
 
-          zip_path = Path("dist/orbitx-chat-npc-source-bundle.zip")
-          with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+          target = Path("dist/orbitx-chat-npc-source-bundle.zip")
+          with zipfile.ZipFile(target,"w",zipfile.ZIP_DEFLATED,compresslevel=9) as z:
               for f in sorted(out.iterdir()):
-                  z.write(f, arcname=f"orbitx-chat-npc-source-bundle/{f.name}")
-          with zipfile.ZipFile(zip_path) as z:
-              bad = z.testzip()
-              names = z.namelist()
-              if bad:
-                  raise RuntimeError(f"ZIP CRC failure: {bad}")
-              if len(names) != 16:
-                  raise RuntimeError(f"Unexpected ZIP entry count: {len(names)}")
-              if any("playground" in n.lower() for n in names):
-                  raise RuntimeError("Playground file leaked into bundle")
-          print(f"Built and verified {zip_path} with {len(names)} entries")
+                  z.write(f,arcname="orbitx-chat-npc-source-bundle/"+f.name)
+          with zipfile.ZipFile(target) as z:
+              assert z.testzip() is None, "ZIP CRC check failed"
+              names=z.namelist()
+              assert len(names)==16, f"Expected 16 entries, got {len(names)}"
+              assert all("playground" not in n.lower() for n in names)
+          print("Verified archive:",target,"entries:",len(names),"bytes:",target.stat().st_size)
           PY
-      - name: Upload source bundle artifact
+      - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
         with:
           name: orbitx-chat-npc-source-bundle
