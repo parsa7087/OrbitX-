@@ -922,7 +922,12 @@ function sanitizeProviderErrorText(value) {
 
 function responseError(status, bodyText) {
   const detail = sanitizeProviderErrorText(bodyText);
+  const runsLimit =
+    /zero.?gpu.{0,100}runs?\\s+limit|runs?\\s+limit.{0,100}zero.?gpu/i.test(detail);
   const quotaExceeded =
+    /zerogpu.{0,120}(quota|limit|exceed|remaining)/i.test(detail) ||
+    /(quota|daily allowance|runs? per day|run limit).{0,120}(exceed|limit|reached|used up|not enough)/i.test(detail) ||
+    /quota exceeded|not enough zero.?gpu quota|zero.?gpu quota is exhausted/i.test(detail);
     /zerogpu.{0,120}(quota|limit|exceed|remaining)/i.test(detail) ||
     /(quota|daily allowance|runs? per day|run limit).{0,120}(exceed|limit|reached|used up|not enough)/i.test(detail) ||
     /quota exceeded|not enough zero.?gpu quota|zero.?gpu quota is exhausted/i.test(detail);
@@ -933,6 +938,16 @@ function responseError(status, bodyText) {
 
   if (status === 401 || status === 403) {
     return new MusicGenerationError('توکن Hugging Face معتبر نیست یا مجوز لازم را ندارد؛ مقدار HF_TOKEN را در تنظیمات امن Render بررسی کنید.', 503, 'MUSIC_PROVIDER_AUTH');
+  }
+  if (runsLimit) {
+    const error = new MusicGenerationError(
+      'Hugging Face سقف مستقل تعداد اجراهای ZeroGPU را برای این درخواست اعمال کرده است. این محدودیت با ثانیه‌های باقی‌مانده در استعلام سهمیه فرق دارد؛ بنابراین ممکن است سهمیهٔ زمانی هنوز موجود باشد. تلاش‌های پیاپی آن را رفع نمی‌کند. پس از رفع محدودیت از سمت Hugging Face دوباره امتحان کنید و در صورت تداوم، اعتبار و نوع دسترسی HF_TOKEN برای احراز هویت X-HF-Authorization را بررسی کنید.',
+      429,
+      'MUSIC_ZERO_GPU_RUNS_LIMIT'
+    );
+    error.refundQuotaReservation = true;
+    error.providerDetail = detail;
+    return error;
   }
   if (quotaExceeded) {
     const retry = detail.match(/(?:try again in|retry (?:after|in))\s+([0-9:]{3,8})/i);

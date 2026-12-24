@@ -540,6 +540,20 @@ await assert.rejects(
     /تکرار درخواست رفع نمی‌شود/.test(error.message)
 );
 
+flashErrorDetail = 'You have exceeded your ZeroGPU runs limit. Subscribe to Hugging Face PRO to get 40 min of ZeroGPU quota a day.';
+await assert.rejects(
+  () => generateAceMusicFlash({
+    prompt: 'A cinematic Persian pop song',
+    token: 'hf_test_token',
+    fetchImpl: fakeFetch
+  }),
+  error => error.code === 'MUSIC_ZERO_GPU_RUNS_LIMIT' &&
+    error.status === 429 &&
+    error.refundQuotaReservation === true &&
+    /سقف مستقل تعداد اجراهای ZeroGPU/.test(error.message) &&
+    /ثانیه‌های باقی‌مانده/.test(error.message)
+);
+
 flashErrorDetail = 'No GPU available right now; queue is temporarily full.';
 await assert.rejects(
   () => generateAceMusicFlash({
