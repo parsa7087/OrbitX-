@@ -50,8 +50,14 @@ export function discoverGenerationDependency(config, info = {}) {
   const candidates = deps.map(dep => {
     const inputComponents = (Array.isArray(dep.inputs) ? dep.inputs : [])
       .map(id => components.get(String(id))).filter(Boolean);
-    const outputComponents = (Array.isArray(dep.outputs) ? dep.outputs : [])
+    const outputIds = Array.isArray(dep.outputs) ? dep.outputs : [];
+    const outputComponents = outputIds
       .map(id => components.get(String(id))).filter(Boolean);
+    const audioOutputIndices = outputIds.reduce((indices, id, index) => {
+      const component = components.get(String(id));
+      if (component && isAudioComponent(component)) indices.push(index);
+      return indices;
+    }, []);
     const labels = inputComponents.map(componentLabel).join(' ');
     const audioOutput = outputComponents.some(isAudioComponent);
     const hasPrompt = /\b(prompt|caption|description|simple query|song description)\b/.test(labels);
@@ -61,7 +67,7 @@ export function discoverGenerationDependency(config, info = {}) {
     let score = (audioOutput ? 100 : 0) + (hasPrompt ? 35 : 0) + (hasLyrics ? 10 : 0);
     if (/generate|music|audio/i.test(apiName)) score += 12;
     if (dep.queue !== false) score += 1;
-    return { dep, inputComponents, outputComponents, audioOutput, hasPrompt, score, endpointInfo, apiName };
+    return { dep, inputComponents, outputComponents, audioOutputIndices, audioOutput, hasPrompt, score, endpointInfo, apiName };
   }).filter(item => item.audioOutput && item.hasPrompt && Number.isInteger(Number(item.dep.id)));
 
   candidates.sort((a, b) => b.score - a.score);
@@ -206,21 +212,72 @@ async function waitForQueueResult(sessionHash, headers, fetchImpl, signal) {
   throw new MusicGenerationError('صف سرویس موسیقی بدون نتیجه بسته شد؛ دوباره تلاش کنید.', 502, 'MUSIC_QUEUE_EMPTY');
 }
 
-function findAudioReference(root) {
-  const seen = new Set();
-  const queue = [root];
-  while (queue.length) {
-    const current = queue.shift();
-    if (!current || typeof current !== 'object' || seen.has(current)) continue;
-    seen.add(current);
-    if (Array.isArray(current)) { queue.push(...current); continue; }
-    const mime = String(current.mime_type || current.mimeType || current.content_type || current.contentType || '').toLowerCase();
-    const name = String(current.orig_name || current.filename || current.name || current.path || current.url || '');
-    const isAudio = mime.startsWith('audio/') || /\.(mp3|wav|flac|ogg|oga|m4a|aac|opus)$/i.test(name);
-    if (isAudio && (typeof current.url === 'string' || typeof current.path === 'string')) return current;
-    for (const value of Object.values(current)) if (value && typeof value === 'object') queue.push(value);
+function referenceFromAudioValue(value) {
+  if (typeof value === 'string') {
+    const raw = value.trim();
+    if (!raw) return null;
+    if (/^https?:\/\//i.test(raw)) return { url: raw };
+    if (raw.startsWith('/')) return { path: raw };
+    if (raw.startsWith('file=/')) return { path: raw.slice(5) };
+    return null;
   }
-  return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const url = typeof value.url === 'string' ? value.url.trim() : '';
+  const path = typeof value.path === 'string' ? value.path.trim() : '';
+  if (!url && !path) return null;
+  return { ...value, ...(url ? { url } : {}), ...(path ? { path } : {}) };
+}
+
+function findAudioReference(root, preferredIndices = []) {
+  const search = (roots, trustedAudioSlot = false) => {
+    const seen = new Set();
+    const queue = [...roots];
+    while (queue.length) {
+      const current = queue.shift();
+      if (typeof current === 'string') {
+        const reference = referenceFromAudioValue(current);
+        if (reference) {
+          const looksLikeAudio = /\.(mp3|wav|flac|ogg|oga|m4a|aac|opus)(?:[?#]|$)/i.test(current);
+          if (trustedAudioSlot || looksLikeAudio) return reference;
+        }
+        continue;
+      }
+      if (!current || typeof current !== 'object' || seen.has(current)) continue;
+      seen.add(current);
+      if (Array.isArray(current)) {
+        queue.push(...current);
+        continue;
+      }
+      const reference = referenceFromAudioValue(current);
+      if (reference) {
+        const mime = String(current.mime_type || current.mimeType || current.content_type || current.contentType || '').toLowerCase();
+        const name = String(current.orig_name || current.filename || current.name || current.path || current.url || '');
+        let urlPath = '';
+        try { urlPath = new URL(String(current.url || ''), SPACE_ORIGIN).pathname; } catch {}
+        const hasAudioHint = mime.startsWith('audio/') ||
+          /\.(mp3|wav|flac|ogg|oga|m4a|aac|opus)(?:[?#]|$)/i.test(name) ||
+          /\.(mp3|wav|flac|ogg|oga|m4a|aac|opus)$/i.test(urlPath);
+        if (trustedAudioSlot || hasAudioHint) return reference;
+      }
+      for (const value of Object.values(current)) {
+        if (value && typeof value === 'object') queue.push(value);
+        else if (typeof value === 'string' && /^(?:https?:\/\/|\/|file=\/)/i.test(value)) queue.push(value);
+      }
+    }
+    return null;
+  };
+
+  if (Array.isArray(root) && preferredIndices.length) {
+    for (const index of preferredIndices) {
+      if (!Number.isInteger(index) || index < 0 || index >= root.length) continue;
+      const match = search([root[index]], true);
+      if (match) return match;
+    }
+  } else if (!Array.isArray(root) && preferredIndices.includes(0)) {
+    const match = search([root], true);
+    if (match) return match;
+  }
+  return search([root], false);
 }
 
 function safeAudioUrl(reference) {
@@ -261,8 +318,8 @@ function detectAudioMime(buffer, headerMime, filename) {
   throw new MusicGenerationError('فایل برگشتی از مدل، قالب صوتی قابل پخش نداشت.', 502, 'MUSIC_AUDIO_FORMAT_INVALID');
 }
 
-async function retrieveAudio(output, headers, fetchImpl, signal) {
-  const reference = findAudioReference(output);
+async function retrieveAudio(output, headers, fetchImpl, signal, audioOutputIndices = []) {
+  const reference = findAudioReference(output, audioOutputIndices);
   if (!reference) {
     throw new MusicGenerationError('مدل پاسخ داد، اما فایل آهنگ در نتیجهٔ آن وجود نداشت.', 502, 'MUSIC_AUDIO_MISSING');
   }
@@ -321,7 +378,7 @@ export async function generateAceStepMusic({ prompt, token, instrumental = false
       throw new MusicGenerationError('درخواست وارد صف تولید موسیقی نشد؛ سرویس را دوباره امتحان کنید.', 502, 'MUSIC_QUEUE_REJECTED');
     }
     const output = await waitForQueueResult(sessionHash, headers, fetchImpl, signal);
-    return await retrieveAudio(output, headers, fetchImpl, signal);
+    return await retrieveAudio(output, headers, fetchImpl, signal, candidate.audioOutputIndices || []);
   } catch (error) {
     if (error instanceof MusicGenerationError) throw error;
     if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
