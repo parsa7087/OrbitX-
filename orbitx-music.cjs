@@ -161,7 +161,7 @@ module.exports = function createMusic(options) {
         const input = {
           prompt: String(body.prompt || '').trim().slice(0, 2000),
           lyrics: String(body.lyrics || '').trim().slice(0, 5000),
-          instrumental: body.instrumental === true || /(instrumental|without vocals?|no vocals?|بی[\\s\\u200c-]?کلام|بدون[\\s\\u200c-]?کلام|فقط ساز|بی[\\s\\u200c-]?آواز)/i.test(String(body.prompt || ''))
+          instrumental: body.instrumental === true || /(instrumental|without vocals?|no vocals?|بی[\s\u200c-]?کلام|بدون[\s\u200c-]?کلام|فقط ساز|بی[\s\u200c-]?آواز)/i.test(String(body.prompt || ''))
         };
         if (!input.prompt) return sendJson(res, 400, { error: 'prompt_required' }), true;
         if (!provider.ready()) return sendJson(res, 503, { error: 'music_provider_not_configured', message: 'کلید Treblo در تنظیمات امن Render ثبت نشده است.' }), true;
