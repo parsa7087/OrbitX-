@@ -7,6 +7,7 @@ import {
   extractGenerationStatusText,
   inspectSpaceInitialization,
   resolveInitializedDitModel,
+  readAceStepStartupStatus,
   generateAceStepMusic
 } from '../src/music-generation.js';
 
@@ -340,6 +341,25 @@ const fakeFetch = async (inputUrl, options = {}) => {
   throw new Error('Unexpected mocked URL: ' + url.href);
 };
 
+const queueCountBeforeStatusRead = queueJoinCount;
+const readyDiagnostics = await readAceStepStartupStatus({
+  token: 'hf_test_token',
+  fetchImpl: fakeFetch
+});
+assert.equal(readyDiagnostics.state, 'ready');
+assert.equal(readyDiagnostics.generationAvailable, true);
+assert.deepEqual(readyDiagnostics.readyModels, ['acestep-v15-xl-turbo', 'acestep-v15-turbo']);
+assert.equal(queueJoinCount, queueCountBeforeStatusRead, 'read-only status check must never join the generation queue');
+
+activeConfigJson = JSON.stringify(debugUiConfig);
+const debugDiagnostics = await readAceStepStartupStatus({
+  token: 'hf_test_token',
+  fetchImpl: fakeFetch
+});
+assert.equal(debugDiagnostics.state, 'debug_ui');
+assert.equal(debugDiagnostics.generationAvailable, false);
+activeConfigJson = JSON.stringify(config);
+
 const generated = await generateAceStepMusic({
   prompt: 'A calm Persian pop song',
   token: 'hf_test_token',
@@ -386,7 +406,8 @@ activeConfigJson = JSON.stringify(config);
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const client = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
-assert.ok(server.includes("import { generateAceStepMusic, MusicGenerationError } from './src/music-generation.js';"));
+assert.ok(server.includes("import { generateAceStepMusic, readAceStepStartupStatus, MusicGenerationError } from './src/music-generation.js';"));
+assert.ok(server.includes("app.get('/api/music/status'"));
 assert.ok(server.includes("app.post('/api/music/generate'"));
 assert.ok(server.includes("app.get('/api/music/generate/:jobId'"));
 assert.ok(server.includes('process.env.HF_TOKEN'));
@@ -397,4 +418,4 @@ assert.ok(client.includes("fetch('/api/music/generate'"));
 assert.ok(client.includes("createElement('audio')"));
 assert.ok(client.includes('generatedAudio.audioBase64'));
 assert.ok(client.includes('orbitGenerateMusic.abort?.()'));
-console.log('[ORBIT X] Music generation checks passed: dynamic Space schema discovery, Gradio queue, audio retrieval, daily quota guard, private job token, and in-chat playback.');
+console.log('[ORBIT X] Music generation checks passed: quota-free ACE-Step startup diagnostics, initialized-handler selection, safe Gradio queue, audio retrieval, daily quota guard, private job token, and in-chat playback.');
