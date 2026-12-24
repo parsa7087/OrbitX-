@@ -143,7 +143,7 @@ export function inspectSpaceInitialization(config) {
 
 function publicStartupMessage(value) {
   return cleanStatusText(value)
-    .replace(/(?:[A-Za-z]:)?\\/(?:[^\\s/:]+\\/){1,}[^\\s/:]+/g, '[path]')
+    .replace(/(?:[A-Za-z]:)?\/(?:[^\s/:]+\/){1,}[^\s/:]+/g, '[path]')
     .slice(0, 900);
 }
 
