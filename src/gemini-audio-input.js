@@ -48,9 +48,9 @@ function extensionOf(name) {
 
 function audioMimeFor(headerMime, name) {
   const declared = String(headerMime || '').trim().toLowerCase().split(';')[0];
+  if ((declared === 'audio/mp4' || declared === 'video/mp4') && extensionOf(name) === 'm4a') return 'audio/m4a';
   const canonical = AUDIO_MIME_ALIASES.get(declared);
   if (canonical) return canonical;
-  if ((declared === 'audio/mp4' || declared === 'video/mp4') && extensionOf(name) === 'm4a') return 'audio/m4a';
   if (declared === 'application/octet-stream' || declared === 'binary/octet-stream' || !declared) {
     return AUDIO_EXTENSION_MIME.get(extensionOf(name)) || '';
   }
@@ -122,7 +122,7 @@ export function parseGeminiAttachments(attachments) {
     }
 
     if (/^audio\//i.test(headerMime) || /\.(?:mp3|wav|flac|aac|ogg|aiff?|opus|m4a|webm)$/i.test(String(file?.name || ''))) {
-      fail(415, 'GEMINI_AUDIO_FORMAT', 'قالب صوتی پشتیبانی نمی‌شود. از MP3، WAV، FLAC، AAC، OGG یا AIFF استفاده کنید.');
+      fail(415, 'GEMINI_AUDIO_FORMAT', 'قالب صوتی پشتیبانی نمی‌شود. از MP3، M4A، AAC، FLAC یا WebM استفاده کنید.');
     }
     fail(415, 'GEMINI_ATTACHMENT_FORMAT', 'در مسیر Gemini فقط تصویر و فایل صوتیِ پشتیبانی‌شده قابل تحلیل است.');
   }
