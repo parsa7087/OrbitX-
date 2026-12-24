@@ -124,7 +124,7 @@ const cspParserStart = at('const cspReportJsonParser = express.json({');
 const cspLimiterSource = server.slice(cspLimiterStart, cspParserStart);
 assert.ok(cspLimiterSource.includes('limit: 600') && cspLimiterSource.includes('CSP_REPORT_RATE_LIMITED'),
   'CSP reporting must have enough bounded capacity for inline script reports');
-assert.match(server, /limit: '16kb'/, 'CSP reports need a small dedicated body limit');
+assert.match(server, /limit: '256kb'/, 'CSP reports need a bounded body limit large enough for an initial Reporting API batch');
 assert.ok(cspLimiterSource.includes('windowMs: 15 * 60 * 1000'),
   'CSP intake must use a bounded time window');
 assert.ok(server.includes("type: ['application/csp-report', 'application/reports+json']"),
