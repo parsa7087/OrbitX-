@@ -40,20 +40,57 @@ async function orbitReadBody(response){
  if(/text\/(plain|markdown)/.test(type))return t;
  return t;
 }
+async function orbitWaitForFileAnalysisJob(job,controller){
+ const jobId=String(job?.jobId||''),jobToken=String(job?.jobToken||'');
+ if(!/^[0-9a-f-]{36}$/i.test(jobId)||!/^[0-9a-f-]{36}$/i.test(jobToken))
+  throw new Error('شناسهٔ پردازش فایل از سرور معتبر نبود؛ فایل را دوباره ارسال کنید.');
+ const deadline=Date.now()+11*60*1000;
+ let transientFailures=0;
+ while(Date.now()<deadline){
+  await new Promise(resolve=>setTimeout(resolve,2000));
+  let response;
+  try{
+   response=await fetch('/api/chat/file-analysis/'+encodeURIComponent(jobId),{
+    method:'GET',headers:{'Accept':'application/json','X-Orbit-File-Job-Token':jobToken},
+    credentials:'same-origin',cache:'no-store',signal:controller.signal
+   });
+  }catch(error){
+   if(controller.signal.aborted)throw error;
+   transientFailures++;
+   if(transientFailures<=5)continue;
+   throw new Error('ارتباط با وضعیت پردازش فایل موقتاً قطع شد؛ نتیجه ممکن است هنوز روی سرور در حال آماده‌سازی باشد. دوباره وضعیت اتصال را بررسی کنید.');
+  }
+  let state={};
+  try{state=await response.json()}catch(_){}
+  if(!response.ok)throw new Error(String(state?.error||state?.code||('بررسی وضعیت پردازش فایل ناموفق بود ('+response.status+').')).slice(0,500));
+  transientFailures=0;
+  if(state.status==='completed'){
+   if(!state.result||typeof state.result!=='object')throw new Error('سرور پردازش را کامل کرد اما نتیجهٔ معتبری برنگرداند.');
+   return state.result;
+  }
+  if(state.status==='failed')throw new Error(String(state.error||state.code||'تحلیل فایل ناموفق بود.').slice(0,500));
+  if(state.status!=='queued'&&state.status!=='processing')
+   throw new Error('وضعیت پردازش فایل ناشناخته است؛ فایل را دوباره ارسال کنید.');
+ }
+ throw new Error('تحلیل فایل بیش از زمان مجاز طول کشید؛ فایل اصلی حذف نشده و می‌توانید پس از بررسی وضعیت سرویس دوباره تلاش کنید.');
+}
+
 async function orbitRemoteReply(message,extra){
  if(!ORBIT_REMOTE_CONFIG.enabled||!ORBIT_REMOTE_CONFIG.endpoint)return null;
  const endpoint=ORBIT_REMOTE_CONFIG.endpoint,controller=new AbortController();orbitRemoteReply.abort=()=>controller.abort();
- const timer=setTimeout(()=>controller.abort(),ORBIT_CHAT_TIMEOUT_MS);
+ const attachments=Array.isArray(extra?.attachments)?extra.attachments:[];
+ const requestTimeoutMs=attachments.length?11*60*1000:ORBIT_CHAT_TIMEOUT_MS;
+ const timer=setTimeout(()=>controller.abort(),requestTimeoutMs);
  try{
-  const attachments=Array.isArray(extra?.attachments)?extra.attachments:[];
   const payload={message,model:ORBIT_REMOTE_CONFIG.model||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments};
-  // File analysis can take longer than a silent HTTP connection survives.
-  // Ask the server for SSE keepalives whenever an attachment is present.
-  if(endpoint==='/api/chat/gapgpt'||attachments.length)payload.stream=true;
+  // GapGPT keeps its existing streaming path. File analysis uses a short 202
+  // enqueue response followed by authenticated polling, not a long HTTP stream.
+  if(endpoint==='/api/chat/gapgpt'&&!attachments.length)payload.stream=true;
   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),credentials:'same-origin',signal:controller.signal});
-  const data=await orbitReadBody(response);
+  let data=await orbitReadBody(response);
   if(!response.ok){const detail=typeof data==='string'?data:(data?.error||data?.message||data?.code);throw new Error(String(detail||('سرویس هوش مصنوعی پاسخگو نبود ('+response.status+').')).slice(0,500));}
   if(data&&typeof data==='object'&&typeof data.error==='string')throw new Error(String(data.error).slice(0,500));
+  if(data&&typeof data==='object'&&typeof data.jobId==='string')data=await orbitWaitForFileAnalysisJob(data,controller);
   const answer=orbitPickText(data);
   if(typeof answer!=='string'||!answer.trim())throw new Error('پاسخ سرویس خالی یا با قالب ناشناخته بود.');
   orbitRemoteReply.sources=window.orbitxSources?.normalize(data,answer)||(Array.isArray(data?.webSources)?data.webSources:[]);

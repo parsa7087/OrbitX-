@@ -373,9 +373,15 @@ function createTools(options) {
         status: 503, code: 'CLOUDFLARE_AUDIO_NOT_CONFIGURED'
       });
     }
+    const startedAt = Date.now();
+    console.info('[ORBIT X files] audio transcription started:', {
+      extension: file.ext,
+      bytes: file.buffer.length
+    });
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), FILE_PROCESSING_TIMEOUT_MS);
     let response;
+    let payload;
     try {
       response = await fetchImpl(
         'https://api.cloudflare.com/client/v4/accounts/' + accountId + '/ai/run/' + audioModel,
@@ -396,12 +402,21 @@ function createTools(options) {
           signal: controller.signal
         }
       );
+      // Keep the timeout active until the response body has been consumed too.
+      payload = await response.json().catch(() => ({}));
     } catch (error) {
+      const elapsedMs = Date.now() - startedAt;
       if (error?.name === 'AbortError' || error?.name === 'TimeoutError') {
+        console.warn('[ORBIT X files] audio transcription timed out:', { extension: file.ext, elapsedMs });
         throw Object.assign(new Error('تشخیص گفتار فایل صوتی بیش از زمان مجاز طول کشید.'), {
           status: 504, code: 'CLOUDFLARE_AUDIO_TIMEOUT'
         });
       }
+      console.warn('[ORBIT X files] audio transcription network failure:', {
+        extension: file.ext,
+        elapsedMs,
+        name: String(error?.name || 'Error').slice(0, 50)
+      });
       throw Object.assign(new Error('ارتباط با سرویس تشخیص گفتار Cloudflare برقرار نشد.'), {
         status: 502, code: 'CLOUDFLARE_AUDIO_NETWORK'
       });
@@ -409,13 +424,18 @@ function createTools(options) {
       clearTimeout(timeout);
     }
 
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || payload.success === false) {
+    console.info('[ORBIT X files] audio transcription response received:', {
+      extension: file.ext,
+      status: response.status,
+      elapsedMs: Date.now() - startedAt
+    });
+    if (!response.ok || payload?.success === false) {
       const mapped = mapAudioError(response.status || 502);
       console.warn('[ORBIT X files] Cloudflare audio transcription failed:', {
         status: response.status,
         extension: file.ext,
-        code: payload.errors?.[0]?.code
+        code: payload?.errors?.[0]?.code,
+        elapsedMs: Date.now() - startedAt
       });
       throw Object.assign(new Error(mapped.message), { status: mapped.status, code: mapped.code });
     }
@@ -426,6 +446,12 @@ function createTools(options) {
         status: 422, code: 'CLOUDFLARE_AUDIO_NO_SPEECH'
       });
     }
+    console.info('[ORBIT X files] audio transcription completed:', {
+      extension: file.ext,
+      elapsedMs: Date.now() - startedAt,
+      transcriptCharacters: result.transcript.length,
+      durationSeconds: result.duration
+    });
     return result;
   }
 
@@ -540,7 +566,16 @@ function createTools(options) {
 
   async function analyze(rawFiles, prompt, history = []) {
     const ai = checkClient();
+    const analysisStartedAt = Date.now();
+    console.info('[ORBIT X files] attachment preparation started:', {
+      fileCount: Array.isArray(rawFiles) ? rawFiles.length : 0
+    });
     const prepared = await prepareAttachments(rawFiles);
+    console.info('[ORBIT X files] attachment preparation completed:', {
+      fileCount: prepared.files.length,
+      audioFileCount: prepared.audioFiles.length,
+      elapsedMs: Date.now() - analysisStartedAt
+    });
     if (!prepared.files.length) throw Object.assign(new Error('ابتدا حداقل یک فایل انتخاب کنید.'), { status: 400, code: 'CLOUDFLARE_FILE_REQUIRED' });
     const text = String(prompt || 'فایل‌های پیوست‌شده را بررسی کن، نکات مهم را استخراج کن و یک پاسخ دقیق و منظم بده.').trim().slice(0, MAX_PROMPT_CHARS);
     const content = 'User request: ' + (text || 'Analyze and summarize the attached files.') +
@@ -552,6 +587,12 @@ function createTools(options) {
       ? history.slice(-10).filter(item => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string')
           .map(item => ({ role: item.role, content: item.content.trim().slice(0, 4000) })).filter(item => item.content)
       : [];
+    const textAnalysisStartedAt = Date.now();
+    console.info('[ORBIT X files] text analysis started:', {
+      fileCount: prepared.files.length,
+      audioFileCount: prepared.audioFiles.length,
+      inputCharacters: content.length
+    });
     const completion = await ai.chat.completions.create({
       model,
       messages: [
@@ -565,6 +606,11 @@ function createTools(options) {
     const raw = completion.choices?.[0]?.message?.content;
     const answer = typeof raw === 'string' ? raw.trim() : Array.isArray(raw) ? raw.map(x => x?.text || '').join('').trim() : '';
     if (!answer) throw Object.assign(new Error('Cloudflare پاسخ تحلیلی متنی برنگرداند.'), { status: 502, code: 'CLOUDFLARE_FILE_EMPTY' });
+    console.info('[ORBIT X files] text analysis completed:', {
+      elapsedMs: Date.now() - textAnalysisStartedAt,
+      totalElapsedMs: Date.now() - analysisStartedAt,
+      outputCharacters: answer.length
+    });
     return { text: answer, files: prepared.files, audioFiles: prepared.audioFiles, model, audioModel: prepared.audioFiles.length ? audioModel : null };
   }
 

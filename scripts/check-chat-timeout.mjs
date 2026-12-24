@@ -19,11 +19,11 @@ const remoteStart = part.indexOf('async function orbitRemoteReply(message,extra)
 const remoteEnd = part.indexOf('\n}\n\nasync function orbitGenerateImage(prompt)', remoteStart);
 assert.ok(remoteStart >= 0 && remoteEnd > remoteStart, 'The active remote chat function must be present.');
 const remote = part.slice(remoteStart, remoteEnd);
-assert.ok(remote.includes('const timer=setTimeout(()=>controller.abort(),ORBIT_CHAT_TIMEOUT_MS);'),
-  'Every remote chat request must use the shared five-minute client timeout.');
+assert.ok(remote.includes('const timer=setTimeout(()=>controller.abort(),requestTimeoutMs);'),
+  'Every remote chat request must use a bounded client deadline, including the extended file-job deadline.');
 assert.ok(!remote.includes('needsLong?90000:45000') && !remote.includes('45000') && !remote.includes('90000'),
   'No legacy 45-second or 90-second client timeout may remain in chat.');
-assert.ok(remote.includes("if(endpoint==='/api/chat/gapgpt'||attachments.length)payload.stream=true;"),
+assert.ok(remote.includes("if(endpoint==='/api/chat/gapgpt'&&!attachments.length)payload.stream=true;"),
   'GapGPT and attachment requests must retain streaming transport.');
 assert.ok(remote.includes('signal:controller.signal'),
   'The five-minute deadline must actually abort the pending network request.');
@@ -71,27 +71,54 @@ assert.ok(files.includes('const parseTimeout = setTimeout(() => parseController.
 assert.ok(packageJson.scripts?.check?.includes('node scripts/check-chat-timeout.mjs'),
   'The timeout regression test must run as part of npm run check.');
 
-
 assert.ok(remote.includes('const attachments=Array.isArray(extra?.attachments)?extra.attachments:[];'),
-  'The active client must normalize attachments before selecting the streaming transport.');
-assert.ok(remote.includes("if(endpoint==='/api/chat/gapgpt'||attachments.length)payload.stream=true;"),
-  'Every request with attachments must request the server heartbeat stream.');
-assert.ok(remote.includes("if(data&&typeof data==='object'&&typeof data.error==='string')throw new Error("),
-  'A streamed server-side analysis error must be shown as its real message.');
+  'The active client must normalize attachments before selecting its transport.');
+assert.ok(remote.includes("if(endpoint==='/api/chat/gapgpt'&&!attachments.length)payload.stream=true;"),
+  'File uploads must not use a long-lived SSE response.');
+assert.ok(remote.includes("if(data&&typeof data==='object'&&typeof data.jobId==='string')data=await orbitWaitForFileAnalysisJob(data,controller);"),
+  'The client must poll the background file-analysis job after the initial 202 response.');
+assert.ok(remote.includes('const requestTimeoutMs=attachments.length?11*60*1000:ORBIT_CHAT_TIMEOUT_MS;'),
+  'File analysis must have enough client time for transcription plus text analysis.');
+assert.ok(part.includes('async function orbitWaitForFileAnalysisJob(job,controller){'),
+  'The active client must include the authenticated file-job polling helper.');
+assert.ok(part.includes("method:'GET',headers:{'Accept':'application/json','X-Orbit-File-Job-Token':jobToken},"),
+  'Polling must authenticate each job-status request with its opaque token.');
+assert.ok(part.includes('await new Promise(resolve=>setTimeout(resolve,2000));'),
+  'File-job polling must use bounded intervals rather than a tight loop.');
+
 const fileMiddlewareStart = server.indexOf("app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) => {");
 const fileMiddlewareEnd = server.indexOf('\n\nconst instructions = ', fileMiddlewareStart);
 assert.ok(fileMiddlewareStart >= 0 && fileMiddlewareEnd > fileMiddlewareStart,
   'The provider-independent file-analysis middleware must remain present.');
 const fileMiddleware = server.slice(fileMiddlewareStart, fileMiddlewareEnd);
-assert.ok(fileMiddleware.includes('const wantsStream = req.body?.stream === true;'),
-  'The file-analysis middleware must detect the requested streaming transport.');
-assert.ok(fileMiddleware.includes("res.write(': keep-alive\\n\\n');"),
-  'Long-running file analysis must periodically write SSE heartbeats.');
-assert.ok(fileMiddleware.includes('}, 10000);'),
-  'SSE heartbeats must be sent at a bounded interval.');
-assert.ok(fileMiddleware.includes('sendFileEvent(failure);'),
-  'Errors after SSE headers are sent must reach the client in the stream.');
-assert.ok(fileMiddleware.includes('elapsedMs: Date.now() - startedAt'),
-  'File-analysis requests must log bounded timing diagnostics without file contents.');
+assert.ok(fileMiddleware.includes('chatFileAnalysisJobs.set(jobId, job);'),
+  'The server must register a background file-analysis job.');
+assert.ok(fileMiddleware.includes('res.status(202).json({'),
+  'The upload request must return quickly with an accepted job ID.');
+assert.ok(fileMiddleware.includes('setImmediate(() => {'),
+  'The expensive analysis must run after the upload request is returned.');
+assert.ok(fileMiddleware.includes('cloudflareFileTools.analyze(rawAttachments, prompt, history)'),
+  'The background job must use the existing provider-independent file-analysis pipeline.');
+assert.ok(fileMiddleware.includes("job.status = 'completed';") && fileMiddleware.includes("job.status = 'failed';"),
+  'The background task must persist both completion and failure states.');
+assert.ok(!fileMiddleware.includes("res.write(': keep-alive"),
+  'The file-analysis route must not depend on a long-held streaming response.');
 
-console.info('[ORBIT X] Chat timeout regression checks passed: browser, Gemini, Groq/OpenAI, Cloudflare, GapGPT, web search, file analysis and file creation all use five minutes.');
+const jobRouteStart = server.indexOf("app.get('/api/chat/file-analysis/:jobId'");
+const jobRouteEnd = server.indexOf('\n\nfunction protectMemoryMutation', jobRouteStart);
+assert.ok(jobRouteStart >= 0 && jobRouteEnd > jobRouteStart,
+  'The authenticated file-analysis status route must be registered.');
+const jobRoute = server.slice(jobRouteStart, jobRouteEnd);
+assert.ok(jobRoute.includes("req.get('x-orbit-file-job-token')"),
+  'The job-status route must require the job token.');
+assert.ok(jobRoute.includes('timingSafeEqual(supplied, expected)'),
+  'The job token must be compared in constant time.');
+
+assert.ok(files.includes('[ORBIT X files] audio transcription started:'),
+  'Whisper requests must log a safe start diagnostic.');
+assert.ok(files.includes('[ORBIT X files] audio transcription response received:'),
+  'Whisper response status and elapsed time must be logged.');
+assert.ok(files.includes('[ORBIT X files] text analysis completed:'),
+  'Text-model analysis must log its own elapsed time.');
+
+console.info('[ORBIT X] File analysis job regression checks passed: immediate enqueue, authenticated polling, job lifecycle, Whisper and analysis diagnostics.');
