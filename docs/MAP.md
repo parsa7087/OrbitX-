@@ -21,6 +21,7 @@
 | تحلیل فایل‌های متنی، اسناد، تصویر و صوت (Whisper + Gemma) و ساخت فایل قابل‌دانلود | `src/files.cjs`، middleware پیوست در `server.js` |
 | کارت فایل‌ها در چت | `public/orbitx-file-studio.js` |
 | نگه‌داشتن پیوست‌ها بعد از رفرش | `public/orbitx-attachment-store.js` |
+| پلیر فایل‌های صوتی ارسالی (MP3 و …): کارت، موج، ولوم، نمای مداری | `public/orbitx-audio-player.js` |
 | تصاویر ساخته‌شده | `public/orbitx-image-studio.js` و مسیر `/api/images/cloudflare` در `server.js` |
 | گفتار فارسی (TTS) | `POST /api/tts/persian` در `server.js`، `src/tts-fallback.js`، `src/farsihoosh-tts.js` |
 | استریم GapGPT | `src/gapgpt-stream.js` |
