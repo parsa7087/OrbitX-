@@ -28,7 +28,25 @@ const config = {
     { id: 17, api_name: '/generate_music', inputs: [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13], outputs: [10, 9], queue: true }
   ]
 };
-const info = { named_endpoints: { '/generate_music': { parameters: [{ parameter_name: 'prompt' }] } } };
+const info = {
+  named_endpoints: {
+    '/generate_music': {
+      parameters: [
+        { parameter_name: 'caption' },
+        { parameter_name: 'lyrics' },
+        { parameter_name: 'instrumental' },
+        { parameter_name: 'audio_duration' },
+        { parameter_name: 'batch_size_input' },
+        { parameter_name: 'audio_format' },
+        { parameter_name: 'task_type' },
+        { parameter_name: 'think_checkbox' },
+        { parameter_name: 'use_cot_metas' },
+        { parameter_name: 'use_cot_caption' },
+        { parameter_name: 'use_cot_language' }
+      ]
+    }
+  }
+};
 const candidate = discoverGenerationDependency(config, info);
 assert.equal(candidate.dep.id, 17);
 assert.equal(candidate.audioOutput, true);
@@ -40,7 +58,55 @@ assert.equal(
 );
 const input = buildGenerationInput(config, candidate, 'A calm Persian pop song', { instrumental: true });
 assert.deepEqual(input, ['A calm Persian pop song', '', true, 30, 1, 'mp3', 'text2music', false, false, false, false]);
-assert.equal(input.slice(7).every(value => value === false), true, 'all 5Hz LM-dependent options must be disabled');
+assert.deepEqual(input.slice(7), [false, false, false, false], 'all 5Hz LM-dependent options must be disabled');
+
+// Parameter names must disable LM paths even when labels are translated and
+// component types are not reported as "checkbox" by Gradio.
+const relabeledConfig = {
+  ...config,
+  components: config.components.map(component =>
+    [8, 11, 12, 13].includes(component.id)
+      ? { ...component, type: 'switch', props: { ...component.props, label: 'Advanced option' } }
+      : component
+  )
+};
+const relabeledInput = buildGenerationInput(
+  relabeledConfig,
+  discoverGenerationDependency(relabeledConfig, info),
+  'A calm Persian pop song',
+  { instrumental: true }
+);
+assert.deepEqual(relabeledInput.slice(7), [false, false, false, false]);
+
+const batchConfig = {
+  ...config,
+  components: [
+    ...config.components,
+    { id: 14, type: 'checkbox', props: { label: 'ParallelThinking', value: true } }
+  ],
+  dependencies: [{
+    ...config.dependencies[0],
+    inputs: [...config.dependencies[0].inputs, 14]
+  }]
+};
+const batchInfo = {
+  named_endpoints: {
+    '/generate_music': {
+      parameters: [
+        ...info.named_endpoints['/generate_music'].parameters,
+        { parameter_name: 'allow_lm_batch' }
+      ]
+    }
+  }
+};
+const batchCandidate = discoverGenerationDependency(batchConfig, batchInfo);
+assert.deepEqual(
+  buildGenerationInput(batchConfig, batchCandidate, 'A calm Persian pop song', { instrumental: true }).slice(7),
+  [false, false, false, false, false],
+  'Think, CoT options, CaptionRewrite and ParallelThinking must all be disabled'
+);
+assert.equal(batchCandidate.inputComponents.length, batchCandidate.dep.inputs.length);
+
 assert.deepEqual(
   extractCompletedQueueOutput([{ msg: 'process_completed', success: true, output: { data: ['audio'] } }]),
   ['audio']
