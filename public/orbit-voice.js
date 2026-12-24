@@ -378,7 +378,7 @@ function warmVoiceTransport() {
   else window.setTimeout(warm, 60);
 }
 
-async function fetchVoiceToken(voiceKey) {
+async function fetchVoiceToken(voiceKey, transport = 'webrtc') {
   const memoryBridge = window.ORBITAI_CHAT_MEMORY;
   // The current conversation ID is already available synchronously in the bridge.
   // Do not block voice startup on the Neon identity/bootstrap round trip. The chat
@@ -387,6 +387,7 @@ async function fetchVoiceToken(voiceKey) {
   const params = new URLSearchParams();
   if (conversationId) params.set('conversationId', conversationId);
   if (voiceKey) params.set('voice', voiceKey);
+  params.set('transport', transport === 'websocket' ? 'websocket' : 'webrtc');
   const suffix = params.toString() ? '?' + params.toString() : '';
   // Issuing the real conversation token is the live ElevenLabs preflight.
   // Do not make a second probe request that could waste quota or add latency.
@@ -400,12 +401,13 @@ async function fetchVoiceToken(voiceKey) {
       headers: { Accept: 'application/json' }
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok || !payload.token) {
+    const credential = transport === 'websocket' ? payload.signedUrl : payload.token;
+    if (!response.ok || typeof credential !== 'string' || !credential) {
       const error = new Error(payload.error || 'VOICE_TOKEN_FAILED');
       error.code = payload.code || 'VOICE_TOKEN_FAILED';
       throw error;
     }
-    return payload.token;
+    return credential;
   } catch (error) {
     if (error?.name === 'AbortError') {
       throw Object.assign(new Error('ElevenLabs preflight timed out.'), { code: 'VOICE_PREFLIGHT_TIMEOUT' });
@@ -531,7 +533,7 @@ function armElevenLabsReplyWatchdog(text) {
     if (S.provider === 'elevenlabs' && S.wanted && S.lastUserText === text) {
       void activateGeminiFallback('elevenlabs_reply_timeout', text);
     }
-  }, 18000);
+  }, 8000);
 }
 function prepareFallbackAudio() {
   if (S.fallbackAudioContext || S.provider === 'gemini') return;
@@ -1425,8 +1427,11 @@ async function startInternal(options = {}) {
 
   try {
     const voiceKey = String(OC.getVoice?.() || '').trim().toLowerCase();
-    // Start the SDK download and private conversation-token request immediately.
-    // The SDK itself acquires the microphone once, avoiding a second open/stop cycle.
+    // Android Chrome's LiveKit/WebRTC startup has a known lifecycle race on mobile.
+    // Use ElevenLabs' signed WebSocket transport there; retain WebRTC on desktop.
+    const transport = /Android/i.test(navigator.userAgent || '') ? 'websocket' : 'webrtc';
+    console.info('[ORBIT X] starting ElevenLabs voice transport:', { transport });
+    // Start the SDK download and signed credential request immediately.
     const modulePromise = loadSdk().then(module => {
       markVoiceTiming(timing, 'sdk-ready');
       return module;
@@ -1434,11 +1439,11 @@ async function startInternal(options = {}) {
     const tokenPromise = (async () => {
       let token;
       try {
-        token = await fetchVoiceToken(voiceKey);
+        token = await fetchVoiceToken(voiceKey, transport);
       } catch (error) {
         if (voiceKey && error?.code === 'VOICE_ENGINE_NOT_READY') {
           toast(T('این صدا هنوز روی سرور آماده نیست؛ صدای پیش‌فرض استفاده می‌شود.', 'This voice is not ready yet; using the default voice.'));
-          token = await fetchVoiceToken('');
+          token = await fetchVoiceToken('', transport);
         } else throw error;
       }
       markVoiceTiming(timing, 'token-ready');
@@ -1456,12 +1461,16 @@ async function startInternal(options = {}) {
         void activateGeminiFallback('elevenlabs_connect_timeout', S.lastUserText);
       }
     }, 8500);
+    const connectionOptions = transport === 'websocket'
+      ? { signedUrl: token, connectionType: 'websocket' }
+      : {
+          conversationToken: token,
+          connectionType: 'webrtc',
+          // Keep the SDK's Android audio-route settling delay for WebRTC clients.
+          connectionDelay: { android: 3000, ios: 0, default: 0 }
+        };
     const session = await module.Conversation.startSession({
-      conversationToken: token,
-      connectionType: 'webrtc',
-      // Android needs the SDK's full 3s audio-mode settling delay; shortening it
-      // caused intermittent first-utterance loss on devices that switch audio routes.
-      connectionDelay: { android: 3000, ios: 0, default: 0 },
+      ...connectionOptions,
       onConnect: () => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         connected = true;
