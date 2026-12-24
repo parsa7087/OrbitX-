@@ -19,7 +19,7 @@ assert.ok(html.startsWith('<!DOCTYPE html>'), 'v1495 must begin with a valid HTM
 assert.equal(count(html, 'let ORBIT_REMOTE_CONFIG='), 1, 'remote config must have exactly one definition');
 assert.equal(count(html, 'const ORBIT_PROVIDER_ENDPOINTS='), 1, 'provider map must have exactly one definition');
 assert.ok(html.includes("const ORBIT_PROVIDER_ENDPOINTS=Object.freeze({gemini:'/api/chat/gemini',gapgpt:'/api/chat/gapgpt',groq:'/api/chat',cloudflare:'/api/chat/cloudflare'});"));
-assert.ok(html.includes("if(endpoint==='/api/chat/gapgpt')payload.stream=true;"));
+assert.ok(html.includes("if(endpoint==='/api/chat/gapgpt'||attachments.length)payload.stream=true;"));
 assert.ok(html.includes("['Gemini','/api/chat/gemini'],['GapGPT','/api/chat/gapgpt'],['Groq','/api/chat'],['Cloudflare','/api/chat/cloudflare']"));
 assert.ok(html.includes("function aiApply(){const a=activeAI();try{window.ORBITAI.configureRemote(a?{endpoint:a.e,model:a.m}:{});"));
 const attachmentPart = parts[63];

@@ -564,6 +564,7 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
   if (!Array.isArray(rawAttachments)) {
     return res.status(400).json({ error: 'فهرست فایل‌های پیوست‌شده معتبر نیست.', code: 'CLOUDFLARE_FILE_LIST' });
   }
+
   const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 6000) : '';
   const prompt = message || 'فایل‌های پیوست‌شده را بررسی کن و محتوای آن‌ها را دقیق تحلیل کن.';
   const rawHistory = Array.isArray(req.body?.history) ? req.body.history.slice(-10) : [];
@@ -573,6 +574,20 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
     .filter(item => item.content);
   let conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId)
     ? req.body.conversationId : randomUUID();
+
+  const wantsStream = req.body?.stream === true;
+  const startedAt = Date.now();
+  const audioAttachmentCount = rawAttachments.filter(file =>
+    mountFiles.isAudioExtension(String(file?.name || '').slice(String(file?.name || '').lastIndexOf('.')))
+  ).length;
+  let streamHeartbeat = null;
+  const sendFileEvent = payload => {
+    if (!wantsStream || res.destroyed || res.writableEnded) return false;
+    res.write('data: ' + JSON.stringify(payload) + '\n\n');
+    if (typeof res.flush === 'function') res.flush();
+    return true;
+  };
+
   const setProgress = trackChatProgress(req, 'reading');
   let userId = null;
   let memoryPersisted = false;
@@ -595,6 +610,23 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
       }
     }
 
+  // Start the stream after conversation metadata has been resolved, but before AI processing.
+  if (wantsStream) {
+    res.status(200).set({
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no'
+    });
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    res.write(': ORBIT X file analysis started\n\n');
+    if (typeof res.flush === 'function') res.flush();
+    streamHeartbeat = setInterval(() => {
+      if (res.destroyed || res.writableEnded) return;
+      res.write(': keep-alive\n\n');
+      if (typeof res.flush === 'function') res.flush();
+    }, 10000);
+  }
+
     setProgress('thinking');
     const result = await cloudflareFileTools.analyze(rawAttachments, prompt, history);
     if (memory.enabled && userId) {
@@ -606,6 +638,7 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
         console.error('[ORBIT X] file-analysis memory persistence failed:', errorDetails(memoryError));
       }
     }
+
     const payload = {
       reply: result.text,
       model: result.model,
@@ -615,31 +648,44 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
       fileAnalysis: { provider: 'cloudflare-workers-ai', files: result.files, audioFiles: result.audioFiles || [], audioModel: result.audioModel || null }
     };
     setProgress('complete');
-    if (req.body?.stream === true) {
-      res.status(200).set({
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache, no-transform',
-        'Connection': 'keep-alive',
-        'X-Accel-Buffering': 'no'
-      });
-      if (typeof res.flushHeaders === 'function') res.flushHeaders();
-      res.write(': connected\\n\\n');
-      res.write('data: ' + JSON.stringify({ delta: result.text }) + '\\n\\n');
-      res.write('data: ' + JSON.stringify({ ...payload, done: true }) + '\\n\\n');
-      return res.end();
+    console.info('[ORBIT X] file analysis completed:', {
+      audioAttachments: audioAttachmentCount,
+      elapsedMs: Date.now() - startedAt,
+      streamed: wantsStream
+    });
+
+    if (wantsStream) {
+      sendFileEvent({ delta: result.text });
+      sendFileEvent({ ...payload, done: true });
+      if (!res.destroyed && !res.writableEnded) res.end();
+      return;
     }
     return res.json(payload);
   } catch (error) {
     setProgress('failed');
     const status = Number(error?.status) || 502;
-    console.warn('[ORBIT X] provider-independent file analysis failed:', {
-      status, code: error?.code || undefined, name: String(error?.name || 'Error').slice(0, 50)
-    });
-    return res.status(status).json({
+    const failure = {
       error: error?.message || 'تحلیل فایل از طریق Cloudflare ناموفق بود.',
       code: error?.code || 'CLOUDFLARE_FILE_ANALYSIS_FAILED',
-      provider: 'cloudflare-workers-ai'
+      provider: 'cloudflare-workers-ai',
+      done: true
+    };
+    console.warn('[ORBIT X] provider-independent file analysis failed:', {
+      status,
+      code: error?.code || undefined,
+      name: String(error?.name || 'Error').slice(0, 50),
+      audioAttachments: audioAttachmentCount,
+      elapsedMs: Date.now() - startedAt,
+      streamed: wantsStream
     });
+    if (wantsStream && res.headersSent) {
+      sendFileEvent(failure);
+      if (!res.destroyed && !res.writableEnded) res.end();
+      return;
+    }
+    return res.status(status).json(failure);
+  } finally {
+    if (streamHeartbeat) clearInterval(streamHeartbeat);
   }
 });
 
