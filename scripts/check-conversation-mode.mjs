@@ -78,9 +78,39 @@ assert.match(source, /setVoices,/);
 assert.match(source, /setVoicesState,/);
 assert.match(source, /bindStream\(ms\)/);
 
+/* Decorative WebGL must remain bounded and fail closed to CSS without breaking the voice UI. */
+assert.ok(source.includes('function glPaint(o, force = false)'), 'shader renderer exposes a throttled paint path');
+assert.ok(source.includes('now - o.lastGLPaintAt < 42'), 'shader paints are capped below display refresh rate');
+assert.ok(source.includes('Math.min(320, Math.round((o.cw || (o.cw = o.e.clientWidth)) * d * .8))'),
+  'shader pixel work is bounded on mobile GPUs');
+assert.ok(source.includes('glDead = true;\n      glOff(o);'),
+  'a lost GPU context falls back to CSS without throwing through voice startup');
+
+const engine = await readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8');
+/* The exact event names and detail keys sent by the new UI must be consumed by the engine. */
+assert.ok(source.includes("detail: { active: on }"));
+assert.ok(engine.includes("document.addEventListener('orbitx:conversation', event =>"));
+assert.ok(engine.includes('event.detail?.active'));
+assert.ok(source.includes('detail: { muted: m }'));
+assert.ok(engine.includes("document.addEventListener('orbitx:conversation-mute', event =>"));
+assert.ok(engine.includes('event.detail?.muted'));
+assert.ok(source.includes('detail: { on }'));
+assert.ok(engine.includes("document.addEventListener('orbitx:conversation-speaker', event =>"));
+assert.ok(engine.includes('event.detail?.on'));
+assert.ok(source.includes('detail: { playing }'));
+assert.ok(engine.includes("document.addEventListener('orbitx:conversation-preview', event =>"));
+assert.ok(engine.includes('event.detail?.playing'));
+assert.ok(engine.includes("document.addEventListener('orbitx:conversation-voice', event =>"));
+assert.ok(engine.includes('queueVoiceRestart()'));
+assert.ok(engine.includes('S.session.setMicMuted(S.muted || S.previewing)'));
+assert.ok(engine.includes('S.session.setVolume({ volume: S.speaker ? 1 : 0 })'));
+assert.ok(engine.includes('OC.setLevel(S.muted ? 0 : Math.min(1, Math.max(0, input)))'));
+assert.ok(engine.includes('OC.setOutputLevel(S.speaker ? Math.min(1, Math.max(0, output)) : 0)'));
+assert.ok(engine.includes('OC.setState('));
+
 /* This UI file does not acquire a microphone or make provider/network requests. */
 const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 assert.doesNotMatch(code, /getUserMedia|WebSocket|fetch\(|apiKey/i);
 assert.match(source, /prefers-reduced-motion/);
 
-console.log('[ORBIT X] conversation-mode checks passed: cache ?v=12, bottom dock, mic handoff, voice cycling and long-press picker, hero orb, custom overlay, and engine hooks.');
+console.log('[ORBIT X] conversation-mode checks passed: UI/engine event bridge, mic/speaker control, realtime-safe WebGL rendering, voice selection, and script order.');
