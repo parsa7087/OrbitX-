@@ -54,13 +54,35 @@ function componentIdentityText(component) {
   return norm([props.label, props.name, props.elem_id].filter(Boolean).join(' '));
 }
 
+function componentChoiceRawValue(choice) {
+  if (Array.isArray(choice)) return choice[1] ?? choice[0] ?? '';
+  if (choice && typeof choice === 'object') return choice.value ?? choice.label ?? '';
+  return choice;
+}
+
 function componentChoiceValues(component) {
   const choices = Array.isArray(component?.props?.choices) ? component.props.choices : [];
-  return choices.map(choice => {
-    if (Array.isArray(choice)) return norm(choice[1] ?? choice[0] ?? '');
-    if (choice && typeof choice === 'object') return norm(choice.value ?? choice.label ?? '');
-    return norm(choice);
-  });
+  return choices.map(choice => norm(componentChoiceRawValue(choice)));
+}
+
+function isDitModelSelector(component, parameter = {}) {
+  const identity = norm([parameterText(parameter), componentIdentityText(component)].filter(Boolean).join(' '));
+  return /\bselected model\b|\bdit model selector\b|\bmodel selector\b/.test(identity) ||
+    /\bdit model\b/.test(identity) ||
+    (componentLabel(component) === 'models' && /dropdown/.test(componentType(component)));
+}
+
+function preferredDitModelValue(component) {
+  const choices = Array.isArray(component?.props?.choices) ? component.props.choices : [];
+  // The official Space currently starts on the XL model, then exposes
+  // acestep-v15-turbo as its second handler. Prefer the smaller initialized
+  // service-mode handler when it is actually present in the dropdown.
+  const turbo = choices.find(choice =>
+    norm(componentChoiceRawValue(choice)) === 'acestep v15 turbo'
+  );
+  return turbo !== undefined
+    ? componentChoiceRawValue(turbo)
+    : componentDefault(component);
 }
 
 function isGenerationModeComponent(component, parameter = {}) {
@@ -178,6 +200,7 @@ function chooseValue(component, prompt, options, parameter = {}) {
   const parameterName = parameterText(parameter);
   const identity = norm([parameterName, componentIdentityText(component)].filter(Boolean).join(' '));
 
+  if (isDitModelSelector(component, parameter)) return preferredDitModelValue(component);
   if (isFiveHzLmControl(component, parameter)) return false;
   if (isGenerationModeComponent(component, parameter)) return 'custom';
   if (isSimpleQueryComponent(component, parameter)) return '';
@@ -494,40 +517,79 @@ function detectAudioMime(buffer, headerMime, filename) {
   throw new MusicGenerationError('فایل برگشتی از مدل، قالب صوتی قابل پخش نداشت.', 502, 'MUSIC_AUDIO_FORMAT_INVALID');
 }
 
-export function extractGenerationStatusText(output, statusOutputIndices = []) {
-  if (!Array.isArray(output) || !Array.isArray(statusOutputIndices) || !statusOutputIndices.length) return '';
-  for (const index of statusOutputIndices) {
-    if (!Number.isInteger(index) || index < 0 || index >= output.length) continue;
-    const queue = [output[index]];
-    const seen = new Set();
-    while (queue.length) {
-      const value = queue.shift();
-      if (typeof value === 'string') {
-        const cleaned = value
-          .replace(/<[^>]*>/g, ' ')
-          .replace(/Bearer\s+[^\s]+/gi, '[redacted]')
-          .replace(/\bhf_[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
-          .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 360);
-        if (cleaned && !/^\[object Object\]$/i.test(cleaned)) return cleaned;
-        continue;
-      }
-      if (!value || typeof value !== 'object' || seen.has(value)) continue;
-      seen.add(value);
-      if (Array.isArray(value)) {
-        queue.push(...value.slice(0, 12));
-        continue;
-      }
-      for (const key of ['value', 'text', 'message', 'error', 'status']) {
-        if (value[key] !== undefined && value[key] !== null) queue.push(value[key]);
+function cleanStatusText(value) {
+  return String(value || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/Bearer\s+[^\s]+/gi, '[redacted]')
+    .replace(/\bhf_[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 360);
+}
+
+function findFailureStatusText(root) {
+  const queue = [{ value: root, depth: 0 }];
+  const seen = new Set();
+  const failurePattern = /model not fully initialized|missing components|model not initialized|not initialized|not initialised|initialization failed|initialisation failed|model not loaded|failed to load|quota|zero.?gpu|capacity|out of memory|cuda.{0,30}memory|timeout|timed out|exception|^\s*❌/i;
+  let visited = 0;
+  while (queue.length && visited < 180) {
+    const { value, depth } = queue.shift();
+    visited++;
+    if (typeof value === 'string') {
+      const cleaned = cleanStatusText(value);
+      if (cleaned && failurePattern.test(cleaned)) return cleaned;
+      continue;
+    }
+    if (!value || typeof value !== 'object' || seen.has(value) || depth > 7) continue;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const item of value.slice(0, 16)) queue.push({ value: item, depth: depth + 1 });
+      continue;
+    }
+    for (const key of ['value', 'text', 'message', 'error', 'status', 'status_message']) {
+      if (value[key] !== undefined && value[key] !== null) {
+        queue.push({ value: value[key], depth: depth + 1 });
       }
     }
   }
   return '';
 }
 
+export function extractGenerationStatusText(output, statusOutputIndices = []) {
+  if (!Array.isArray(output)) return findFailureStatusText(output);
+
+  // Prefer the declared Status output whenever its component can be identified.
+  for (const index of Array.isArray(statusOutputIndices) ? statusOutputIndices : []) {
+    if (!Number.isInteger(index) || index < 0 || index >= output.length) continue;
+    const queue = [{ value: output[index], depth: 0 }];
+    const seen = new Set();
+    while (queue.length) {
+      const { value, depth } = queue.shift();
+      if (typeof value === 'string') {
+        const cleaned = cleanStatusText(value);
+        if (cleaned) return cleaned;
+        continue;
+      }
+      if (!value || typeof value !== 'object' || seen.has(value) || depth > 5) continue;
+      seen.add(value);
+      if (Array.isArray(value)) {
+        for (const item of value.slice(0, 12)) queue.push({ value: item, depth: depth + 1 });
+        continue;
+      }
+      for (const key of ['value', 'text', 'message', 'error', 'status', 'status_message']) {
+        if (value[key] !== undefined && value[key] !== null) {
+          queue.push({ value: value[key], depth: depth + 1 });
+        }
+      }
+    }
+  }
+
+  // Some Space revisions hide/rename the status component. Search only for
+  // unmistakable failure phrases so metadata and file URLs are never mistaken
+  // for a status message.
+  return findFailureStatusText(output);
+}
 function errorFromGenerationStatus(detail) {
   const value = String(detail || '').slice(0, 360);
   const lower = value.toLowerCase();
@@ -536,6 +598,13 @@ function errorFromGenerationStatus(detail) {
   }
   if (/zero.?gpu|queue.?full|capacity|service busy|gpu.{0,30}unavailable/.test(lower)) {
     return new MusicGenerationError('ظرفیت موقت سرویس تولید موسیقی در دسترس نیست. پیام ACE-Step: ' + value, 503, 'MUSIC_PROVIDER_CAPACITY');
+  }
+  if (/model not fully initialized|missing components/.test(lower)) {
+    return new MusicGenerationError(
+      'چهارچوب اصلی ACE-Step در میزبان بارگذاری نشده است؛ این وضعیت از سمت Space میزبان است، نه متن درخواست. ORBIT X اکنون مدل Turbo را انتخاب می‌کند و گزارش واقعی میزبان را تشخیص می‌دهد. پیام ACE-Step: ' + value,
+      503,
+      'MUSIC_PROVIDER_MODEL_INIT_FAILED'
+    );
   }
   if (/not initialized|not initialised|initialize.{0,30}service|service.{0,30}not ready|model.{0,30}not loaded/.test(lower)) {
     return new MusicGenerationError('مدل موسیقی در سرویس آماده یا بارگذاری نشده است. پیام ACE-Step: ' + value, 503, 'MUSIC_MODEL_NOT_READY');
@@ -606,6 +675,9 @@ export async function generateAceStepMusic({ prompt, token, instrumental = false
     const modeIndex = candidate.inputComponents.findIndex((component, index) =>
       isGenerationModeComponent(component, parameters[index] || {}));
     const aceStepV15 = isAceStepV15GenerationSignature(candidate.inputComponents, parameters);
+    const modelIndex = candidate.inputComponents.findIndex((component, index) =>
+      isDitModelSelector(component, parameters[index] || {}));
+    const selectedModel = modelIndex >= 0 ? data[modelIndex] : null;
     if (modeIndex < 0 || data[modeIndex] !== 'custom' || !hasSafeDiTOnlyInputMapping(candidate, data)) {
       throw new MusicGenerationError(
         'مسیر تولید بدون 5Hz LM در API فعلی ACE-Step قابل تأیید نیست؛ برای جلوگیری از فراخوانی مدل کمکی، درخواست ارسال نشد.',
@@ -617,6 +689,7 @@ export async function generateAceStepMusic({ prompt, token, instrumental = false
       apiName: candidate.apiName || 'unnamed',
       inputCount: data.length,
       generationMode: data[modeIndex],
+      selectedModel,
       aceStepV15Schema: aceStepV15,
       lmControlsDisabled: true
     });

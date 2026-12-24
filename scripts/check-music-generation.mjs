@@ -10,6 +10,7 @@ import {
 
 const config = {
   components: [
+    { id: 16, type: 'dropdown', props: { label: 'models', value: 'acestep-v15-xl-turbo', choices: [['ACE-Step XL Turbo', 'acestep-v15-xl-turbo'], ['ACE-Step Turbo', 'acestep-v15-turbo']] } },
     { id: 14, type: 'radio', props: { label: 'Generation Mode', value: 'simple', choices: [['Simple', 'simple'], ['Custom', 'custom'], ['Cover', 'cover'], ['Repaint', 'repaint']] } },
     { id: 1, type: 'textbox', props: { label: 'Prompt', value: '' } },
     { id: 2, type: 'textbox', props: { label: 'Lyrics', value: '' } },
@@ -26,13 +27,14 @@ const config = {
     { id: 9, type: 'audio', props: { label: 'Generated Audio' } }
   ],
   dependencies: [
-    { id: 17, api_name: '/generation_wrapper', inputs: [14, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13], outputs: [10, 9], queue: true }
+    { id: 17, api_name: '/generation_wrapper', inputs: [16, 14, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13], outputs: [10, 9], queue: true }
   ]
 };
 const info = {
   named_endpoints: {
     '/generation_wrapper': {
       parameters: [
+        { parameter_name: 'selected_model' },
         { parameter_name: 'generation_mode' },
         { parameter_name: 'caption' },
         { parameter_name: 'lyrics' },
@@ -59,8 +61,8 @@ assert.equal(
   'ACE-Step error: model not loaded'
 );
 const input = buildGenerationInput(config, candidate, 'A calm Persian pop song', { instrumental: true });
-assert.deepEqual(input, ['custom', 'A calm Persian pop song', '', true, 30, 1, 'mp3', 'text2music', false, false, false, false]);
-assert.deepEqual(input.slice(8), [false, false, false, false], 'all 5Hz LM-dependent options must be disabled');
+assert.deepEqual(input, ['acestep-v15-turbo', 'custom', 'A calm Persian pop song', '', true, 30, 1, 'mp3', 'text2music', false, false, false, false]);
+assert.deepEqual(input.slice(9), [false, false, false, false], 'all 5Hz LM-dependent options must be disabled');
 
 // Parameter names must disable LM paths even when labels are translated and
 // component types are not reported as "checkbox" by Gradio.
@@ -78,7 +80,7 @@ const relabeledInput = buildGenerationInput(
   'A calm Persian pop song',
   { instrumental: true }
 );
-assert.deepEqual(relabeledInput.slice(8), [false, false, false, false]);
+assert.deepEqual(relabeledInput.slice(9), [false, false, false, false]);
 
 const batchConfig = {
   ...config,
@@ -103,7 +105,7 @@ const batchInfo = {
 };
 const batchCandidate = discoverGenerationDependency(batchConfig, batchInfo);
 assert.deepEqual(
-  buildGenerationInput(batchConfig, batchCandidate, 'A calm Persian pop song', { instrumental: true }).slice(8),
+  buildGenerationInput(batchConfig, batchCandidate, 'A calm Persian pop song', { instrumental: true }).slice(9),
   [false, false, false, false, false],
   'Think, CoT options, CaptionRewrite and ParallelThinking must all be disabled'
 );
@@ -121,7 +123,7 @@ const officialInputs = Array.from({ length: 54 }, (_, index) => ({
 const setOfficialInput = (index, type, props) => {
   officialInputs[index] = { id: 1000 + index, type, props };
 };
-setOfficialInput(0, 'dropdown', { label: 'models', value: 'acestep-v15-turbo', choices: ['acestep-v15-turbo'] });
+setOfficialInput(0, 'dropdown', { label: 'models', value: 'acestep-v15-xl-turbo', choices: ['acestep-v15-xl-turbo', 'acestep-v15-turbo'] });
 setOfficialInput(1, 'radio', { label: '', value: 'simple', choices: [['Simple', 'simple'], ['Custom', 'custom'], ['Cover', 'cover'], ['Repaint', 'repaint']] });
 setOfficialInput(2, 'textbox', { label: 'Song Description', elem_id: 'simple_query_input', value: '' });
 setOfficialInput(3, 'dropdown', { label: 'Simple Vocal Language', value: 'unknown', choices: ['unknown'] });
@@ -191,6 +193,7 @@ assert.equal(officialCandidate.hasGenerationMode, true);
 assert.equal(officialCandidate.inputComponents.length, 54);
 assert.equal(officialCandidate.endpointInfo.parameters.length, 50, 'fixture must reproduce Gradio metadata/input-count mismatch');
 const officialData = buildGenerationInput(officialConfig, officialCandidate, 'A calm Persian pop song', { instrumental: true });
+assert.equal(officialData[0], 'acestep-v15-turbo', 'the known smaller, secondary handler must be selected when available');
 assert.equal(officialData[1], 'custom', 'generation_wrapper must never enter Simple mode');
 assert.equal(officialData[2], '', 'simple_query_input must not receive the prompt text');
 assert.equal(officialData[4], 'A calm Persian pop song', 'the prompt must populate captions, not the Simple query');
@@ -201,6 +204,14 @@ assert.equal(
   [32, 37, 38, 39, 42].every(index => officialData[index] === false),
   true,
   'all active 5Hz LM controls must be disabled even when /info metadata is shorter'
+);
+assert.equal(
+  extractGenerationStatusText([
+    null,
+    "❌ Model not fully initialized. Missing components: ['model', 'vae', 'text_tokenizer', 'text_encoder']"
+  ], []),
+  "❌ Model not fully initialized. Missing components: ['model', 'vae', 'text_tokenizer', 'text_encoder']",
+  'model readiness failures must be found even if the Space renames its Status output'
 );
 
 assert.deepEqual(
@@ -265,10 +276,11 @@ const generated = await generateAceStepMusic({
   fetchImpl: fakeFetch
 });
 assert.equal(joinPayload.fn_index, 17);
-assert.equal(joinPayload.data[0], 'custom');
-assert.equal(joinPayload.data[1], 'A calm Persian pop song');
-assert.equal(joinPayload.data[4], 30);
-assert.equal(joinPayload.data[5], 1);
+assert.equal(joinPayload.data[0], 'acestep-v15-turbo');
+assert.equal(joinPayload.data[1], 'custom');
+assert.equal(joinPayload.data[2], 'A calm Persian pop song');
+assert.equal(joinPayload.data[5], 30);
+assert.equal(joinPayload.data[6], 1);
 assert.ok(joinPayload.session_hash);
 assert.ok(authHeadersSeen.length >= 5);
 assert.ok(authHeadersSeen.every(value => value === 'Bearer hf_test_token'));
