@@ -17,12 +17,15 @@ const config = {
     { id: 5, type: 'number', props: { label: 'Batch size', value: 2 } },
     { id: 6, type: 'dropdown', props: { label: 'Audio Format', value: 'mp3', choices: ['mp3', 'flac'] } },
     { id: 7, type: 'dropdown', props: { label: 'Task Type', value: 'text2music', choices: ['text2music'] } },
-    { id: 8, type: 'checkbox', props: { label: 'Thinking', value: true } },
+    { id: 8, type: 'checkbox', props: { label: 'Think', value: true } },
+    { id: 11, type: 'checkbox', props: { label: 'CoT Metas (Chain-of-Thought Metadata)', value: true } },
+    { id: 12, type: 'checkbox', props: { label: 'CaptionRewrite', value: true } },
+    { id: 13, type: 'checkbox', props: { label: 'CoT Language Detection', value: true } },
     { id: 10, type: 'textbox', props: { label: 'Generation Status', value: '' } },
     { id: 9, type: 'audio', props: { label: 'Generated Audio' } }
   ],
   dependencies: [
-    { id: 17, api_name: '/generate_music', inputs: [1, 2, 3, 4, 5, 6, 7, 8], outputs: [10, 9], queue: true }
+    { id: 17, api_name: '/generate_music', inputs: [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13], outputs: [10, 9], queue: true }
   ]
 };
 const info = { named_endpoints: { '/generate_music': { parameters: [{ parameter_name: 'prompt' }] } } };
@@ -36,7 +39,8 @@ assert.equal(
   'ACE-Step error: model not loaded'
 );
 const input = buildGenerationInput(config, candidate, 'A calm Persian pop song', { instrumental: true });
-assert.deepEqual(input, ['A calm Persian pop song', '', true, 30, 1, 'mp3', 'text2music', true]);
+assert.deepEqual(input, ['A calm Persian pop song', '', true, 30, 1, 'mp3', 'text2music', false, false, false, false]);
+assert.equal(input.slice(7).every(value => value === false), true, 'all 5Hz LM-dependent options must be disabled');
 assert.deepEqual(
   extractCompletedQueueOutput([{ msg: 'process_completed', success: true, output: { data: ['audio'] } }]),
   ['audio']
