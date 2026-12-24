@@ -20,6 +20,7 @@ import mountFiles from './src/files.cjs';
 import { mountOrbitPages } from './src/pages.js';
 import { sameOriginStateChangeAllowed } from './src/security-boundaries.js';
 import { normalizeCspReportBatch } from './src/csp-reporting.js';
+import { parseGeminiAttachments, GeminiAttachmentError } from './src/gemini-audio-input.js';
 import orbitVoiceEngineConfig from './src/orbit-voice-engine-config.cjs';
 
 const {
@@ -2613,15 +2614,15 @@ app.post('/api/chat/gemini', geminiChatLimiter, async (req, res) => {
   }
   const tools = Array.isArray(req.body?.tools) ? req.body.tools : [];
   const attachments = Array.isArray(req.body?.attachments) ? req.body.attachments : [];
-  if (attachments.length > 3) return res.status(413).json({ error: 'در هر درخواست حداکثر سه تصویر مجاز است.', code: 'GEMINI_IMAGE_LIMIT' });
-  const imageParts = [];
-  let imageChars = 0;
-  for (const file of attachments) {
-    const match = typeof file?.data === 'string' && file.data.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/i);
-    if (!match) return res.status(415).json({ error: 'این مسیر فقط تصویرهای PNG، JPEG و WebP را می‌پذیرد.', code: 'GEMINI_IMAGE_FORMAT' });
-    imageChars += match[2].length;
-    if (imageChars > 16 * 1024 * 1024) return res.status(413).json({ error: 'حجم مجموع تصویرها بیش از حد مجاز است.', code: 'GEMINI_IMAGE_SIZE' });
-    imageParts.push({ inlineData: { mimeType: match[1].toLowerCase(), data: match[2] } });
+  let imageParts = [];
+  let audioParts = [];
+  try {
+    ({ imageParts, audioParts } = parseGeminiAttachments(attachments));
+  } catch (error) {
+    if (error instanceof GeminiAttachmentError) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
+    throw error;
   }
   const history = (Array.isArray(req.body?.history) ? req.body.history.slice(-10) : [])
     .filter(item => item && ['user', 'assistant'].includes(item.role) && typeof item.content === 'string' && item.content.trim())
@@ -2684,7 +2685,8 @@ app.post('/api/chat/gemini', geminiChatLimiter, async (req, res) => {
     }
     const contents = chatHistory.map(item => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.content }] }));
     while (contents[0]?.role === 'model') contents.shift();
-    contents.push({ role: 'user', parts: [{ text: message }, ...imageParts] });
+    if (audioParts.length) system += '\nThe user attached one audio recording. Analyze the actual audio, not only its filename. If it contains speech, identify the spoken language and provide an accurate transcript or summary as requested; if it is music, describe its audible characteristics and answer the user's question about it.\n';
+    contents.push({ role: 'user', parts: [{ text: message }, ...imageParts, ...audioParts] });
     setProgress('thinking');
     const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + geminiModel + ':generateContent', {
       method: 'POST',
