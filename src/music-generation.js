@@ -253,7 +253,7 @@ export async function readAceMusicFlashApiInfo({ token, fetchImpl = fetch } = {}
     };
   });
 
-  const studioEndpoint = endpoints.find(endpoint => endpoint.name.replace(/^\\/+/, '') === 'studio_stream') || null;
+  const studioEndpoint = endpoints.find(endpoint => String(endpoint.name || '').replaceAll('/', '') === 'studio_stream') || null;
   const captionParameter = studioEndpoint?.parameters.find(parameter => parameter.name === 'caption') || null;
   const generationAvailable = Boolean(studioEndpoint && captionParameter?.required === true);
 
@@ -446,7 +446,7 @@ export async function generateAceMusicFlash({ prompt, token, instrumental = fals
         'MUSIC_FLASH_SCHEMA_UNSUPPORTED'
       );
     }
-    const endpoint = schema.endpoints.find(item => item.name.replace(/^\/+/, '') === 'studio_stream');
+    const endpoint = schema.endpoints.find(item => String(item.name || '').replaceAll('/', '') === 'studio_stream');
     const parameterNames = new Set(endpoint.parameters.map(parameter => parameter.name));
     const payload = { caption };
     if (parameterNames.has('lyrics')) payload.lyrics = '';
