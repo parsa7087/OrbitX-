@@ -270,6 +270,27 @@ const failedInitializationConfig = {
       : component
   )
 };
+const repositoryNotFoundConfig = {
+  ...config,
+  components: config.components.map(component =>
+    component.id === 18
+      ? {
+          ...component,
+          props: {
+            ...component.props,
+            value: '❌ Error initializing model: 401 Client Error. Repository Not Found for url: https://huggingface.co/api/models/ACE-Step/acestep-v15-xl-turbo/revision/main'
+          }
+        }
+      : component
+  )
+};
+assert.throws(
+  () => resolveInitializedDitModel(repositoryNotFoundConfig),
+  error => error.code === 'MUSIC_PROVIDER_MODEL_REPOSITORY_NOT_FOUND' &&
+    error.message.includes('ACE-Music') &&
+    error.message.includes('MODEL_REPO_MAPPING'),
+  'legacy ACE-Step model owner must be reported as a repository mapping failure'
+);
 assert.throws(
   () => resolveInitializedDitModel(failedInitializationConfig),
   error => error.code === 'MUSIC_PROVIDER_MODEL_INIT_FAILED',
@@ -351,6 +372,16 @@ assert.equal(readyDiagnostics.generationAvailable, true);
 assert.deepEqual(readyDiagnostics.readyModels, ['acestep-v15-xl-turbo', 'acestep-v15-turbo']);
 assert.equal(queueJoinCount, queueCountBeforeStatusRead, 'read-only status check must never join the generation queue');
 
+activeConfigJson = JSON.stringify(repositoryNotFoundConfig);
+const missingRepoDiagnostics = await readAceStepStartupStatus({
+  token: 'hf_test_token',
+  fetchImpl: fakeFetch
+});
+assert.equal(missingRepoDiagnostics.state, 'model_repository_missing');
+assert.equal(missingRepoDiagnostics.generationAvailable, false);
+assert.equal(missingRepoDiagnostics.code, 'MUSIC_PROVIDER_MODEL_REPOSITORY_NOT_FOUND');
+assert.ok(missingRepoDiagnostics.startupMessage.includes('ACE-Step/acestep-v15-xl-turbo'));
+
 activeConfigJson = JSON.stringify(debugUiConfig);
 const debugDiagnostics = await readAceStepStartupStatus({
   token: 'hf_test_token',
@@ -402,6 +433,19 @@ await assert.rejects(
   error => error.code === 'MUSIC_PROVIDER_DEBUG_UI'
 );
 assert.equal(queueJoinCount, joinsBeforeDebugUi, 'DEBUG_UI preflight must stop before queue/join');
+
+const joinsBeforeMissingRepo = queueJoinCount;
+activeConfigJson = JSON.stringify(repositoryNotFoundConfig);
+await assert.rejects(
+  () => generateAceStepMusic({
+    prompt: 'A calm Persian pop song',
+    token: 'hf_test_token',
+    instrumental: false,
+    fetchImpl: fakeFetch
+  }),
+  error => error.code === 'MUSIC_PROVIDER_MODEL_REPOSITORY_NOT_FOUND' && error.beforeQueue === true
+);
+assert.equal(queueJoinCount, joinsBeforeMissingRepo, 'repository mapping failure must stop before queue/join');
 activeConfigJson = JSON.stringify(config);
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
@@ -413,9 +457,11 @@ assert.ok(server.includes("app.get('/api/music/generate/:jobId'"));
 assert.ok(server.includes('process.env.HF_TOKEN'));
 assert.ok(server.includes("req.get('x-orbit-music-job-token')"));
 assert.ok(server.includes('MUSIC_DAILY_SERVICE_LIMIT'));
+assert.ok(server.includes('error?.beforeQueue === true'));
+assert.ok(server.includes('quotaReservationReleased'));
 assert.ok(client.includes('function orbitWantsMusicGeneration(message)'));
 assert.ok(client.includes("fetch('/api/music/generate'"));
 assert.ok(client.includes("createElement('audio')"));
 assert.ok(client.includes('generatedAudio.audioBase64'));
 assert.ok(client.includes('orbitGenerateMusic.abort?.()'));
-console.log('[ORBIT X] Music generation checks passed: quota-free ACE-Step startup diagnostics, initialized-handler selection, safe Gradio queue, audio retrieval, daily quota guard, private job token, and in-chat playback.');
+console.log('[ORBIT X] Music generation checks passed: ACE-Step repository mismatch diagnosis, quota-free startup checks, pre-queue quota refunds, initialized-handler selection, safe Gradio queue, audio retrieval, private job token, and in-chat playback.');
