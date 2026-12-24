@@ -498,7 +498,7 @@ function createTools(options) {
       .map(item => item.languageProbability)
       .filter(Number.isFinite);
     const result = {
-      transcript: transcripts.join('\\n').trim(),
+      transcript: transcripts.join('\n').trim(),
       // A per-chunk VTT restarts at 00:00; expose VTT only when no splitting occurred.
       vtt: chunkCount === 1 ? (chunkResults[0]?.vtt || '') : '',
       language: chunkResults.find(item => item.language)?.language || '',
