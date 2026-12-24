@@ -124,7 +124,23 @@ async function orbitGenerateMusic(prompt){
     }
     return status;
    }
-   if(status?.status==='failed')throw new Error(String(status.error||status.code||'ساخت آهنگ ناموفق بود.').slice(0,500));
+   if(status?.status==='failed'){
+    let failureMessage=String(status.error||status.code||'ساخت آهنگ ناموفق بود.').slice(0,500);
+    if(status.code==='MUSIC_ZERO_GPU_RUNS_LIMIT'){
+     try{
+      const quotaResponse=await fetch('/api/music/quota',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
+      const quota=await orbitReadBody(quotaResponse);
+      if(quota?.code==='MUSIC_ZERO_GPU_QUOTA_PERMISSION_REQUIRED'){
+       failureMessage+='\\n\\n'+(lang()==='fa'?'بررسی مجوز توکن نیز ناموفق بود: برای توکن Fine-grained مجوز Billing > Read billing usage and payment method status لازم است.':'The quota check also failed: a fine-grained token needs Billing > Read billing usage and payment method status.');
+      }else if(quota?.quotaAvailable&&Number.isFinite(Number(quota.remainingSeconds))){
+       failureMessage+='\\n\\n'+(lang()==='fa'?'استعلام رسمی با همین HF_TOKEN موفق بود و '+Math.floor(Number(quota.remainingSeconds))+' ثانیه سهمیهٔ زمانی باقی مانده است؛ بنابراین خطای بالا مربوط به سقف جداگانهٔ تعداد اجراهاست، نه کمبود ثانیه.':'The same HF_TOKEN passed the official quota check with '+Math.floor(Number(quota.remainingSeconds))+' GPU-seconds remaining; the rejection is therefore the separate run-count limit, not a lack of time quota.');
+      }else if(quota?.state==='unknown'){
+       failureMessage+='\\n\\n'+(lang()==='fa'?'وضعیت سهمیه با این توکن قابل تأیید نیست؛ پیام استعلام: ':'The quota could not be verified with this token. Quota check: ')+String(quota?.message||quota?.code||'unknown').slice(0,220);
+      }
+     }catch(_){}
+    }
+    throw new Error(failureMessage.slice(0,1100));
+   }
    if(status?.status!=='queued'&&status?.status!=='processing')throw new Error('وضعیت ساخت آهنگ ناشناخته است؛ دوباره تلاش کنید.');
    pollAfter=Math.max(1500,Math.min(5000,Number(status.pollAfterMs)||pollAfter));
   }
