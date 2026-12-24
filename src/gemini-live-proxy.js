@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import WebSocket, { WebSocketServer } from 'ws';
 
 const GEMINI_LIVE_PATH = '/api/voice/gemini-live';
@@ -213,9 +214,14 @@ export function attachGeminiLiveProxy(httpServer) {
         maxPayload: 2 * 1024 * 1024,
         perMessageDeflate: false
       });
+      const connectionId = randomUUID();
       let setupReceived = false;
       let pendingSetupMessage = null;
       let closed = false;
+      let cleanupReason = '';
+      let clientCloseCode = 0;
+      let clientCloseReason = '';
+      let upstreamTransportError = false;
       const inboundMessageGuard = createGeminiInboundMessageGuard();
       let upstreamOpened = false;
       const setupTimer = setTimeout(() => {
@@ -226,9 +232,10 @@ export function attachGeminiLiveProxy(httpServer) {
         }
       }, 20000);
 
-      const cleanup = () => {
+      const cleanup = (reason = 'proxy_cleanup') => {
         if (closed) return;
         closed = true;
+        cleanupReason = String(reason || 'proxy_cleanup').slice(0, 48);
         clearTimeout(setupTimer);
         active.delete(client);
         if (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING) {
@@ -320,7 +327,7 @@ export function attachGeminiLiveProxy(httpServer) {
           try { upstream.send(firstFrame); }
           catch (_) { cleanup(); return; }
         }
-        safeSend(client, { orbitx: { type: 'proxy_ready' } });
+        safeSend(client, { orbitx: { type: 'proxy_ready', connectionId } });
       });
       upstream.on('message', (data, isBinary) => {
         if (closed || client.readyState !== WebSocket.OPEN) return;
@@ -350,7 +357,9 @@ export function attachGeminiLiveProxy(httpServer) {
         cleanup();
       });
       upstream.on('error', error => {
+        upstreamTransportError = true;
         console.warn('[ORBIT X] Google Gemini Live transport error:', {
+          connectionId,
           name: String(error?.name || 'Error').slice(0, 40),
           opened: upstreamOpened,
           readyState: upstream.readyState
@@ -365,19 +374,28 @@ export function attachGeminiLiveProxy(httpServer) {
         const providerReason = safeGoogleReason(reason);
         const publicCode = classifyGoogleClose(Number(code) || 0, providerReason);
         console.warn('[ORBIT X] Google Gemini Live upstream closed:', {
+          connectionId,
           closeCode: Number(code) || 0,
           publicCode,
           reason: providerReason || undefined,
+          initiatedBy: closed ? cleanupReason : upstreamTransportError ? 'upstream_transport_error' : 'upstream',
+          localCleanup: closed,
+          clientCloseCode: clientCloseCode || undefined,
+          clientCloseReason: clientCloseReason || undefined,
           opened: upstreamOpened,
           setupReceived
         });
         if (!closed && client.readyState === WebSocket.OPEN) {
-          safeSend(client, { orbitx: { type: 'proxy_error', code: publicCode, closeCode: Number(code) || 0 } });
+          safeSend(client, { orbitx: { type: 'proxy_error', code: publicCode, closeCode: Number(code) || 0, connectionId } });
         }
-        cleanup();
+        cleanup('upstream_close');
       });
-      client.on('close', cleanup);
-      client.on('error', cleanup);
+      client.on('close', (code, reason) => {
+        clientCloseCode = Number(code) || 0;
+        clientCloseReason = safeGoogleReason(reason);
+        cleanup('client_close');
+      });
+      client.on('error', () => cleanup('client_error'));
     });
   });
 
