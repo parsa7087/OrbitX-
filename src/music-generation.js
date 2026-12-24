@@ -340,13 +340,13 @@ export function extractGenerationStatusText(output, statusOutputIndices = []) {
       if (typeof value === 'string') {
         const cleaned = value
           .replace(/<[^>]*>/g, ' ')
-          .replace(/Bearer\\s+[^\\s]+/gi, '[redacted]')
-          .replace(/\\bhf_[A-Za-z0-9_-]{8,}\\b/g, '[redacted]')
-          .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, ' ')
-          .replace(/\\s+/g, ' ')
+          .replace(/Bearer\s+[^\s]+/gi, '[redacted]')
+          .replace(/\bhf_[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
+          .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ')
+          .replace(/\s+/g, ' ')
           .trim()
           .slice(0, 360);
-        if (cleaned && !/^\\[object Object\\]$/i.test(cleaned)) return cleaned;
+        if (cleaned && !/^\[object Object\]$/i.test(cleaned)) return cleaned;
         continue;
       }
       if (!value || typeof value !== 'object' || seen.has(value)) continue;
@@ -381,7 +381,7 @@ function errorFromGenerationStatus(detail) {
   if (/timeout|timed out|time limit/.test(lower)) {
     return new MusicGenerationError('زمان مجاز اجرای مدل موسیقی به پایان رسید. پیام ACE-Step: ' + value, 504, 'MUSIC_MODEL_TIMEOUT');
   }
-  if (/error|failed|failure|exception|\\bdenied\\b|unavailable|invalid/.test(lower)) {
+  if (/error|failed|failure|exception|\bdenied\b|unavailable|invalid/.test(lower)) {
     return new MusicGenerationError('موتور ACE-Step نتوانست آهنگ را تولید کند. علت گزارش‌شده: ' + value, 502, 'MUSIC_MODEL_GENERATION_FAILED');
   }
   return new MusicGenerationError('پاسخ مدل فاقد فایل صوتی بود. وضعیت اعلام‌شده از ACE-Step: ' + value, 502, 'MUSIC_AUDIO_MISSING');
