@@ -425,7 +425,7 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       // v1495 bundles its own KaTeX and Markdown-it runtime. Do not inject a second renderer.
       const requiredMarkers = [
         "const ORBIT_PROVIDER_ENDPOINTS=Object.freeze({gemini:'/api/chat/gemini',gapgpt:'/api/chat/gapgpt',groq:'/api/chat',cloudflare:'/api/chat/cloudflare'});",
-        "if(endpoint==='/api/chat/gapgpt'||attachments.length)payload.stream=true;",
+        "if(endpoint==='/api/chat/gapgpt'&&!attachments.length)payload.stream=true;",
         '/*! markdown-it 14.2.0',
         'orbitx-memory-bridge-v1428.js'
       ];
