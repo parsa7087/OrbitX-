@@ -1266,6 +1266,13 @@ function isIntentionalAgentEnd(details) {
     /agent ended the call|end_call/.test(contextReason + ' ' + closeReason);
 }
 
+function getVoiceRecoveryAction(provider, reconnectAttempts, maxAttempts) {
+  const attempts = Math.max(0, Number(reconnectAttempts) || 0);
+  const maximum = Math.max(1, Number(maxAttempts) || 1);
+  if (provider === 'elevenlabs') return attempts >= maximum ? 'fallback' : 'retry';
+  return attempts >= maximum ? 'finish' : 'retry';
+}
+
 function scheduleReconnect(generation, details) {
   if (generation !== S.generation || !S.wanted || S.reconnectTimer) return;
   const reason = String(details?.reason || 'unknown').toLowerCase();
@@ -1277,8 +1284,24 @@ function scheduleReconnect(generation, details) {
     finishVoiceSession(generation, T('مکالمه توسط دستیار پایان یافت.', 'The assistant ended the conversation.'));
     return;
   }
-  if (S.provider === 'elevenlabs') {
-    void activateGeminiFallback('elevenlabs_disconnected', S.lastUserText);
+
+  const recovery = getVoiceRecoveryAction(S.provider, S.reconnectAttempts, MAX_RECONNECT_ATTEMPTS);
+  if (recovery === 'fallback') {
+    const pendingText = S.lastUserText;
+    console.warn('[ORBIT X] ElevenLabs reconnect attempts exhausted; switching to Gemini fallback.');
+    S.reconnectAttempts = 0;
+    S.session = null;
+    S.starting = false;
+    clearStableTimer();
+    stopMeter();
+    void activateGeminiFallback('elevenlabs_reconnect_exhausted', pendingText);
+    return;
+  }
+  if (recovery === 'finish') {
+    finishVoiceSession(generation, T(
+      'اتصال صوتی پایدار نماند. اتصال اینترنت را بررسی کن و دوباره شروع کن.',
+      'The voice connection could not be restored. Check your connection and try again.'
+    ));
     return;
   }
 
@@ -1287,23 +1310,26 @@ function scheduleReconnect(generation, details) {
   clearStableTimer();
   stopMeter();
   setState('thinking');
-  if (S.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-    finishVoiceSession(generation, T(
-      'اتصال صوتی پایدار نماند. اتصال اینترنت را بررسی کن و دوباره شروع کن.',
-      'The voice connection could not be restored. Check your connection and try again.'
-    ));
-    return;
-  }
-
   const attempt = ++S.reconnectAttempts;
-  const delay = RECONNECT_DELAYS[attempt - 1];
+  const delay = RECONNECT_DELAYS[Math.min(attempt - 1, RECONNECT_DELAYS.length - 1)];
+  console.info('[ORBIT X] scheduling voice reconnect:', { provider: S.provider, attempt, maxAttempts: MAX_RECONNECT_ATTEMPTS, delayMs: delay });
   if (attempt === 1) {
     toast(T('ارتباط صوتی ناپایدار شد؛ در حال تلاش برای اتصال مجدد…', 'Voice connection dropped briefly. Reconnecting…'));
   }
   S.reconnectTimer = window.setTimeout(() => {
     S.reconnectTimer = 0;
-    if (generation !== S.generation || !S.wanted || S.starting || S.session) return;
-    void start({ retry: true });
+    if (generation !== S.generation || !S.wanted) return;
+    const launchRetry = () => {
+      if (generation !== S.generation || !S.wanted || S.starting || S.session) return;
+      void start({ retry: true });
+    };
+    // Do not race a still-resolving startSession() against its replacement.
+    const pendingStart = voiceStartTask;
+    if (pendingStart) {
+      void pendingStart.then(launchRetry, launchRetry);
+      return;
+    }
+    launchRetry();
   }, delay);
 }
 
@@ -1486,7 +1512,9 @@ async function startInternal(options = {}) {
         clearConnectionWatchdog();
         const detail = String(message || context?.message || context?.code || 'Unknown voice error').slice(0, 120);
         S.starting = false;
+        const staleSession = S.session;
         S.session = null;
+        if (staleSession) void Promise.resolve(staleSession.endSession()).catch(() => {});
         if (/\\b(401|403)\\b|unauthori[sz]ed|permission|invalid (?:api )?(?:key|token)|authentication/i.test(detail)) {
           console.warn('[ORBIT X] ElevenLabs authorization error; activating Gemini fallback:', detail);
           void activateGeminiFallback('elevenlabs_runtime_error', S.lastUserText);
