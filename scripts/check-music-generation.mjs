@@ -31,7 +31,7 @@ const config = {
 };
 const info = {
   named_endpoints: {
-    '/generate_music': {
+    '/generation_wrapper': {
       parameters: [
         { parameter_name: 'generation_mode' },
         { parameter_name: 'caption' },
@@ -93,9 +93,9 @@ const batchConfig = {
 };
 const batchInfo = {
   named_endpoints: {
-    '/generate_music': {
+    '/generation_wrapper': {
       parameters: [
-        ...info.named_endpoints['/generate_music'].parameters,
+        ...info.named_endpoints['/generation_wrapper'].parameters,
         { parameter_name: 'allow_lm_batch' }
       ]
     }
