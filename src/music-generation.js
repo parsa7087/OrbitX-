@@ -96,9 +96,9 @@ function initializationStatusComponent(config) {
 
 function sanitizeInitializationStatus(value) {
   return String(value ?? '')
-    .replace(/Bearer\\s+[^\\s]+/gi, '[redacted]')
-    .replace(/\\bhf_[A-Za-z0-9_-]{8,}\\b/g, '[redacted]')
-    .replace(/[\\u0000-\\u0008\\u000B\\u000C-\\u001F]/g, ' ')
+    .replace(/Bearer\s+[^\s]+/gi, '[redacted]')
+    .replace(/\bhf_[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
+    .replace(/[\u0000-\u0008\u000B\u000C-\u001F]/g, ' ')
     .trim()
     .slice(0, 2400);
 }
@@ -115,7 +115,7 @@ export function inspectSpaceInitialization(config) {
     return { known: false, debugUi: false, primaryReady: false, readyModels: [], status: '' };
   }
 
-  const debugUi = /DEBUG_UI\\s+mode/i.test(status) &&
+  const debugUi = /DEBUG_UI\s+mode/i.test(status) &&
     /models not loaded|generation is disabled|skipping model initialization/i.test(status);
   const primaryReady = /model initialized successfully/i.test(status);
   const modelComponents = (Array.isArray(config?.components) ? config.components : [])
@@ -126,7 +126,7 @@ export function inspectSpaceInitialization(config) {
   if (primaryReady && primaryModel !== null && primaryModel !== undefined && String(primaryModel).trim()) {
     readyModels.push(String(primaryModel));
   }
-  const secondarySuccess = status.match(/(?:✅|✓)?\\s*DiT model 2:\\s*([^\\s\\r\\n]+)/i);
+  const secondarySuccess = status.match(/(?:✅|✓)?\s*DiT model 2:\s*([^\s\r\n]+)/i);
   if (secondarySuccess?.[1]) readyModels.push(secondarySuccess[1]);
 
   const explicitFailure = /error initializing model|initialization issue|initialisation issue|DiT model [12] failed:|models not loaded|generation is disabled/i.test(status);
