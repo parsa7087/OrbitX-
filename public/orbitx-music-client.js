@@ -5,8 +5,9 @@
   const css = document.createElement('style');
   css.textContent = '.oxsong{display:grid;gap:10px;padding:14px;border:1px solid var(--line,#ffffff1c);border-radius:18px;background:var(--panel,#121a2e);color:var(--text,#eef2ff);min-width:240px}' +
     '.oxsong-bars{display:flex;gap:4px;align-items:center;height:28px;direction:ltr}.oxsong-bars i{width:4px;height:100%;border-radius:4px;background:var(--a,#65eadb);animation:oxsong 1.1s ease-in-out infinite;animation-delay:calc(var(--n)*-90ms)}' +
-    '.oxsong.end .oxsong-bars{display:none}.oxsong audio{width:100%}.oxsong a{color:var(--a,#65eadb);font-size:13px}' +
+    '.oxsong.end .oxsong-bars{display:none}.oxsong audio{width:100%;max-width:100%}.oxsong a{color:var(--a,#65eadb);font-size:13px}' +
     '@keyframes oxsong{0%,100%{transform:scaleY(.2)}50%{transform:scaleY(1)}}@media(prefers-reduced-motion:reduce){.oxsong-bars i{animation:none;transform:scaleY(.5)}}';
+  css.id = 'orbitx-music-style';
   document.head.append(css);
   const el = (tag, cls, value) => {
     const node = document.createElement(tag);
@@ -37,7 +38,8 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt, lyrics: data.lyrics || '', instrumental: data.instrumental === true })
       });
-      if (response.status === 429) { finish('سقف ساخت آهنگِ امروز پر شده.'); return { status: 'failed' }; }
+      if (response.status === 503) { finish('کلید Treblo در تنظیمات امن Render تنظیم نشده است.'); return { status: 'failed', error: 'music_provider_not_configured' }; }
+      if (response.status === 429) { finish('سقف ساخت آهنگِ امروز پر شده.'); return { status: 'failed', error: 'daily_limit' }; }
       if (!response.ok) throw new Error('music request failed: ' + response.status);
       const queued = await response.json();
       if (!queued || !queued.id) throw new Error('invalid music job response');

@@ -3477,6 +3477,10 @@ app.post('/api/chat/gapgpt', gapgptChatLimiter, async (req, res) => {
 });
 
 
+// Treblo music routes are registered after the existing /api/music/generate endpoints.
+const orbitMusic = createMusic();
+app.use(orbitMusic.handler);
+
 mountOrbitPages(app, { __dirname });
 
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
