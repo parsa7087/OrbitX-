@@ -15,7 +15,10 @@ const AUDIO_MIME_ALIASES = new Map([
   ['audio/x-aac', 'audio/aac'],
   ['audio/ogg', 'audio/ogg'],
   ['audio/aiff', 'audio/aiff'],
-  ['audio/x-aiff', 'audio/aiff']
+  ['audio/x-aiff', 'audio/aiff'],
+  ['audio/m4a', 'audio/m4a'],
+  ['audio/opus', 'audio/opus'],
+  ['audio/webm', 'audio/webm']
 ]);
 
 const AUDIO_EXTENSION_MIME = new Map([
@@ -25,7 +28,10 @@ const AUDIO_EXTENSION_MIME = new Map([
   ['aac', 'audio/aac'],
   ['ogg', 'audio/ogg'],
   ['aiff', 'audio/aiff'],
-  ['aif', 'audio/aiff']
+  ['aif', 'audio/aiff'],
+  ['m4a', 'audio/m4a'],
+  ['opus', 'audio/opus'],
+  ['webm', 'audio/webm']
 ]);
 
 export class GeminiAttachmentError extends Error {
@@ -50,6 +56,7 @@ function audioMimeFor(headerMime, name) {
   const declared = String(headerMime || '').trim().toLowerCase().split(';')[0];
   const canonical = AUDIO_MIME_ALIASES.get(declared);
   if (canonical) return canonical;
+  if (declared === 'audio/mp4' && extensionOf(name) === 'm4a') return 'audio/m4a';
   if (declared === 'application/octet-stream' || declared === 'binary/octet-stream' || !declared) {
     return AUDIO_EXTENSION_MIME.get(extensionOf(name)) || '';
   }
