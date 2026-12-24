@@ -276,7 +276,7 @@ assert.match(router, /VOICE_ENGINE_NOT_READY/);
 assert.match(client, /sdkPromise/);
 assert.match(client, /@elevenlabs\/client@1\.44\.1/);
 assert.doesNotMatch(client, /@elevenlabs\/client@1\.44\.0/);
-assert.match(client, /@elevenlabs\/client@1\.44\.0/);
+assert.match(client, /@elevenlabs\/client@1\.44\.1/);
 assert.match(client, /RECONNECT_DELAYS = \[800, 1700, 3400\]/);
 assert.match(client, /MAX_RECONNECT_ATTEMPTS/);
 assert.match(client, /onDisconnect: details =>/);
