@@ -669,6 +669,7 @@ assert.ok(server.includes("import { generateAceMusicFlash, readAceMusicFlashApiI
 assert.ok(server.includes("await generateAceMusicFlash({ prompt, token: hfToken, instrumental })"));
 assert.ok(server.includes("app.get('/api/music/flash-discovery'"));
 assert.ok(server.includes("app.get('/api/music/quota'"));
+assert.ok(server.includes('quotaAvailable: quota.available && !quota.exhausted'));
 assert.ok(server.includes('readAceMusicZeroGpuQuota'));
 assert.ok(server.includes("app.get('/api/music/status'"));
 assert.ok(server.includes("app.post('/api/music/generate'"));

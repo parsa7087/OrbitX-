@@ -564,7 +564,7 @@ app.get('/api/music/quota', musicStartupStatusLimiter, async (req, res) => {
     return res.json({
       provider: 'ACE Music V1 Flash',
       state: quota.exhausted ? 'quota_exhausted' : 'available',
-      quotaAvailable: true,
+      quotaAvailable: quota.available && !quota.exhausted,
       ...quota,
       message: quota.exhausted
         ? 'سهمیهٔ ZeroGPU تمام شده است.'
