@@ -923,11 +923,8 @@ function sanitizeProviderErrorText(value) {
 function responseError(status, bodyText) {
   const detail = sanitizeProviderErrorText(bodyText);
   const runsLimit =
-    /zero.?gpu.{0,100}runs?\\s+limit|runs?\\s+limit.{0,100}zero.?gpu/i.test(detail);
+    /zero.?gpu.{0,100}runs?\s+limit|runs?\s+limit.{0,100}zero.?gpu/i.test(detail);
   const quotaExceeded =
-    /zerogpu.{0,120}(quota|limit|exceed|remaining)/i.test(detail) ||
-    /(quota|daily allowance|runs? per day|run limit).{0,120}(exceed|limit|reached|used up|not enough)/i.test(detail) ||
-    /quota exceeded|not enough zero.?gpu quota|zero.?gpu quota is exhausted/i.test(detail);
     /zerogpu.{0,120}(quota|limit|exceed|remaining)/i.test(detail) ||
     /(quota|daily allowance|runs? per day|run limit).{0,120}(exceed|limit|reached|used up|not enough)/i.test(detail) ||
     /quota exceeded|not enough zero.?gpu quota|zero.?gpu quota is exhausted/i.test(detail);
