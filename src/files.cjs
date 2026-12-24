@@ -97,12 +97,18 @@ function decodeAttachment(file, supportedFormats = new Map()) {
   // Bound the encoded input before allocating its decoded Buffer, then rely on
   // a canonical Base64 round-trip for strict validation instead of a giant regex.
   const maxBase64Chars = Math.ceil(MAX_FILE_BYTES / 3) * 4;
-  if (!encoded || encoded.length % 4 !== 0 || encoded.length > maxBase64Chars) {
-    throw Object.assign(new Error('کدگذاری فایل معتبر نیست یا حجم آن بیش از حد مجاز است.'), { status: 413, code: 'CLOUDFLARE_FILE_SIZE' });
+  if (!encoded || encoded.length % 4 !== 0) {
+    throw Object.assign(new Error('کدگذاری فایل معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_BASE64' });
+  }
+  if (encoded.length > maxBase64Chars) {
+    throw Object.assign(new Error('حجم فایل از محدودهٔ مجاز خارج است.'), { status: 413, code: 'CLOUDFLARE_FILE_SIZE' });
   }
   const buffer = Buffer.from(encoded, 'base64');
-  if (!buffer.length || buffer.length > MAX_FILE_BYTES || buffer.toString('base64') !== encoded) {
-    throw Object.assign(new Error('حجم یا محتوای فایل از محدودهٔ مجاز خارج است.'), { status: 413, code: 'CLOUDFLARE_FILE_SIZE' });
+  if (!buffer.length || buffer.length > MAX_FILE_BYTES) {
+    throw Object.assign(new Error('حجم فایل از محدودهٔ مجاز خارج است.'), { status: 413, code: 'CLOUDFLARE_FILE_SIZE' });
+  }
+  if (buffer.toString('base64') !== encoded) {
+    throw Object.assign(new Error('کدگذاری فایل معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_BASE64' });
   }
   const isImage = type.startsWith('image/');
   const isAudio = AUDIO_EXT.has(ext);
