@@ -39,6 +39,12 @@ function isAudioComponent(component) {
     /(^| )(audio|generated audio|music output)( |$)/.test(label);
 }
 
+function isStatusComponent(component) {
+  const label = componentLabel(component);
+  return /(^| )(generation )?status( output)?( |$)/.test(label) ||
+    /(^| )status output( |$)/.test(label);
+}
+
 export function discoverGenerationDependency(config, info = {}) {
   const components = new Map((Array.isArray(config?.components) ? config.components : [])
     .filter(item => item && item.id !== undefined)
@@ -58,6 +64,11 @@ export function discoverGenerationDependency(config, info = {}) {
       if (component && isAudioComponent(component)) indices.push(index);
       return indices;
     }, []);
+    const statusOutputIndices = outputIds.reduce((indices, id, index) => {
+      const component = components.get(String(id));
+      if (component && isStatusComponent(component)) indices.push(index);
+      return indices;
+    }, []);
     const labels = inputComponents.map(componentLabel).join(' ');
     const audioOutput = outputComponents.some(isAudioComponent);
     const hasPrompt = /\b(prompt|caption|description|simple query|song description)\b/.test(labels);
@@ -67,7 +78,7 @@ export function discoverGenerationDependency(config, info = {}) {
     let score = (audioOutput ? 100 : 0) + (hasPrompt ? 35 : 0) + (hasLyrics ? 10 : 0);
     if (/generate|music|audio/i.test(apiName)) score += 12;
     if (dep.queue !== false) score += 1;
-    return { dep, inputComponents, outputComponents, audioOutputIndices, audioOutput, hasPrompt, score, endpointInfo, apiName };
+    return { dep, inputComponents, outputComponents, audioOutputIndices, statusOutputIndices, audioOutput, hasPrompt, score, endpointInfo, apiName };
   }).filter(item => item.audioOutput && item.hasPrompt && Number.isInteger(Number(item.dep.id)));
 
   candidates.sort((a, b) => b.score - a.score);
@@ -318,10 +329,70 @@ function detectAudioMime(buffer, headerMime, filename) {
   throw new MusicGenerationError('فایل برگشتی از مدل، قالب صوتی قابل پخش نداشت.', 502, 'MUSIC_AUDIO_FORMAT_INVALID');
 }
 
-async function retrieveAudio(output, headers, fetchImpl, signal, audioOutputIndices = []) {
+export function extractGenerationStatusText(output, statusOutputIndices = []) {
+  if (!Array.isArray(output) || !Array.isArray(statusOutputIndices) || !statusOutputIndices.length) return '';
+  for (const index of statusOutputIndices) {
+    if (!Number.isInteger(index) || index < 0 || index >= output.length) continue;
+    const queue = [output[index]];
+    const seen = new Set();
+    while (queue.length) {
+      const value = queue.shift();
+      if (typeof value === 'string') {
+        const cleaned = value
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/Bearer\\s+[^\\s]+/gi, '[redacted]')
+          .replace(/\\bhf_[A-Za-z0-9_-]{8,}\\b/g, '[redacted]')
+          .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, ' ')
+          .replace(/\\s+/g, ' ')
+          .trim()
+          .slice(0, 360);
+        if (cleaned && !/^\\[object Object\\]$/i.test(cleaned)) return cleaned;
+        continue;
+      }
+      if (!value || typeof value !== 'object' || seen.has(value)) continue;
+      seen.add(value);
+      if (Array.isArray(value)) {
+        queue.push(...value.slice(0, 12));
+        continue;
+      }
+      for (const key of ['value', 'text', 'message', 'error', 'status']) {
+        if (value[key] !== undefined && value[key] !== null) queue.push(value[key]);
+      }
+    }
+  }
+  return '';
+}
+
+function errorFromGenerationStatus(detail) {
+  const value = String(detail || '').slice(0, 360);
+  const lower = value.toLowerCase();
+  if (/quota|daily limit|runs limit|rate limit|exceeded.{0,30}limit/.test(lower)) {
+    return new MusicGenerationError('سهمیهٔ سرویس تولید موسیقی تکمیل شده است. پیام ACE-Step: ' + value, 429, 'MUSIC_DAILY_QUOTA');
+  }
+  if (/zero.?gpu|queue.?full|capacity|service busy|gpu.{0,30}unavailable/.test(lower)) {
+    return new MusicGenerationError('ظرفیت موقت سرویس تولید موسیقی در دسترس نیست. پیام ACE-Step: ' + value, 503, 'MUSIC_PROVIDER_CAPACITY');
+  }
+  if (/not initialized|not initialised|initialize.{0,30}service|service.{0,30}not ready|model.{0,30}not loaded/.test(lower)) {
+    return new MusicGenerationError('مدل موسیقی در سرویس آماده یا بارگذاری نشده است. پیام ACE-Step: ' + value, 503, 'MUSIC_MODEL_NOT_READY');
+  }
+  if (/out of memory|cuda.{0,20}memory|allocation.{0,20}failed/.test(lower)) {
+    return new MusicGenerationError('حافظهٔ پردازشی کافی برای ساخت آهنگ وجود نداشت. پیام ACE-Step: ' + value, 503, 'MUSIC_MODEL_RESOURCE_LIMIT');
+  }
+  if (/timeout|timed out|time limit/.test(lower)) {
+    return new MusicGenerationError('زمان مجاز اجرای مدل موسیقی به پایان رسید. پیام ACE-Step: ' + value, 504, 'MUSIC_MODEL_TIMEOUT');
+  }
+  if (/error|failed|failure|exception|\\bdenied\\b|unavailable|invalid/.test(lower)) {
+    return new MusicGenerationError('موتور ACE-Step نتوانست آهنگ را تولید کند. علت گزارش‌شده: ' + value, 502, 'MUSIC_MODEL_GENERATION_FAILED');
+  }
+  return new MusicGenerationError('پاسخ مدل فاقد فایل صوتی بود. وضعیت اعلام‌شده از ACE-Step: ' + value, 502, 'MUSIC_AUDIO_MISSING');
+}
+
+async function retrieveAudio(output, headers, fetchImpl, signal, audioOutputIndices = [], statusOutputIndices = []) {
   const reference = findAudioReference(output, audioOutputIndices);
   if (!reference) {
-    throw new MusicGenerationError('مدل پاسخ داد، اما فایل آهنگ در نتیجهٔ آن وجود نداشت.', 502, 'MUSIC_AUDIO_MISSING');
+    const statusText = extractGenerationStatusText(output, statusOutputIndices);
+    if (statusText) throw errorFromGenerationStatus(statusText);
+    throw new MusicGenerationError('مدل پاسخ داد، اما هیچ فایل صوتی معتبری در خروجی یا گزارش وضعیت سرویس پیدا نشد.', 502, 'MUSIC_AUDIO_MISSING');
   }
   const url = safeAudioUrl(reference);
   const response = await fetchImpl(url, { method: 'GET', headers, signal });
@@ -378,7 +449,14 @@ export async function generateAceStepMusic({ prompt, token, instrumental = false
       throw new MusicGenerationError('درخواست وارد صف تولید موسیقی نشد؛ سرویس را دوباره امتحان کنید.', 502, 'MUSIC_QUEUE_REJECTED');
     }
     const output = await waitForQueueResult(sessionHash, headers, fetchImpl, signal);
-    return await retrieveAudio(output, headers, fetchImpl, signal, candidate.audioOutputIndices || []);
+    return await retrieveAudio(
+      output,
+      headers,
+      fetchImpl,
+      signal,
+      candidate.audioOutputIndices || [],
+      candidate.statusOutputIndices || []
+    );
   } catch (error) {
     if (error instanceof MusicGenerationError) throw error;
     if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
