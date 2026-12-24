@@ -117,7 +117,8 @@ function decodeAttachment(file, supportedFormats = new Map()) {
       status: 415, code: 'CLOUDFLARE_AUDIO_INVALID'
     });
   }
-  return { name, ext, type, buffer, base64: encoded, dataUri: 'data:' + type + ';base64,' + encoded };
+  // Only images need a Data URL for the vision model. Audio is sent from bounded Buffer slices.
+  return { name, ext, type, buffer, dataUri: isImage ? 'data:' + type + ';base64,' + encoded : '' };
 }
 function verifyImage(file) {
   const b = file.buffer;
