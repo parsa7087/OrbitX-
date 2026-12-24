@@ -540,7 +540,7 @@ app.get('/api/music/flash-discovery', musicStartupStatusLimiter, async (req, res
 
 app.get('/api/music/quota', musicStartupStatusLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const hfToken = String(process.env.HF_QUOTA_TOKEN || process.env.HF_TOKEN || '').trim();
+  const hfToken = String(process.env.HF_TOKEN || '').trim();
   if (!hfToken) {
     return res.json({
       provider: 'ACE Music V1 Flash',
