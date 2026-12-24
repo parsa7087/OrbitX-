@@ -464,7 +464,7 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', audioPlayerScript + '\n</body>');
 
       // Conversation-mode button (appearance step); loads after the page scripts so the composer exists.
-      orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=12"></script>\n</body>');
+      orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=13"></script>\n</body>');
 
       // Add ElevenLabs realtime transport to the current conversation panel without creating a second UI.
       const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.5.9"></script>';
