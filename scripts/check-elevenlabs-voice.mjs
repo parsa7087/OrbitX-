@@ -274,6 +274,8 @@ const voiceTokenRoute = router.slice(router.indexOf("router.get('/token'"));
 assert.ok(voiceTokenRoute.includes("if (!originAllowed(req))"));
 assert.match(router, /VOICE_ENGINE_NOT_READY/);
 assert.match(client, /sdkPromise/);
+assert.match(client, /@elevenlabs\/client@1\.44\.1/);
+assert.doesNotMatch(client, /@elevenlabs\/client@1\.44\.0/);
 assert.match(client, /@elevenlabs\/client@1\.44\.0/);
 assert.match(client, /RECONNECT_DELAYS = \[800, 1700, 3400\]/);
 assert.match(client, /MAX_RECONNECT_ATTEMPTS/);
@@ -328,6 +330,6 @@ assert.match(client, /orbitx:conversation-speaker/);
 assert.match(client, /orbitx:conversation-preview/);
 assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
-assert.match(server, /orbit-voice\.js\?v=1\.6\.0/);
+assert.match(server, /orbit-voice\.js\?v=1\.7\.0/);
 
 console.log('[ORBIT X] Speech Engine checks passed: live user/assistant transcript streaming, client-event reconciliation, WebSocket verification, reconnect safety, voice isolation, token routing, and server-only credentials.');
