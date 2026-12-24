@@ -155,4 +155,21 @@ for (const marker of [
 assert.ok(!fileStudio.includes('.innerHTML =') && !fileStudio.includes('document.write(') && !fileStudio.includes('eval('),
   'file previews must not inject content through innerHTML, document.write, or eval');
 
+const audioPlayer = await readFile(path.join(root, 'public', 'orbitx-audio-player.js'), 'utf8');
+const fileStudioAt = server.indexOf('orbitx-file-studio.js?v=1.0.7');
+const attachmentStoreAt = server.indexOf('/orbitx-attachment-store.js?v=1.0.0');
+const audioPlayerAt = server.indexOf('/orbitx-audio-player.js?v=1.0.0');
+const conversationModeAt = server.indexOf('/orbitx-conversation-mode.js?v=5');
+assert.ok(fileStudioAt >= 0 && fileStudioAt < attachmentStoreAt && attachmentStoreAt < audioPlayerAt && audioPlayerAt < conversationModeAt,
+  'audio player must load after the file studio and attachment restoration, but before conversation mode');
+assert.equal(count(server, '/orbitx-audio-player.js?v=1.0.0'), 1, 'audio player must be injected exactly once');
+new vm.Script(audioPlayer, { filename: 'public/orbitx-audio-player.js' });
+for (const marker of [
+  "if (!panel || window.OrbitAudio) return;",
+  'const isAudio = f =>',
+  'node._f',
+  'new MutationObserver(',
+  'window.OrbitAudio = { pause: () => pauseAll(), isAudio }',
+  "matchMedia('(prefers-reduced-motion: reduce)')"
+]) assert.ok(audioPlayer.includes(marker), 'audio player integration marker missing: ' + marker);
 console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, v1428 preservation, and safe file previews.');
