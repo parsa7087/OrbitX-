@@ -27,8 +27,6 @@ let geminiStatusPromise = null;
 let geminiStatusCache = null;
 let geminiStatusCachedAt = 0;
 let voiceStartTask = null;
-let microphonePermissionReady = false;
-let microphonePermissionPromise = null;
 const MAX_PENDING_AUDIO_BYTES = 64 * 1024;
 
 function createVoiceTiming(provider) {
@@ -347,7 +345,7 @@ function loadSdk() {
   if (sdkPromise) return sdkPromise;
   sdkPromise = (async () => {
     let last;
-    for (const url of ['https://esm.sh/@elevenlabs/client@1.44.0', 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.44.0/+esm']) {
+    for (const url of ['https://esm.sh/@elevenlabs/client@1.44.1', 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.44.1/+esm']) {
       try {
         const module = await import(url);
         if (module?.Conversation?.startSession) {
@@ -382,10 +380,9 @@ function warmVoiceTransport() {
 
 async function fetchVoiceToken(voiceKey) {
   const memoryBridge = window.ORBITAI_CHAT_MEMORY;
-  // Wait only for the lightweight identity/bootstrap handshake so voice transcripts
-  // always bind to the final conversation ID if a deleted conversation was replaced.
-  // SDK download and microphone permission are already running in parallel with this wait.
-  if (memoryBridge?.ready?.then) await memoryBridge.ready.catch(() => false);
+  // The current conversation ID is already available synchronously in the bridge.
+  // Do not block voice startup on the Neon identity/bootstrap round trip. The chat
+  // route safely rebinds a deleted conversation before persisting the voice turn.
   const conversationId = typeof memoryBridge?.conversationId === 'function' ? memoryBridge.conversationId() : '';
   const params = new URLSearchParams();
   if (conversationId) params.set('conversationId', conversationId);
@@ -485,30 +482,6 @@ function watchBotEntryForVoicePrewarm() {
   observer.observe(panel, { attributes: true, attributeFilter: ['class'] });
 }
 watchBotEntryForVoicePrewarm();
-
-function ensureMic() {
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    return Promise.reject(Object.assign(new Error('secure_context_required'), { code: 'secure_context_required' }));
-  }
-  if (microphonePermissionReady) return Promise.resolve(true);
-  if (microphonePermissionPromise) return microphonePermissionPromise;
-  const pending = navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-  }).then(stream => {
-    const tracks = stream.getAudioTracks();
-    stream.getTracks().forEach(track => track.stop());
-    if (!tracks.length) throw Object.assign(new Error('No microphone audio track was available.'), { name: 'NotFoundError' });
-    microphonePermissionReady = true;
-    return true;
-  }).finally(() => {
-    if (microphonePermissionPromise === pending) microphonePermissionPromise = null;
-  });
-  microphonePermissionPromise = pending;
-  return pending;
-}
-if (navigator.mediaDevices?.addEventListener) {
-  navigator.mediaDevices.addEventListener('devicechange', () => { microphonePermissionReady = false; });
-}
 
 async function applyMic() {
   if (!S.session) return;
@@ -1452,8 +1425,8 @@ async function startInternal(options = {}) {
 
   try {
     const voiceKey = String(OC.getVoice?.() || '').trim().toLowerCase();
-    // Start the SDK download and private conversation-token request immediately,
-    // while the browser is acquiring/validating microphone permission.
+    // Start the SDK download and private conversation-token request immediately.
+    // The SDK itself acquires the microphone once, avoiding a second open/stop cycle.
     const modulePromise = loadSdk().then(module => {
       markVoiceTiming(timing, 'sdk-ready');
       return module;
@@ -1471,8 +1444,7 @@ async function startInternal(options = {}) {
       markVoiceTiming(timing, 'token-ready');
       return token;
     })();
-    const micPromise = ensureMic().then(() => markVoiceTiming(timing, 'microphone-ready'));
-    const [module, token] = await Promise.all([modulePromise, tokenPromise, micPromise]);
+    const [module, token] = await Promise.all([modulePromise, tokenPromise]);
     if (generation !== S.generation || attemptId !== S.attempt || !S.wanted || S.provider !== 'elevenlabs') return;
 
     clearConnectionWatchdog();
