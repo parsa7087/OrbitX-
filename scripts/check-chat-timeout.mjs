@@ -19,8 +19,8 @@ const remoteStart = part.indexOf('async function orbitRemoteReply(message,extra)
 const remoteEnd = part.indexOf('\n}\n\nasync function orbitGenerateImage(prompt)', remoteStart);
 assert.ok(remoteStart >= 0 && remoteEnd > remoteStart, 'The active remote chat function must be present.');
 const remote = part.slice(remoteStart, remoteEnd);
-assert.ok(remote.includes('const timer=setTimeout(()=>controller.abort(),ORBIT_CHAT_TIMEOUT_MS);'),
-  'Every remote chat request must use the shared five-minute client timeout.');
+assert.ok(remote.includes('const timer=setTimeout(()=>controller.abort(),requestTimeoutMs);'),
+  'Every remote chat request must use a bounded client deadline, including the extended file-job deadline.');
 assert.ok(!remote.includes('needsLong?90000:45000') && !remote.includes('45000') && !remote.includes('90000'),
   'No legacy 45-second or 90-second client timeout may remain in chat.');
 assert.ok(remote.includes("if(endpoint==='/api/chat/gapgpt'&&!attachments.length)payload.stream=true;"),
