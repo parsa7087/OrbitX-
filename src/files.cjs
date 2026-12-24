@@ -587,7 +587,8 @@ function createTools(options) {
           duration: transcription.duration,
           durationAfterVad: transcription.durationAfterVad,
           languageProbability: transcription.languageProbability,
-          wordCount: transcription.wordCount
+          wordCount: transcription.wordCount,
+          chunks: transcription.chunks || 1
         });
         extracted = formatAudioTranscript(transcription);
       } else if (TEXT_EXT.has(file.ext)) {
