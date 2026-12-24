@@ -383,7 +383,7 @@ const fakeFetch = async (inputUrl, options = {}) => {
         meta: { _type: 'gradio.FileData' }
       }
     }];
-    return new Response('event: complete\\ndata: ' + JSON.stringify(completed) + '\\n\\n', {
+    return new Response(['event: complete', 'data: ' + JSON.stringify(completed), '', ''].join(String.fromCharCode(10)), {
       status: 200,
       headers: { 'Content-Type': 'text/event-stream' }
     });
@@ -462,7 +462,7 @@ const flashInstrumental = await generateAceMusicFlash({
   instrumental: true,
   fetchImpl: fakeFetch
 });
-assert.match(flashCallPayload.caption, /Instrumental only, no vocals\\./);
+assert.ok(flashCallPayload.caption.endsWith('Instrumental only, no vocals.'));
 assert.equal(flashInstrumental.mimeType, 'audio/mpeg');
 
 const queueCountBeforeFlashDiscovery = queueJoinCount;
