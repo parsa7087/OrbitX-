@@ -96,6 +96,14 @@ function chooseValue(component, prompt, options) {
   const label = componentLabel(component);
   const type = componentType(component);
   const props = component?.props || {};
+  // The hosted Space does not guarantee that its optional 5Hz LM is loaded.
+  // Force LM-dependent controls off so text-to-music uses the initialized DiT
+  // model directly and does not fail on missing language-model initialization.
+  if (/checkbox/.test(type) && (
+    /^think(ing)?$/.test(label) ||
+    /\bcot\b.*\b(meta|metadata|language|caption)\b/.test(label) ||
+    /\b(caption\s*rewrite|captionrewrite)\b/.test(label)
+  )) return false;
   if (/\b(prompt|caption|description|simple query|song description)\b/.test(label)) return prompt;
   if (/\blyrics?\b/.test(label)) return '';
   if (/\binstrumental\b/.test(label)) return !!options.instrumental;
@@ -111,7 +119,7 @@ function chooseValue(component, prompt, options) {
     return choices.includes('mp3') ? 'mp3' : (componentDefault(component) ?? 'mp3');
   }
   if (/\b(inference steps|steps)\b/.test(label)) return 8;
-  if (/\b(thinking|think)\b/.test(label)) return true;
+  if (/\b(thinking|think)\b/.test(label)) return false;
   if (/\b(random seed|random_seed)\b/.test(label)) return true;
   if (/\bseed\b/.test(label)) return '-1';
   if (/\b(generation mode|mode)\b/.test(label)) return 'custom';
