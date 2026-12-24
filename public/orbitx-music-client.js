@@ -20,6 +20,7 @@
     const data = input && typeof input === 'object' ? input : {};
     const prompt = String(data.prompt || '').trim();
     if (!prompt) throw new TypeError('A music prompt is required.');
+    const instrumental = data.instrumental === true || /(instrumental|without vocals?|no vocals?|بی[\\s\\u200c-]?کلام|بدون[\\s\\u200c-]?کلام|فقط ساز|بی[\\s\\u200c-]?آواز)/i.test(prompt);
     const card = el('div', 'oxsong');
     const status = el('div', '', 'در حال ساخت آهنگ…');
     const bars = el('div', 'oxsong-bars');
@@ -36,11 +37,20 @@
       const response = await fetch('/api/music', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, lyrics: data.lyrics || '', instrumental: data.instrumental === true })
+        body: JSON.stringify({ prompt, lyrics: data.lyrics || '', instrumental })
       });
-      if (response.status === 503) { finish('کلید Treblo در تنظیمات امن Render تنظیم نشده است.'); return { status: 'failed', error: 'music_provider_not_configured' }; }
-      if (response.status === 429) { finish('سقف ساخت آهنگِ امروز پر شده.'); return { status: 'failed', error: 'daily_limit' }; }
-      if (!response.ok) throw new Error('music request failed: ' + response.status);
+      if (!response.ok) {
+        const failure = await response.json().catch(() => ({}));
+        const messages = {
+          insufficient_credits: 'اعتبار حساب Treblo کافی نیست؛ هر آهنگ موفق ۱۰۰ اعتبار نیاز دارد.',
+          provider_auth_failed: 'کلید TREBLO_API_KEY پذیرفته نشد؛ تنظیمات امن Render را بررسی کنید.',
+          music_provider_not_configured: 'کلید Treblo در تنظیمات امن Render ثبت نشده است.',
+          daily_limit: 'سقف ساخت آهنگِ امروز پر شده.'
+        };
+        const message = String(failure.message || messages[failure.error] || ('درخواست ساخت آهنگ با خطای ' + response.status + ' رد شد.'));
+        finish(message);
+        return { status: 'failed', error: failure.error || 'music_request_failed', message };
+      }
       const queued = await response.json();
       if (!queued || !queued.id) throw new Error('invalid music job response');
       const deadline = Date.now() + 25 * 60 * 1000;
@@ -51,8 +61,14 @@
         const result = await poll.json();
         if (result.status === 'pending') continue;
         if (result.status !== 'done' || !result.audio) {
-          finish('ساخت آهنگ ناموفق بود. دوباره امتحان کن.');
-          return { status: 'failed', error: result.error || 'generation_failed' };
+          const messages = {
+            insufficient_credits: 'اعتبار حساب Treblo کافی نیست؛ هر آهنگ موفق ۱۰۰ اعتبار نیاز دارد.',
+            provider_auth_failed: 'کلید TREBLO_API_KEY پذیرفته نشد؛ تنظیمات امن Render را بررسی کنید.',
+            invalid_music_request: 'درخواست آهنگ با محدودیت‌های سرویس Treblo سازگار نیست.'
+          };
+          const message = String(result.message || messages[result.error] || 'ساخت آهنگ ناموفق بود؛ جزئیات خطا در سرور ثبت شده است.');
+          finish(message);
+          return { status: 'failed', error: result.error || 'generation_failed', message };
         }
         const audio = el('audio');
         audio.controls = true;
