@@ -180,11 +180,11 @@ const CSP_REPORT_ONLY_DIRECTIVES = Object.freeze({
   'object-src': ["'none'"],
   'frame-ancestors': ["'self'"],
   'form-action': ["'self'"],
-  'script-src': ["'self'", 'https://cdn.jsdelivr.net'],
+  'script-src': ["'self'", 'https://cdn.jsdelivr.net', 'https://esm.sh'],
   'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
   'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
   'img-src': ["'self'", 'data:', 'blob:', 'https://www.google.com'],
-  'connect-src': ["'self'", 'wss://orbit-x-ai.onrender.com', 'https://cdn.jsdelivr.net', 'https://huggingface.co', 'https://*.hf.co'],
+  'connect-src': ["'self'", 'wss://orbit-x-ai.onrender.com', 'https://cdn.jsdelivr.net', 'https://esm.sh', 'https://api.elevenlabs.io', 'wss://api.elevenlabs.io', 'wss://livekit.rtc.elevenlabs.io', 'https://huggingface.co', 'https://*.hf.co'],
   'worker-src': ["'self'", 'blob:'],
   'media-src': ["'self'", 'data:', 'blob:'],
   'frame-src': ["'self'"],
@@ -818,7 +818,7 @@ app.post('/api/voice/setup', voiceSetupLimiter, async (req,res)=>{
         speech_engine:{ws_url:ws.href},
         asr:{provider:'elevenlabs',quality:'high',user_input_audio_format:'pcm_16000'},
         tts:{model_id:'eleven_v4_turbo',voice_id:voiceId,agent_output_audio_format:'pcm_16000',optimize_streaming_latency:2,stability:0.5,similarity_boost:0.8,speed:1},
-        turn:{turn_eagerness:'normal'},
+        turn:{turn_eagerness:'eager'},
         conversation:{max_duration_seconds:600,client_events:['audio','interruption','agent_response','agent_chat_response_part','user_transcript','tentative_user_transcript']},
         privacy:{record_voice:false},
         auth:{enable_auth:true},
@@ -3485,7 +3485,7 @@ app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] })
 app.use((_req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 
-async function* orbitVoiceChatStream(body){
+async function* orbitVoiceChatStream(body,onFirstDelta){
   if(!body)throw new Error('Empty ORBIT X voice stream.');
   const reader=body.getReader(),decoder=new TextDecoder();let buffer='';
   try{
@@ -3499,7 +3499,11 @@ async function* orbitVoiceChatStream(body){
         const raw=line.slice(5).trim();if(!raw||raw==='[DONE]')continue;
         let item;try{item=JSON.parse(raw);}catch(_){continue;}
         if(item?.error)throw new Error('ORBIT X response stream error.');
-        if(typeof item?.delta==='string'&&item.delta)yield {choices:[{delta:{content:item.delta}}]};
+        if(typeof item?.delta==='string'&&item.delta){
+          if(typeof onFirstDelta==='function')onFirstDelta();
+          onFirstDelta=null;
+          yield {choices:[{delta:{content:item.delta}}]};
+        }
       }
       if(done)break;
     }
@@ -3516,6 +3520,7 @@ function allowOrbitVoiceTurn(context){
 }
 async function handleOrbitVoiceTranscript(transcript,signal,session){
   if(signal?.aborted||!session?.isOpen)return;
+  const traceId=randomUUID().slice(0,8),turnStartedAt=Date.now();
   const messages=(Array.isArray(transcript)?transcript:[]).slice(-40).map(item=>{
     const role=String(item?.role||'').toLowerCase();
     const mapped=role==='agent'||role==='assistant'?'assistant':role==='user'?'user':'';
@@ -3527,6 +3532,7 @@ async function handleOrbitVoiceTranscript(transcript,signal,session){
   const message=messages[current].content;
   const context=voiceContexts.get(String(session.conversationId||''))||null;
   if(context)context.expiresAt=Date.now()+VOICE_CONTEXT_TTL_MS;
+  console.info('[ORBIT X] live voice turn accepted:',{traceId,contextAttached:!!context,messageChars:message.length,historyCount:current});
   if(!allowOrbitVoiceTurn(context)){if(!signal?.aborted&&session.isOpen)await session.sendResponse('برای جلوگیری از مصرف ناخواسته، سقف موقت مکالمه فعال شده است. کمی بعد دوباره تلاش کنید.');return;}
   const headers={'Content-Type':'application/json','X-ORBIT-VOICE-INTERNAL':voiceInternalRequestSecret};
   if(context?.cookieHeader)headers.Cookie=context.cookieHeader;
@@ -3537,14 +3543,21 @@ async function handleOrbitVoiceTranscript(transcript,signal,session){
         conversationId:context?.appConversationId||randomUUID(),stream:true
       }),signal
     });
+    console.info('[ORBIT X] live voice chat route ready:',{traceId,status:response.status,elapsedMs:Date.now()-turnStartedAt,hasBody:!!response.body});
     if(!response.ok||!response.body){
       if(!signal?.aborted&&session.isOpen)await session.sendResponse(response.status===429?'ظرفیت پاسخ‌گویی فعلاً تکمیل شده است. کمی بعد دوباره تلاش کنید.':'موتور هوش مصنوعی ORBIT X موقتاً پاسخ‌گو نیست. دوباره تلاش کنید.');
       return;
     }
-    await session.sendResponse(orbitVoiceChatStream(response.body));
+    let firstDeltaLogged=false;
+    await session.sendResponse(orbitVoiceChatStream(response.body,()=>{
+      if(firstDeltaLogged)return;
+      firstDeltaLogged=true;
+      console.info('[ORBIT X] live voice first text delta:',{traceId,elapsedMs:Date.now()-turnStartedAt});
+    }));
+    console.info('[ORBIT X] live voice turn completed:',{traceId,elapsedMs:Date.now()-turnStartedAt,firstDeltaLogged});
   }catch(error){
     if(signal?.aborted||error?.name==='AbortError'||!session.isOpen)return;
-    console.warn('[ORBIT X] live voice response failed:',{name:String(error?.name||'Error').slice(0,50),status:Number(error?.status)||undefined});
+    console.warn('[ORBIT X] live voice response failed:',{traceId,name:String(error?.name||'Error').slice(0,50),status:Number(error?.status)||undefined,elapsedMs:Date.now()-turnStartedAt});
     try{await session.sendResponse('در دریافت پاسخ مشکلی پیش آمد. لطفاً دوباره بگویید.');}catch(_){}
   }
 }
