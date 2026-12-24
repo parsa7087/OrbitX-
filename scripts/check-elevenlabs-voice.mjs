@@ -310,10 +310,14 @@ assert.match(client, /const modulePromise = loadSdk\(\)/);
 assert.match(client, /orbitx:conversation-voice/);
 assert.match(client, /restartForVoice/);
 const voiceTokenClient = client.slice(client.indexOf('async function fetchVoiceToken'), client.indexOf('async function loadVoices'));
-assert.match(voiceTokenClient, /await memoryBridge\.ready/,
-  'Voice-token issuance must preserve the identity bootstrap so transcripts attach to the final conversation ID.');
-assert.match(client, /const \[module, token\] = await Promise\.all\(\[modulePromise, tokenPromise, micPromise\]\)/,
-  'SDK load, token issuance and microphone preflight must overlap.');
+assert.doesNotMatch(voiceTokenClient, /await memoryBridge\.ready/,
+  'Voice-token issuance must not wait on Neon identity bootstrap; the current conversation ID is already synchronous.');
+assert.match(voiceTokenClient, /const conversationId = typeof memoryBridge\?\.conversationId === 'function' \? memoryBridge\.conversationId\(\) : ''/,
+  'Voice-token issuance must still bind the token to the current conversation ID.');
+assert.match(client, /const \[module, token\] = await Promise\.all\(\[modulePromise, tokenPromise\]\)/,
+  'SDK load and token issuance must overlap without a duplicate microphone preflight.');
+assert.doesNotMatch(client, /micPromise/,
+  'The SDK handles microphone capture directly; no separate preflight stream should be opened.');
 assert.match(client, /connectionDelay: \{ android: 3000, ios: 0, default: 0 \}/,
   'Restore the SDK Android audio-route settling delay to avoid dropping the first microphone utterance.');
 assert.match(client, /requestIdleCallback\(warm, \{ timeout: 400 \}\)/,
