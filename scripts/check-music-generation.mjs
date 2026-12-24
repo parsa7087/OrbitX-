@@ -192,7 +192,7 @@ assert.equal(officialCandidate.inputComponents.length, 54);
 assert.equal(officialCandidate.endpointInfo.parameters.length, 50, 'fixture must reproduce Gradio metadata/input-count mismatch');
 const officialData = buildGenerationInput(officialConfig, officialCandidate, 'A calm Persian pop song', { instrumental: true });
 assert.equal(officialData[1], 'custom', 'generation_wrapper must never enter Simple mode');
-assert.equal(officialData[2], '', 'simple_query_input must not receive the user's prompt');
+assert.equal(officialData[2], '', 'simple_query_input must not receive the prompt text');
 assert.equal(officialData[4], 'A calm Persian pop song', 'the prompt must populate captions, not the Simple query');
 for (const index of [32, 37, 38, 39, 40, 41, 42, 43, 44, 49]) {
   assert.equal(officialData[index], false, 'ACE-Step input ' + index + ' must be false');
