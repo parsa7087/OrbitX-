@@ -368,7 +368,7 @@ const fakeFetch = async (inputUrl, options = {}) => {
   const url = new URL(String(inputUrl));
   const headers = options.headers || {};
   if (headers['X-HF-Authorization']) authHeadersSeen.push(headers['X-HF-Authorization']);
-  if (url.hostname === 'huggingface.co' && url.pathname === '/api/spaces/zero-gpu/quota') return new Response(JSON.stringify({ base: 300, remaining: 300, resets_at: null, overquota_used: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  if (url.hostname === 'huggingface.co' && url.pathname === '/api/spaces/zero-gpu/quota') return new Response(JSON.stringify({ base: 300, current: 300, resetsAt: null, overquotaUsed: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space' && url.pathname === '/gradio_api/info') return new Response(flashApiInfoJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space' && url.pathname === '/gradio_api/call/v2/studio_stream') {
     flashCallCount++;
@@ -442,8 +442,30 @@ const flashQuota = await readAceMusicZeroGpuQuota({
 });
 assert.equal(flashQuota.available, true);
 assert.equal(flashQuota.baseSeconds, 300);
-assert.equal(flashQuota.remainingSeconds, 300);
+assert.equal(flashQuota.remainingSeconds, 300, 'Hub API current must map to remainingSeconds');
 assert.equal(flashQuota.exhausted, false);
+assert.equal(flashQuota.overquotaUsedSeconds, 0);
+
+const legacyQuota = await readAceMusicZeroGpuQuota({
+  token: 'hf_test_token',
+  fetchImpl: async () => new Response(JSON.stringify({
+    base: 180,
+    remaining: '45',
+    resets_at: '2026-12-25T10:00:00Z',
+    overquota_used: '5'
+  }), { status: 200 })
+});
+assert.equal(legacyQuota.available, true);
+assert.equal(legacyQuota.remainingSeconds, 45);
+assert.equal(legacyQuota.resetAt, '2026-12-25T10:00:00.000Z');
+assert.equal(legacyQuota.overquotaUsedSeconds, 5);
+
+const badQuotaShape = await readAceMusicZeroGpuQuota({
+  token: 'hf_test_token',
+  fetchImpl: async () => new Response(JSON.stringify({ base: 300, used: 300 }), { status: 200 })
+});
+assert.equal(badQuotaShape.available, false);
+assert.equal(badQuotaShape.code, 'MUSIC_ZERO_GPU_QUOTA_BAD_RESPONSE');
 
 const quotaPermissionMissing = await readAceMusicZeroGpuQuota({
   token: 'hf_test_token',
@@ -456,7 +478,7 @@ let lowQuotaFlashCalls = 0;
 const lowQuotaFetch = async (inputUrl) => {
   const url = new URL(String(inputUrl));
   if (url.hostname === 'huggingface.co' && url.pathname === '/api/spaces/zero-gpu/quota') {
-    return new Response(JSON.stringify({ base: 300, remaining: 0, resets_at: '2026-12-25T10:00:00Z' }), { status: 200 });
+    return new Response(JSON.stringify({ base: 300, current: 0, resetsAt: '2026-12-25T10:00:00Z' }), { status: 200 });
   }
   if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space') lowQuotaFlashCalls++;
   throw new Error('Unexpected low quota preflight request: ' + url.href);

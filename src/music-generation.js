@@ -277,6 +277,26 @@ export async function readAceMusicFlashApiInfo({ token, fetchImpl = fetch } = {}
  * official Hub API. This is read-only and never schedules a GPU run.
  * Fine-grained tokens need Billing > Read billing usage and payment method status.
  */
+function parseQuotaSeconds(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const parsed = Number(value.trim());
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function readQuotaResetAt(payload) {
+  const value = payload?.resetsAt ?? payload?.resets_at ?? null;
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+}
+
+/**
+ * Read the authenticated account's ZeroGPU allowance through Hugging Face's
+ * official Hub API. The current API uses current/resetsAt/overquotaUsed;
+ * older responses used remaining/resets_at/overquota_used.
+ * This call is read-only and never schedules a GPU run.
+ */
 export async function readAceMusicZeroGpuQuota({ token, fetchImpl = fetch } = {}) {
   const secret = String(token || '').trim();
   if (!secret) {
@@ -287,14 +307,23 @@ export async function readAceMusicZeroGpuQuota({ token, fetchImpl = fetch } = {}
     };
   }
 
-  const response = await fetchImpl(HF_HUB_ORIGIN + '/api/spaces/zero-gpu/quota', {
-    method: 'GET',
-    headers: {
-      Authorization: 'Bearer ' + secret,
-      Accept: 'application/json'
-    },
-    signal: AbortSignal.timeout(12000)
-  });
+  let response;
+  try {
+    response = await fetchImpl(HF_HUB_ORIGIN + '/api/spaces/zero-gpu/quota', {
+      method: 'GET',
+      headers: {
+        Authorization: 'Bearer ' + secret,
+        Accept: 'application/json'
+      },
+      signal: AbortSignal.timeout(12000)
+    });
+  } catch {
+    return {
+      available: false,
+      code: 'MUSIC_ZERO_GPU_QUOTA_UNAVAILABLE',
+      message: 'ارتباط با سرویس رسمی استعلام سهمیه Hugging Face برقرار نشد.'
+    };
+  }
 
   if (response.status === 401 || response.status === 403) {
     return {
@@ -314,30 +343,37 @@ export async function readAceMusicZeroGpuQuota({ token, fetchImpl = fetch } = {}
   const body = await response.text().catch(() => '');
   let payload;
   try { payload = body ? JSON.parse(body) : null; } catch {}
-  const baseSeconds = Number(payload?.base);
-  const remainingSeconds = Number(payload?.remaining);
-  if (!payload || !Number.isFinite(baseSeconds) || !Number.isFinite(remainingSeconds)) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return {
       available: false,
       code: 'MUSIC_ZERO_GPU_QUOTA_BAD_RESPONSE',
-      message: 'پاسخ استعلام سهمیه Hugging Face ساختار معتبر نداشت.'
+      message: 'پاسخ استعلام سهمیه Hugging Face JSON معتبر نبود.'
     };
   }
 
-  const resetAt = typeof payload.resets_at === 'string' && payload.resets_at.trim()
-    ? payload.resets_at
-    : null;
+  // The current Hub API response uses current; remaining is kept for compatibility.
+  const baseSeconds = parseQuotaSeconds(payload.base);
+  const remainingSeconds = parseQuotaSeconds(payload.current ?? payload.remaining);
+  if (baseSeconds === null || remainingSeconds === null || baseSeconds < 0) {
+    return {
+      available: false,
+      code: 'MUSIC_ZERO_GPU_QUOTA_BAD_RESPONSE',
+      message: 'پاسخ سهمیه فاقد فیلدهای عددی معتبر base/current بود.'
+    };
+  }
+
+  const overquotaUsedSeconds = parseQuotaSeconds(payload.overquotaUsed ?? payload.overquota_used);
   const safeRemaining = Math.max(0, remainingSeconds);
   return {
     available: true,
-    baseSeconds: Math.max(0, baseSeconds),
+    baseSeconds,
     remainingSeconds: safeRemaining,
     remainingMinutes: Number((safeRemaining / 60).toFixed(2)),
-    resetAt,
+    resetAt: readQuotaResetAt(payload),
+    overquotaUsedSeconds: overquotaUsedSeconds !== null ? Math.max(0, overquotaUsedSeconds) : null,
     exhausted: safeRemaining <= 0
   };
 }
-
 
 /**
  * Parse a Gradio named-call SSE frame. ACE Music documents POST
