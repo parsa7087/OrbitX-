@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.7\.0/);
+assert.match(pages, /orbit-voice\.js\?v=1\.8\.0/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 
 const mergeStart = client.indexOf('function mergeTranscript(');
@@ -98,7 +98,10 @@ assert.equal(getVoiceRecoveryAction('elevenlabs', 3, 3), 'fallback');
 assert.equal(getVoiceRecoveryAction('gemini', 2, 3), 'retry');
 assert.equal(getVoiceRecoveryAction('gemini', 3, 3), 'finish');
 assert.match(client, /connectionDelay: \{ android: 3000, ios: 0, default: 0 \}/);
-assert.match(client, /\}, 18000\);/);
+assert.match(client, /\}, 8000\);/);
+assert.match(client, /const transport = \/Android\/i.test\(navigator.userAgent \|\| ''\) \? 'websocket' : 'webrtc'/);
+assert.match(client, /connectionType: 'websocket'/);
+assert.match(client, /signedUrl: token/);
 assert.match(client, /if \(eventType === 'user_transcript'\) armElevenLabsReplyWatchdog\(S\.lastUserText\)/);
 assert.match(client, /if \(type === 'start'\) \{\s*\/\/ The model has begun producing a reply; do not trigger the no-reply fallback\.\s*clearReplyWatchdog\(\)/);
 assert.match(client, /pendingStart\.then\(launchRetry, launchRetry\)/);
