@@ -8,6 +8,7 @@ import {
   inspectSpaceInitialization,
   resolveInitializedDitModel,
   readAceStepStartupStatus,
+  readAceMusicFlashApiInfo,
   generateAceStepMusic
 } from '../src/music-generation.js';
 
@@ -320,10 +321,24 @@ let shouldSimulateModelFailure = false;
 const authHeadersSeen = [];
 const configJson = JSON.stringify(config);
 const infoJson = JSON.stringify(info);
+const flashApiInfo = {
+  named_endpoints: {
+    '/generate_song': {
+      parameters: [
+        { parameter_name: 'caption', parameter_type: { type: 'string' }, parameter_has_default: false },
+        { parameter_name: 'lyrics', parameter_type: { type: 'string' }, parameter_has_default: true, parameter_default: 'private-default-value' },
+        { parameter_name: 'duration', parameter_type: { type: 'number' }, parameter_has_default: true }
+      ],
+      returns: [{ type: 'audio' }, { type: 'json' }]
+    }
+  }
+};
+const flashApiInfoJson = JSON.stringify(flashApiInfo);
 const fakeFetch = async (inputUrl, options = {}) => {
   const url = new URL(String(inputUrl));
   const headers = options.headers || {};
   authHeadersSeen.push(headers['X-HF-Authorization']);
+  if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space' && url.pathname === '/gradio_api/info') return new Response(flashApiInfoJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.pathname === '/config') return new Response(activeConfigJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.pathname === '/gradio_api/info') return new Response(infoJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.pathname === '/gradio_api/queue/join') {
@@ -361,6 +376,28 @@ const fakeFetch = async (inputUrl, options = {}) => {
   }
   throw new Error('Unexpected mocked URL: ' + url.href);
 };
+
+
+const queueCountBeforeFlashDiscovery = queueJoinCount;
+const flashSchema = await readAceMusicFlashApiInfo({
+  token: 'hf_test_token',
+  fetchImpl: fakeFetch
+});
+assert.equal(flashSchema.provider, 'ACE Music V1 Flash');
+assert.equal(flashSchema.state, 'schema_available');
+assert.equal(flashSchema.schemaAvailable, true);
+assert.equal(flashSchema.endpointCount, 1);
+assert.equal(flashSchema.endpoints[0].name, '/generate_song');
+assert.deepEqual(
+  flashSchema.endpoints[0].parameters.map(parameter => [parameter.name, parameter.type, parameter.required]),
+  [['caption', 'string', true], ['lyrics', 'string', false], ['duration', 'number', false]]
+);
+assert.equal(JSON.stringify(flashSchema).includes('private-default-value'), false,
+  'API discovery must never expose parameter defaults');
+assert.equal(queueJoinCount, queueCountBeforeFlashDiscovery,
+  'Flash schema discovery must never submit a generation request');
+assert.ok(authHeadersSeen.at(-1) === 'Bearer hf_test_token',
+  'Flash API discovery must pass the configured HF token');
 
 const queueCountBeforeStatusRead = queueJoinCount;
 const readyDiagnostics = await readAceStepStartupStatus({
@@ -450,7 +487,8 @@ activeConfigJson = JSON.stringify(config);
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const client = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
-assert.ok(server.includes("import { generateAceStepMusic, readAceStepStartupStatus, MusicGenerationError } from './src/music-generation.js';"));
+assert.ok(server.includes("import { generateAceStepMusic, readAceStepStartupStatus, readAceMusicFlashApiInfo, MusicGenerationError } from './src/music-generation.js';"));
+assert.ok(server.includes("app.get('/api/music/flash-discovery'"));
 assert.ok(server.includes("app.get('/api/music/status'"));
 assert.ok(server.includes("app.post('/api/music/generate'"));
 assert.ok(server.includes("app.get('/api/music/generate/:jobId'"));

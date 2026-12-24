@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 const SPACE_ORIGIN = 'https://ace-music-ace-step-v1-5.hf.space';
+const FLASH_SPACE_ORIGIN = 'https://ace-music-ace-music-v1-flash.hf.space';
 const MAX_AUDIO_BYTES = 16 * 1024 * 1024;
 const MAX_PROMPT_CHARS = 1400;
 const UPSTREAM_TIMEOUT_MS = 240000;
@@ -193,6 +194,72 @@ export async function readAceStepStartupStatus({ token, fetchImpl = fetch } = {}
     readyModels: readiness.readyModels.slice(0, 4),
     availableModels,
     startupMessage: publicStartupMessage(readiness.status),
+    checkedAt: new Date().toISOString()
+  };
+}
+
+
+/**
+ * Read the public ACE Music V1 Flash Gradio API schema. This is deliberately
+ * read-only: it does not call a generation endpoint or consume ZeroGPU time.
+ * Defaults and request values are never returned, only parameter names/types.
+ */
+export async function readAceMusicFlashApiInfo({ token, fetchImpl = fetch } = {}) {
+  const secret = String(token || '').trim();
+  if (!secret) {
+    throw new MusicGenerationError(
+      'برای بررسی API سرویس ACE Music V1 Flash، HF_TOKEN باید در تنظیمات امن Render ثبت شده باشد.',
+      503,
+      'MUSIC_GENERATION_NOT_CONFIGURED'
+    );
+  }
+
+  const response = await fetchImpl(FLASH_SPACE_ORIGIN + '/gradio_api/info', {
+    method: 'GET',
+    headers: {
+      'X-HF-Authorization': 'Bearer ' + secret,
+      Accept: 'application/json'
+    },
+    signal: AbortSignal.timeout(15000)
+  });
+  const info = await checkedJson(response, 'مشخصات API سرویس ACE Music V1 Flash');
+  const named = info?.named_endpoints && typeof info.named_endpoints === 'object'
+    ? Object.entries(info.named_endpoints)
+    : [];
+  const endpoints = named.slice(0, 40).map(([name, endpoint]) => {
+    const parameters = Array.isArray(endpoint?.parameters) ? endpoint.parameters : [];
+    const returns = Array.isArray(endpoint?.returns) ? endpoint.returns : [];
+    return {
+      name: String(name).slice(0, 120),
+      parameters: parameters.slice(0, 80).map((parameter, index) => {
+        const rawType = parameter?.parameter_type ?? parameter?.type ?? null;
+        const type = typeof rawType === 'string'
+          ? rawType
+          : rawType && typeof rawType === 'object'
+            ? String(rawType.type || rawType.component || 'object')
+            : 'unknown';
+        const hasRequiredFlag = typeof parameter?.parameter_has_default === 'boolean';
+        return {
+          index,
+          name: String(parameter?.parameter_name || parameter?.name || 'arg_' + index).slice(0, 100),
+          type: type.slice(0, 80),
+          required: hasRequiredFlag ? !parameter.parameter_has_default : null
+        };
+      }),
+      returns: returns.slice(0, 40).map((item, index) => ({
+        index,
+        type: String(item?.type || item?.component || item?.label || 'unknown').slice(0, 80)
+      }))
+    };
+  });
+
+  return {
+    provider: 'ACE Music V1 Flash',
+    space: FLASH_SPACE_ORIGIN,
+    state: endpoints.length ? 'schema_available' : 'schema_missing',
+    schemaAvailable: endpoints.length > 0,
+    endpointCount: endpoints.length,
+    endpoints,
     checkedAt: new Date().toISOString()
   };
 }
