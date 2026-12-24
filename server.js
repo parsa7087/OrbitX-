@@ -331,7 +331,7 @@ const cspReportLimiter = rateLimit({
   message: { error: 'گزارش‌های امنیت محتوا بیش از حد ارسال شده‌اند.', code: 'CSP_REPORT_RATE_LIMITED' }
 });
 const cspReportJsonParser = express.json({
-  limit: '16kb',
+  limit: '256kb',
   strict: false,
   type: ['application/csp-report', 'application/reports+json']
 });
