@@ -54,8 +54,10 @@ export function discoverGenerationDependency(config, info = {}) {
     ? Object.entries(info.named_endpoints) : [];
 
   const candidates = deps.map(dep => {
-    const inputComponents = (Array.isArray(dep.inputs) ? dep.inputs : [])
-      .map(id => components.get(String(id))).filter(Boolean);
+    // Keep every Gradio input slot in its original position. Filtering missing
+    // config components shifts later values and can accidentally re-enable LM flags.
+    const inputIds = Array.isArray(dep.inputs) ? dep.inputs : [];
+    const inputComponents = inputIds.map(id => components.get(String(id)) || null);
     const outputIds = Array.isArray(dep.outputs) ? dep.outputs : [];
     const outputComponents = outputIds
       .map(id => components.get(String(id))).filter(Boolean);
@@ -78,7 +80,7 @@ export function discoverGenerationDependency(config, info = {}) {
     let score = (audioOutput ? 100 : 0) + (hasPrompt ? 35 : 0) + (hasLyrics ? 10 : 0);
     if (/generate|music|audio/i.test(apiName)) score += 12;
     if (dep.queue !== false) score += 1;
-    return { dep, inputComponents, outputComponents, audioOutputIndices, statusOutputIndices, audioOutput, hasPrompt, score, endpointInfo, apiName };
+    return { dep, inputIds, inputComponents, outputComponents, audioOutputIndices, statusOutputIndices, audioOutput, hasPrompt, score, endpointInfo, apiName };
   }).filter(item => item.audioOutput && item.hasPrompt && Number.isInteger(Number(item.dep.id)));
 
   candidates.sort((a, b) => b.score - a.score);
@@ -92,18 +94,32 @@ export function discoverGenerationDependency(config, info = {}) {
   return candidates[0];
 }
 
-function chooseValue(component, prompt, options) {
+function isFiveHzLmControl(component, parameter = {}) {
+  // Prefer Gradio's named API parameter over translated or version-specific UI
+  // labels. The hosted Space may localize labels or expose these as switches.
+  const text = norm([
+    parameter?.parameter_name,
+    parameter?.name,
+    parameter?.label,
+    componentLabel(component),
+    component?.props?.elem_id,
+    component?.props?.name
+  ].filter(Boolean).join(' '));
+
+  return /\bthink(ing)?\b/.test(text) ||
+    /\b(?:use )?cot (?:meta|metas|metadata|caption|language|lyrics)\b/.test(text) ||
+    /\bcaption ?rewrite\b/.test(text) ||
+    /\bparallel ?thinking\b/.test(text) ||
+    /\ballow lm batch\b/.test(text) ||
+    /\blm batch\b/.test(text);
+}
+
+function chooseValue(component, prompt, options, parameter = {}) {
   const label = componentLabel(component);
   const type = componentType(component);
   const props = component?.props || {};
-  // The hosted Space does not guarantee that its optional 5Hz LM is loaded.
-  // Force LM-dependent controls off so text-to-music uses the initialized DiT
-  // model directly and does not fail on missing language-model initialization.
-  if (/checkbox/.test(type) && (
-    /^think(ing)?$/.test(label) ||
-    /\bcot\b.*\b(meta|metadata|language|caption)\b/.test(label) ||
-    /\b(caption\s*rewrite|captionrewrite)\b/.test(label)
-  )) return false;
+  // The hosted Space's DiT-only path must never depend on an optional 5Hz LM.
+  if (isFiveHzLmControl(component, parameter)) return false;
   if (/\b(prompt|caption|description|simple query|song description)\b/.test(label)) return prompt;
   if (/\blyrics?\b/.test(label)) return '';
   if (/\binstrumental\b/.test(label)) return !!options.instrumental;
@@ -132,7 +148,16 @@ export function buildGenerationInput(config, candidate, prompt, options = {}) {
   if (!inputComponents.length) {
     throw new MusicGenerationError('ورودی‌های تولید آهنگ از API سرویس شناسایی نشد.', 503, 'MUSIC_API_INPUTS_MISSING');
   }
-  return inputComponents.map(component => chooseValue(component, prompt, { instrumental: !!options.instrumental }));
+  const parameters = Array.isArray(candidate?.endpointInfo?.parameters) &&
+    candidate.endpointInfo.parameters.length === inputComponents.length
+    ? candidate.endpointInfo.parameters
+    : [];
+  return inputComponents.map((component, index) => chooseValue(
+    component,
+    prompt,
+    { instrumental: !!options.instrumental },
+    parameters[index] || {}
+  ));
 }
 
 function responseError(status, bodyText) {
