@@ -253,6 +253,58 @@ const chatStatusLimiter = rateLimit({
   message: { error: 'تعداد بررسی وضعیت چت در این بازه زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'CHAT_STATUS_RATE_LIMITED' }
 });
 
+// Long-running attachment analysis must not depend on one open HTTP response.
+// Jobs are held in memory on this single-instance service; opaque tokens authorize polling.
+const chatFileAnalysisJobs = new Map();
+const CHAT_FILE_ANALYSIS_JOB_TTL_MS = 15 * 60 * 1000;
+const CHAT_FILE_ANALYSIS_JOB_MAX = 200;
+
+function pruneChatFileAnalysisJobs(now = Date.now()) {
+  for (const [id, job] of chatFileAnalysisJobs) {
+    if (job.expiresAt && job.expiresAt <= now) chatFileAnalysisJobs.delete(id);
+  }
+  while (chatFileAnalysisJobs.size >= CHAT_FILE_ANALYSIS_JOB_MAX) {
+    const removable = [...chatFileAnalysisJobs].find(([, job]) =>
+      job.status === 'completed' || job.status === 'failed'
+    );
+    if (!removable) break;
+    chatFileAnalysisJobs.delete(removable[0]);
+  }
+}
+
+app.get('/api/chat/file-analysis/:jobId', chatStatusLimiter, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const jobId = String(req.params?.jobId || '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
+    return res.status(400).json({ error: 'شناسهٔ پردازش فایل معتبر نیست.', code: 'ORBITX_FILE_JOB_ID_INVALID' });
+  }
+  pruneChatFileAnalysisJobs();
+  const job = chatFileAnalysisJobs.get(jobId);
+  if (!job) {
+    return res.status(404).json({
+      error: 'نتیجهٔ این پردازش دیگر در دسترس نیست؛ فایل را دوباره ارسال کنید.',
+      code: 'ORBITX_FILE_JOB_NOT_FOUND'
+    });
+  }
+  const supplied = Buffer.from(String(req.get('x-orbit-file-job-token') || ''));
+  const expected = Buffer.from(job.token);
+  if (!supplied.length || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    return res.status(404).json({ error: 'پردازش فایل پیدا نشد.', code: 'ORBITX_FILE_JOB_NOT_FOUND' });
+  }
+  if (job.status === 'completed') {
+    return res.json({ status: 'completed', result: job.result });
+  }
+  if (job.status === 'failed') {
+    return res.json({
+      status: 'failed',
+      error: job.error?.message || 'تحلیل فایل ناموفق بود.',
+      code: job.error?.code || 'CLOUDFLARE_FILE_ANALYSIS_FAILED'
+    });
+  }
+  return res.json({ status: job.status, updatedAt: job.updatedAt });
+});
+
+
 function protectMemoryMutation(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   if (!sameOriginStateChangeAllowed(req)) {
@@ -575,23 +627,16 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
   let conversationId = typeof req.body?.conversationId === 'string' && /^[0-9a-f-]{36}$/i.test(req.body.conversationId)
     ? req.body.conversationId : randomUUID();
 
-  const wantsStream = req.body?.stream === true;
   const startedAt = Date.now();
   const audioAttachmentCount = rawAttachments.filter(file =>
     mountFiles.isAudioExtension(String(file?.name || '').slice(String(file?.name || '').lastIndexOf('.')))
   ).length;
-  let streamHeartbeat = null;
-  const sendFileEvent = payload => {
-    if (!wantsStream || res.destroyed || res.writableEnded) return false;
-    res.write('data: ' + JSON.stringify(payload) + '\n\n');
-    if (typeof res.flush === 'function') res.flush();
-    return true;
-  };
-
   const setProgress = trackChatProgress(req, 'reading');
   let userId = null;
-  let memoryPersisted = false;
+
   try {
+    // Resolve ownership and history before returning 202 so any replacement
+    // conversation cookie/header is included in the initial response.
     if (memory.enabled) {
       try {
         userId = memory.identity(req, res);
@@ -610,82 +655,142 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
       }
     }
 
-  // Start the stream after conversation metadata has been resolved, but before AI processing.
-  if (wantsStream) {
-    res.status(200).set({
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      'X-Accel-Buffering': 'no'
-    });
-    if (typeof res.flushHeaders === 'function') res.flushHeaders();
-    res.write(': ORBIT X file analysis started\n\n');
-    if (typeof res.flush === 'function') res.flush();
-    streamHeartbeat = setInterval(() => {
-      if (res.destroyed || res.writableEnded) return;
-      res.write(': keep-alive\n\n');
-      if (typeof res.flush === 'function') res.flush();
-    }, 10000);
-  }
-
-    setProgress('thinking');
-    const result = await cloudflareFileTools.analyze(rawAttachments, prompt, history);
-    if (memory.enabled && userId) {
-      try {
-        await memory.saveMessage(userId, conversationId, 'user', prompt);
-        await memory.saveMessage(userId, conversationId, 'assistant', result.text);
-        memoryPersisted = true;
-      } catch (memoryError) {
-        console.error('[ORBIT X] file-analysis memory persistence failed:', errorDetails(memoryError));
-      }
+    pruneChatFileAnalysisJobs();
+    if (chatFileAnalysisJobs.size >= CHAT_FILE_ANALYSIS_JOB_MAX) {
+      return res.status(503).json({
+        error: 'در حال حاضر ظرفیت پردازش فایل پر است؛ کمی بعد دوباره تلاش کنید.',
+        code: 'ORBITX_FILE_JOB_CAPACITY'
+      });
     }
 
-    const payload = {
-      reply: result.text,
-      model: result.model,
-      provider: 'cloudflare-workers-ai',
-      requestId: null,
-      memory: { persistent: memoryPersisted },
-      fileAnalysis: { provider: 'cloudflare-workers-ai', files: result.files, audioFiles: result.audioFiles || [], audioModel: result.audioModel || null }
+    const jobId = randomUUID();
+    const jobToken = randomUUID();
+    const job = {
+      token: jobToken,
+      status: 'queued',
+      createdAt: startedAt,
+      updatedAt: startedAt,
+      expiresAt: null,
+      result: null,
+      error: null
     };
-    setProgress('complete');
-    console.info('[ORBIT X] file analysis completed:', {
+    chatFileAnalysisJobs.set(jobId, job);
+
+    console.info('[ORBIT X] file analysis job queued:', {
+      jobId,
       audioAttachments: audioAttachmentCount,
-      elapsedMs: Date.now() - startedAt,
-      streamed: wantsStream
+      attachmentCount: rawAttachments.length,
+      cfRay: String(req.get('cf-ray') || '').slice(0, 100)
     });
 
-    if (wantsStream) {
-      sendFileEvent({ delta: result.text });
-      sendFileEvent({ ...payload, done: true });
-      if (!res.destroyed && !res.writableEnded) res.end();
-      return;
-    }
-    return res.json(payload);
+    // Return immediately. The browser polls this opaque job instead of holding
+    // one request open while Whisper and the text-analysis model run.
+    res.set('Cache-Control', 'no-store');
+    res.status(202).json({
+      jobId,
+      jobToken,
+      status: 'queued',
+      pollAfterMs: 2000
+    });
+
+    setImmediate(() => {
+      void (async () => {
+        const jobStartedAt = Date.now();
+        job.status = 'processing';
+        job.updatedAt = jobStartedAt;
+        setProgress('thinking');
+        console.info('[ORBIT X] file analysis job started:', {
+          jobId,
+          audioAttachments: audioAttachmentCount
+        });
+
+        try {
+          const result = await cloudflareFileTools.analyze(rawAttachments, prompt, history);
+          let memoryPersisted = false;
+          if (memory.enabled && userId) {
+            try {
+              await memory.saveMessage(userId, conversationId, 'user', prompt);
+              await memory.saveMessage(userId, conversationId, 'assistant', result.text);
+              memoryPersisted = true;
+            } catch (memoryError) {
+              console.error('[ORBIT X] file-analysis memory persistence failed:', errorDetails(memoryError));
+            }
+          }
+
+          job.result = {
+            reply: result.text,
+            model: result.model,
+            provider: 'cloudflare-workers-ai',
+            requestId: null,
+            memory: { persistent: memoryPersisted },
+            fileAnalysis: {
+              provider: 'cloudflare-workers-ai',
+              files: result.files,
+              audioFiles: result.audioFiles || [],
+              audioModel: result.audioModel || null
+            }
+          };
+          job.status = 'completed';
+          job.updatedAt = Date.now();
+          job.expiresAt = job.updatedAt + CHAT_FILE_ANALYSIS_JOB_TTL_MS;
+          setProgress('complete');
+          console.info('[ORBIT X] file analysis job completed:', {
+            jobId,
+            audioAttachments: audioAttachmentCount,
+            elapsedMs: Date.now() - jobStartedAt,
+            memoryPersisted
+          });
+        } catch (error) {
+          const status = Number(error?.status) || 502;
+          const failure = {
+            message: error?.message || 'تحلیل فایل از طریق Cloudflare ناموفق بود.',
+            code: error?.code || 'CLOUDFLARE_FILE_ANALYSIS_FAILED',
+            status
+          };
+          job.error = failure;
+          job.status = 'failed';
+          job.updatedAt = Date.now();
+          job.expiresAt = job.updatedAt + CHAT_FILE_ANALYSIS_JOB_TTL_MS;
+          setProgress('failed');
+          console.warn('[ORBIT X] file analysis job failed:', {
+            jobId,
+            status,
+            code: failure.code,
+            name: String(error?.name || 'Error').slice(0, 50),
+            audioAttachments: audioAttachmentCount,
+            elapsedMs: Date.now() - jobStartedAt
+          });
+        }
+      })().catch(unexpected => {
+        job.error = {
+          message: 'خطای پیش‌بینی‌نشده هنگام پردازش فایل رخ داد.',
+          code: 'ORBITX_FILE_JOB_UNEXPECTED',
+          status: 500
+        };
+        job.status = 'failed';
+        job.updatedAt = Date.now();
+        job.expiresAt = job.updatedAt + CHAT_FILE_ANALYSIS_JOB_TTL_MS;
+        setProgress('failed');
+        console.error('[ORBIT X] file analysis job crashed:', {
+          jobId,
+          name: String(unexpected?.name || 'Error').slice(0, 50)
+        });
+      });
+    });
+    return;
   } catch (error) {
-    setProgress('failed');
     const status = Number(error?.status) || 502;
-    const failure = {
-      error: error?.message || 'تحلیل فایل از طریق Cloudflare ناموفق بود.',
-      code: error?.code || 'CLOUDFLARE_FILE_ANALYSIS_FAILED',
-      provider: 'cloudflare-workers-ai',
-      done: true
-    };
-    console.warn('[ORBIT X] provider-independent file analysis failed:', {
+    console.warn('[ORBIT X] file-analysis job could not be queued:', {
       status,
       code: error?.code || undefined,
       name: String(error?.name || 'Error').slice(0, 50),
       audioAttachments: audioAttachmentCount,
-      elapsedMs: Date.now() - startedAt,
-      streamed: wantsStream
+      elapsedMs: Date.now() - startedAt
     });
-    if (wantsStream && res.headersSent) {
-      sendFileEvent(failure);
-      if (!res.destroyed && !res.writableEnded) res.end();
-      return;
-    }
-    return res.status(status).json(failure);
-  } finally {
-    if (streamHeartbeat) clearInterval(streamHeartbeat);
+    return res.status(status).json({
+      error: error?.message || 'شروع تحلیل فایل ناموفق بود.',
+      code: error?.code || 'CLOUDFLARE_FILE_JOB_QUEUE_FAILED'
+    });
   }
 });
 
