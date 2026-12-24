@@ -133,9 +133,9 @@ async function orbitGenerateMusic(prompt){
       if(quota?.code==='MUSIC_ZERO_GPU_QUOTA_PERMISSION_REQUIRED'){
        failureMessage+='\n\n'+(lang()==='fa'?'بررسی مجوز توکن نیز ناموفق بود: برای توکن Fine-grained مجوز Billing > Read billing usage and payment method status لازم است.':'The quota check also failed: a fine-grained token needs Billing > Read billing usage and payment method status.');
       }else if(quota?.quotaAvailable&&Number.isFinite(Number(quota.remainingSeconds))){
-       failureMessage+='\\n\\n'+(lang()==='fa'?'استعلام رسمی با همین HF_TOKEN موفق بود و '+Math.floor(Number(quota.remainingSeconds))+' ثانیه سهمیهٔ زمانی باقی مانده است؛ بنابراین خطای بالا مربوط به سقف جداگانهٔ تعداد اجراهاست، نه کمبود ثانیه.':'The same HF_TOKEN passed the official quota check with '+Math.floor(Number(quota.remainingSeconds))+' GPU-seconds remaining; the rejection is therefore the separate run-count limit, not a lack of time quota.');
+       failureMessage+='\n\n'+(lang()==='fa'?'استعلام رسمی با همین HF_TOKEN موفق بود و '+Math.floor(Number(quota.remainingSeconds))+' ثانیه سهمیهٔ زمانی باقی مانده است؛ بنابراین خطای بالا مربوط به سقف جداگانهٔ تعداد اجراهاست، نه کمبود ثانیه.':'The same HF_TOKEN passed the official quota check with '+Math.floor(Number(quota.remainingSeconds))+' GPU-seconds remaining; the rejection is therefore the separate run-count limit, not a lack of time quota.');
       }else if(quota?.state==='unknown'){
-       failureMessage+='\\n\\n'+(lang()==='fa'?'وضعیت سهمیه با این توکن قابل تأیید نیست؛ پیام استعلام: ':'The quota could not be verified with this token. Quota check: ')+String(quota?.message||quota?.code||'unknown').slice(0,220);
+       failureMessage+='\n\n'+(lang()==='fa'?'وضعیت سهمیه با این توکن قابل تأیید نیست؛ پیام استعلام: ':'The quota could not be verified with this token. Quota check: ')+String(quota?.message||quota?.code||'unknown').slice(0,220);
       }
      }catch(_){}
     }
