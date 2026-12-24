@@ -579,6 +579,8 @@ app.post('/api/music/generate', musicGenerationLimiter, (req, res) => {
         });
       } catch (error) {
         const status = error instanceof MusicGenerationError ? error.status : (Number(error?.status) || 502);
+        const quotaReservationReleased = error?.beforeQueue === true;
+        if (quotaReservationReleased) musicQuotaUsed = Math.max(0, musicQuotaUsed - 1);
         job.error = {
           message: error?.message || 'ساخت آهنگ ناموفق بود؛ کمی بعد دوباره تلاش کنید.',
           code: error?.code || 'MUSIC_GENERATION_FAILED',
@@ -591,6 +593,7 @@ app.post('/api/music/generate', musicGenerationLimiter, (req, res) => {
           jobId,
           status,
           code: job.error.code,
+          quotaReservationReleased,
           elapsedMs: Date.now() - startedAt
         });
       } finally {
