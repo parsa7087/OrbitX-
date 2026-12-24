@@ -45,6 +45,42 @@ function isStatusComponent(component) {
     /(^| )status output( |$)/.test(label);
 }
 
+function parameterText(parameter = {}) {
+  return norm(parameter?.parameter_name || parameter?.name || parameter?.label || '');
+}
+
+function componentIdentityText(component) {
+  const props = component?.props || {};
+  return norm([props.label, props.name, props.elem_id].filter(Boolean).join(' '));
+}
+
+function componentChoiceValues(component) {
+  const choices = Array.isArray(component?.props?.choices) ? component.props.choices : [];
+  return choices.map(choice => {
+    if (Array.isArray(choice)) return norm(choice[1] ?? choice[0] ?? '');
+    if (choice && typeof choice === 'object') return norm(choice.value ?? choice.label ?? '');
+    return norm(choice);
+  });
+}
+
+function isGenerationModeComponent(component, parameter = {}) {
+  const identity = norm([parameterText(parameter), componentIdentityText(component)].filter(Boolean).join(' '));
+  if (/\bgeneration mode\b/.test(identity)) return true;
+  const choices = componentChoiceValues(component);
+  return /radio/.test(componentType(component)) && choices.includes('simple') && choices.includes('custom');
+}
+
+function isSimpleQueryComponent(component, parameter = {}) {
+  const identity = norm([parameterText(parameter), componentIdentityText(component)].filter(Boolean).join(' '));
+  return /\b(simple|sample) query\b|\bsimple query input\b/.test(identity);
+}
+
+function isPromptComponent(component, parameter = {}) {
+  const identity = norm([parameterText(parameter), componentIdentityText(component)].filter(Boolean).join(' '));
+  if (isSimpleQueryComponent(component, parameter)) return false;
+  return /(^| )(prompt|caption|captions)( |$)/.test(identity);
+}
+
 export function discoverGenerationDependency(config, info = {}) {
   const components = new Map((Array.isArray(config?.components) ? config.components : [])
     .filter(item => item && item.id !== undefined)
@@ -54,8 +90,6 @@ export function discoverGenerationDependency(config, info = {}) {
     ? Object.entries(info.named_endpoints) : [];
 
   const candidates = deps.map(dep => {
-    // Keep every Gradio input slot in its original position. Filtering missing
-    // config components shifts later values and can accidentally re-enable LM flags.
     const inputIds = Array.isArray(dep.inputs) ? dep.inputs : [];
     const inputComponents = inputIds.map(id => components.get(String(id)) || null);
     const outputIds = Array.isArray(dep.outputs) ? dep.outputs : [];
@@ -71,95 +105,193 @@ export function discoverGenerationDependency(config, info = {}) {
       if (component && isStatusComponent(component)) indices.push(index);
       return indices;
     }, []);
-    const labels = inputComponents.map(componentLabel).join(' ');
-    const audioOutput = outputComponents.some(isAudioComponent);
-    const hasPrompt = /\b(prompt|caption|description|simple query|song description)\b/.test(labels);
-    const hasLyrics = /\blyrics?\b/.test(labels);
     const apiName = String(dep.api_name || '').replace(/^\/+/, '');
     const endpointInfo = endpoints.find(([name]) => name.replace(/^\/+/, '') === apiName)?.[1];
-    let score = (audioOutput ? 100 : 0) + (hasPrompt ? 35 : 0) + (hasLyrics ? 10 : 0);
-    if (/generate|music|audio/i.test(apiName)) score += 12;
+    const parameters = Array.isArray(endpointInfo?.parameters) ? endpointInfo.parameters : [];
+    const hasPrompt = inputComponents.some((component, index) =>
+      isPromptComponent(component, parameters[index] || {}));
+    const hasGenerationMode = inputComponents.some((component, index) =>
+      isGenerationModeComponent(component, parameters[index] || {}));
+    const hasLyrics = inputComponents.some((component, index) =>
+      /\blyrics?\b/.test(norm([parameterText(parameters[index] || {}), componentIdentityText(component)].join(' '))));
+    const audioOutput = outputComponents.some(isAudioComponent);
+    let score = (audioOutput ? 100 : 0) + (hasPrompt ? 35 : 0) +
+      (hasGenerationMode ? 30 : 0) + (hasLyrics ? 10 : 0);
+    if (/generate|generation|music|audio/i.test(apiName)) score += 12;
+    if (/sample|format|transcrib|score/i.test(apiName)) score -= 80;
     if (dep.queue !== false) score += 1;
-    return { dep, inputIds, inputComponents, outputComponents, audioOutputIndices, statusOutputIndices, audioOutput, hasPrompt, score, endpointInfo, apiName };
-  }).filter(item => item.audioOutput && item.hasPrompt && Number.isInteger(Number(item.dep.id)));
+    return {
+      dep, inputIds, inputComponents, outputComponents, audioOutputIndices,
+      statusOutputIndices, audioOutput, hasPrompt, hasGenerationMode,
+      score, endpointInfo, apiName
+    };
+  }).filter(item =>
+    item.audioOutput &&
+    item.hasPrompt &&
+    item.hasGenerationMode &&
+    Number.isInteger(Number(item.dep.id))
+  );
 
   candidates.sort((a, b) => b.score - a.score);
   if (!candidates.length) {
     throw new MusicGenerationError(
-      'ساختار API سرویس موسیقی تغییر کرده یا خروجی صوتی آن قابل تشخیص نیست؛ برای جلوگیری از ارسال درخواست اشتباه، تولید متوقف شد.',
+      'ساختار API سرویس موسیقی تغییر کرده یا مسیر تولید سفارشی آن قابل تشخیص نیست؛ برای جلوگیری از فراخوانی ناخواستهٔ Simple/LM، تولید متوقف شد.',
       503,
       'MUSIC_API_SCHEMA_UNSUPPORTED'
     );
   }
   return candidates[0];
 }
-
 function isFiveHzLmControl(component, parameter = {}) {
-  // Prefer Gradio's named API parameter over translated or version-specific UI
-  // labels. The hosted Space may localize labels or expose these as switches.
+  // Hidden ACE-Step controls may have no UI label; named endpoint parameters
+  // are therefore checked independently from the component's visible text.
   const text = norm([
-    parameter?.parameter_name,
-    parameter?.name,
-    parameter?.label,
-    componentLabel(component),
-    component?.props?.elem_id,
-    component?.props?.name
+    parameterText(parameter),
+    componentIdentityText(component)
   ].filter(Boolean).join(' '));
 
   return /\bthink(ing)?\b/.test(text) ||
     /\b(?:use )?cot (?:meta|metas|metadata|caption|language|lyrics)\b/.test(text) ||
+    /\buse cot\b/.test(text) ||
     /\bcaption ?rewrite\b/.test(text) ||
     /\bparallel ?thinking\b/.test(text) ||
     /\ballow lm batch\b/.test(text) ||
     /\blm batch\b/.test(text);
 }
 
+function isAceStepV15GenerationSignature(inputComponents, parameters = []) {
+  if (!Array.isArray(inputComponents) || inputComponents.length < 50) return false;
+  if (!isGenerationModeComponent(inputComponents[1], parameters[1] || {})) return false;
+  if (!isPromptComponent(inputComponents[4], parameters[4] || {})) return false;
+
+  // Verified order in ACE-Step v1.5 generation_wrapper:
+  // 32=Thinking; 37-39=CoT flags; 40=is_format_caption_state;
+  // 41=constrained_decoding_debug; 42=allow_lm_batch; 43-44=auto outputs;
+  // 49=autogen_checkbox. Require checkbox anchors before positional use.
+  return [32, 37, 38, 39, 42].every(index =>
+    /checkbox|switch/.test(componentType(inputComponents[index] || {}))
+  );
+}
 function chooseValue(component, prompt, options, parameter = {}) {
-  const label = componentLabel(component);
   const type = componentType(component);
   const props = component?.props || {};
-  // The hosted Space's DiT-only path must never depend on an optional 5Hz LM.
+  const parameterName = parameterText(parameter);
+  const identity = norm([parameterName, componentIdentityText(component)].filter(Boolean).join(' '));
+
   if (isFiveHzLmControl(component, parameter)) return false;
-  if (/\b(prompt|caption|description|simple query|song description)\b/.test(label)) return prompt;
-  if (/\blyrics?\b/.test(label)) return '';
-  if (/\binstrumental\b/.test(label)) return !!options.instrumental;
-  if (/\b(vocal language|language)\b/.test(label)) return 'unknown';
-  if (/\b(task type|task)\b/.test(label)) {
+  if (isGenerationModeComponent(component, parameter)) return 'custom';
+  if (isSimpleQueryComponent(component, parameter)) return '';
+  if (/\bis format caption state\b|\bauto score\b|\bauto lrc\b|\bautogen checkbox\b/.test(identity)) return false;
+  if (/\b(prompt|caption|captions)\b/.test(parameterName) || isPromptComponent(component, parameter)) return prompt;
+  if (/\blyrics?\b/.test(identity)) return '';
+  if (/\binstrumental\b/.test(identity)) return !!options.instrumental;
+  if (/\b(simple vocal language|vocal language|language)\b/.test(identity)) return 'unknown';
+  if (/\btask type\b/.test(identity)) {
     const choices = Array.isArray(props.choices) ? props.choices : [];
-    return choices.includes('text2music') ? 'text2music' : (componentDefault(component) ?? 'text2music');
+    return choices.some(choice => norm(Array.isArray(choice) ? choice[1] ?? choice[0] : choice) === 'text2music')
+      ? 'text2music'
+      : (componentDefault(component) ?? 'text2music');
   }
-  if (/\b(batch size|batch)\b/.test(label)) return 1;
-  if (/\b(audio duration|duration|seconds)\b/.test(label)) return 30;
-  if (/\baudio format\b/.test(label)) {
+  if (/\b(batch size|batch)\b/.test(identity)) return 1;
+  if (/\b(audio duration|duration|seconds)\b/.test(identity)) return 30;
+  if (/\baudio format\b/.test(identity)) {
     const choices = Array.isArray(props.choices) ? props.choices : [];
-    return choices.includes('mp3') ? 'mp3' : (componentDefault(component) ?? 'mp3');
+    return choices.some(choice => norm(Array.isArray(choice) ? choice[1] ?? choice[0] : choice) === 'mp3')
+      ? 'mp3'
+      : (componentDefault(component) ?? 'mp3');
   }
-  if (/\b(inference steps|steps)\b/.test(label)) return 8;
-  if (/\b(thinking|think)\b/.test(label)) return false;
-  if (/\b(random seed|random_seed)\b/.test(label)) return true;
-  if (/\bseed\b/.test(label)) return '-1';
-  if (/\b(generation mode|mode)\b/.test(label)) return 'custom';
-  if (/\b(reference audio|source audio|audio codes|upload)\b/.test(label) || /audio|file/.test(type)) return null;
+  if (/\b(inference steps|steps)\b/.test(identity)) return 8;
+  if (/\b(random seed|random seed checkbox|random_seed)\b/.test(identity)) return true;
+  if (/\bseed\b/.test(identity)) return '-1';
+  if (/\b(reference audio|source audio|audio codes|upload)\b/.test(identity) || /audio|file/.test(type)) return null;
   return componentDefault(component);
 }
-
 export function buildGenerationInput(config, candidate, prompt, options = {}) {
   const inputComponents = candidate?.inputComponents || [];
   if (!inputComponents.length) {
     throw new MusicGenerationError('ورودی‌های تولید آهنگ از API سرویس شناسایی نشد.', 503, 'MUSIC_API_INPUTS_MISSING');
   }
-  const parameters = Array.isArray(candidate?.endpointInfo?.parameters) &&
-    candidate.endpointInfo.parameters.length === inputComponents.length
+
+  // Gradio's info endpoint can omit trailing State parameters. Do not discard
+  // every parameter name just because its array length differs from config.inputs.
+  const parameters = Array.isArray(candidate?.endpointInfo?.parameters)
     ? candidate.endpointInfo.parameters
     : [];
-  return inputComponents.map((component, index) => chooseValue(
+  const data = inputComponents.map((component, index) => chooseValue(
     component,
     prompt,
     { instrumental: !!options.instrumental },
     parameters[index] || {}
   ));
+
+  const modeIndex = inputComponents.findIndex((component, index) =>
+    isGenerationModeComponent(component, parameters[index] || {}));
+  const promptIndex = inputComponents.findIndex((component, index) =>
+    isPromptComponent(component, parameters[index] || {}));
+  const simpleQueryIndex = inputComponents.findIndex((component, index) =>
+    isSimpleQueryComponent(component, parameters[index] || {}));
+
+  if (modeIndex < 0 || promptIndex < 0) {
+    throw new MusicGenerationError(
+      'پارامترهای Generation Mode و Prompt در ACE-Step قابل تطبیق امن نیستند؛ درخواست ارسال نشد.',
+      503,
+      'MUSIC_API_SCHEMA_UNSUPPORTED'
+    );
+  }
+
+  // Always use the Custom/DiT generation path. The Simple path first calls
+  // create_sample(), which requires the optional 5Hz LM and returns the exact
+  // "5Hz LM not initialized" error seen in production.
+  data[modeIndex] = 'custom';
+  data[promptIndex] = prompt;
+  if (simpleQueryIndex >= 0) data[simpleQueryIndex] = '';
+
+  // ACE-Step v1.5 has four unnamed/hidden LM switches whose defaults are true.
+  // Its current generation_wrapper input order is verified against stable
+  // anchors above; force all LM-related paths off even when /info metadata is
+  // shorter than config.dependencies[].inputs.
+  if (isAceStepV15GenerationSignature(inputComponents, parameters)) {
+    const forcedValues = new Map([
+      [1, 'custom'], [2, ''], [3, 'unknown'], [4, prompt], [5, ''],
+      [23, 'text2music'], [29, ''], [30, 'mp3'],
+      [32, false], [37, false], [38, false], [39, false],
+      [40, false], [41, false], [42, false], [43, false],
+      [44, false], [49, false]
+    ]);
+    for (const [index, value] of forcedValues) {
+      if (index < data.length) data[index] = value;
+    }
+  }
+
+  return data;
 }
 
+function hasSafeDiTOnlyInputMapping(candidate, data) {
+  const inputComponents = candidate?.inputComponents || [];
+  const parameters = Array.isArray(candidate?.endpointInfo?.parameters)
+    ? candidate.endpointInfo.parameters
+    : [];
+  const aceStepV15 = isAceStepV15GenerationSignature(inputComponents, parameters);
+  const identities = inputComponents.map((component, index) =>
+    norm([parameterText(parameters[index] || {}), componentIdentityText(component)].join(' ')));
+
+  if (!aceStepV15) {
+    const hasThinkingControl = identities.some(value => /\bthink(ing)?\b/.test(value));
+    const hasMetasControl = identities.some(value => /\bcot metas\b|\buse cot metas\b/.test(value));
+    const hasCaptionControl = identities.some(value => /\bcot caption\b|\buse cot caption\b/.test(value));
+    const hasLanguageControl = identities.some(value => /\bcot language\b|\buse cot language\b/.test(value));
+    if (!(hasThinkingControl && hasMetasControl && hasCaptionControl && hasLanguageControl)) return false;
+  }
+
+  const lmIndexes = new Set();
+  inputComponents.forEach((component, index) => {
+    if (isFiveHzLmControl(component, parameters[index] || {})) lmIndexes.add(index);
+  });
+  if (aceStepV15) [32, 37, 38, 39, 42].forEach(index => lmIndexes.add(index));
+  return lmIndexes.size > 0 && [...lmIndexes].every(index =>
+    index < data.length && data[index] === false
+  );
+}
 function responseError(status, bodyText) {
   const text = String(bodyText || '').replace(/\s+/g, ' ').slice(0, 500);
   if (status === 401 || status === 403) {
@@ -470,6 +602,24 @@ export async function generateAceStepMusic({ prompt, token, instrumental = false
     const info = await checkedJson(infoResponse, 'API');
     const candidate = discoverGenerationDependency(config, info);
     const data = buildGenerationInput(config, candidate, cleanPrompt, { instrumental });
+    const parameters = Array.isArray(candidate?.endpointInfo?.parameters) ? candidate.endpointInfo.parameters : [];
+    const modeIndex = candidate.inputComponents.findIndex((component, index) =>
+      isGenerationModeComponent(component, parameters[index] || {}));
+    const aceStepV15 = isAceStepV15GenerationSignature(candidate.inputComponents, parameters);
+    if (modeIndex < 0 || data[modeIndex] !== 'custom' || !hasSafeDiTOnlyInputMapping(candidate, data)) {
+      throw new MusicGenerationError(
+        'مسیر تولید بدون 5Hz LM در API فعلی ACE-Step قابل تأیید نیست؛ برای جلوگیری از فراخوانی مدل کمکی، درخواست ارسال نشد.',
+        503,
+        'MUSIC_API_LM_PATH_UNSAFE'
+      );
+    }
+    console.info('[ORBIT X] ACE-Step request mapped:', {
+      apiName: candidate.apiName || 'unnamed',
+      inputCount: data.length,
+      generationMode: data[modeIndex],
+      aceStepV15Schema: aceStepV15,
+      lmControlsDisabled: true
+    });
     const sessionHash = randomUUID();
     const joinResponse = await fetchImpl(SPACE_ORIGIN + '/gradio_api/queue/join', {
       method: 'POST',

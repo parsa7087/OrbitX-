@@ -10,6 +10,7 @@ import {
 
 const config = {
   components: [
+    { id: 14, type: 'radio', props: { label: 'Generation Mode', value: 'simple', choices: [['Simple', 'simple'], ['Custom', 'custom'], ['Cover', 'cover'], ['Repaint', 'repaint']] } },
     { id: 1, type: 'textbox', props: { label: 'Prompt', value: '' } },
     { id: 2, type: 'textbox', props: { label: 'Lyrics', value: '' } },
     { id: 3, type: 'checkbox', props: { label: 'Instrumental', value: false } },
@@ -25,13 +26,14 @@ const config = {
     { id: 9, type: 'audio', props: { label: 'Generated Audio' } }
   ],
   dependencies: [
-    { id: 17, api_name: '/generate_music', inputs: [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13], outputs: [10, 9], queue: true }
+    { id: 17, api_name: '/generation_wrapper', inputs: [14, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13], outputs: [10, 9], queue: true }
   ]
 };
 const info = {
   named_endpoints: {
     '/generate_music': {
       parameters: [
+        { parameter_name: 'generation_mode' },
         { parameter_name: 'caption' },
         { parameter_name: 'lyrics' },
         { parameter_name: 'instrumental' },
@@ -57,8 +59,8 @@ assert.equal(
   'ACE-Step error: model not loaded'
 );
 const input = buildGenerationInput(config, candidate, 'A calm Persian pop song', { instrumental: true });
-assert.deepEqual(input, ['A calm Persian pop song', '', true, 30, 1, 'mp3', 'text2music', false, false, false, false]);
-assert.deepEqual(input.slice(7), [false, false, false, false], 'all 5Hz LM-dependent options must be disabled');
+assert.deepEqual(input, ['custom', 'A calm Persian pop song', '', true, 30, 1, 'mp3', 'text2music', false, false, false, false]);
+assert.deepEqual(input.slice(8), [false, false, false, false], 'all 5Hz LM-dependent options must be disabled');
 
 // Parameter names must disable LM paths even when labels are translated and
 // component types are not reported as "checkbox" by Gradio.
@@ -76,17 +78,17 @@ const relabeledInput = buildGenerationInput(
   'A calm Persian pop song',
   { instrumental: true }
 );
-assert.deepEqual(relabeledInput.slice(7), [false, false, false, false]);
+assert.deepEqual(relabeledInput.slice(8), [false, false, false, false]);
 
 const batchConfig = {
   ...config,
   components: [
     ...config.components,
-    { id: 14, type: 'checkbox', props: { label: 'ParallelThinking', value: true } }
+    { id: 15, type: 'checkbox', props: { label: 'ParallelThinking', value: true } }
   ],
   dependencies: [{
     ...config.dependencies[0],
-    inputs: [...config.dependencies[0].inputs, 14]
+    inputs: [...config.dependencies[0].inputs, 15]
   }]
 };
 const batchInfo = {
@@ -101,11 +103,105 @@ const batchInfo = {
 };
 const batchCandidate = discoverGenerationDependency(batchConfig, batchInfo);
 assert.deepEqual(
-  buildGenerationInput(batchConfig, batchCandidate, 'A calm Persian pop song', { instrumental: true }).slice(7),
+  buildGenerationInput(batchConfig, batchCandidate, 'A calm Persian pop song', { instrumental: true }).slice(8),
   [false, false, false, false, false],
   'Think, CoT options, CaptionRewrite and ParallelThinking must all be disabled'
 );
 assert.equal(batchCandidate.inputComponents.length, batchCandidate.dep.inputs.length);
+
+
+// ACE-Step v1.5 real wrapper signature: hidden CoT switches default true.
+// /info deliberately omits trailing State parameters (50 vs 54) to reproduce
+// the production mapping bug that discarded all parameter names.
+const officialInputs = Array.from({ length: 54 }, (_, index) => ({
+  id: 1000 + index,
+  type: 'textbox',
+  props: { label: 'Input ' + index, value: '' }
+}));
+const setOfficialInput = (index, type, props) => {
+  officialInputs[index] = { id: 1000 + index, type, props };
+};
+setOfficialInput(0, 'dropdown', { label: 'models', value: 'acestep-v15-turbo', choices: ['acestep-v15-turbo'] });
+setOfficialInput(1, 'radio', { label: '', value: 'simple', choices: [['Simple', 'simple'], ['Custom', 'custom'], ['Cover', 'cover'], ['Repaint', 'repaint']] });
+setOfficialInput(2, 'textbox', { label: 'Song Description', elem_id: 'simple_query_input', value: '' });
+setOfficialInput(3, 'dropdown', { label: 'Simple Vocal Language', value: 'unknown', choices: ['unknown'] });
+setOfficialInput(4, 'textbox', { label: 'Prompt', value: '' });
+setOfficialInput(5, 'textbox', { label: 'Lyrics', value: '' });
+setOfficialInput(15, 'number', { label: 'Audio Duration', value: -1 });
+setOfficialInput(16, 'number', { label: 'Batch Size', value: 2 });
+setOfficialInput(23, 'dropdown', { label: 'Task Type', value: 'text2music', choices: ['text2music'] });
+setOfficialInput(30, 'dropdown', { label: 'Audio Format', value: 'mp3', choices: ['mp3'] });
+setOfficialInput(32, 'checkbox', { label: 'Thinking', value: true });
+setOfficialInput(37, 'checkbox', { value: true });
+setOfficialInput(38, 'checkbox', { value: true });
+setOfficialInput(39, 'checkbox', { value: true });
+setOfficialInput(40, 'state', { value: true });
+setOfficialInput(41, 'checkbox', { value: true });
+setOfficialInput(42, 'checkbox', { value: true });
+setOfficialInput(43, 'checkbox', { value: true });
+setOfficialInput(44, 'checkbox', { value: true });
+setOfficialInput(49, 'checkbox', { value: true });
+const officialParameterNames = Array.from({ length: 50 }, (_, index) => 'arg_' + index);
+Object.assign(officialParameterNames, {
+  0: 'selected_model',
+  1: 'generation_mode',
+  2: 'simple_query_input',
+  3: 'simple_vocal_language',
+  4: 'captions',
+  5: 'lyrics',
+  15: 'audio_duration',
+  16: 'batch_size_input',
+  23: 'task_type',
+  30: 'audio_format',
+  32: 'think_checkbox',
+  37: 'use_cot_metas',
+  38: 'use_cot_caption',
+  39: 'use_cot_language',
+  40: 'is_format_caption_state',
+  41: 'constrained_decoding_debug',
+  42: 'allow_lm_batch',
+  43: 'auto_score',
+  44: 'auto_lrc',
+  49: 'autogen_checkbox'
+});
+const officialConfig = {
+  components: [
+    ...officialInputs,
+    { id: 2000, type: 'textbox', props: { label: 'Generation Status', value: '' } },
+    { id: 2001, type: 'audio', props: { label: 'Generated Audio' } }
+  ],
+  dependencies: [{
+    id: 88,
+    api_name: '/generation_wrapper',
+    inputs: officialInputs.map(component => component.id),
+    outputs: [2000, 2001],
+    queue: true
+  }]
+};
+const officialInfo = {
+  named_endpoints: {
+    '/generation_wrapper': {
+      parameters: officialParameterNames.map(parameter_name => ({ parameter_name }))
+    }
+  }
+};
+const officialCandidate = discoverGenerationDependency(officialConfig, officialInfo);
+assert.equal(officialCandidate.dep.id, 88);
+assert.equal(officialCandidate.hasGenerationMode, true);
+assert.equal(officialCandidate.inputComponents.length, 54);
+assert.equal(officialCandidate.endpointInfo.parameters.length, 50, 'fixture must reproduce Gradio metadata/input-count mismatch');
+const officialData = buildGenerationInput(officialConfig, officialCandidate, 'A calm Persian pop song', { instrumental: true });
+assert.equal(officialData[1], 'custom', 'generation_wrapper must never enter Simple mode');
+assert.equal(officialData[2], '', 'simple_query_input must not receive the user's prompt');
+assert.equal(officialData[4], 'A calm Persian pop song', 'the prompt must populate captions, not the Simple query');
+for (const index of [32, 37, 38, 39, 40, 41, 42, 43, 44, 49]) {
+  assert.equal(officialData[index], false, 'ACE-Step input ' + index + ' must be false');
+}
+assert.equal(
+  [32, 37, 38, 39, 42].every(index => officialData[index] === false),
+  true,
+  'all active 5Hz LM controls must be disabled even when /info metadata is shorter'
+);
 
 assert.deepEqual(
   extractCompletedQueueOutput([{ msg: 'process_completed', success: true, output: { data: ['audio'] } }]),
@@ -169,9 +265,10 @@ const generated = await generateAceStepMusic({
   fetchImpl: fakeFetch
 });
 assert.equal(joinPayload.fn_index, 17);
-assert.equal(joinPayload.data[0], 'A calm Persian pop song');
-assert.equal(joinPayload.data[3], 30);
-assert.equal(joinPayload.data[4], 1);
+assert.equal(joinPayload.data[0], 'custom');
+assert.equal(joinPayload.data[1], 'A calm Persian pop song');
+assert.equal(joinPayload.data[4], 30);
+assert.equal(joinPayload.data[5], 1);
 assert.ok(joinPayload.session_hash);
 assert.ok(authHeadersSeen.length >= 5);
 assert.ok(authHeadersSeen.every(value => value === 'Bearer hf_test_token'));
