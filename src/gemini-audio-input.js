@@ -1,5 +1,6 @@
 const MAX_IMAGES = 3;
 const MAX_IMAGE_BASE64_CHARS = 16 * 1024 * 1024;
+const MAX_TOTAL_BASE64_CHARS = 20 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 
 const AUDIO_MIME_ALIASES = new Map([
@@ -17,6 +18,7 @@ const AUDIO_MIME_ALIASES = new Map([
   ['audio/aiff', 'audio/aiff'],
   ['audio/x-aiff', 'audio/aiff'],
   ['audio/m4a', 'audio/m4a'],
+  ['audio/x-m4a', 'audio/m4a'],
   ['audio/opus', 'audio/opus'],
   ['audio/webm', 'audio/webm']
 ]);
@@ -84,6 +86,7 @@ export function parseGeminiAttachments(attachments) {
   const imageParts = [];
   const audioParts = [];
   let imageChars = 0;
+  let totalEncodedChars = 0;
 
   for (const file of attachments) {
     const dataUrl = typeof file?.data === 'string' ? file.data : '';
@@ -94,6 +97,10 @@ export function parseGeminiAttachments(attachments) {
 
     const headerMime = match[1].toLowerCase();
     const encoded = match[2];
+    totalEncodedChars += encoded.length;
+    if (totalEncodedChars > MAX_TOTAL_BASE64_CHARS) {
+      fail(413, 'GEMINI_ATTACHMENT_TOTAL_SIZE', 'حجم رمزگذاری‌شدهٔ مجموع پیوست‌ها از حد مجاز این درخواست بیشتر است. فایل‌ها را جداگانه ارسال کنید.');
+    }
 
     if (/^image\//i.test(headerMime)) {
       if (!/^image\/(?:png|jpeg|webp)$/i.test(headerMime)) {
