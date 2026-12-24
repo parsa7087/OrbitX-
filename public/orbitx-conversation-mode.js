@@ -597,7 +597,7 @@ html.orbitx-reduce-motion .ob-vrow::before{animation:none!important;transition:n
     if (!active) big = false;
     stage.classList.toggle('show', on);
     stage.classList.toggle('big', big);
-    if (on && still()) { heroOrb.pc = palTarget(heroOrb); glPaint(heroOrb); }
+    if (on && still()) { heroOrb.pc = palTarget(heroOrb); glPaint(heroOrb, true); }
   }
   /* inside colours move with the sound: body leans to the accent, accent to the light; thinking slowly trades them */
   function heroPal(o) {
@@ -696,24 +696,36 @@ void main(){
       o.g = true;
     } catch (_) { glOff(o); }
   }
-  function glPaint(o) {
+  function glPaint(o, force = false) {
     if (!o.g) return;
+    const now = performance.now();
+    // Keep the decorative WebGL layer below the realtime audio workload on mobile devices.
+    // CSS orb motion continues at display refresh rate; only the expensive shader is throttled.
+    if (!force && o.lastGLPaintAt != null && now - o.lastGLPaintAt < 42) return;
+    o.lastGLPaintAt = now;
     if (glDead) { glOff(o); return; }
-    const d = Math.min(2, Math.max(1, window.devicePixelRatio || 1)), px = Math.min(440, Math.round((o.cw || (o.cw = o.e.clientWidth)) * d));
-    if (px < 8) return;
-    const G = glFor(px);
-    if (!G) { glOff(o); return; }
-    if (o.gc.width !== px) { o.gc.width = px; o.gc.height = px; }
-    const row = o.row, sel = row && row.getAttribute('aria-checked') === 'true';
-    const e = Math.min(1, .14 + o.lv * 1.1 + (sel ? .2 : 0));
-    G.gl.uniform1f(G.uT, o.t);
-    G.gl.uniform1f(G.uE, e);
-    G.gl.uniform1f(G.uS, o.hero ? o.es || 0 : o.lv);
-    G.gl.uniform1f(G.uK, o.hero ? o.lv : 0);
-    G.uP.forEach((u, i) => G.gl.uniform3f(u, o.pc[i * 3], o.pc[i * 3 + 1], o.pc[i * 3 + 2]));
-    G.gl.drawArrays(G.gl.TRIANGLE_STRIP, 0, 4);
-    o.c2.clearRect(0, 0, px, px);
-    o.c2.drawImage(G.cv, 0, 0);
+    try {
+      const d = Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
+      const px = Math.min(320, Math.round((o.cw || (o.cw = o.e.clientWidth)) * d * .8));
+      if (px < 8) return;
+      const G = glFor(px);
+      if (!G) { glOff(o); return; }
+      if (o.gc.width !== px) { o.gc.width = px; o.gc.height = px; }
+      const row = o.row, sel = row && row.getAttribute('aria-checked') === 'true';
+      const e = Math.min(1, .14 + o.lv * 1.1 + (sel ? .2 : 0));
+      G.gl.uniform1f(G.uT, o.t);
+      G.gl.uniform1f(G.uE, e);
+      G.gl.uniform1f(G.uS, o.hero ? o.es || 0 : o.lv);
+      G.gl.uniform1f(G.uK, o.hero ? o.lv : 0);
+      G.uP.forEach((uniform, i) => G.gl.uniform3f(uniform, o.pc[i * 3], o.pc[i * 3 + 1], o.pc[i * 3 + 2]));
+      G.gl.drawArrays(G.gl.TRIANGLE_STRIP, 0, 4);
+      o.c2.clearRect(0, 0, px, px);
+      o.c2.drawImage(G.cv, 0, 0);
+    } catch (_) {
+      // A lost/unsupported GPU context must never stop the voice UI or its audio event bridge.
+      glDead = true;
+      glOff(o);
+    }
   }
   const hueTarget = o => hueOf(o.row ? o.row.dataset.id : curVoice().id);
   const palTarget = o => palHex(o.row ? o.row.dataset.id : curVoice().id).flatMap(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255));
@@ -725,7 +737,7 @@ void main(){
     o.hc = o.hT = hueTarget(o);
     o.pc = palTarget(o);
     glInit(o);
-    glPaint(o);
+    glPaint(o, true);
     return o;
   }
   function orbPlace(o) {
@@ -792,7 +804,7 @@ void main(){
   const setHue = () => {
     chip.style.setProperty('--vh', hueOf(curVoice().id));
     dotOrb.hT = hueTarget(dotOrb);
-    if (still()) { dotOrb.hc = dotOrb.hT; dotOrb.pc = palTarget(dotOrb); glPaint(dotOrb); }
+    if (still()) { dotOrb.hc = dotOrb.hT; dotOrb.pc = palTarget(dotOrb); glPaint(dotOrb, true); }
   };
   function paintChip(animate, dir) {
     const v = curVoice();
