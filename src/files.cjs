@@ -8,6 +8,9 @@ const MAX_EXTRACTED_CHARS = 140000;
 const MAX_PROMPT_CHARS = 6000;
 const FILE_PROCESSING_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_AUDIO_FILES_PER_REQUEST = 1;
+// Cloudflare's Whisper guidance recommends chunking large audio inputs to avoid
+// worker-side memory/execution limits. Keep each REST payload at or below 1 MiB.
+const WHISPER_AUDIO_CHUNK_BYTES = 1024 * 1024;
 const MAX_AUDIO_TRANSCRIPT_CHARS = 100000;
 const MODEL_DEFAULT = '@cf/google/gemma-4-26b-a4b-it';
 const AUDIO_MODEL_DEFAULT = '@cf/openai/whisper-large-v3-turbo';
@@ -70,20 +73,42 @@ function decodeAttachment(file, supportedFormats = new Map()) {
   const ext = extOf(name);
   let type = String(file.type || '').toLowerCase().split(';')[0].trim();
   let encoded = file.data;
-  const dataUri = encoded.match(/^data:([^;,]+);base64,([A-Za-z0-9+/]+={0,2})$/i);
   let uriType = '';
-  if (dataUri) {
-    uriType = dataUri[1].toLowerCase();
-    encoded = dataUri[2];
+
+  // Parse data URLs by their short header only. Never run a regular expression
+  // over a multi-megabyte Base64 payload (some V8 builds can exhaust the stack).
+  if (encoded.startsWith('data:')) {
+    const comma = encoded.indexOf(',');
+    if (comma < 6) {
+      throw Object.assign(new Error('کدگذاری فایل معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_BASE64' });
+    }
+    const metadata = encoded.slice(5, comma);
+    const parameters = metadata.split(';');
+    if (parameters.length < 2 || parameters[parameters.length - 1].toLowerCase() !== 'base64') {
+      throw Object.assign(new Error('کدگذاری فایل معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_BASE64' });
+    }
+    uriType = String(parameters[0] || '').trim().toLowerCase();
+    encoded = encoded.slice(comma + 1);
   }
+
   const genericMime = !type || ['application/octet-stream', 'binary/octet-stream', 'application/x-octet-stream'].includes(type);
   if (genericMime) type = supportedFormats.get(ext) || MIME_BY_EXT[ext] || uriType || 'application/octet-stream';
-  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded) || encoded.length % 4 !== 0) {
+
+  // Bound the encoded input before allocating its decoded Buffer, then rely on
+  // a canonical Base64 round-trip for strict validation instead of a giant regex.
+  const maxBase64Chars = Math.ceil(MAX_FILE_BYTES / 3) * 4;
+  if (!encoded || encoded.length % 4 !== 0) {
     throw Object.assign(new Error('کدگذاری فایل معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_BASE64' });
   }
+  if (encoded.length > maxBase64Chars) {
+    throw Object.assign(new Error('حجم فایل از محدودهٔ مجاز خارج است.'), { status: 413, code: 'CLOUDFLARE_FILE_SIZE' });
+  }
   const buffer = Buffer.from(encoded, 'base64');
-  if (!buffer.length || buffer.length > MAX_FILE_BYTES || buffer.toString('base64') !== encoded) {
-    throw Object.assign(new Error('حجم یا محتوای فایل از محدودهٔ مجاز خارج است.'), { status: 413, code: 'CLOUDFLARE_FILE_SIZE' });
+  if (!buffer.length || buffer.length > MAX_FILE_BYTES) {
+    throw Object.assign(new Error('حجم فایل از محدودهٔ مجاز خارج است.'), { status: 413, code: 'CLOUDFLARE_FILE_SIZE' });
+  }
+  if (buffer.toString('base64') !== encoded) {
+    throw Object.assign(new Error('کدگذاری فایل معتبر نیست.'), { status: 400, code: 'CLOUDFLARE_FILE_BASE64' });
   }
   const isImage = type.startsWith('image/');
   const isAudio = AUDIO_EXT.has(ext);
@@ -98,7 +123,8 @@ function decodeAttachment(file, supportedFormats = new Map()) {
       status: 415, code: 'CLOUDFLARE_AUDIO_INVALID'
     });
   }
-  return { name, ext, type, buffer, base64: encoded, dataUri: 'data:' + type + ';base64,' + encoded };
+  // Only images need a Data URL for the vision model. Audio is sent from bounded Buffer slices.
+  return { name, ext, type, buffer, dataUri: isImage ? 'data:' + type + ';base64,' + encoded : '' };
 }
 function verifyImage(file) {
   const b = file.buffer;
@@ -374,80 +400,150 @@ function createTools(options) {
       });
     }
     const startedAt = Date.now();
+    const chunkCount = Math.ceil(file.buffer.length / WHISPER_AUDIO_CHUNK_BYTES);
+    const transcripts = [];
+    const chunkResults = [];
     console.info('[ORBIT X files] audio transcription started:', {
       extension: file.ext,
-      bytes: file.buffer.length
+      bytes: file.buffer.length,
+      chunkCount,
+      chunkBytes: WHISPER_AUDIO_CHUNK_BYTES
     });
+
+    // One timeout covers the complete transcription, not each individual chunk.
+    // This preserves the previous five-minute ASR budget when several chunks are needed.
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), FILE_PROCESSING_TIMEOUT_MS);
-    let response;
-    let payload;
     try {
-      response = await fetchImpl(
-        'https://api.cloudflare.com/client/v4/accounts/' + accountId + '/ai/run/' + audioModel,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: 'Bearer ' + token,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            audio: file.base64,
+      for (let chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++) {
+        const offset = chunkIndex * WHISPER_AUDIO_CHUNK_BYTES;
+        const audioChunk = file.buffer.subarray(
+          offset,
+          Math.min(file.buffer.length, offset + WHISPER_AUDIO_CHUNK_BYTES)
+        );
+        const chunkStartedAt = Date.now();
+        let response;
+        let payload;
+        try {
+          const requestBody = JSON.stringify({
+            audio: audioChunk.toString('base64'),
             task: 'transcribe',
             vad_filter: true,
             beam_size: 5,
-            condition_on_previous_text: true,
+            // Every chunk is an independent byte-range; do not carry the model's
+            // hidden decoding state across discontinuous container/frame boundaries.
+            condition_on_previous_text: false,
             initial_prompt: 'گفتار فارسی معیار ایران همراه با عبارت‌های انگلیسی. واژه‌ها، نام‌ها، عددها، کدها و اصطلاحات فنی را دقیقاً مطابق صدای شنیده‌شده بنویس. اصطلاحات زمینه‌ای: ORBIT X، ChatGPT، Gemini، Groq، GitHub، Render، Neon، API، JavaScript، TypeScript، LaTeX، ریاضی، فیزیک، شیمی، معادله، مشتق، انتگرال، تابع، ماتریس، بردار، لگاریتم و مثلثات.'
-          }),
-          signal: controller.signal
+          });
+          response = await fetchImpl(
+            'https://api.cloudflare.com/client/v4/accounts/' + accountId + '/ai/run/' + audioModel,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: 'Bearer ' + token,
+                'Content-Type': 'application/json'
+              },
+              body: requestBody,
+              signal: controller.signal
+            }
+          );
+          // Keep the timeout active until every response body has been consumed.
+          payload = await response.json().catch(() => ({}));
+          console.info('[ORBIT X files] audio transcription response received:', {
+            extension: file.ext,
+            chunk: chunkIndex + 1,
+            chunkCount,
+            status: response.status,
+            elapsedMs: Date.now() - chunkStartedAt,
+            totalElapsedMs: Date.now() - startedAt
+          });
+        } catch (error) {
+          const elapsedMs = Date.now() - startedAt;
+          if (error?.name === 'AbortError' || error?.name === 'TimeoutError' || controller.signal.aborted) {
+            console.warn('[ORBIT X files] audio transcription timed out:', {
+              extension: file.ext,
+              chunk: chunkIndex + 1,
+              chunkCount,
+              elapsedMs
+            });
+            throw Object.assign(new Error('تشخیص گفتار فایل صوتی بیش از زمان مجاز طول کشید.'), {
+              status: 504, code: 'CLOUDFLARE_AUDIO_TIMEOUT'
+            });
+          }
+          console.warn('[ORBIT X files] audio transcription request failed:', {
+            extension: file.ext,
+            chunk: chunkIndex + 1,
+            chunkCount,
+            elapsedMs: Date.now() - chunkStartedAt,
+            name: String(error?.name || 'Error').slice(0, 50),
+            message: String(error?.message || '').replaceAll(String.fromCharCode(10), ' ').replaceAll(String.fromCharCode(13), ' ').replaceAll(String.fromCharCode(9), ' ').slice(0, 160)
+          });
+          throw Object.assign(new Error('ارتباط با سرویس تشخیص گفتار Cloudflare برقرار نشد.'), {
+            status: 502, code: 'CLOUDFLARE_AUDIO_NETWORK'
+          });
         }
-      );
-      // Keep the timeout active until the response body has been consumed too.
-      payload = await response.json().catch(() => ({}));
-    } catch (error) {
-      const elapsedMs = Date.now() - startedAt;
-      if (error?.name === 'AbortError' || error?.name === 'TimeoutError') {
-        console.warn('[ORBIT X files] audio transcription timed out:', { extension: file.ext, elapsedMs });
-        throw Object.assign(new Error('تشخیص گفتار فایل صوتی بیش از زمان مجاز طول کشید.'), {
-          status: 504, code: 'CLOUDFLARE_AUDIO_TIMEOUT'
+
+        if (!response.ok || payload?.success === false) {
+          const mapped = mapAudioError(response.status || 502);
+          const upstreamError = payload?.errors?.[0] || {};
+          console.warn('[ORBIT X files] Cloudflare audio transcription failed:', {
+            status: response.status,
+            extension: file.ext,
+            chunk: chunkIndex + 1,
+            chunkCount,
+            code: upstreamError.code,
+            message: String(upstreamError.message || payload?.message || '').replaceAll(String.fromCharCode(10), ' ').replaceAll(String.fromCharCode(13), ' ').replaceAll(String.fromCharCode(9), ' ').slice(0, 160),
+            elapsedMs: Date.now() - chunkStartedAt,
+            totalElapsedMs: Date.now() - startedAt
+          });
+          throw Object.assign(new Error(mapped.message), { status: mapped.status, code: mapped.code });
+        }
+
+        const result = normalizeAudioResult(payload);
+        if (!result.transcript) {
+          throw Object.assign(new Error('گفتار قابل تشخیصی در فایل پیدا نشد یا خروجی تشخیص خالی بود.'), {
+            status: 422, code: 'CLOUDFLARE_AUDIO_NO_SPEECH'
+          });
+        }
+        transcripts.push(result.transcript);
+        chunkResults.push(result);
+        console.info('[ORBIT X files] audio transcription chunk completed:', {
+          extension: file.ext,
+          chunk: chunkIndex + 1,
+          chunkCount,
+          bytes: audioChunk.length,
+          transcriptCharacters: result.transcript.length,
+          elapsedMs: Date.now() - chunkStartedAt,
+          totalElapsedMs: Date.now() - startedAt
         });
       }
-      console.warn('[ORBIT X files] audio transcription network failure:', {
-        extension: file.ext,
-        elapsedMs,
-        name: String(error?.name || 'Error').slice(0, 50)
-      });
-      throw Object.assign(new Error('ارتباط با سرویس تشخیص گفتار Cloudflare برقرار نشد.'), {
-        status: 502, code: 'CLOUDFLARE_AUDIO_NETWORK'
-      });
     } finally {
       clearTimeout(timeout);
     }
 
-    console.info('[ORBIT X files] audio transcription response received:', {
-      extension: file.ext,
-      status: response.status,
-      elapsedMs: Date.now() - startedAt
-    });
-    if (!response.ok || payload?.success === false) {
-      const mapped = mapAudioError(response.status || 502);
-      console.warn('[ORBIT X files] Cloudflare audio transcription failed:', {
-        status: response.status,
-        extension: file.ext,
-        code: payload?.errors?.[0]?.code,
-        elapsedMs: Date.now() - startedAt
-      });
-      throw Object.assign(new Error(mapped.message), { status: mapped.status, code: mapped.code });
-    }
-
-    const result = normalizeAudioResult(payload);
-    if (!result.transcript) {
-      throw Object.assign(new Error('گفتار قابل تشخیصی در فایل پیدا نشد یا خروجی تشخیص خالی بود.'), {
-        status: 422, code: 'CLOUDFLARE_AUDIO_NO_SPEECH'
-      });
-    }
+    const sumField = field => {
+      const values = chunkResults.map(item => item[field]).filter(Number.isFinite);
+      return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+    };
+    const probabilityValues = chunkResults
+      .map(item => item.languageProbability)
+      .filter(Number.isFinite);
+    const result = {
+      transcript: transcripts.join('\n').trim(),
+      // A per-chunk VTT restarts at 00:00; expose VTT only when no splitting occurred.
+      vtt: chunkCount === 1 ? (chunkResults[0]?.vtt || '') : '',
+      language: chunkResults.find(item => item.language)?.language || '',
+      duration: sumField('duration'),
+      durationAfterVad: sumField('durationAfterVad'),
+      languageProbability: probabilityValues.length
+        ? probabilityValues.reduce((sum, value) => sum + value, 0) / probabilityValues.length
+        : null,
+      wordCount: sumField('wordCount'),
+      chunks: chunkCount
+    };
     console.info('[ORBIT X files] audio transcription completed:', {
       extension: file.ext,
+      chunkCount,
       elapsedMs: Date.now() - startedAt,
       transcriptCharacters: result.transcript.length,
       durationSeconds: result.duration
@@ -522,7 +618,8 @@ function createTools(options) {
           duration: transcription.duration,
           durationAfterVad: transcription.durationAfterVad,
           languageProbability: transcription.languageProbability,
-          wordCount: transcription.wordCount
+          wordCount: transcription.wordCount,
+          chunks: transcription.chunks || 1
         });
         extracted = formatAudioTranscript(transcription);
       } else if (TEXT_EXT.has(file.ext)) {

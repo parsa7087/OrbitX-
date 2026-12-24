@@ -129,6 +129,49 @@ assert.ok(analyzedMessages.some(message => typeof message.content === 'string' &
 assert.ok(!analyzedMessages.some(message => typeof message.content === 'string' && message.content.includes(id3Audio.toString('base64'))),
   'raw audio bytes must not be sent to the text analysis model.');
 
+const largeAudioBuffer = Buffer.alloc(2 * 1024 * 1024 + 17, 0x55);
+largeAudioBuffer.write('ID3', 0, 'ascii');
+const largeAudioChunkCalls = [];
+const chunkedAudioTools = mountFiles.createTools({
+  accountId: 'a'.repeat(32),
+  apiToken: 'test-token',
+  client: fakeCloudflareClient,
+  fetchImpl: async (url, init = {}) => {
+    if (!String(url).includes('/ai/run/@cf/openai/whisper-large-v3-turbo')) {
+      throw new Error('Unexpected mocked Cloudflare URL: ' + url);
+    }
+    const body = JSON.parse(init.body);
+    const audioBytes = Buffer.from(body.audio, 'base64');
+    largeAudioChunkCalls.push({ body, bytes: audioBytes.length });
+    return responseOf({
+      success: true,
+      result: {
+        transcription_info: {
+          text: 'بخش ' + largeAudioChunkCalls.length,
+          word_count: 2,
+          language: 'fa',
+          language_probability: 0.95,
+          duration: 1
+        }
+      }
+    });
+  }
+});
+const chunkedPrepared = await chunkedAudioTools.prepareAttachments([{
+  name: 'large-meeting.mp3',
+  type: 'audio/mpeg',
+  data: 'data:audio/mpeg;base64,' + largeAudioBuffer.toString('base64')
+}]);
+assert.deepEqual(
+  largeAudioChunkCalls.map(call => call.bytes),
+  [1024 * 1024, 1024 * 1024, 17],
+  'large audio must be split into sequential chunks no larger than one MiB'
+);
+assert.ok(largeAudioChunkCalls.every(call => call.body.condition_on_previous_text === false));
+assert.match(chunkedPrepared.text, /بخش 1[\s\S]*بخش 2[\s\S]*بخش 3/);
+assert.equal(chunkedPrepared.audioFiles[0].chunks, 3);
+assert.equal(chunkedPrepared.audioFiles[0].duration, 3);
+
 const tooManyAudioTools = mountFiles.createTools({
   accountId: 'a'.repeat(32), apiToken: 'test-token', client: fakeCloudflareClient,
   fetchImpl: async url => String(url).endsWith('/ai/tomarkdown/supported')

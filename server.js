@@ -757,6 +757,7 @@ app.use('/api/chat', chatFileLimiter, chatAudioLimiter, async (req, res, next) =
             status,
             code: failure.code,
             name: String(error?.name || 'Error').slice(0, 50),
+            message: String(error?.message || '').replaceAll(String.fromCharCode(10), ' ').replaceAll(String.fromCharCode(13), ' ').replaceAll(String.fromCharCode(9), ' ').slice(0, 200),
             audioAttachments: audioAttachmentCount,
             elapsedMs: Date.now() - jobStartedAt
           });
