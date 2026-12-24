@@ -21,7 +21,7 @@ import { mountOrbitPages } from './src/pages.js';
 import { sameOriginStateChangeAllowed } from './src/security-boundaries.js';
 import { normalizeCspReportBatch } from './src/csp-reporting.js';
 import { parseGeminiAttachments, GeminiAttachmentError } from './src/gemini-audio-input.js';
-import { generateAceStepMusic, readAceStepStartupStatus, readAceMusicFlashApiInfo, MusicGenerationError } from './src/music-generation.js';
+import { generateAceMusicFlash, readAceMusicFlashApiInfo, MusicGenerationError } from './src/music-generation.js';
 import orbitVoiceEngineConfig from './src/orbit-voice-engine-config.cjs';
 
 const {
@@ -472,7 +472,7 @@ app.get('/api/music/status', musicStartupStatusLimiter, async (req, res) => {
   const hfToken = String(process.env.HF_TOKEN || '').trim();
   if (!hfToken) {
     return res.status(503).json({
-      provider: 'ACE-Step v1.5',
+      provider: 'ACE Music V1 Flash',
       state: 'not_configured',
       generationAvailable: false,
       code: 'MUSIC_GENERATION_NOT_CONFIGURED',
@@ -481,8 +481,8 @@ app.get('/api/music/status', musicStartupStatusLimiter, async (req, res) => {
   }
 
   try {
-    const status = await readAceStepStartupStatus({ token: hfToken });
-    return res.status(status.generationAvailable ? 200 : 503).json(status);
+    const status = await readAceMusicFlashApiInfo({ token: hfToken });
+    return res.status(status.generationAvailable ? 200 : 503).json({ ...status, state: status.generationAvailable ? 'ready' : 'schema_missing' });
   } catch (error) {
     const code = error instanceof MusicGenerationError
       ? error.code
@@ -491,7 +491,7 @@ app.get('/api/music/status', musicStartupStatusLimiter, async (req, res) => {
       ? error.status
       : 502;
     return res.status(httpStatus).json({
-      provider: 'ACE-Step v1.5',
+      provider: 'ACE Music V1 Flash',
       state: 'unreachable',
       generationAvailable: false,
       code,
@@ -601,7 +601,7 @@ app.post('/api/music/generate', musicGenerationLimiter, (req, res) => {
       const instrumental = /(instrumental|without vocals?|no vocals?|بی[\s\u200c-]?کلام|بدون[\s\u200c-]?کلام|فقط ساز|بی[\s\u200c-]?آواز)/i.test(prompt);
       console.info('[ORBIT X] music generation started:', { jobId, instrumental });
       try {
-        const result = await generateAceStepMusic({ prompt, token: hfToken, instrumental });
+        const result = await generateAceMusicFlash({ prompt, token: hfToken, instrumental });
         job.result = result;
         job.status = 'completed';
         job.updatedAt = Date.now();

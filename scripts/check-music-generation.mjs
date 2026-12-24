@@ -9,7 +9,8 @@ import {
   resolveInitializedDitModel,
   readAceStepStartupStatus,
   readAceMusicFlashApiInfo,
-  generateAceStepMusic
+  generateAceStepMusic,
+  generateAceMusicFlash
 } from '../src/music-generation.js';
 
 const config = {
@@ -323,22 +324,77 @@ const configJson = JSON.stringify(config);
 const infoJson = JSON.stringify(info);
 const flashApiInfo = {
   named_endpoints: {
-    '/generate_song': {
+    '/studio_stream': {
       parameters: [
         { parameter_name: 'caption', parameter_type: { type: 'string' }, parameter_has_default: false },
-        { parameter_name: 'lyrics', parameter_type: { type: 'string' }, parameter_has_default: true, parameter_default: 'private-default-value' },
-        { parameter_name: 'duration', parameter_type: { type: 'number' }, parameter_has_default: true }
+        { parameter_name: 'lyrics', parameter_type: { type: 'string' }, parameter_has_default: true },
+        { parameter_name: 'seconds', parameter_type: { type: 'number' }, parameter_has_default: true },
+        { parameter_name: 'seed', parameter_type: { type: 'number' }, parameter_has_default: true },
+        { parameter_name: 'score', parameter_type: { type: 'boolean' }, parameter_has_default: true },
+        { parameter_name: 'cover', parameter_type: { type: 'string' }, parameter_has_default: true },
+        { parameter_name: 'run_id', parameter_type: { type: 'string' }, parameter_has_default: true }
       ],
-      returns: [{ type: 'audio' }, { type: 'json' }]
+      returns: [{ type: 'object' }]
+    },
+    '/export_mp4': {
+      parameters: [
+        { parameter_name: 'audio', parameter_type: { type: 'string' }, parameter_has_default: false },
+        { parameter_name: 'title', parameter_type: { type: 'string' }, parameter_has_default: true }
+      ],
+      returns: [{ type: 'object' }]
+    },
+    '/compose': {
+      parameters: [
+        { parameter_name: 'caption', parameter_type: { type: 'string' }, parameter_has_default: false },
+        { parameter_name: 'lyrics', parameter_type: { type: 'string' }, parameter_has_default: true },
+        { parameter_name: 'seconds', parameter_type: { type: 'number' }, parameter_has_default: true },
+        { parameter_name: 'seed', parameter_type: { type: 'number' }, parameter_has_default: true },
+        { parameter_name: 'score', parameter_type: { type: 'boolean' }, parameter_has_default: true },
+        { parameter_name: 'cover', parameter_type: { type: 'string' }, parameter_has_default: true }
+      ],
+      returns: [{ type: 'object' }]
     }
   }
 };
 const flashApiInfoJson = JSON.stringify(flashApiInfo);
+let flashCallPayload = null;
+let flashCallCount = 0;
+let flashPollCount = 0;
+let flashFileFetchCount = 0;
+
 const fakeFetch = async (inputUrl, options = {}) => {
   const url = new URL(String(inputUrl));
   const headers = options.headers || {};
   authHeadersSeen.push(headers['X-HF-Authorization']);
   if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space' && url.pathname === '/gradio_api/info') return new Response(flashApiInfoJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
+  if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space' && url.pathname === '/gradio_api/call/v2/studio_stream') {
+    flashCallCount++;
+    flashCallPayload = JSON.parse(options.body);
+    return new Response(JSON.stringify({ event_id: 'flash-event-1' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space' && url.pathname === '/gradio_api/call/studio_stream/flash-event-1') {
+    flashPollCount++;
+    const completed = [{
+      audio: {
+        path: '/tmp/gradio/flash-result.mp3',
+        url: '/gradio_api/file=/tmp/gradio/flash-result.mp3',
+        orig_name: 'flash-result.mp3',
+        mime_type: 'audio/mpeg',
+        meta: { _type: 'gradio.FileData' }
+      }
+    }];
+    return new Response('event: complete\\ndata: ' + JSON.stringify(completed) + '\\n\\n', {
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream' }
+    });
+  }
+  if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space' && url.pathname.startsWith('/gradio_api/file=')) {
+    flashFileFetchCount++;
+    return new Response(Buffer.from('ID3' + 'FLASH_AUDIO_FIXTURE'), {
+      status: 200,
+      headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': '24' }
+    });
+  }
   if (url.pathname === '/config') return new Response(activeConfigJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.pathname === '/gradio_api/info') return new Response(infoJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.pathname === '/gradio_api/queue/join') {
@@ -378,6 +434,37 @@ const fakeFetch = async (inputUrl, options = {}) => {
 };
 
 
+
+const flashGenerated = await generateAceMusicFlash({
+  prompt: 'A cinematic Persian pop song with warm strings',
+  token: 'hf_test_token',
+  instrumental: false,
+  fetchImpl: fakeFetch
+});
+assert.equal(flashCallCount, 1, 'Flash generation must call the documented named endpoint exactly once');
+assert.deepEqual(flashCallPayload, {
+  caption: 'A cinematic Persian pop song with warm strings',
+  lyrics: '',
+  seconds: 60,
+  score: false
+});
+assert.equal(flashPollCount, 1, 'Flash generation must poll the named call event');
+assert.equal(flashFileFetchCount, 1, 'Flash generation must download the returned audio file');
+assert.equal(flashGenerated.mimeType, 'audio/mpeg');
+assert.equal(flashGenerated.filename, 'ORBIT-X-song.mp3');
+assert.equal(Buffer.from(flashGenerated.audioBase64, 'base64').toString('ascii').startsWith('ID3'), true);
+assert.ok(authHeadersSeen.every(value => value === 'Bearer hf_test_token'),
+  'all Flash requests, including schema, call, poll and file retrieval, must carry the HF token');
+
+const flashInstrumental = await generateAceMusicFlash({
+  prompt: 'Create a soft ambient track',
+  token: 'hf_test_token',
+  instrumental: true,
+  fetchImpl: fakeFetch
+});
+assert.match(flashCallPayload.caption, /Instrumental only, no vocals\\./);
+assert.equal(flashInstrumental.mimeType, 'audio/mpeg');
+
 const queueCountBeforeFlashDiscovery = queueJoinCount;
 const flashSchema = await readAceMusicFlashApiInfo({
   token: 'hf_test_token',
@@ -386,11 +473,13 @@ const flashSchema = await readAceMusicFlashApiInfo({
 assert.equal(flashSchema.provider, 'ACE Music V1 Flash');
 assert.equal(flashSchema.state, 'schema_available');
 assert.equal(flashSchema.schemaAvailable, true);
-assert.equal(flashSchema.endpointCount, 1);
-assert.equal(flashSchema.endpoints[0].name, '/generate_song');
+assert.equal(flashSchema.endpointCount, 3);
+assert.equal(flashSchema.generationAvailable, true);
+assert.equal(flashSchema.mainEndpoint, '/studio_stream');
+assert.equal(flashSchema.endpoints[0].name, '/studio_stream');
 assert.deepEqual(
   flashSchema.endpoints[0].parameters.map(parameter => [parameter.name, parameter.type, parameter.required]),
-  [['caption', 'string', true], ['lyrics', 'string', false], ['duration', 'number', false]]
+  [['caption', 'string', true], ['lyrics', 'string', false], ['seconds', 'number', false], ['seed', 'number', false], ['score', 'boolean', false], ['cover', 'string', false], ['run_id', 'string', false]]
 );
 assert.equal(JSON.stringify(flashSchema).includes('private-default-value'), false,
   'API discovery must never expose parameter defaults');
@@ -487,7 +576,8 @@ activeConfigJson = JSON.stringify(config);
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const client = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
-assert.ok(server.includes("import { generateAceStepMusic, readAceStepStartupStatus, readAceMusicFlashApiInfo, MusicGenerationError } from './src/music-generation.js';"));
+assert.ok(server.includes("import { generateAceMusicFlash, readAceMusicFlashApiInfo, MusicGenerationError } from './src/music-generation.js';"));
+assert.ok(server.includes("await generateAceMusicFlash({ prompt, token: hfToken, instrumental })"));
 assert.ok(server.includes("app.get('/api/music/flash-discovery'"));
 assert.ok(server.includes("app.get('/api/music/status'"));
 assert.ok(server.includes("app.post('/api/music/generate'"));
@@ -502,4 +592,4 @@ assert.ok(client.includes("fetch('/api/music/generate'"));
 assert.ok(client.includes("createElement('audio')"));
 assert.ok(client.includes('generatedAudio.audioBase64'));
 assert.ok(client.includes('orbitGenerateMusic.abort?.()'));
-console.log('[ORBIT X] Music generation checks passed: ACE-Step repository mismatch diagnosis, quota-free startup checks, pre-queue quota refunds, initialized-handler selection, safe Gradio queue, audio retrieval, private job token, and in-chat playback.');
+console.log('[ORBIT X] Music generation checks passed: ACE-Step diagnostics, ACE Music Flash named-call API, event polling, audio retrieval, instrumental prompts, pre-call quota refunds, private job token, and in-chat playback.');

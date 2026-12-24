@@ -253,15 +253,239 @@ export async function readAceMusicFlashApiInfo({ token, fetchImpl = fetch } = {}
     };
   });
 
+  const studioEndpoint = endpoints.find(endpoint => endpoint.name.replace(/^\\/+/, '') === 'studio_stream') || null;
+  const captionParameter = studioEndpoint?.parameters.find(parameter => parameter.name === 'caption') || null;
+  const generationAvailable = Boolean(studioEndpoint && captionParameter?.required === true);
+
   return {
     provider: 'ACE Music V1 Flash',
     space: FLASH_SPACE_ORIGIN,
-    state: endpoints.length ? 'schema_available' : 'schema_missing',
+    state: generationAvailable ? 'schema_available' : 'schema_missing',
     schemaAvailable: endpoints.length > 0,
+    generationAvailable,
+    mainEndpoint: studioEndpoint?.name || null,
     endpointCount: endpoints.length,
     endpoints,
     checkedAt: new Date().toISOString()
   };
+}
+
+
+/**
+ * Parse a Gradio named-call SSE frame. ACE Music documents POST
+ * /gradio_api/call/v2/{endpoint}, followed by GET /gradio_api/call/{endpoint}/{event_id}.
+ */
+function readNamedApiSseBlock(block) {
+  const lines = String(block || '').split(/\r?\n/);
+  const eventLine = lines.find(line => line.startsWith('event:'));
+  const eventName = eventLine ? eventLine.slice(6).trim().toLowerCase() : '';
+  const data = lines.filter(line => line.startsWith('data:'))
+    .map(line => line.slice(5).trim()).join('\n');
+  if (!data || data === '[DONE]') return null;
+  try { return { eventName, payload: JSON.parse(data) }; }
+  catch { return { eventName, payload: data }; }
+}
+
+async function waitForNamedApiResult(endpointName, eventId, headers, fetchImpl, signal) {
+  const url = new URL(
+    '/gradio_api/call/' + encodeURIComponent(endpointName) + '/' + encodeURIComponent(eventId),
+    FLASH_SPACE_ORIGIN
+  );
+  const response = await fetchImpl(url, {
+    method: 'GET',
+    headers: { ...headers, Accept: 'text/event-stream' },
+    signal
+  });
+  if (!response.ok || !response.body) {
+    const body = await response.text().catch(() => '');
+    throw responseError(response.status || 502, body);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      let splitAt;
+      while ((splitAt = buffer.indexOf('\n\n')) >= 0) {
+        const block = buffer.slice(0, splitAt);
+        buffer = buffer.slice(splitAt + 2);
+        const event = readNamedApiSseBlock(block);
+        if (!event) continue;
+        if (event.eventName === 'error') {
+          const detail = typeof event.payload === 'string'
+            ? event.payload
+            : event.payload?.error || event.payload?.message || JSON.stringify(event.payload);
+          throw responseError(502, detail);
+        }
+        if (event.eventName === 'complete') return event.payload;
+        const queueOutput = extractCompletedQueueOutput([event.payload]);
+        if (queueOutput !== null) return queueOutput;
+      }
+    }
+  } catch (error) {
+    if (signal?.aborted || error?.name === 'AbortError') throw error;
+    if (error instanceof MusicGenerationError) throw error;
+    throw new MusicGenerationError('جریان پاسخ سرویس ACE Music V1 Flash قطع شد؛ دوباره تلاش کنید.', 502, 'MUSIC_FLASH_STREAM_FAILED');
+  } finally {
+    try { await reader.cancel(); } catch {}
+  }
+
+  if (buffer.trim()) {
+    const event = readNamedApiSseBlock(buffer);
+    if (event) {
+      if (event.eventName === 'error') {
+        const detail = typeof event.payload === 'string'
+          ? event.payload
+          : event.payload?.error || event.payload?.message || '';
+        throw responseError(502, detail);
+      }
+      if (event.eventName === 'complete') return event.payload;
+      const queueOutput = extractCompletedQueueOutput([event.payload]);
+      if (queueOutput !== null) return queueOutput;
+    }
+  }
+  throw new MusicGenerationError('جریان ACE Music V1 Flash بدون رویداد تکمیل بسته شد.', 502, 'MUSIC_FLASH_EMPTY_RESULT');
+}
+
+function safeFlashAudioUrl(reference) {
+  const raw = String(reference?.url || '').trim();
+  if (raw) {
+    let url;
+    try { url = new URL(raw, FLASH_SPACE_ORIGIN); } catch {}
+    if (!url || url.protocol !== 'https:' || url.hostname !== new URL(FLASH_SPACE_ORIGIN).hostname) {
+      throw new MusicGenerationError('نشانی فایل خروجی خارج از دامنهٔ معتبر ACE Music است.', 502, 'MUSIC_AUDIO_URL_REJECTED');
+    }
+    return url;
+  }
+  const filePath = String(reference?.path || '');
+  if (!filePath.startsWith('/tmp/gradio/') && !filePath.startsWith('/')) {
+    throw new MusicGenerationError('مسیر فایل صوتی ACE Music معتبر نیست.', 502, 'MUSIC_AUDIO_PATH_INVALID');
+  }
+  const safePath = filePath.split('/').map((part, index) => index ? encodeURIComponent(part) : '').join('/');
+  return new URL('/gradio_api/file=' + safePath, FLASH_SPACE_ORIGIN);
+}
+
+async function retrieveFlashAudio(output, headers, fetchImpl, signal) {
+  const normalizedOutput = Array.isArray(output)
+    ? output
+    : Array.isArray(output?.data)
+      ? output.data
+      : output;
+  const reference = findAudioReference(
+    normalizedOutput,
+    Array.isArray(normalizedOutput) ? [0] : []
+  );
+  if (!reference) {
+    const detail = extractGenerationStatusText(normalizedOutput, []);
+    if (detail) throw errorFromGenerationStatus(detail);
+    throw new MusicGenerationError('ACE Music پردازش را تمام کرد، اما فایل صوتی در خروجی API پیدا نشد.', 502, 'MUSIC_AUDIO_MISSING');
+  }
+
+  const url = safeFlashAudioUrl(reference);
+  const response = await fetchImpl(url, { method: 'GET', headers, signal });
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    throw responseError(response.status, body);
+  }
+  const declaredLength = Number(response.headers.get('content-length') || 0);
+  if (declaredLength > MAX_AUDIO_BYTES) {
+    throw new MusicGenerationError('حجم فایل صوتی تولیدشده از حد مجاز ORBIT X بیشتر است.', 413, 'MUSIC_AUDIO_TOO_LARGE');
+  }
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (!buffer.length || buffer.length > MAX_AUDIO_BYTES) {
+    throw new MusicGenerationError('حجم یا محتوای فایل صوتی تولیدشده معتبر نیست.', 413, 'MUSIC_AUDIO_TOO_LARGE');
+  }
+  const format = detectAudioMime(
+    buffer,
+    response.headers.get('content-type'),
+    reference.orig_name || reference.filename || reference.name || url.pathname
+  );
+  return {
+    audioBase64: buffer.toString('base64'),
+    mimeType: format.mime,
+    filename: 'ORBIT-X-song.' + format.ext,
+    sizeBytes: buffer.length
+  };
+}
+
+/**
+ * Generate with the official public ACE Music V1 Flash Space.
+ * Schema discovery is read-only. Only the documented named-call request
+ * can start inference and consume the user's daily ZeroGPU allowance.
+ */
+export async function generateAceMusicFlash({ prompt, token, instrumental = false, fetchImpl = fetch }) {
+  const cleanPrompt = String(prompt || '').trim().slice(0, MAX_PROMPT_CHARS);
+  const secret = String(token || '').trim();
+  if (!secret) {
+    throw new MusicGenerationError('تولید موسیقی نیازمند HF_TOKEN در تنظیمات امن Render است.', 503, 'MUSIC_GENERATION_NOT_CONFIGURED');
+  }
+  if (cleanPrompt.length < 6) {
+    throw new MusicGenerationError('برای ساخت آهنگ، توضیح سبک، حال‌وهوا یا موضوع را کامل‌تر بنویسید.', 400, 'MUSIC_PROMPT_TOO_SHORT');
+  }
+
+  const caption = (cleanPrompt + (instrumental && !/(instrumental|no vocals?|without vocals?|بی[\s\u200c-]?کلام|بدون[\s\u200c-]?کلام)/i.test(cleanPrompt)
+    ? ' Instrumental only, no vocals.'
+    : '')).slice(0, MAX_PROMPT_CHARS);
+  const headers = {
+    'X-HF-Authorization': 'Bearer ' + secret,
+    'Content-Type': 'application/json'
+  };
+  const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+  let callSubmitted = false;
+
+  try {
+    const schema = await readAceMusicFlashApiInfo({ token: secret, fetchImpl });
+    if (!schema.generationAvailable) {
+      throw new MusicGenerationError(
+        'endpoint تولید /studio_stream در ACE Music V1 Flash آماده یا قابل شناسایی نیست؛ درخواست ارسال نشد.',
+        503,
+        'MUSIC_FLASH_SCHEMA_UNSUPPORTED'
+      );
+    }
+    const endpoint = schema.endpoints.find(item => item.name.replace(/^\/+/, '') === 'studio_stream');
+    const parameterNames = new Set(endpoint.parameters.map(parameter => parameter.name));
+    const payload = { caption };
+    if (parameterNames.has('lyrics')) payload.lyrics = '';
+    if (parameterNames.has('seconds')) payload.seconds = 60;
+    if (parameterNames.has('score')) payload.score = false;
+
+    const endpointName = 'studio_stream';
+    const callUrl = new URL('/gradio_api/call/v2/' + endpointName, FLASH_SPACE_ORIGIN);
+    const callResponse = await fetchImpl(callUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal
+    });
+    const callResult = await checkedJson(callResponse, 'پذیرش درخواست تولید ACE Music');
+    const eventId = String(callResult?.event_id || '').trim();
+    if (!eventId) {
+      throw new MusicGenerationError('ACE Music شناسهٔ پیگیری درخواست را برنگرداند.', 502, 'MUSIC_FLASH_CALL_REJECTED');
+    }
+    callSubmitted = true;
+    console.info('[ORBIT X] ACE Music Flash request accepted:', {
+      endpoint: endpointName,
+      fields: Object.keys(payload),
+      eventId: eventId.slice(0, 40)
+    });
+
+    const output = await waitForNamedApiResult(endpointName, eventId, headers, fetchImpl, signal);
+    return await retrieveFlashAudio(output, headers, fetchImpl, signal);
+  } catch (error) {
+    if (error instanceof MusicGenerationError) {
+      if (!callSubmitted) error.beforeQueue = true;
+      throw error;
+    }
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+      throw new MusicGenerationError('تولید آهنگ در ACE Music بیش از زمان مجاز طول کشید؛ بعداً دوباره تلاش کنید.', 504, 'MUSIC_GENERATION_TIMEOUT');
+    }
+    const status = Number(error?.status) || 502;
+    throw responseError(status, error?.message || '');
+  }
 }
 
 function initializationFailure(readiness) {
