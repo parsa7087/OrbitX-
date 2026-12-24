@@ -4,14 +4,18 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
 const server = (await readFile(new URL('../src/pages.js', import.meta.url), 'utf8')) + '\n' + (await readFile(new URL('../server.js', import.meta.url), 'utf8'));
 
-assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=5"><\/script>/,
+assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=12"><\/script>/,
   'the assembled page loads the newly cached conversation-mode script');
-assert.equal((server.match(/orbitx-conversation-mode\.js\?v=5/g) || []).length, 1,
+assert.equal((server.match(/orbitx-conversation-mode\.js\?v=12/g) || []).length, 1,
   'server injects exactly one conversation-mode script');
 assert.ok(server.indexOf("orbitV1495Html = orbitV1495Html.replace('</body>'") >= 0,
   'conversation-mode script is injected at the end of the assembled HTML body');
-assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v=5'),
+assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v=12'),
   'conversation mode loads after the attachment store and page scripts');
+assert.ok(server.indexOf('orbitx-conversation-mode.js?v=12') < server.indexOf('orbit-voice.js?v=1.5.9'),
+  'the voice engine remains loaded after the conversation UI module');
+assert.ok(server.includes("const orbitVoiceScript = '<script type=\"module\" src=\"/orbit-voice.js?v=1.5.9\"></script>';"),
+  'the orbit-voice.js asset path and version remain unchanged');
 
 /* Conversation button and bottom dock. */
 assert.match(source, /mic\.insertAdjacentElement\('beforebegin', btn\)/);
@@ -43,7 +47,12 @@ assert.match(source, /const cancelSheetMotion = \(\) =>/);
 assert.match(source, /cancelSheetMotion\(\)/);
 assert.match(source, /const tok = \+\+closeTok/);
 assert.doesNotMatch(source, /showPopover|hidePopover|:popover-open|wrap\.popover/);
-assert.match(source, /chip\.addEventListener\('click', \(\) => \{ sheetOpen \? closeSheet\(true\) : openSheet\(\); \}\)/);
+/* Quick tap cycles voices; long press opens the full sheet. The hero orb supports swipe switching and tap-to-expand. */
+assert.match(source, /const stepVoice = d =>/);
+assert.match(source, /chip\.addEventListener\('click', \(\) => \{ if \(held\) \{ held = false; return; \} stepVoice\(1\); \}\)/);
+assert.match(source, /chip\.addEventListener\('pointerdown', \(\) => \{ held = false; unhold\(\); hold = setTimeout\(\(\) => \{ held = true; buzz\(12\); openSheet\(\); \}, 450\); \}\)/);
+assert.match(source, /stage\.addEventListener\('pointerup', e =>/);
+assert.match(source, /stage\.addEventListener\('click', e => \{ e\.stopPropagation\(\); if \(!swiped\) setBig\(!big\); \}\)/);
 
 /* Prevent the page/bot outside-click handlers from treating dock, voice chip or sheet taps as outside taps. */
 assert.match(source, /\['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'focusin', 'focusout'\]/);
@@ -74,4 +83,4 @@ const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''
 assert.doesNotMatch(code, /getUserMedia|WebSocket|fetch\(|apiKey/i);
 assert.match(source, /prefers-reduced-motion/);
 
-console.log('[ORBIT X] conversation-mode checks passed: cache ?v=5, bottom dock, mic handoff, stable custom voice overlay, outside-click isolation, and engine hooks.');
+console.log('[ORBIT X] conversation-mode checks passed: cache ?v=12, bottom dock, mic handoff, voice cycling and long-press picker, hero orb, custom overlay, and engine hooks.');
