@@ -159,7 +159,8 @@ const audioPlayer = await readFile(path.join(root, 'public', 'orbitx-audio-playe
 const fileStudioAt = server.indexOf('orbitx-file-studio.js?v=1.0.7');
 const attachmentStoreAt = server.indexOf('/orbitx-attachment-store.js?v=1.0.0');
 const audioPlayerAt = server.indexOf('/orbitx-audio-player.js?v=1.0.0');
-const conversationModeAt = server.indexOf('/orbitx-conversation-mode.js?v=5');
+const conversationModeTag = server.match(/\/orbitx-conversation-mode\.js\?v=\d+/);
+const conversationModeAt = conversationModeTag ? server.indexOf(conversationModeTag[0]) : -1;
 assert.ok(fileStudioAt >= 0 && fileStudioAt < attachmentStoreAt && attachmentStoreAt < audioPlayerAt && audioPlayerAt < conversationModeAt,
   'audio player must load after the file studio and attachment restoration, but before conversation mode');
 assert.equal(count(server, '/orbitx-audio-player.js?v=1.0.0'), 1, 'audio player must be injected exactly once');
