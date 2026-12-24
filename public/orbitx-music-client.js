@@ -20,7 +20,7 @@
     const data = input && typeof input === 'object' ? input : {};
     const prompt = String(data.prompt || '').trim();
     if (!prompt) throw new TypeError('A music prompt is required.');
-    const instrumental = data.instrumental === true || /(instrumental|without vocals?|no vocals?|بی[\\s\\u200c-]?کلام|بدون[\\s\\u200c-]?کلام|فقط ساز|بی[\\s\\u200c-]?آواز)/i.test(prompt);
+    const instrumental = data.instrumental === true || /(instrumental|without vocals?|no vocals?|بی[\s\u200c-]?کلام|بدون[\s\u200c-]?کلام|فقط ساز|بی[\s\u200c-]?آواز)/i.test(prompt);
     const card = el('div', 'oxsong');
     const status = el('div', '', 'در حال ساخت آهنگ…');
     const bars = el('div', 'oxsong-bars');
