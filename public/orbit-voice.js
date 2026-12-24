@@ -261,6 +261,8 @@ function handleAgentChatResponsePart(part) {
   const key = 'elevenlabs:assistant:' + responseId;
   const type = String(part.type || '').toLowerCase();
   if (type === 'start') {
+    // The model has begun producing a reply; do not trigger the no-reply fallback.
+    clearReplyWatchdog();
     const prior = S.liveTextStreams.get(key);
     if (prior) prior.node.remove();
     S.liveTextStreams.delete(key);
@@ -556,7 +558,7 @@ function armElevenLabsReplyWatchdog(text) {
     if (S.provider === 'elevenlabs' && S.wanted && S.lastUserText === text) {
       void activateGeminiFallback('elevenlabs_reply_timeout', text);
     }
-  }, 11000);
+  }, 18000);
 }
 function prepareFallbackAudio() {
   if (S.fallbackAudioContext || S.provider === 'gemini') return;
@@ -1143,7 +1145,15 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
       const error = Object.assign(new Error('Gemini Live websocket failed.'), { code: 'GEMINI_UPSTREAM_UNAVAILABLE' });
       if (!settled) fail(error); else recoverGeminiSession(state, error);
     };
-    socket.onclose = () => {
+    socket.onclose = event => {
+      console.warn('[ORBIT X] Gemini Live browser socket closed:', {
+        closeCode: Number(event?.code) || 0,
+        reason: String(event?.reason || '').slice(0, 120),
+        wasClean: event?.wasClean === true,
+        manual: state.manual,
+        setupComplete: state.setupComplete,
+        connectionId: state.connectionId || undefined
+      });
       if (!settled) {
         fail(Object.assign(new Error('Gemini Live closed before setup completed.'), { code: 'GEMINI_UPSTREAM_UNAVAILABLE' }));
         return;
@@ -1444,10 +1454,9 @@ async function startInternal(options = {}) {
     const session = await module.Conversation.startSession({
       conversationToken: token,
       connectionType: 'webrtc',
-      // The pinned @elevenlabs/client 1.44.0 SDK uses a 3s Android audio-mode
-      // settling delay by default. Keep 1.5s to retain a safety margin while
-      // reducing the fixed startup wait without changing iOS/desktop behavior.
-      connectionDelay: { android: 1500, ios: 0, default: 0 },
+      // Android needs the SDK's full 3s audio-mode settling delay; shortening it
+      // caused intermittent first-utterance loss on devices that switch audio routes.
+      connectionDelay: { android: 3000, ios: 0, default: 0 },
       onConnect: () => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         connected = true;
@@ -1461,6 +1470,8 @@ async function startInternal(options = {}) {
         if (generation !== S.generation || attemptId !== S.attempt || disconnectHandled) return;
         disconnectHandled = true;
         clearConnectionWatchdog();
+        S.starting = false;
+        S.session = null;
         const reason = String(details?.reason || 'unknown').slice(0, 24);
         const contextType = String(details?.context?.type || '').slice(0, 48);
         const contextReason = String(details?.context?.reason || '').slice(0, 100);
@@ -1470,11 +1481,19 @@ async function startInternal(options = {}) {
         scheduleReconnect(generation, details);
       },
       onError: (message, context) => {
-        if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
+        if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs' || disconnectHandled) return;
+        disconnectHandled = true;
         clearConnectionWatchdog();
-        const detail = String(message || context?.message || 'Unknown voice error').slice(0, 120);
-        console.warn('[ORBIT X] ElevenLabs voice error; activating Gemini fallback:', detail);
-        void activateGeminiFallback('elevenlabs_runtime_error', S.lastUserText);
+        const detail = String(message || context?.message || context?.code || 'Unknown voice error').slice(0, 120);
+        S.starting = false;
+        S.session = null;
+        if (/\\b(401|403)\\b|unauthori[sz]ed|permission|invalid (?:api )?(?:key|token)|authentication/i.test(detail)) {
+          console.warn('[ORBIT X] ElevenLabs authorization error; activating Gemini fallback:', detail);
+          void activateGeminiFallback('elevenlabs_runtime_error', S.lastUserText);
+        } else {
+          console.warn('[ORBIT X] transient ElevenLabs error; attempting primary reconnect:', detail);
+          scheduleReconnect(generation, { reason: 'error' });
+        }
       },
       onMessage: props => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
@@ -1499,6 +1518,7 @@ async function startInternal(options = {}) {
         if (text.trim()) {
           S.lastUserText = text.trim();
           updateVoiceStream('user', 'elevenlabs:user:active', text);
+          if (eventType === 'user_transcript') armElevenLabsReplyWatchdog(S.lastUserText);
         }
       },
       onModeChange: modeEvent => {
@@ -1522,6 +1542,7 @@ async function startInternal(options = {}) {
     });
 
     if (generation !== S.generation || attemptId !== S.attempt || !S.wanted || disconnectHandled || S.provider !== 'elevenlabs') {
+      if (generation === S.generation && attemptId === S.attempt && S.provider === 'elevenlabs') S.starting = false;
       try { await session.endSession(); } catch (_) {}
       return;
     }
@@ -1548,10 +1569,13 @@ async function startInternal(options = {}) {
     if (generation !== S.generation || attemptId !== S.attempt || !S.wanted) return;
     S.starting = false;
     stopMeter();
-    console.warn('[ORBIT X] ElevenLabs start failed; activating Gemini fallback:', String(error?.code || error?.name || 'Error').slice(0, 60));
+    const errorCode = String(error?.code || error?.name || 'Error').slice(0, 60);
+    console.warn('[ORBIT X] ElevenLabs start failed:', { code: errorCode, retry });
     const micErrors = new Set(['NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError', 'SecurityError', 'secure_context_required']);
-    if (micErrors.has(String(error?.code || error?.name || ''))) {
+    if (micErrors.has(errorCode)) {
       finishVoiceSession(generation, explain(error));
+    } else if (retry && canRetryStart(error)) {
+      scheduleReconnect(generation, { reason: 'error' });
     } else {
       void activateGeminiFallback('elevenlabs_start_failed', S.lastUserText);
     }
