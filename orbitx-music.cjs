@@ -44,15 +44,18 @@ const treblo = {
 module.exports = function createMusic(options) {
   options = options || {};
   let pool = options.pool;
-  if (!pool) {
-    const { Pool } = require('pg');
-    if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for OrbitMusic.');
-    pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4, idleTimeoutMillis: 30000 });
+  function getPool() {
+    if (!pool) {
+      if (!process.env.DATABASE_URL) throw new MusicError('DATABASE_URL is required for OrbitMusic.', 503);
+      const { Pool } = require('pg');
+      pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 4, idleTimeoutMillis: 30000 });
+    }
+    return pool;
   }
   const provider = options.primary || treblo;
   const ownerOf = options.ownerOf;
   const number = (key, fallback) => Number(process.env[key] == null ? fallback : process.env[key]);
-  const query = (sql, params) => pool.query(sql, params).then(result => result.rows);
+  const query = (sql, params) => getPool().query(sql, params).then(result => result.rows);
   let schemaPromise;
   function init() {
     if (!schemaPromise) schemaPromise = query(
@@ -192,7 +195,7 @@ module.exports = function createMusic(options) {
       }), true;
     } catch (error) {
       console.error('[OrbitMusic] request failed:', error.message);
-      if (!res.headersSent) sendJson(res, error.status === 400 || error.status === 413 ? error.status : 500, { error: 'server_error' });
+      if (!res.headersSent) sendJson(res, error.status === 400 || error.status === 413 || error.status === 503 ? error.status : 500, { error: 'server_error' });
       return true;
     }
   }
