@@ -23,6 +23,7 @@ import { normalizeCspReportBatch } from './src/csp-reporting.js';
 import { parseGeminiAttachments, GeminiAttachmentError } from './src/gemini-audio-input.js';
 import { generateAceMusicFlash, readAceMusicFlashApiInfo, readAceMusicZeroGpuQuota, MusicGenerationError } from './src/music-generation.js';
 import orbitVoiceEngineConfig from './src/orbit-voice-engine-config.cjs';
+import createMusic from './orbitx-music.cjs';
 
 const {
   ORBIT_VOICE_REQUIRED_CLIENT_EVENTS,
@@ -320,6 +321,8 @@ function protectMemoryMutation(req, res, next) {
 
 // All API traffic is counted before any JSON parser can buffer or decode a body.
 app.use('/api', apiRequestLimiter);
+// Treblo-backed music API; mounted before the static-file and fallback handlers.
+app.use(createMusic().handler);
 const cspReportLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   // A first visit may report hundreds of inline script elements. Keep a
