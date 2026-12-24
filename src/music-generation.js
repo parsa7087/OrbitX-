@@ -140,6 +140,62 @@ export function inspectSpaceInitialization(config) {
   };
 }
 
+
+function publicStartupMessage(value) {
+  return cleanStatusText(value)
+    .replace(/(?:[A-Za-z]:)?\\/(?:[^\\s/:]+\\/){1,}[^\\s/:]+/g, '[path]')
+    .slice(0, 900);
+}
+
+/**
+ * Read the upstream Space's startup status without invoking generation,
+ * joining the queue, or consuming an inference run.
+ */
+export async function readAceStepStartupStatus({ token, fetchImpl = fetch } = {}) {
+  const secret = String(token || '').trim();
+  if (!secret) {
+    throw new MusicGenerationError(
+      'برای بررسی وضعیت میزبان، HF_TOKEN در تنظیمات امن Render ثبت نشده است.',
+      503,
+      'MUSIC_GENERATION_NOT_CONFIGURED'
+    );
+  }
+
+  const signal = AbortSignal.timeout(15000);
+  const response = await fetchImpl(SPACE_ORIGIN + '/config', {
+    method: 'GET',
+    headers: { 'X-HF-Authorization': 'Bearer ' + secret },
+    signal
+  });
+  const config = await checkedJson(response, 'پیکربندی وضعیت');
+  const readiness = inspectSpaceInitialization(config);
+  const components = Array.isArray(config?.components) ? config.components : [];
+  const selector = components.find(component => isDitModelSelector(component, {})) || null;
+  const choices = Array.isArray(selector?.props?.choices) ? selector.props.choices : [];
+  const availableModels = [...new Set(choices
+    .map(componentChoiceRawValue)
+    .filter(value => value !== null && value !== undefined && String(value).trim())
+    .map(value => String(value).trim()))].slice(0, 8);
+
+  let state = 'unknown';
+  if (readiness.debugUi) state = 'debug_ui';
+  else if (readiness.readyModels.length) state = 'ready';
+  else if (readiness.known) state = 'initialization_failed';
+
+  return {
+    provider: 'ACE-Step v1.5',
+    state,
+    statusKnown: readiness.known,
+    generationAvailable: state === 'ready',
+    debugUi: readiness.debugUi,
+    primaryReady: readiness.primaryReady,
+    readyModels: readiness.readyModels.slice(0, 4),
+    availableModels,
+    startupMessage: publicStartupMessage(readiness.status),
+    checkedAt: new Date().toISOString()
+  };
+}
+
 function initializationFailure(readiness) {
   const detail = cleanStatusText(readiness?.status || '');
   if (readiness?.debugUi) {
