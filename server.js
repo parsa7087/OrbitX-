@@ -21,7 +21,7 @@ import { mountOrbitPages } from './src/pages.js';
 import { sameOriginStateChangeAllowed } from './src/security-boundaries.js';
 import { normalizeCspReportBatch } from './src/csp-reporting.js';
 import { parseGeminiAttachments, GeminiAttachmentError } from './src/gemini-audio-input.js';
-import { generateAceMusicFlash, readAceMusicFlashApiInfo, MusicGenerationError } from './src/music-generation.js';
+import { generateAceMusicFlash, readAceMusicFlashApiInfo, readAceMusicZeroGpuQuota, MusicGenerationError } from './src/music-generation.js';
 import orbitVoiceEngineConfig from './src/orbit-voice-engine-config.cjs';
 
 const {
@@ -536,6 +536,51 @@ app.get('/api/music/flash-discovery', musicStartupStatusLimiter, async (req, res
   }
 });
 
+
+app.get('/api/music/quota', musicStartupStatusLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const hfToken = String(process.env.HF_QUOTA_TOKEN || process.env.HF_TOKEN || '').trim();
+  if (!hfToken) {
+    return res.json({
+      provider: 'ACE Music V1 Flash',
+      state: 'unknown',
+      quotaAvailable: false,
+      code: 'MUSIC_GENERATION_NOT_CONFIGURED',
+      message: 'توکن Hugging Face در تنظیمات امن Render ثبت نشده است.'
+    });
+  }
+
+  try {
+    const quota = await readAceMusicZeroGpuQuota({ token: hfToken });
+    if (!quota.available) {
+      return res.json({
+        provider: 'ACE Music V1 Flash',
+        state: 'unknown',
+        quotaAvailable: false,
+        code: quota.code,
+        message: quota.message
+      });
+    }
+    return res.json({
+      provider: 'ACE Music V1 Flash',
+      state: quota.exhausted ? 'quota_exhausted' : 'available',
+      quotaAvailable: true,
+      ...quota,
+      message: quota.exhausted
+        ? 'سهمیهٔ ZeroGPU تمام شده است.'
+        : 'سهمیهٔ ZeroGPU باقی‌مانده است؛ ممکن است هزینهٔ GPU هر درخواست به طول و تنظیمات آهنگ بستگی داشته باشد.'
+    });
+  } catch {
+    return res.json({
+      provider: 'ACE Music V1 Flash',
+      state: 'unknown',
+      quotaAvailable: false,
+      code: 'MUSIC_ZERO_GPU_QUOTA_CHECK_FAILED',
+      message: 'استعلام سهمیهٔ ZeroGPU ناموفق بود؛ این بررسی هیچ GPUای مصرف نمی‌کند.'
+    });
+  }
+});
+
 app.post('/api/music/generate', musicGenerationLimiter, (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (!sameOriginStateChangeAllowed(req)) {
@@ -615,7 +660,7 @@ app.post('/api/music/generate', musicGenerationLimiter, (req, res) => {
         });
       } catch (error) {
         const status = error instanceof MusicGenerationError ? error.status : (Number(error?.status) || 502);
-        const quotaReservationReleased = error?.beforeQueue === true;
+        const quotaReservationReleased = error?.beforeQueue === true || error?.refundQuotaReservation === true;
         if (quotaReservationReleased) musicQuotaUsed = Math.max(0, musicQuotaUsed - 1);
         job.error = {
           message: error?.message || 'ساخت آهنگ ناموفق بود؛ کمی بعد دوباره تلاش کنید.',
@@ -629,6 +674,7 @@ app.post('/api/music/generate', musicGenerationLimiter, (req, res) => {
           jobId,
           status,
           code: job.error.code,
+          providerDetail: error?.providerDetail || undefined,
           quotaReservationReleased,
           elapsedMs: Date.now() - startedAt
         });

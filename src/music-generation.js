@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 const SPACE_ORIGIN = 'https://ace-music-ace-step-v1-5.hf.space';
 const FLASH_SPACE_ORIGIN = 'https://ace-music-ace-music-v1-flash.hf.space';
+const HF_HUB_ORIGIN = 'https://huggingface.co';
 const MAX_AUDIO_BYTES = 16 * 1024 * 1024;
 const MAX_PROMPT_CHARS = 1400;
 const UPSTREAM_TIMEOUT_MS = 240000;
@@ -272,6 +273,73 @@ export async function readAceMusicFlashApiInfo({ token, fetchImpl = fetch } = {}
 
 
 /**
+ * Read the authenticated account's ZeroGPU allowance through Hugging Face's
+ * official Hub API. This is read-only and never schedules a GPU run.
+ * Fine-grained tokens need Billing > Read billing usage and payment method status.
+ */
+export async function readAceMusicZeroGpuQuota({ token, fetchImpl = fetch } = {}) {
+  const secret = String(token || '').trim();
+  if (!secret) {
+    return {
+      available: false,
+      code: 'MUSIC_GENERATION_NOT_CONFIGURED',
+      message: 'توکن Hugging Face برای بررسی سهمیه تنظیم نشده است.'
+    };
+  }
+
+  const response = await fetchImpl(HF_HUB_ORIGIN + '/api/spaces/zero-gpu/quota', {
+    method: 'GET',
+    headers: {
+      Authorization: 'Bearer ' + secret,
+      Accept: 'application/json'
+    },
+    signal: AbortSignal.timeout(12000)
+  });
+
+  if (response.status === 401 || response.status === 403) {
+    return {
+      available: false,
+      code: 'MUSIC_ZERO_GPU_QUOTA_PERMISSION_REQUIRED',
+      message: 'برای خواندن سهمیه، توکن باید مجوز Billing > Read billing usage and payment method status داشته باشد.'
+    };
+  }
+  if (!response.ok) {
+    return {
+      available: false,
+      code: 'MUSIC_ZERO_GPU_QUOTA_UNAVAILABLE',
+      message: 'سرویس رسمی استعلام سهمیه Hugging Face موقتاً در دسترس نیست.'
+    };
+  }
+
+  const body = await response.text().catch(() => '');
+  let payload;
+  try { payload = body ? JSON.parse(body) : null; } catch {}
+  const baseSeconds = Number(payload?.base);
+  const remainingSeconds = Number(payload?.remaining);
+  if (!payload || !Number.isFinite(baseSeconds) || !Number.isFinite(remainingSeconds)) {
+    return {
+      available: false,
+      code: 'MUSIC_ZERO_GPU_QUOTA_BAD_RESPONSE',
+      message: 'پاسخ استعلام سهمیه Hugging Face ساختار معتبر نداشت.'
+    };
+  }
+
+  const resetAt = typeof payload.resets_at === 'string' && payload.resets_at.trim()
+    ? payload.resets_at
+    : null;
+  const safeRemaining = Math.max(0, remainingSeconds);
+  return {
+    available: true,
+    baseSeconds: Math.max(0, baseSeconds),
+    remainingSeconds: safeRemaining,
+    remainingMinutes: Number((safeRemaining / 60).toFixed(2)),
+    resetAt,
+    exhausted: safeRemaining <= 0
+  };
+}
+
+
+/**
  * Parse a Gradio named-call SSE frame. ACE Music documents POST
  * /gradio_api/call/v2/{endpoint}, followed by GET /gradio_api/call/{endpoint}/{event_id}.
  */
@@ -356,13 +424,22 @@ function safeFlashAudioUrl(reference) {
   if (raw) {
     let url;
     try { url = new URL(raw, FLASH_SPACE_ORIGIN); } catch {}
-    if (!url || url.protocol !== 'https:' || url.hostname !== new URL(FLASH_SPACE_ORIGIN).hostname) {
+    if (!url || url.protocol !== 'https:' || url.origin !== FLASH_SPACE_ORIGIN ||
+        !url.pathname.startsWith('/gradio_api/file=')) {
+      throw new MusicGenerationError('نشانی فایل خروجی خارج از مسیر معتبر ACE Music است.', 502, 'MUSIC_AUDIO_URL_REJECTED');
+    }
+    return url;
+  }
+
+  const filePath = String(reference?.path || '').trim();
+  if (filePath.startsWith('/gradio_api/file=')) {
+    const url = new URL(filePath, FLASH_SPACE_ORIGIN);
+    if (url.origin !== FLASH_SPACE_ORIGIN) {
       throw new MusicGenerationError('نشانی فایل خروجی خارج از دامنهٔ معتبر ACE Music است.', 502, 'MUSIC_AUDIO_URL_REJECTED');
     }
     return url;
   }
-  const filePath = String(reference?.path || '');
-  if (!filePath.startsWith('/tmp/gradio/') && !filePath.startsWith('/')) {
+  if (!filePath.startsWith('/tmp/gradio/')) {
     throw new MusicGenerationError('مسیر فایل صوتی ACE Music معتبر نیست.', 502, 'MUSIC_AUDIO_PATH_INVALID');
   }
   const safePath = filePath.split('/').map((part, index) => index ? encodeURIComponent(part) : '').join('/');
@@ -438,6 +515,23 @@ export async function generateAceMusicFlash({ prompt, token, instrumental = fals
   let callSubmitted = false;
 
   try {
+    let quotaSnapshot = null;
+    try {
+      quotaSnapshot = await readAceMusicZeroGpuQuota({ token: secret, fetchImpl });
+    } catch {}
+    if (quotaSnapshot?.available && quotaSnapshot.exhausted) {
+      const resetNote = quotaSnapshot.resetAt
+        ? ' زمان بازنشانی اعلام‌شده: ' + quotaSnapshot.resetAt + '.'
+        : ' زمان دقیق بازنشانی از حساب قابل خواندن نبود.';
+      const error = new MusicGenerationError(
+        'سهمیهٔ ZeroGPU حساب Hugging Face به صفر رسیده است؛ درخواست پیش از ورود به صف متوقف شد.' + resetNote,
+        429,
+        'MUSIC_DAILY_QUOTA'
+      );
+      error.beforeQueue = true;
+      throw error;
+    }
+
     const schema = await readAceMusicFlashApiInfo({ token: secret, fetchImpl });
     if (!schema.generationAvailable) {
       throw new MusicGenerationError(
@@ -780,18 +874,80 @@ function hasSafeDiTOnlyInputMapping(candidate, data) {
     index < data.length && data[index] === false
   );
 }
+function sanitizeProviderErrorText(value) {
+  return String(value || '')
+    .replace(/Bearer\s+[^\s]+/gi, '[redacted]')
+    .replace(/\bhf_[A-Za-z0-9_-]{8,}\b/g, '[redacted]')
+    .replace(/[\u0000-\u0008\u000B\u000C-\u001F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 320);
+}
+
 function responseError(status, bodyText) {
-  const text = String(bodyText || '').replace(/\s+/g, ' ').slice(0, 500);
+  const detail = sanitizeProviderErrorText(bodyText);
+  const quotaExceeded =
+    /zerogpu.{0,120}(quota|limit|exceed|remaining)/i.test(detail) ||
+    /(quota|daily allowance|runs? per day|run limit).{0,120}(exceed|limit|reached|used up|not enough)/i.test(detail) ||
+    /quota exceeded|not enough zero.?gpu quota|zero.?gpu quota is exhausted/i.test(detail);
+  const capacityUnavailable =
+    /no gpu available|gpu.{0,40}(unavailable|not available)|worker.{0,40}(unavailable|not available)|queue[_ ]full|queue.{0,40}full|capacity.{0,40}(full|unavailable)|temporarily overloaded/i.test(detail);
+  const illegalDuration =
+    /zerogpu illegal duration|requested gpu duration.{0,80}(maximum|max allowed|exceeds)|requested duration.{0,80}(maximum|max allowed|exceeds)/i.test(detail);
+
   if (status === 401 || status === 403) {
     return new MusicGenerationError('توکن Hugging Face معتبر نیست یا مجوز لازم را ندارد؛ مقدار HF_TOKEN را در تنظیمات امن Render بررسی کنید.', 503, 'MUSIC_PROVIDER_AUTH');
   }
-  if (status === 429 || /zerogpu|quota|runs limit|exceeded.*limit|daily.*limit/i.test(text)) {
-    return new MusicGenerationError('سهمیهٔ رایگان روزانه یا ظرفیت GPU سرویس موسیقی تکمیل شده است؛ بعداً دوباره تلاش کنید.', 429, 'MUSIC_DAILY_QUOTA');
+  if (quotaExceeded) {
+    const retry = detail.match(/(?:try again in|retry (?:after|in))\s+([0-9:]{3,8})/i);
+    const retryNote = retry?.[1] ? ' زمان اعلام‌شده برای تلاش بعدی: ' + retry[1] + '.' : '';
+    const error = new MusicGenerationError(
+      'سهمیهٔ واقعی ZeroGPU این حساب برای درخواست فعلی کافی نیست؛ این محدودیت از سمت Hugging Face است و با تکرار درخواست رفع نمی‌شود.' + retryNote,
+      429,
+      'MUSIC_DAILY_QUOTA'
+    );
+    error.refundQuotaReservation = true;
+    error.providerDetail = detail;
+    return error;
+  }
+  if (illegalDuration) {
+    const error = new MusicGenerationError(
+      'مدت پردازش درخواستی از سقف مجاز ZeroGPU بیشتر است؛ زمان یا تنظیمات اجرای میزبان باید اصلاح شود.',
+      429,
+      'MUSIC_PROVIDER_DURATION_LIMIT'
+    );
+    error.refundQuotaReservation = true;
+    error.providerDetail = detail;
+    return error;
+  }
+  if (capacityUnavailable) {
+    const error = new MusicGenerationError(
+      'GPU یا صف ACE Music در این لحظه ظرفیت ندارد؛ این خطا به‌تنهایی به معنی تمام‌شدن سهمیهٔ روزانه نیست.',
+      503,
+      'MUSIC_PROVIDER_CAPACITY'
+    );
+    error.refundQuotaReservation = true;
+    error.providerDetail = detail;
+    return error;
+  }
+  if (status === 429) {
+    const error = new MusicGenerationError(
+      'درخواست از طرف ACE Music به‌علت محدودیت موقت صف یا تعداد درخواست‌ها رد شد؛ وضعیت سهمیهٔ روزانه از این پاسخ مشخص نیست.',
+      429,
+      'MUSIC_PROVIDER_RATE_LIMITED'
+    );
+    error.refundQuotaReservation = true;
+    error.providerDetail = detail;
+    return error;
   }
   if (status === 503 || status === 502) {
-    return new MusicGenerationError('سرویس تولید موسیقی Hugging Face فعلاً در دسترس نیست یا در حال راه‌اندازی است.', 503, 'MUSIC_PROVIDER_UNAVAILABLE');
+    const error = new MusicGenerationError('سرویس تولید موسیقی Hugging Face فعلاً در دسترس نیست یا در حال راه‌اندازی است.', 503, 'MUSIC_PROVIDER_UNAVAILABLE');
+    error.providerDetail = detail;
+    return error;
   }
-  return new MusicGenerationError('سرویس تولید موسیقی درخواست را نپذیرفت؛ لطفاً بعداً دوباره تلاش کنید.', 502, 'MUSIC_PROVIDER_REJECTED');
+  const error = new MusicGenerationError('سرویس تولید موسیقی درخواست را نپذیرفت؛ لطفاً بعداً دوباره تلاش کنید.', 502, 'MUSIC_PROVIDER_REJECTED');
+  error.providerDetail = detail;
+  return error;
 }
 
 async function checkedJson(response, label) {
@@ -818,14 +974,8 @@ export function extractCompletedQueueOutput(events) {
       return event?.output?.data ?? event?.data ?? event?.output ?? event;
     }
     if (message === 'process_failed' || message === 'queue_full' || message === 'error') {
-      const detail = String(event?.output?.error || event?.error || event?.message || '');
-      throw new MusicGenerationError(
-        /zerogpu|quota|limit/i.test(detail)
-          ? 'سهمیهٔ رایگان روزانه یا ظرفیت GPU سرویس موسیقی تکمیل شده است؛ بعداً دوباره تلاش کنید.'
-          : 'مدل موسیقی درخواست را پردازش نکرد؛ کمی بعد دوباره تلاش کنید.',
-        /quota|limit/i.test(detail) ? 429 : 502,
-        /quota|limit/i.test(detail) ? 'MUSIC_DAILY_QUOTA' : 'MUSIC_MODEL_FAILED'
-      );
+      const detail = String(event?.output?.error || event?.error || event?.message || message);
+      throw responseError(message === 'queue_full' ? 429 : 502, detail);
     }
   }
   return null;

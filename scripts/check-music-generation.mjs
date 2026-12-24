@@ -9,6 +9,7 @@ import {
   resolveInitializedDitModel,
   readAceStepStartupStatus,
   readAceMusicFlashApiInfo,
+  readAceMusicZeroGpuQuota,
   generateAceStepMusic,
   generateAceMusicFlash
 } from '../src/music-generation.js';
@@ -361,11 +362,13 @@ let flashCallPayload = null;
 let flashCallCount = 0;
 let flashPollCount = 0;
 let flashFileFetchCount = 0;
+let flashErrorDetail = null;
 
 const fakeFetch = async (inputUrl, options = {}) => {
   const url = new URL(String(inputUrl));
   const headers = options.headers || {};
-  authHeadersSeen.push(headers['X-HF-Authorization']);
+  if (headers['X-HF-Authorization']) authHeadersSeen.push(headers['X-HF-Authorization']);
+  if (url.hostname === 'huggingface.co' && url.pathname === '/api/spaces/zero-gpu/quota') return new Response(JSON.stringify({ base: 300, remaining: 300, resets_at: null, overquota_used: 0 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space' && url.pathname === '/gradio_api/info') return new Response(flashApiInfoJson, { status: 200, headers: { 'Content-Type': 'application/json' } });
   if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space' && url.pathname === '/gradio_api/call/v2/studio_stream') {
     flashCallCount++;
@@ -374,14 +377,12 @@ const fakeFetch = async (inputUrl, options = {}) => {
   }
   if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space' && url.pathname === '/gradio_api/call/studio_stream/flash-event-1') {
     flashPollCount++;
+    if (flashErrorDetail) return new Response(['event: error', 'data: ' + JSON.stringify({ error: flashErrorDetail }), '', ''].join(String.fromCharCode(10)), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     const completed = [{
-      audio: {
-        path: '/tmp/gradio/flash-result.mp3',
-        url: '/gradio_api/file=/tmp/gradio/flash-result.mp3',
-        orig_name: 'flash-result.mp3',
-        mime_type: 'audio/mpeg',
-        meta: { _type: 'gradio.FileData' }
-      }
+      status: 'Done: 60 s',
+      done: true,
+      mp3_url: '/gradio_api/file=/tmp/gradio/flash-result.mp3',
+      flac_url: '/gradio_api/file=/tmp/gradio/flash-result.flac'
     }];
     return new Response(['event: complete', 'data: ' + JSON.stringify(completed), '', ''].join(String.fromCharCode(10)), {
       status: 200,
@@ -435,6 +436,44 @@ const fakeFetch = async (inputUrl, options = {}) => {
 
 
 
+const flashQuota = await readAceMusicZeroGpuQuota({
+  token: 'hf_test_token',
+  fetchImpl: fakeFetch
+});
+assert.equal(flashQuota.available, true);
+assert.equal(flashQuota.baseSeconds, 300);
+assert.equal(flashQuota.remainingSeconds, 300);
+assert.equal(flashQuota.exhausted, false);
+
+const quotaPermissionMissing = await readAceMusicZeroGpuQuota({
+  token: 'hf_test_token',
+  fetchImpl: async () => new Response('{"error":"forbidden"}', { status: 403 })
+});
+assert.equal(quotaPermissionMissing.available, false);
+assert.equal(quotaPermissionMissing.code, 'MUSIC_ZERO_GPU_QUOTA_PERMISSION_REQUIRED');
+
+let lowQuotaFlashCalls = 0;
+const lowQuotaFetch = async (inputUrl) => {
+  const url = new URL(String(inputUrl));
+  if (url.hostname === 'huggingface.co' && url.pathname === '/api/spaces/zero-gpu/quota') {
+    return new Response(JSON.stringify({ base: 300, remaining: 0, resets_at: '2026-12-25T10:00:00Z' }), { status: 200 });
+  }
+  if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space') lowQuotaFlashCalls++;
+  throw new Error('Unexpected low quota preflight request: ' + url.href);
+};
+await assert.rejects(
+  () => generateAceMusicFlash({
+    prompt: 'A cinematic Persian pop song',
+    token: 'hf_test_token',
+    fetchImpl: lowQuotaFetch
+  }),
+  error => error.code === 'MUSIC_DAILY_QUOTA' &&
+    error.beforeQueue === true &&
+    /سهمیهٔ ZeroGPU/.test(error.message) &&
+    /2026-12-25T10:00:00Z/.test(error.message)
+);
+assert.equal(lowQuotaFlashCalls, 0, 'confirmed zero quota must stop before calling the Gradio Space');
+
 const flashGenerated = await generateAceMusicFlash({
   prompt: 'A cinematic Persian pop song with warm strings',
   token: 'hf_test_token',
@@ -450,6 +489,7 @@ assert.deepEqual(flashCallPayload, {
 });
 assert.equal(flashPollCount, 1, 'Flash generation must poll the named call event');
 assert.equal(flashFileFetchCount, 1, 'Flash generation must download the returned audio file');
+assert.equal(flashGenerated.sizeBytes, 24, 'real mp3_url output must resolve to the actual downloaded file');
 assert.equal(flashGenerated.mimeType, 'audio/mpeg');
 assert.equal(flashGenerated.filename, 'ORBIT-X-song.mp3');
 assert.equal(Buffer.from(flashGenerated.audioBase64, 'base64').toString('ascii').startsWith('ID3'), true);
@@ -464,6 +504,33 @@ const flashInstrumental = await generateAceMusicFlash({
 });
 assert.ok(flashCallPayload.caption.endsWith('Instrumental only, no vocals.'));
 assert.equal(flashInstrumental.mimeType, 'audio/mpeg');
+
+flashErrorDetail = 'ZeroGPU quota exceeded (43s requested vs. 0s left). Try again in 23:59:59.';
+await assert.rejects(
+  () => generateAceMusicFlash({
+    prompt: 'A cinematic Persian pop song',
+    token: 'hf_test_token',
+    fetchImpl: fakeFetch
+  }),
+  error => error.code === 'MUSIC_DAILY_QUOTA' &&
+    error.status === 429 &&
+    error.refundQuotaReservation === true &&
+    /تکرار درخواست رفع نمی‌شود/.test(error.message)
+);
+
+flashErrorDetail = 'No GPU available right now; queue is temporarily full.';
+await assert.rejects(
+  () => generateAceMusicFlash({
+    prompt: 'A cinematic Persian pop song',
+    token: 'hf_test_token',
+    fetchImpl: fakeFetch
+  }),
+  error => error.code === 'MUSIC_PROVIDER_CAPACITY' &&
+    error.status === 503 &&
+    error.refundQuotaReservation === true &&
+    /به‌تنهایی به معنی تمام‌شدن سهمیه/.test(error.message)
+);
+flashErrorDetail = null;
 
 const queueCountBeforeFlashDiscovery = queueJoinCount;
 const flashSchema = await readAceMusicFlashApiInfo({
@@ -576,16 +643,18 @@ activeConfigJson = JSON.stringify(config);
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const client = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
-assert.ok(server.includes("import { generateAceMusicFlash, readAceMusicFlashApiInfo, MusicGenerationError } from './src/music-generation.js';"));
+assert.ok(server.includes("import { generateAceMusicFlash, readAceMusicFlashApiInfo, readAceMusicZeroGpuQuota, MusicGenerationError } from './src/music-generation.js';"));
 assert.ok(server.includes("await generateAceMusicFlash({ prompt, token: hfToken, instrumental })"));
 assert.ok(server.includes("app.get('/api/music/flash-discovery'"));
+assert.ok(server.includes("app.get('/api/music/quota'"));
+assert.ok(server.includes('readAceMusicZeroGpuQuota'));
 assert.ok(server.includes("app.get('/api/music/status'"));
 assert.ok(server.includes("app.post('/api/music/generate'"));
 assert.ok(server.includes("app.get('/api/music/generate/:jobId'"));
 assert.ok(server.includes('process.env.HF_TOKEN'));
 assert.ok(server.includes("req.get('x-orbit-music-job-token')"));
 assert.ok(server.includes('MUSIC_DAILY_SERVICE_LIMIT'));
-assert.ok(server.includes('error?.beforeQueue === true'));
+assert.ok(server.includes('error?.beforeQueue === true || error?.refundQuotaReservation === true'));
 assert.ok(server.includes('quotaReservationReleased'));
 assert.ok(client.includes('function orbitWantsMusicGeneration(message)'));
 assert.ok(client.includes("fetch('/api/music/generate'"));
