@@ -168,7 +168,7 @@ assert.deepEqual(
   'large audio must be split into sequential chunks no larger than one MiB'
 );
 assert.ok(largeAudioChunkCalls.every(call => call.body.condition_on_previous_text === false));
-assert.match(chunkedPrepared.text, /بخش 1[\\s\\S]*بخش 2[\\s\\S]*بخش 3/);
+assert.match(chunkedPrepared.text, /بخش 1[\s\S]*بخش 2[\s\S]*بخش 3/);
 assert.equal(chunkedPrepared.audioFiles[0].chunks, 3);
 assert.equal(chunkedPrepared.audioFiles[0].duration, 3);
 
