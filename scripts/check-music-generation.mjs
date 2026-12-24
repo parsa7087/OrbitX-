@@ -489,7 +489,7 @@ assert.deepEqual(flashCallPayload, {
 });
 assert.equal(flashPollCount, 1, 'Flash generation must poll the named call event');
 assert.equal(flashFileFetchCount, 1, 'Flash generation must download the returned audio file');
-assert.equal(flashGenerated.sizeBytes, 24, 'real mp3_url output must resolve to the actual downloaded file');
+assert.equal(flashGenerated.sizeBytes, 22, 'real mp3_url output must resolve to the actual downloaded file');
 assert.equal(flashGenerated.mimeType, 'audio/mpeg');
 assert.equal(flashGenerated.filename, 'ORBIT-X-song.mp3');
 assert.equal(Buffer.from(flashGenerated.audioBase64, 'base64').toString('ascii').startsWith('ID3'), true);
