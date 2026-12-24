@@ -445,7 +445,7 @@ function createTools(options) {
             chunkCount,
             elapsedMs: Date.now() - chunkStartedAt,
             name: String(error?.name || 'Error').slice(0, 50),
-            message: String(error?.message || '').replace(/[\\r\\n\\t]+/g, ' ').slice(0, 160)
+            message: String(error?.message || '').replaceAll(String.fromCharCode(10), ' ').replaceAll(String.fromCharCode(13), ' ').replaceAll(String.fromCharCode(9), ' ').slice(0, 160)
           });
           throw Object.assign(new Error('ارتباط با سرویس تشخیص گفتار Cloudflare برقرار نشد.'), {
             status: 502, code: 'CLOUDFLARE_AUDIO_NETWORK'
@@ -461,7 +461,7 @@ function createTools(options) {
             chunk: chunkIndex + 1,
             chunkCount,
             code: upstreamError.code,
-            message: String(upstreamError.message || payload?.message || '').replace(/[\\r\\n\\t]+/g, ' ').slice(0, 160),
+            message: String(upstreamError.message || payload?.message || '').replaceAll(String.fromCharCode(10), ' ').replaceAll(String.fromCharCode(13), ' ').replaceAll(String.fromCharCode(9), ' ').slice(0, 160),
             elapsedMs: Date.now() - chunkStartedAt,
             totalElapsedMs: Date.now() - startedAt
           });
