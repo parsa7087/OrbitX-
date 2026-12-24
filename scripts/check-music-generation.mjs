@@ -4,6 +4,7 @@ import {
   buildGenerationInput,
   discoverGenerationDependency,
   extractCompletedQueueOutput,
+  extractGenerationStatusText,
   generateAceStepMusic
 } from '../src/music-generation.js';
 
@@ -29,6 +30,11 @@ const candidate = discoverGenerationDependency(config, info);
 assert.equal(candidate.dep.id, 17);
 assert.equal(candidate.audioOutput, true);
 assert.deepEqual(candidate.audioOutputIndices, [1]);
+assert.deepEqual(candidate.statusOutputIndices, [0]);
+assert.equal(
+  extractGenerationStatusText(['ACE-Step error: model not loaded', null], candidate.statusOutputIndices),
+  'ACE-Step error: model not loaded'
+);
 const input = buildGenerationInput(config, candidate, 'A calm Persian pop song', { instrumental: true });
 assert.deepEqual(input, ['A calm Persian pop song', '', true, 30, 1, 'mp3', 'text2music', true]);
 assert.deepEqual(
@@ -41,6 +47,7 @@ assert.throws(
 );
 
 let joinPayload = null;
+let shouldSimulateModelFailure = false;
 const authHeadersSeen = [];
 const configJson = JSON.stringify(config);
 const infoJson = JSON.stringify(info);
@@ -59,14 +66,16 @@ const fakeFetch = async (inputUrl, options = {}) => {
       msg: 'process_completed',
       success: true,
       output: {
-        data: [
-          'Generation completed successfully',
-          {
-            path: '/tmp/gradio/opaque-output',
-            url: '/file=/tmp/gradio/opaque-output',
-            meta: { _type: 'gradio.FileData' }
-          }
-        ]
+        data: shouldSimulateModelFailure
+          ? ['ACE-Step error: model not loaded', null]
+          : [
+              'Generation completed successfully',
+              {
+                path: '/tmp/gradio/opaque-output',
+                url: '/file=/tmp/gradio/opaque-output',
+                meta: { _type: 'gradio.FileData' }
+              }
+            ]
       }
     };
     return new Response('data: ' + JSON.stringify(event) + '\r\n\r\n', {
@@ -99,6 +108,17 @@ assert.ok(authHeadersSeen.every(value => value === 'Bearer hf_test_token'));
 assert.equal(generated.mimeType, 'audio/mpeg');
 assert.equal(generated.filename, 'ORBIT-X-song.mp3');
 assert.equal(Buffer.from(generated.audioBase64, 'base64').toString('ascii').startsWith('ID3'), true);
+
+shouldSimulateModelFailure = true;
+await assert.rejects(
+  () => generateAceStepMusic({
+    prompt: 'A calm Persian pop song',
+    token: 'hf_test_token',
+    instrumental: false,
+    fetchImpl: fakeFetch
+  }),
+  error => error.code === 'MUSIC_MODEL_NOT_READY' && error.message.includes('model not loaded')
+);
 
 const server = await readFile(new URL('../server.js', import.meta.url), 'utf8');
 const client = await readFile(new URL('../client/parts/v1495/part-060.txt', import.meta.url), 'utf8');
