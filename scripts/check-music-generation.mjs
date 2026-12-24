@@ -474,6 +474,29 @@ const quotaPermissionMissing = await readAceMusicZeroGpuQuota({
 assert.equal(quotaPermissionMissing.available, false);
 assert.equal(quotaPermissionMissing.code, 'MUSIC_ZERO_GPU_QUOTA_PERMISSION_REQUIRED');
 
+let flashCallsWithoutBillingRead = 0;
+const noBillingReadFetch = async inputUrl => {
+  const url = new URL(String(inputUrl));
+  if (url.hostname === 'huggingface.co' && url.pathname === '/api/spaces/zero-gpu/quota') {
+    return new Response('{"error":"forbidden"}', { status: 403 });
+  }
+  if (url.hostname === 'ace-music-ace-music-v1-flash.hf.space') flashCallsWithoutBillingRead++;
+  throw new Error('Unexpected request after missing HF billing permission: ' + url.href);
+};
+await assert.rejects(
+  () => generateAceMusicFlash({
+    prompt: 'A cinematic Persian pop song',
+    token: 'hf_test_token',
+    fetchImpl: noBillingReadFetch
+  }),
+  error => error.code === 'MUSIC_ZERO_GPU_QUOTA_PERMISSION_REQUIRED' &&
+    error.status === 503 &&
+    error.beforeQueue === true &&
+    /Billing > Read billing usage and payment method status/.test(error.message)
+);
+assert.equal(flashCallsWithoutBillingRead, 0,
+  'missing quota-read permission must stop before calling the hosted ZeroGPU Space');
+
 let lowQuotaFlashCalls = 0;
 const lowQuotaFetch = async (inputUrl) => {
   const url = new URL(String(inputUrl));
