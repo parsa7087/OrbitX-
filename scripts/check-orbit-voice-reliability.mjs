@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.6\.0/);
+assert.match(pages, /orbit-voice\.js\?v=1\.7\.0/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 
 const mergeStart = client.indexOf('function mergeTranscript(');
@@ -83,7 +83,11 @@ assert.equal(runs, 2);
 assert.match(client, /const pendingStart = voiceStartTask/);
 assert.match(client, /revision !== voiceSelectionRevision/);
 assert.match(client, /disposeGeminiState\(pendingGemini\)/);
-assert.match(client, /if \(microphonePermissionReady\) return Promise\.resolve\(true\)/);
+assert.doesNotMatch(client, /function ensureMic\(\)/, 'ElevenLabs must not open and immediately stop a separate microphone stream');
+assert.doesNotMatch(client, /micPromise/, 'voice startup must not wait on a duplicate microphone preflight');
+assert.match(client, /const \[module, token\] = await Promise\.all\(\[modulePromise, tokenPromise\]\)/);
+assert.doesNotMatch(client, /await memoryBridge\?\.ready/, 'voice startup must not wait for Neon identity bootstrap');
+assert.match(client, /@elevenlabs\/client@1\.44\.1/);
 const recoveryStart = client.indexOf('function getVoiceRecoveryAction(');
 const recoveryEnd = client.indexOf('\nfunction scheduleReconnect', recoveryStart);
 assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart);
