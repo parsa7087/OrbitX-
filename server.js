@@ -21,7 +21,7 @@ import { mountOrbitPages } from './src/pages.js';
 import { sameOriginStateChangeAllowed } from './src/security-boundaries.js';
 import { normalizeCspReportBatch } from './src/csp-reporting.js';
 import { parseGeminiAttachments, GeminiAttachmentError } from './src/gemini-audio-input.js';
-import { generateAceStepMusic, MusicGenerationError } from './src/music-generation.js';
+import { generateAceStepMusic, readAceStepStartupStatus, MusicGenerationError } from './src/music-generation.js';
 import orbitVoiceEngineConfig from './src/orbit-voice-engine-config.cjs';
 
 const {
@@ -430,6 +430,14 @@ const musicGenerationLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'برای حفظ سهمیهٔ رایگان، تعداد درخواست ساخت آهنگ در هر ساعت محدود است؛ بعداً دوباره تلاش کنید.', code: 'MUSIC_REQUEST_RATE_LIMITED' }
 });
+
+const musicStartupStatusLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'درخواست‌های بررسی وضعیت سرویس زیاد است؛ کمی بعد دوباره تلاش کنید.', code: 'MUSIC_STATUS_RATE_LIMITED' }
+});
 const musicGenerationPollLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 90,
@@ -457,6 +465,40 @@ function matchesMusicGenerationJobToken(supplied, expected) {
   const wanted = Buffer.from(String(expected || ''));
   return actual.length > 0 && actual.length === wanted.length && timingSafeEqual(actual, wanted);
 }
+
+
+app.get('/api/music/status', musicStartupStatusLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const hfToken = String(process.env.HF_TOKEN || '').trim();
+  if (!hfToken) {
+    return res.status(503).json({
+      provider: 'ACE-Step v1.5',
+      state: 'not_configured',
+      generationAvailable: false,
+      code: 'MUSIC_GENERATION_NOT_CONFIGURED',
+      message: 'کلید HF_TOKEN در تنظیمات امن Render ثبت نشده است.'
+    });
+  }
+
+  try {
+    const status = await readAceStepStartupStatus({ token: hfToken });
+    return res.status(status.generationAvailable ? 200 : 503).json(status);
+  } catch (error) {
+    const code = error instanceof MusicGenerationError
+      ? error.code
+      : 'MUSIC_STATUS_CHECK_FAILED';
+    const httpStatus = error instanceof MusicGenerationError
+      ? error.status
+      : 502;
+    return res.status(httpStatus).json({
+      provider: 'ACE-Step v1.5',
+      state: 'unreachable',
+      generationAvailable: false,
+      code,
+      message: 'خواندن وضعیت راه‌اندازی Space میزبان ممکن نشد؛ این بررسی هیچ درخواست تولیدی به صف ارسال نمی‌کند.'
+    });
+  }
+});
 
 app.post('/api/music/generate', musicGenerationLimiter, (req, res) => {
   res.set('Cache-Control', 'no-store');
