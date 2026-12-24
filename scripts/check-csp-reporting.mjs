@@ -82,6 +82,8 @@ assert.ok(server.includes('directives: CSP_REPORT_ONLY_DIRECTIVES'));
 assert.ok(server.includes('reportOnly: true'));
 assert.ok(server.includes("'report-to': ['csp']"));
 assert.ok(server.includes("'report-uri': [CSP_REPORT_PATH]"));
+assert.ok(server.includes("const cspReportJsonParser = express.json({\n  limit: '256kb'"),
+  'CSP reports must accept large initial batches while retaining a finite payload ceiling');
 assert.ok(!server.includes('contentSecurityPolicy: false'));
 assert.ok(server.includes("res.removeHeader('Content-Security-Policy-Report-Only')"),
   'the report-only policy must remain limited to HTML navigations');
