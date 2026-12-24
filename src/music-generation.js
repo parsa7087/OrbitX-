@@ -142,9 +142,7 @@ export function inspectSpaceInitialization(config) {
 
 
 function publicStartupMessage(value) {
-  return cleanStatusText(value)
-    .replace(/(?:[A-Za-z]:)?\/(?:[^\s/:]+\/){1,}[^\s/:]+/g, '[path]')
-    .slice(0, 900);
+  return sanitizeInitializationStatus(value).slice(0, 1600);
 }
 
 /**
@@ -177,9 +175,11 @@ export async function readAceStepStartupStatus({ token, fetchImpl = fetch } = {}
     .filter(value => value !== null && value !== undefined && String(value).trim())
     .map(value => String(value).trim()))].slice(0, 8);
 
+  const repositoryMissing = /repository not found|401 client error|gatedrepoerror|could not resolve.*repo/i.test(readiness.status);
   let state = 'unknown';
   if (readiness.debugUi) state = 'debug_ui';
   else if (readiness.readyModels.length) state = 'ready';
+  else if (repositoryMissing) state = 'model_repository_missing';
   else if (readiness.known) state = 'initialization_failed';
 
   return {
@@ -187,6 +187,7 @@ export async function readAceStepStartupStatus({ token, fetchImpl = fetch } = {}
     state,
     statusKnown: readiness.known,
     generationAvailable: state === 'ready',
+    code: repositoryMissing ? 'MUSIC_PROVIDER_MODEL_REPOSITORY_NOT_FOUND' : null,
     debugUi: readiness.debugUi,
     primaryReady: readiness.primaryReady,
     readyModels: readiness.readyModels.slice(0, 4),
@@ -197,7 +198,14 @@ export async function readAceStepStartupStatus({ token, fetchImpl = fetch } = {}
 }
 
 function initializationFailure(readiness) {
-  const detail = cleanStatusText(readiness?.status || '');
+  const detail = sanitizeInitializationStatus(readiness?.status || '');
+  if (/repository not found|401 client error|gatedrepoerror|could not resolve.*repo/i.test(detail)) {
+    return new MusicGenerationError(
+      'مخزن مدل در تنظیمات خود Space با شناسهٔ فعلی پیدا نشده است. نگاشت دانلود مدل در فایل acestep/handler.py هنوز از شناسه‌های سازمان ACE-Step استفاده می‌کند؛ مخازن رسمی فعلی با مالک ACE-Music منتشر شده‌اند. نگهدارندهٔ Space باید MODEL_REPO_MAPPING را با مخازن ACE-Music هماهنگ و خود Space را دوباره راه‌اندازی کند. تغییر متن درخواست یا انتخاب Turbo در ORBIT X این خطای دانلود را رفع نمی‌کند. پیام میزبان: ' + detail,
+      503,
+      'MUSIC_PROVIDER_MODEL_REPOSITORY_NOT_FOUND'
+    );
+  }
   if (readiness?.debugUi) {
     return new MusicGenerationError(
       'Space میزبان ACE-Step در حالت DEBUG_UI اجرا شده و عمداً مدل‌های تولید را بارگذاری نکرده است؛ درخواست پیش از صف متوقف شد. مدیر Space باید DEBUG_UI را خاموش یا حذف کند و Space را دوباره راه‌اندازی کند.' +
@@ -759,6 +767,13 @@ export function extractGenerationStatusText(output, statusOutputIndices = []) {
 function errorFromGenerationStatus(detail) {
   const value = String(detail || '').slice(0, 360);
   const lower = value.toLowerCase();
+  if (/repository not found|401 client error|gatedrepoerror|could not resolve.*repo/.test(lower)) {
+    return new MusicGenerationError(
+      'مخزن مدل در Space میزبان پیدا نشده است؛ نگاشت MODEL_REPO_MAPPING در خود Space باید با شناسهٔ فعلی مخازن ACE-Music هماهنگ شود. پیام ACE-Step: ' + value,
+      503,
+      'MUSIC_PROVIDER_MODEL_REPOSITORY_NOT_FOUND'
+    );
+  }
   if (/quota|daily limit|runs limit|rate limit|exceeded.{0,30}limit/.test(lower)) {
     return new MusicGenerationError('سهمیهٔ سرویس تولید موسیقی تکمیل شده است. پیام ACE-Step: ' + value, 429, 'MUSIC_DAILY_QUOTA');
   }
@@ -828,6 +843,7 @@ export async function generateAceStepMusic({ prompt, token, instrumental = false
     'Content-Type': 'application/json'
   };
   const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+  let queueSubmitted = false;
   try {
     const [configResponse, infoResponse] = await Promise.all([
       fetchImpl(SPACE_ORIGIN + '/config', { headers: { 'X-HF-Authorization': headers['X-HF-Authorization'] }, signal }),
@@ -864,6 +880,7 @@ export async function generateAceStepMusic({ prompt, token, instrumental = false
       lmControlsDisabled: true
     });
     const sessionHash = randomUUID();
+    queueSubmitted = true;
     const joinResponse = await fetchImpl(SPACE_ORIGIN + '/gradio_api/queue/join', {
       method: 'POST',
       headers,
@@ -884,7 +901,10 @@ export async function generateAceStepMusic({ prompt, token, instrumental = false
       candidate.statusOutputIndices || []
     );
   } catch (error) {
-    if (error instanceof MusicGenerationError) throw error;
+    if (error instanceof MusicGenerationError) {
+      if (!queueSubmitted) error.beforeQueue = true;
+      throw error;
+    }
     if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
       throw new MusicGenerationError('تولید آهنگ بیش از زمان مجاز طول کشید؛ کمی بعد دوباره تلاش کنید.', 504, 'MUSIC_GENERATION_TIMEOUT');
     }
