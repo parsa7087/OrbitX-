@@ -288,7 +288,7 @@ function readQuotaResetAt(payload) {
   const value = payload?.resetsAt ?? payload?.resets_at ?? null;
   if (typeof value !== 'string' || !value.trim()) return null;
   const timestamp = Date.parse(value);
-  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
+  return Number.isFinite(timestamp) ? value : null;
 }
 
 /**
