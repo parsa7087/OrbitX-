@@ -719,7 +719,7 @@ assert.ok(server.includes('quotaReservationReleased'));
 assert.ok(client.includes('function orbitWantsMusicGeneration(message)'));
 assert.ok(client.includes("fetch('/api/music/generate'"));
 assert.ok(client.includes("createElement('audio')"));
-assert.ok(client.includes('generatedAudio.audioBase64'));
+assert.ok(client.includes('generatedAudio?.audioBase64') || client.includes('generatedAudio.audioBase64'));
 assert.ok(client.includes('orbitGenerateMusic.abort?.()'));
 const audioPlayer = await readFile(new URL('../public/orbitx-audio-player.js', import.meta.url), 'utf8');
 assert.ok(audioPlayer.includes('function promoteGeneratedAudio()'),
