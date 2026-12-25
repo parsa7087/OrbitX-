@@ -196,7 +196,7 @@ module.exports = function createMusic(options) {
   }
 
   async function saveAudio(id, url) {
-    if (number('MUSIC_STORE_AUDIO', 1) !== 1) return;
+    if (String(process.env.MUSIC_STORE_AUDIO == null ? '1' : process.env.MUSIC_STORE_AUDIO).trim() === '0') return;
     try {
       const downloaded = await downloadAudio(url);
       await query('UPDATE orbitx_songs SET audio=$2 WHERE id=$1', [id, downloaded.buffer]);
@@ -404,7 +404,7 @@ module.exports = function createMusic(options) {
           audioBytes = downloaded.buffer;
           await query('UPDATE orbitx_songs SET audio=$2 WHERE id=$1', [job.id, audioBytes]);
         } else if (!audioBytes && saved.url) {
-          // Keep historical Treblo links playable, but never use this path for new OpenSoundBox output.
+          // Keep older external-provider song links playable; new OpenSoundBox output is always proxied.
           let target;
           try {
             target = new URL(saved.url);
