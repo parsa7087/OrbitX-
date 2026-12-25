@@ -797,9 +797,52 @@
 html.orbitx-reduce-motion :is(.oxa,.oxa *,.oxas,.oxas *){transition:none!important}`;
   document.head.append(style);
 
+  /* Convert the backup music engine's in-chat data URL into the same
+   * .op-sent/.op-file structure used by uploaded audio attachments. The
+   * existing Orbit player then upgrades that node in place, preserving the
+   * app's orbital playhead, waveform animation and attachment behaviour. */
+  function promoteGeneratedAudio() {
+    panel.querySelectorAll('.ox-audio-result').forEach(box => {
+      if (box.dataset.oxaGeneratedAttachment === '1') return;
+      const player = box.querySelector('audio');
+      const source = String(player?.getAttribute('src') || '');
+      const match = /^data:(audio\/(?:mpeg|mp3|wav|flac|ogg|mp4|aac));base64,([A-Za-z0-9+/=\r\n]+)$/i.exec(source);
+      if (!match) return;
+
+      const base64 = match[2].replace(/\s+/g, '');
+      if (!base64 || base64.length > 32 * 1024 * 1024 ||
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64)) return;
+
+      const download = box.querySelector('a[download]');
+      const filename = String(download?.getAttribute('download') || 'ORBIT-X-song.mp3')
+        .replace(/[\\/\u0000-\u001f]/g, '-').slice(0, 120) || 'ORBIT-X-song.mp3';
+      const mime = match[1].toLowerCase();
+      const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+      const size = Math.max(0, Math.floor(base64.length / 4) * 3 - padding);
+      const file = { name: filename, type: mime, size, data: source };
+
+      const sent = el('div', 'op-sent');
+      sent.dataset.orbitxPreserve = 'media';
+      const node = el('div', 'op-file');
+      node._f = file;
+      sent.append(node);
+
+      // Keep the existing download action; only replace the native audio UI.
+      box.dataset.oxaGeneratedAttachment = '1';
+      box.replaceChildren(sent);
+      if (download) {
+        download.href = source;
+        download.download = filename;
+        download.textContent = t('⬇ دانلود آهنگ', '⬇ Download song');
+        box.append(download);
+      }
+    });
+  }
+
   /* ───────── wiring ───────── */
   const done = new WeakSet();
   function scan() {
+    promoteGeneratedAudio();
     panel.querySelectorAll('.op-file').forEach(node => {
       const file = node._f;
       if (done.has(node) || !isAudio(file)) return;
