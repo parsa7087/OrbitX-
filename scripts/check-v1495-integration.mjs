@@ -164,7 +164,7 @@ assert.ok(!fileStudio.includes('.innerHTML =') && !fileStudio.includes('document
 
 const audioPlayer = await readFile(path.join(root, 'public', 'orbitx-audio-player.js'), 'utf8');
 const fileStudioAt = server.indexOf('orbitx-file-studio.js?v=1.0.7');
-const attachmentStoreAt = server.indexOf('/orbitx-attachment-store.js?v=1.0.0');
+const attachmentStoreAt = server.indexOf('/orbitx-attachment-store.js?v=1.1.0-bot-audio-persistence');
 const audioPlayerAt = server.indexOf('/orbitx-audio-player.js?v=1.1.0-generated-music-attachment');
 const conversationModeTag = server.match(/\/orbitx-conversation-mode\.js\?v=\d+/);
 const conversationModeAt = conversationModeTag ? server.indexOf(conversationModeTag[0]) : -1;
