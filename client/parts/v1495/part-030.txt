@@ -266,9 +266,26 @@ function showWorkspaceResult(text,error=false){
  workspaceResult.setAttribute('aria-label',error?'خطا در نتیجهٔ ابزار':'نتیجهٔ ابزار');
  if(changed&&workspace.dataset.kind!=='circle'&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof workspaceResult.animate==='function'){const energyResult=workspace.dataset.kind==='energy';workspaceResult.animate(energyResult?[{opacity:.9},{opacity:1}]:[{opacity:.78,transform:'translateY(2px)'},{opacity:1,transform:'translateY(0)'}],{duration:energyResult?95:160,easing:'ease-out'});}
 }
+let speedRoadVisualFrame=0;
+let speedRoadVisualPending=null;
 function updateSpeedRoad(value,mode,valid=true){
+ speedRoadVisualPending={value,mode,valid};
+ if(speedRoadVisualFrame)return;
+ const flush=()=>{
+  speedRoadVisualFrame=0;
+  const pending=speedRoadVisualPending;speedRoadVisualPending=null;
+  if(!pending)return;
+  applySpeedRoad(pending.value,pending.mode,pending.valid);
+ };
+ if(typeof requestAnimationFrame==='function')speedRoadVisualFrame=requestAnimationFrame(flush);
+ else flush();
+}
+function applySpeedRoad(value,mode,valid=true){
  const scene=workspace.querySelector('.speed-road-scene');if(!scene)return;
  const english=document.documentElement.lang==='en';
+ const visualKey=(valid&&Number.isFinite(value)?String(value):'invalid')+'|'+String(mode)+'|'+(english?'en':'fa');
+ if(scene.dataset.orbitxSpeedVisualKey===visualKey)return;
+ scene.dataset.orbitxSpeedVisualKey=visualKey;
  const telemetryName=scene.querySelector('.speed-road-telemetry-names small'),telemetryLive=scene.querySelector('.speed-road-telemetry-live');
  if(telemetryName)telemetryName.textContent=english?'VEHICLE MOTION SYSTEM':'سامانهٔ حرکت خودرو';
  if(telemetryLive&&telemetryLive.lastChild)telemetryLive.lastChild.textContent=english?'LIVE':'فعال';
