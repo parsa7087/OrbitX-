@@ -15,6 +15,24 @@
     if (value) node.textContent = value;
     return node;
   };
+  async function archiveAudio(url) {
+    if (!url || typeof FileReader !== 'function') return null;
+    const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    const type = String(blob.type || 'audio/mpeg').toLowerCase().split(';')[0];
+    if (!/^audio\/(?:mpeg|mp3|wav|flac|ogg|mp4|aac)$/.test(type) ||
+        !blob.size || blob.size > 16 * 1024 * 1024) return null;
+    const data = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(reader.error || new Error('Audio archive read failed'));
+      reader.readAsDataURL(blob);
+    });
+    if (!/^data:audio\/(?:mpeg|mp3|wav|flac|ogg|mp4|aac);base64,/i.test(data)) return null;
+    return { name: 'ORBIT-X-song.mp3', type, size: blob.size, data };
+  }
+
   async function make(input, mount) {
     if (!mount || typeof mount.append !== 'function') throw new TypeError('OrbitMusic.make needs a display container.');
     const data = input && typeof input === 'object' ? input : {};
@@ -77,9 +95,10 @@
         const download = el('a', '', 'دانلود آهنگ');
         download.href = result.audio;
         download.download = 'orbitx-song.mp3';
+        const audioFile = await archiveAudio(result.audio).catch(() => null);
         finish('آهنگت آماده‌ست');
         card.append(audio, download);
-        return result;
+        return { ...result, audioFile };
       }
       finish('ساخت آهنگ بیشتر از حد معمول طول کشید.');
       return { status: 'timeout' };
