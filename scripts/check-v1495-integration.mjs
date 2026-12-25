@@ -182,4 +182,22 @@ for (const marker of [
 ]) assert.ok(audioPlayer.includes(marker), 'audio player integration marker missing: ' + marker);
 assert.ok(audioPlayer.includes("else if (node.closest('.op-sent')) upgradeSent(node, file);"), 'assistant-side music attachments must be upgraded by the orbital MP3 player');
 assert.ok(audioPlayer.includes('function upgradeSent(node, file)') && audioPlayer.includes("node.classList.add('oxa')"), 'standard audio file cards must become the animated orbital player');
+
+const attachmentStore = await readFile(path.join(root, 'public', 'orbitx-attachment-store.js'), 'utf8');
+const musicClient = await readFile(path.join(root, 'public', 'orbitx-music-client.js'), 'utf8');
+new vm.Script(attachmentStore, { filename: 'public/orbitx-attachment-store.js' });
+new vm.Script(musicClient, { filename: 'public/orbitx-music-client.js' });
+assert.ok(attachmentStore.includes("const messages = () => [...log.querySelectorAll("), 'attachment persistence must include both user and assistant chat messages');
+assert.ok(attachmentStore.includes("const roleOf = node =>"), 'attachment history must match the original message role');
+assert.ok(attachmentStore.includes("role === 'assistant'"), 'assistant-generated audio must be retained');
+assert.ok(attachmentStore.includes("record.role === 'assistant' ? 'assistant' : 'user'"), 'restoration must target the correct assistant or user message');
+assert.ok(attachmentStore.includes("plus.render(node,"), 'saved audio must be restored through the existing attachment renderer');
+assert.ok(musicClient.includes('async function archiveAudio(url)'), 'Treblo output must be copied into durable browser attachment storage');
+assert.ok(musicClient.includes('reader.readAsDataURL(blob)'), 'Treblo MP3 must be archived as a data URL for IndexedDB');
+assert.ok(musicClient.includes('return { ...result, audioFile };'), 'Treblo generation must return the archived MP3 attachment');
+assert.ok(musicRuntime.includes("audioFile:musicResult.audioFile||null"), 'Treblo output must enter the shared assistant attachment flow');
+assert.ok(musicRuntime.includes('const generatedAudioFile=generatedAudio?.audioFile||null;'), 'both music providers must use the same persistent MP3 attachment path');
+assert.ok(server.includes('orbitx-attachment-store.js?v=1.1.0-bot-audio-persistence'), 'the active page must load the assistant-audio persistence runtime');
+assert.ok(server.includes('orbitx-music-client.js?v=1.1.0-audio-archive'), 'the active page must load the music archive client');
+
 console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, v1428 preservation, and safe file previews.');
