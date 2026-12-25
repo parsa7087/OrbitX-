@@ -180,4 +180,6 @@ for (const marker of [
   'window.OrbitAudio = { pause: () => pauseAll(), isAudio }',
   "matchMedia('(prefers-reduced-motion: reduce)')"
 ]) assert.ok(audioPlayer.includes(marker), 'audio player integration marker missing: ' + marker);
+assert.ok(audioPlayer.includes("else if (node.closest('.op-sent')) upgradeSent(node, file);"), 'assistant-side music attachments must be upgraded by the orbital MP3 player');
+assert.ok(audioPlayer.includes('function upgradeSent(node, file)') && audioPlayer.includes("node.classList.add('oxa')"), 'standard audio file cards must become the animated orbital player');
 console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, v1428 preservation, and safe file previews.');
