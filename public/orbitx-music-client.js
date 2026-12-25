@@ -79,7 +79,7 @@
         style: data.style || 'auto',
         voice: data.voice || 'auto',
         duration_seconds: Number(data.duration_seconds || 60),
-        ...(data.language ? { language: String(data.language) } : {}),
+        ...(data.language ? { language: String(data.language) } : (/[؀-ۿ]/u.test(lyrics || prompt) ? { language: 'fa' } : {})),
         ...(data.title ? { title: String(data.title) } : {}),
         ...(data.sound_description ? { sound_description: String(data.sound_description) } : {})
       };
