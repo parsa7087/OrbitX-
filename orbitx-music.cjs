@@ -237,7 +237,7 @@ module.exports = function createMusic(options) {
       try { result = await provider.check(job.task_id); }
       catch (error) {
         const status = Number(error?.status) || 0;
-        if ([400, 401, 403, 404, 405, 409, 422].includes(status)) {
+        if ([400, 401, 403, 404, 405, 409, 422].includes(status) || ['invalid_provider_response', 'invalid_audio_url', 'invalid_audio_content_type', 'audio_missing'].includes(String(error?.code || ''))) {
           const failure = publicFailure(error);
           await query("UPDATE orbitx_songs SET status='failed',error=$2 WHERE id=$1", [job.id, JSON.stringify(failure)]);
         } else {
@@ -365,7 +365,7 @@ module.exports = function createMusic(options) {
           "FROM orbitx_songs WHERE created>now()-interval '1 day'",
           [owner]
         );
-        if (rows[0].mine >= number('MUSIC_DAILY_LIMIT', 10) || rows[0].total >= number('MUSIC_GLOBAL_DAILY', 20)) {
+        if (rows[0].mine >= number('MUSIC_DAILY_LIMIT', 10) || rows[0].total >= number('MUSIC_GLOBAL_DAILY', 10)) {
           sendJson(res, 429, { error: 'daily_limit', message: 'سقف روزانه ساخت آهنگ در ORBIT X تکمیل شده است.' });
           return true;
         }
