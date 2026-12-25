@@ -40,10 +40,15 @@ assert.ok(scenePart.includes("scene.className='speed-road-scene orbitx-visual-id
 assert.ok(stylePart.includes('#toolWorkspace .speed-road-scene.orbitx-visual-idle .road-lane-markers i'), 'idle scenes must pause road marker animations');
 assert.ok(stylePart.includes('#toolWorkspace .speed-road-scene.orbitx-visual-idle .speed-car-wheels > g'), 'idle scenes must pause wheel animations');
 assert.ok(stylePart.includes('#toolWorkspace .speed-road-scene.orbitx-visual-idle .speed-road-car:not(.orbitx-car-touch-jolt423)'), 'idle scenes must pause suspension animation without suppressing touch feedback');
+assert.ok(stylePart.includes('#toolWorkspace .speed-road-scene.orbitx-visual-idle .speed-road-car .orbitx-v603-brake-lamp'), 'idle scenes must pause brake-light pulses');
+assert.ok(stylePart.includes('#toolWorkspace .speed-road-scene.orbitx-visual-idle .speed-road-speedlines'), 'idle scenes must pause decorative speed-line effects');
 
 const laneMarkerRule = legacyStylePart.match(/#toolWorkspace \.road-lane-markers i\{([\s\S]*?)\}/);
 assert.ok(laneMarkerRule, 'road lane marker animation rule must remain present');
 assert.ok(!laneMarkerRule[1].includes('will-change:transform'), 'lane markers must not keep permanent compositor-layer hints');
+const speedLineRule = legacyStylePart.match(/#toolWorkspace \.speed-road-speedlines\{([\s\S]*?)\}/);
+assert.ok(speedLineRule, 'speed-line decoration rule must remain present');
+assert.ok(!speedLineRule[1].includes('will-change:transform'), 'decorative speed lines must not keep a permanent compositor layer');
 
 assert.ok(updatePart.includes('let speedRoadVisualFrame=0;'), 'speed scene visual updates must be frame-coalesced');
 assert.ok(updatePart.includes('let speedRoadVisualPending=null;'), 'only the latest pending visual state must be retained');
