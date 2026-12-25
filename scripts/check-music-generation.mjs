@@ -721,4 +721,16 @@ assert.ok(client.includes("fetch('/api/music/generate'"));
 assert.ok(client.includes("createElement('audio')"));
 assert.ok(client.includes('generatedAudio.audioBase64'));
 assert.ok(client.includes('orbitGenerateMusic.abort?.()'));
+const audioPlayer = await readFile(new URL('../public/orbitx-audio-player.js', import.meta.url), 'utf8');
+assert.ok(audioPlayer.includes('function promoteGeneratedAudio()'),
+  'backup music output must be promoted to the existing audio attachment player');
+assert.ok(audioPlayer.includes("panel.querySelectorAll('.ox-audio-result')"),
+  'the generated audio result must be detected in the chat');
+assert.ok(audioPlayer.includes("const sent = el('div', 'op-sent');") &&
+  audioPlayer.includes("const node = el('div', 'op-file');") &&
+  audioPlayer.includes('node._f = file;'),
+  'generated music must use the existing attachment file model and DOM structure');
+assert.ok(audioPlayer.includes('promoteGeneratedAudio();'),
+  'generated music promotion must run before the attachment scan upgrades audio files');
+
 console.log('[ORBIT X] Music generation checks passed: ACE-Step diagnostics, ACE Music Flash named-call API, event polling, audio retrieval, instrumental prompts, pre-call quota refunds, private job token, and in-chat playback.');
