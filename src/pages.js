@@ -466,8 +466,8 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       // Conversation-mode button (appearance step); loads after the page scripts so the composer exists.
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=13"></script>\n</body>');
 
-      // Expose the Treblo-backed OrbitMusic client to the existing bot composer.
-      const orbitMusicScript = '<script src="/orbitx-music-client.js?v=1.1.0-audio-archive"></script>';
+      // Expose the OpenSoundBox-backed OrbitMusic client to the existing bot composer.
+      const orbitMusicScript = '<script src="/orbitx-music-client.js?v=1.2.0-opensoundbox"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-music-client.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X music client injection point is invalid or duplicated.');
       }

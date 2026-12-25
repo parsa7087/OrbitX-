@@ -192,12 +192,14 @@ assert.ok(attachmentStore.includes("const roleOf = node =>"), 'attachment histor
 assert.ok(attachmentStore.includes("role === 'assistant'"), 'assistant-generated audio must be retained');
 assert.ok(attachmentStore.includes("record.role === 'assistant' ? 'assistant' : 'user'"), 'restoration must target the correct assistant or user message');
 assert.ok(attachmentStore.includes("plus.render(node,"), 'saved audio must be restored through the existing attachment renderer');
-assert.ok(musicClient.includes('async function archiveAudio(url)'), 'Treblo output must be copied into durable browser attachment storage');
-assert.ok(musicClient.includes('reader.readAsDataURL(blob)'), 'Treblo MP3 must be archived as a data URL for IndexedDB');
-assert.ok(musicClient.includes('return { ...result, audioFile };'), 'Treblo generation must return the archived MP3 attachment');
-assert.ok(musicRuntime.includes("audioFile:musicResult.audioFile||null"), 'Treblo output must enter the shared assistant attachment flow');
+assert.ok(musicClient.includes('async function archiveAudio(url)'), 'OpenSoundBox output must be copied into durable browser attachment storage');
+assert.ok(musicClient.includes('reader.readAsDataURL(blob)'), 'OpenSoundBox MP3 must be archived as a data URL for IndexedDB');
+assert.ok(musicClient.includes('return { ...result, audioFile };'), 'OpenSoundBox generation must return the archived MP3 attachment');
+assert.ok(musicRuntime.includes("audioFile:musicResult.audioFile||null"), 'OpenSoundBox output must enter the shared assistant attachment flow');
 assert.ok(musicRuntime.includes('const generatedAudioFile=generatedAudio?.audioFile||null;'), 'both music providers must use the same persistent MP3 attachment path');
+assert.ok(musicRuntime.includes("['instrumental_not_supported','music_provider_not_configured'].includes(musicResult?.error)"), 'only unsupported instrumental requests or missing OpenSoundBox configuration may use the backup engine');
+assert.ok(!musicRuntime.includes("'daily_quota_exceeded','provider_busy','provider_rate_limited'"), 'OpenSoundBox daily quota and rate limits must never be bypassed via the backup engine');
 assert.ok(server.includes('orbitx-attachment-store.js?v=1.1.0-bot-audio-persistence'), 'the active page must load the assistant-audio persistence runtime');
-assert.ok(server.includes('orbitx-music-client.js?v=1.1.0-audio-archive'), 'the active page must load the music archive client');
+assert.ok(server.includes('orbitx-music-client.js?v=1.2.0-opensoundbox'), 'the active page must load the music archive client');
 
 console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, v1428 preservation, and safe file previews.');
