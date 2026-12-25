@@ -188,6 +188,24 @@ try {
     assert.equal(Object.hasOwn(createBody, 'prompt'), false);
   }
 
+  // If eager archival is disabled, the same-origin audio route proxies and then stores the MP3.
+  {
+    process.env.MUSIC_STORE_AUDIO = '0';
+    providerMode = 'success';
+    const pool = makePool();
+    const api = createMusic({ pool, ownerOf: () => 'qa-owner' });
+    const queued = await invoke(api, '/api/music', 'POST', { prompt: 'A song about a bright new morning' });
+    const complete = await invoke(api, '/api/music/' + queued.json.id, 'GET');
+    assert.equal(complete.json.status, 'done');
+    assert.equal(pool.jobs.get(queued.json.id).audio, null);
+    const streamed = await invoke(api, '/api/music/' + queued.json.id + '/audio', 'GET');
+    assert.equal(streamed.statusCode, 200);
+    assert.equal(streamed.headers['Content-Type'], 'audio/mpeg');
+    assert.ok(Buffer.isBuffer(streamed.body));
+    assert.ok(pool.jobs.get(queued.json.id).audio, 'same-origin audio proxy must persist MP3 bytes for later playback');
+  }
+  process.env.MUSIC_STORE_AUDIO = '1';
+
   // OpenSoundBox daily quota is surfaced as a stable error and does not lose the local job record.
   {
     providerMode = 'quota';
