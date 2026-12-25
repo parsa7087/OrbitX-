@@ -23,6 +23,13 @@ assert.ok(html.includes("if(endpoint==='/api/chat/gapgpt'&&!attachments.length)p
 assert.ok(html.includes("['Gemini','/api/chat/gemini'],['GapGPT','/api/chat/gapgpt'],['Groq','/api/chat'],['Cloudflare','/api/chat/cloudflare']"));
 assert.ok(html.includes("function aiApply(){const a=activeAI();try{window.ORBITAI.configureRemote(a?{endpoint:a.e,model:a.m}:{});"));
 const attachmentPart = parts[63];
+const musicRuntime = parts[59];
+assert.ok(musicRuntime.includes("const audioFile={name:audioFilename,type:audioMime,size:audioSize,data:audioDataUrl};"), 'fallback music must be converted into a complete standard chat attachment');
+assert.ok(musicRuntime.includes("const attach=window.OrbitPlus?.show||window.OrbitPlus?.render;"), 'generated music must use the existing attachment renderer');
+assert.ok(musicRuntime.includes("attach.call(window.OrbitPlus,out,{attachments:[audioFile],tools:[]});"), 'generated music must be attached to the assistant message through OrbitPlus');
+assert.ok(musicRuntime.includes("audioAttached=!!(attachmentCard?.classList.contains('op-sent')&&attachmentCard._m===out);"), 'generated music must confirm the attachment is present before skipping its audio fallback');
+assert.ok(attachmentPart.includes('function show(msg,extra){') && attachmentPart.includes("extra.attachments.filter(f=>!/^image\\//.test(f.type)).forEach(f=>w.append(card(f)))"), 'generated music must use the same file-card renderer as uploaded audio');
+assert.ok(attachmentPart.includes('P.show=(msg,extra)=>{') && attachmentPart.includes('show(msg,extra);const w=msg?.previousElementSibling;'), 'generated music must retain the existing file fly-in animation');
 assert.ok(attachmentPart.includes("const bento=el('div','ox-bento');") && attachmentPart.includes("b.onclick=()=>{close();picker(a,c);};"), 'file tile must preserve the original animated ORBIT AI attachment picker');
 assert.ok(attachmentPart.includes("t('صوت، سند و متن','Audio, documents & text')"), 'the existing attachment picker must advertise audio, document, and text support');
 assert.ok(!attachmentPart.includes('OrbitFiles'), 'standalone file upload screen must not be wired into the file tile');
