@@ -456,7 +456,7 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-attachment-store.js?v=1.0.0"></script>\n</body>');
 
       // Player for audio attachments (card, tray preview, full screen); needs the attachment UI above.
-      const audioPlayerScript = '<script src="/orbitx-audio-player.js?v=1.0.0"></script>';
+      const audioPlayerScript = '<script src="/orbitx-audio-player.js?v=1.1.0-generated-music-attachment"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-audio-player.js') !== 0 ||
           countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X audio player injection point is invalid or duplicated.');
