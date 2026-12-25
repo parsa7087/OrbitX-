@@ -64,6 +64,30 @@ function safeAudioUrl(value) {
   return url.toString();
 }
 
+async function downloadAudio(value) {
+  const trustedUrl = safeAudioUrl(value);
+  const response = await fetch(trustedUrl, {
+    headers: { Accept: 'audio/mpeg, audio/*;q=0.9, application/octet-stream;q=0.5' },
+    signal: AbortSignal.timeout(60000)
+  });
+  if (!response.ok) throw new MusicError('OpenSoundBox audio download failed.', 502, 'audio_download_failed');
+  const finalUrl = response.url ? new URL(response.url) : new URL(trustedUrl);
+  if (finalUrl.protocol !== 'https:' || !AUDIO_HOSTS.has(finalUrl.hostname.toLowerCase())) {
+    throw new MusicError('OpenSoundBox redirected to an untrusted audio host.', 502, 'invalid_audio_url');
+  }
+  const declaredSize = Number(response.headers?.get?.('content-length') || 0);
+  if (declaredSize > MAX_AUDIO_BYTES) throw new MusicError('Audio file exceeds the archive limit.', 413, 'audio_too_large');
+  const type = String(response.headers?.get?.('content-type') || 'audio/mpeg').toLowerCase().split(';')[0];
+  if (type && !/^audio\//.test(type) && type !== 'application/octet-stream') {
+    throw new MusicError('OpenSoundBox returned a non-audio file.', 502, 'invalid_audio_content_type');
+  }
+  const buffer = Buffer.from(await response.arrayBuffer());
+  if (!buffer.length || buffer.length > MAX_AUDIO_BYTES) {
+    throw new MusicError('Audio file is empty or exceeds the archive limit.', 413, 'audio_too_large');
+  }
+  return { buffer, contentType: type.startsWith('audio/') ? type : 'audio/mpeg' };
+}
+
 async function request(path, options = {}, timeoutMs = 20000) {
   const key = String(process.env.OPENSOUNDBOX_API_KEY || '').trim();
   if (!key) throw new MusicError('OPENSOUNDBOX_API_KEY is not configured.', 503, 'music_provider_not_configured');
@@ -174,17 +198,8 @@ module.exports = function createMusic(options) {
   async function saveAudio(id, url) {
     if (number('MUSIC_STORE_AUDIO', 1) !== 1) return;
     try {
-      const trustedUrl = safeAudioUrl(url);
-      const response = await fetch(trustedUrl, { signal: AbortSignal.timeout(60000) });
-      if (!response.ok) return;
-      const finalUrl = response.url ? new URL(response.url) : new URL(trustedUrl);
-      if (finalUrl.protocol !== 'https:' || !AUDIO_HOSTS.has(finalUrl.hostname.toLowerCase())) return;
-      const length = Number(response.headers?.get?.('content-length') || 0);
-      if (length > MAX_AUDIO_BYTES) return;
-      const buffer = Buffer.from(await response.arrayBuffer());
-      if (buffer.length && buffer.length <= MAX_AUDIO_BYTES) {
-        await query('UPDATE orbitx_songs SET audio=$2 WHERE id=$1', [id, buffer]);
-      }
+      const downloaded = await downloadAudio(url);
+      await query('UPDATE orbitx_songs SET audio=$2 WHERE id=$1', [id, downloaded.buffer]);
     } catch (error) {
       console.warn('[OrbitMusic] OpenSoundBox audio archive skipped:', String(error?.message || error).slice(0, 220));
     }
@@ -221,7 +236,16 @@ module.exports = function createMusic(options) {
       let result;
       try { result = await provider.check(job.task_id); }
       catch (error) {
-        console.warn('[OrbitMusic] OpenSoundBox status check failed:', String(error?.message || error).slice(0, 220));
+        const status = Number(error?.status) || 0;
+        if ([400, 401, 403, 404, 405, 409, 422].includes(status)) {
+          const failure = publicFailure(error);
+          await query("UPDATE orbitx_songs SET status='failed',error=$2 WHERE id=$1", [job.id, JSON.stringify(failure)]);
+        } else {
+          console.warn('[OrbitMusic] OpenSoundBox status check temporarily failed:', {
+            status,
+            code: String(error?.code || '').slice(0, 80)
+          });
+        }
         return;
       }
       if (result.status === 'done' && result.url) {
@@ -370,11 +394,17 @@ module.exports = function createMusic(options) {
       if (match[2]) {
         const rows = await query('SELECT audio,url FROM orbitx_songs WHERE id=$1', [job.id]);
         const saved = rows[0];
-        if (!saved.audio) {
-          if (!saved.url) {
-            sendJson(res, 404, { error: 'audio_not_ready' });
-            return true;
-          }
+        let audioBytes = saved.audio;
+        if (!audioBytes && !saved.url) {
+          sendJson(res, 404, { error: 'audio_not_ready' });
+          return true;
+        }
+        if (!audioBytes && job.provider === 'opensoundbox') {
+          const downloaded = await downloadAudio(saved.url);
+          audioBytes = downloaded.buffer;
+          await query('UPDATE orbitx_songs SET audio=$2 WHERE id=$1', [job.id, audioBytes]);
+        } else if (!audioBytes && saved.url) {
+          // Keep historical Treblo links playable, but never use this path for new OpenSoundBox output.
           let target;
           try {
             target = new URL(saved.url);
@@ -388,7 +418,7 @@ module.exports = function createMusic(options) {
           return true;
         }
 
-        const size = saved.audio.length;
+        const size = audioBytes.length;
         const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
         let from = 0, to = size - 1, code = 200;
         if (range && (range[1] || range[2])) {
@@ -407,7 +437,7 @@ module.exports = function createMusic(options) {
           'Content-Length': to - from + 1,
           ...(code === 206 ? { 'Content-Range': 'bytes ' + from + '-' + to + '/' + size } : {})
         });
-        res.end(saved.audio.subarray(from, to + 1));
+        res.end(audioBytes.subarray(from, to + 1));
         return true;
       }
 
