@@ -39,7 +39,7 @@ assert.ok(chat.includes("requestExtra={...extra,attachments:prior.files,attachme
 assert.ok(chat.includes('orbitRemoteReply(q,requestExtra)'), 'model request must receive the recovered attachment data');
 assert.ok(chat.includes('let rich=extra.attachments.length+extra.tools.length>0;'), 'follow-up file context must be treated as an attachment request');
 assert.ok(chat.includes("const endpoint=audioFiles.length&&geminiCompatible?ORBIT_PROVIDER_ENDPOINTS.gemini:"), 'one supported audio track must use Gemini audio understanding');
-assert.ok(chat.includes("(attachments.length&&!geminiCompatible?'/api/chat':ORBIT_REMOTE_CONFIG.endpoint)"), 'other prior file formats and multiple tracks must use the provider-independent file-analysis route');
+assert.ok(chat.includes("(attachments.length?'/api/chat':ORBIT_REMOTE_CONFIG.endpoint)"), 'all non-native file formats, images and multiple tracks must use the provider-independent file-analysis route');
 assert.ok(chat.includes('const requestMessage=attachmentContext?message+'), 'the model must be told that the attachment came from an earlier message in this chat');
 
 assert.ok(pages.includes('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context'), 'the attachment lookup runtime must be cache-busted');
