@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.9\.9-gemini-live-1-optin/);
+assert.match(pages, /orbit-voice\.js\?v=1\.10.0-webrtc-sara-echo-guard/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
 assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000/);
@@ -64,6 +64,14 @@ assert.equal(updateGeminiInputTranscript(transcriptState, {
 assert.equal(dispatchedInterim.length, 4, 'Only changed, non-final transcript snapshots should emit interim voice events.');
 assert.deepEqual(dispatchedInterim[0], { role: 'user', text: 'سلام', provider: 'gemini' });
 assert.deepEqual(dispatchedInterim[3], { role: 'user', text: 'سلام خوبی فردا ساعت پنج', provider: 'gemini' });
+
+
+const outputStateHelper = new Function("function isAssistantOutputActive(state, now = 0) {\n  if (!state || typeof state !== 'object') return false;\n  const gemini = state.provider === 'gemini' ? state.gemini : null;\n  const geminiPlayback = !!(gemini && !gemini.disposed && (\n    (Number(gemini.sources?.size) || 0) > 0 ||\n    (Array.isArray(gemini.pendingOutputAudio) && gemini.pendingOutputAudio.length > 0)\n  ));\n  return state.agentSpeaking === true || geminiPlayback ||\n    now < (Number(state.assistantEchoGuardUntil) || 0);\n}\n" + '; return isAssistantOutputActive;')();
+assert.equal(outputStateHelper({ agentSpeaking: true }, 0), true, 'ElevenLabs speaking mode must block app commands.');
+assert.equal(outputStateHelper({ provider: 'gemini', gemini: { disposed: false, sources: new Set([{}]) } }, 0), true, 'Active Gemini audio sources must block app commands.');
+assert.equal(outputStateHelper({ provider: 'gemini', gemini: { disposed: false, pendingOutputAudio: ['pcm'] } }, 0), true, 'Queued Gemini audio must block app commands.');
+assert.equal(outputStateHelper({ assistantEchoGuardUntil: 2000 }, 1500), true, 'The acoustic tail must remain protected briefly after playback.');
+assert.equal(outputStateHelper({ assistantEchoGuardUntil: 1000 }, 1500), false, 'The echo guard must expire instead of permanently disabling voice control.');
 
 assert.match(client, /myriam: Object\.freeze\(\{[\s\S]*?voiceName: 'Sulafat'[\s\S]*?'gemini-live-1': 'Fola'/);
 assert.match(client, /javid: Object\.freeze\(\{[\s\S]*?voiceName: 'Achird'[\s\S]*?'gemini-live-1': 'Puck'/);
@@ -175,7 +183,10 @@ assert.match(client, /recovery === 'elevenlabs-fallback'/);
 assert.match(client, /S\.primaryProvider = S\.provider/);
 assert.match(client, /connectionDelay: \{ android: 3000, ios: 0, default: 0 \}/);
 assert.match(client, /\}, 8000\);/);
-assert.match(client, /const transport = \/Android\/i.test\(navigator.userAgent \|\| ''\) \? 'websocket' : 'webrtc'/);
+assert.match(client, /const transport = 'webrtc'/);
+assert.doesNotMatch(client, /const transport = \/Android\/i.test\(navigator.userAgent/,
+  'Browser Speech Engine clients must not use the non-browser signed-WebSocket PCM transport.');
+assert.match(client, /isAssistantSpeaking: \(\) => isAssistantOutputActive\(S, performance\.now\(\)\)/);
 assert.match(client, /connectionType: 'websocket'/);
 assert.match(client, /signedUrl: token/);
 assert.match(client, /if \(eventType === 'tentative_user_transcript'\) \{\s*dispatchVoiceInterimMessage\('user', S\.lastUserText, 'elevenlabs'\)/);

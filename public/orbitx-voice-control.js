@@ -651,8 +651,15 @@ function installVoiceControl() {
     return command && command.type === 'enable-control';
   }
 
+  function assistantOutputIsActive() {
+    try {
+      const engine = window.OrbitConversationEngine;
+      return !!(engine && typeof engine.isAssistantSpeaking === 'function' && engine.isAssistantSpeaking());
+    } catch (_) { return false; }
+  }
+
   function canProcess(detail, command) {
-    return !!detail && detail.role === 'user' && sessionIsActive() &&
+    return !!detail && detail.role === 'user' && sessionIsActive() && !assistantOutputIsActive() &&
       (enabled || commandAllowedWhileDisabled(command));
   }
 
@@ -677,8 +684,7 @@ function installVoiceControl() {
       const ready = interimCommand;
       const readyKey = interimCommandKey;
       clearInterimCandidate();
-      if (!ready || !readyKey || !sessionIsActive() ||
-          (!enabled && !commandAllowedWhileDisabled(ready))) return;
+      if (!ready || !readyKey || !canProcess(detail, ready)) return;
       turnExecuted.set(readyKey, Date.now());
       runParsedCommand(ready);
     }, isComplete(heard) ? INTERIM_COMPLETE_MS : INTERIM_STABILITY_MS);

@@ -283,7 +283,9 @@ assert.doesNotMatch(router, /validConversationId/, 'Missing conversation_id must
 assert.match(router, /parsedCredential\?\.credential/);
 assert.match(router, /parsedCredential\.conversationId \? \{ conversationId: parsedCredential\.conversationId \}/);
 assert.match(router, /transport === 'websocket'/);
-assert.match(client, /const transport = \/Android\/i.test\(navigator.userAgent \|\| ''\) \? 'websocket' : 'webrtc'/);
+assert.match(client, /const transport = 'webrtc'/, 'Browsers must use the official Speech Engine WebRTC token flow on every platform.');
+assert.doesNotMatch(client, /const transport = \/Android\/i.test\(navigator.userAgent/);
+assert.match(client, /conversationToken: token,\s*connectionType: 'webrtc'/);
 assert.match(client, /signedUrl: token, connectionType: 'websocket'/);
 assert.match(client, /payload\.signedUrl/);
 assert.match(server, /turn_eagerness:'eager'/);
@@ -386,7 +388,7 @@ assert.match(client, /orbitx:conversation-speaker/);
 assert.match(client, /orbitx:conversation-preview/);
 assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
-assert.match(server, /orbit-voice\.js\?v=1\.9\.9-gemini-live-1-optin/);
+assert.match(server, /orbit-voice\.js\?v=1\.10.0-webrtc-sara-echo-guard/);
 
 assert.ok(client.includes('@elevenlabs/client@1.45.0'), 'Browser voice SDK must be pinned to the current stable release.');
 assert.match(engineConfig, /max_duration_seconds: 7200/);

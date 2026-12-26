@@ -9,6 +9,7 @@ const T = (fa, en) => document.documentElement.lang === 'en' ? en : fa;
 const S = {
   wanted: false, starting: false, session: null, sdk: null, generation: 0, attempt: 0,
   muted: false, previewing: false, speaker: true, meter: 0, seen: new Map(),
+  agentSpeaking: false, assistantEchoGuardUntil: 0,
   suppress: false, pendingVoice: false, reconnectTimer: 0, reconnectAttempts: 0, stableTimer: 0,
   provider: 'elevenlabs', primaryProvider: 'elevenlabs', geminiVoiceKey: '', fallbackStarting: false, fallbackActive: false,
   responseWatchdog: 0, connectWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null,
@@ -16,6 +17,19 @@ const S = {
   geminiResumeHandle: '',
   liveTextStreams: new Map(), completedTextStreams: new Map()
 };
+
+// Treat assistant playback and its short acoustic tail as output, never as a new app command.
+function isAssistantOutputActive(state, now = 0) {
+  if (!state || typeof state !== 'object') return false;
+  const gemini = state.provider === 'gemini' ? state.gemini : null;
+  const geminiPlayback = !!(gemini && !gemini.disposed && (
+    (Number(gemini.sources?.size) || 0) > 0 ||
+    (Array.isArray(gemini.pendingOutputAudio) && gemini.pendingOutputAudio.length > 0)
+  ));
+  return state.agentSpeaking === true || geminiPlayback ||
+    now < (Number(state.assistantEchoGuardUntil) || 0);
+}
+
 const GEMINI_VOICE_PROFILES = Object.freeze({
   myriam: Object.freeze({
     voiceName: 'Sulafat', model: 'gemini-4-live',
@@ -923,6 +937,8 @@ function scheduleGeminiTranscriptCommit(state) {
 }
 function flushGeminiPlayback(state) {
   if (!state) return;
+  const hadOutput = (Number(state.sources?.size) || 0) > 0 || (state.pendingOutputAudio?.length || 0) > 0;
+  if (hadOutput) S.assistantEchoGuardUntil = Math.max(Number(S.assistantEchoGuardUntil) || 0, performance.now() + 1600);
   for (const source of state.sources) {
     try { source.stop(); } catch (_) {}
     try { source.disconnect(); } catch (_) {}
@@ -941,6 +957,7 @@ function drainGeminiPendingAudio(state) {
 }
 function queueGeminiAudio(state, base64Data) {
   if (!state || state.disposed || !state.audioContext || !state.outputGain) return;
+  S.assistantEchoGuardUntil = 0;
   if (state.audioContext.state !== 'running') {
     const pending = state.pendingOutputAudio || (state.pendingOutputAudio = []);
     pending.push(base64Data);
@@ -980,6 +997,9 @@ function queueGeminiAudio(state, base64Data) {
     state.sources.delete(source);
     try { source.disconnect(); } catch (_) {}
     if (!state.sources.size && !state.disposed && S.provider === 'gemini') {
+      if (!state.pendingOutputAudio?.length) {
+        S.assistantEchoGuardUntil = Math.max(Number(S.assistantEchoGuardUntil) || 0, performance.now() + 1600);
+      }
       state.outputLevel = 0;
       setState('listening');
     }
@@ -2095,6 +2115,8 @@ async function startInternal(options = {}) {
 
   const timing = createVoiceTiming(S.provider);
   S.activeTiming = timing;
+  S.agentSpeaking = false;
+  S.assistantEchoGuardUntil = 0;
   if (S.provider === 'gemini') {
     S.starting = true;
     S.muted = !!OC.isMuted?.();
@@ -2143,10 +2165,11 @@ async function startInternal(options = {}) {
 
   try {
     const voiceKey = String(OC.getVoice?.() || '').trim().toLowerCase();
-    // Android Chrome's LiveKit/WebRTC startup has a known lifecycle race on mobile.
-    // Use ElevenLabs' signed WebSocket transport there; retain WebRTC on desktop.
-    const transport = /Android/i.test(navigator.userAgent || '') ? 'websocket' : 'webrtc';
-    console.info('[ORBIT X] starting ElevenLabs voice transport:', { transport });
+    // Browser Speech Engine clients must use a WebRTC conversation token. Signed
+    // WebSocket URLs are for non-browser raw-PCM clients, not the browser audio SDK.
+    // Retain the SDK's Android audio-route settling delay below.
+    const transport = 'webrtc';
+    console.info('[ORBIT X] starting ElevenLabs browser voice transport:', { transport });
     // Start the SDK download and signed credential request immediately.
     const modulePromise = loadSdk().then(module => {
       markVoiceTiming(timing, 'sdk-ready');
@@ -2259,6 +2282,7 @@ async function startInternal(options = {}) {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         const eventType = String(event?.type || '');
         if (eventType === 'interruption') {
+          if (S.agentSpeaking) S.assistantEchoGuardUntil = Math.max(Number(S.assistantEchoGuardUntil) || 0, performance.now() + 1600);
           S.agentSpeaking = false;
           clearReplyWatchdog();
           setState('listening');
@@ -2283,7 +2307,10 @@ async function startInternal(options = {}) {
       onModeChange: modeEvent => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         const mode = String(modeEvent?.mode || modeEvent || '').toLowerCase();
+        const wasSpeaking = S.agentSpeaking === true;
         S.agentSpeaking = mode === 'speaking';
+        if (S.agentSpeaking) S.assistantEchoGuardUntil = 0;
+        else if (wasSpeaking) S.assistantEchoGuardUntil = Math.max(Number(S.assistantEchoGuardUntil) || 0, performance.now() + 1600);
         if (mode === 'speaking') {
           clearReplyWatchdog();
           diagVoice('playback_start');
@@ -2472,9 +2499,10 @@ if (voiceSheet && window.MutationObserver) {
 
 window.addEventListener('pagehide', () => { void stop(); }, { once: true });
 window.OrbitConversationEngine = {
-  version: '1.4.4',
+  version: '1.4.5',
   state: () => !S.wanted ? 'idle' : S.session ? 'connected' : 'connecting',
   isRunning: () => S.wanted || !!S.session,
+  isAssistantSpeaking: () => isAssistantOutputActive(S, performance.now()),
   stop
 };
 warmVoiceTransport();

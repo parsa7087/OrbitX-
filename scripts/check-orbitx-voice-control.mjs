@@ -175,8 +175,8 @@ const engine = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const control = await readFile(new URL('../public/orbitx-voice-control.js', import.meta.url), 'utf8');
 const nlu = await readFile(new URL('../public/orbitx-voice-nlu.js', import.meta.url), 'utf8');
 
-assert.equal((pages.match(/orbitx-voice-control\.js\?v=2\.0\.0-registry-engine/g) || []).length, 1, 'voice-control module must be injected exactly once');
-assert.ok(pages.indexOf('orbit-voice.js?v=1.9.4-live-resumption-watchdog') < pages.indexOf('orbitx-voice-control.js?v=2.0.0-registry-engine'), 'voice control must load after the current voice module');
+assert.equal((pages.match(/orbitx-voice-control\.js\?v=2\.1.0-assistant-echo-guard/g) || []).length, 1, 'voice-control module must be injected exactly once');
+assert.ok(pages.indexOf('orbit-voice.js?v=1.10.0-webrtc-sara-echo-guard') < pages.indexOf('orbitx-voice-control.js?v=2.0.0-registry-engine'), 'voice control must load after the current voice module');
 assert.ok(pages.includes('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context'), 'existing same-chat attachment context script must remain');
 assert.ok(pages.includes('orbitx-conversation-mode.js?v=16'), 'conversation UI script cache version must advance');
 assert.ok(mode.includes('preserveVoiceControl'), 'conversation UI must preserve the live session only when opt-in app control is enabled');
@@ -189,6 +189,10 @@ assert.match(mode, /const dSet = dBtn\('ob-dset', sv\(ICO\.set\), \(\) => openSh
 assert.match(mode, /dock\.append\(dSet, dSpk, dMic, dEnd\)/, 'voice settings button must be part of the visible dock');
 assert.match(mode, /setLabel\(dSet, T\('تنظیمات صدای دستیار', 'Assistant voice settings'\)\)/, 'settings button must have accessible labels');
 assert.match(control, /function attachControlRow\(\)/, 'control toggle must attach to the live settings sheet');
+assert.match(engine, /isAssistantSpeaking: \(\) => isAssistantOutputActive\(S, performance\.now\(\)\)/, 'voice engine must expose assistant output state to command gating');
+assert.match(control, /function assistantOutputIsActive\(\)/, 'voice control must query the live audio output state');
+assert.match(control, /sessionIsActive\(\) && !assistantOutputIsActive\(\)/, 'speech commands must be blocked during assistant playback and its acoustic tail');
+assert.match(control, /!ready \|\| !readyKey \|\| !canProcess\(detail, ready\)/, 'interim commands must be revalidated immediately before execution');
 assert.match(control, /attachObserver\.observe\(doc\.documentElement, \{ childList: true, subtree: true \}\)/, 'settings attachment must survive delayed voice-sheet creation');
 assert.match(control, /if \(list\) list\.before\(row\)/, 'voice-control switch must render inside the voice settings sheet');
 assert.match(control, /detail\.role !== 'user'/, 'assistant text must never trigger app commands');
