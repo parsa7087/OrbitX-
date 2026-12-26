@@ -146,7 +146,8 @@ export function parseVoiceCommand(value) {
   if (!text || text.length > 220 || NEGATIVE_ACTION.test(text)) return null;
 
   const mic = /(?:میکروفون(?:و)?|میکروفن|میک(?:روفون)?\b|mic\b|microphone)/u.test(text);
-  const speaker = /(?:صدای دستیار|صدای برنامه|بلندگو|اسپیکر|speaker|assistant audio|assistant voice|صدا)/u.test(text);
+  const controlSubject = /(?:کنترل برنامه|کنترل صوتی|کنترل با صدا|voice control|app control|voice app control)/u.test(text);
+  const speaker = !controlSubject && /(?:صدای دستیار|صدای برنامه|بلندگو|اسپیکر|speaker|assistant audio|assistant voice|صدا)/u.test(text);
   const mutedAction = MUTE_COMMAND.test(text);
   const unmutedAction = UNMUTE_COMMAND.test(text);
 
@@ -165,7 +166,6 @@ export function parseVoiceCommand(value) {
     return { type: 'open-settings', fa: 'تنظیمات صدای دستیار', en: 'Assistant voice settings' };
   }
 
-  const controlSubject = /(?:کنترل برنامه|کنترل صوتی|کنترل با صدا|voice control|app control|voice app control)/u.test(text);
   if (controlSubject && CHANGE_COMMAND.test(text)) {
     if (DISABLE_COMMAND.test(text)) {
       return { type: 'disable-control', fa: 'کنترل صوتی برنامه خاموش شد', en: 'Voice app control disabled' };
