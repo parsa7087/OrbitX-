@@ -942,6 +942,12 @@ function sendGeminiHeartbeat(state, now = performance.now()) {
 
 function geminiHealthTick(state) {
   if (!state || state.disposed || state.generation !== S.generation || !S.wanted || S.provider !== 'gemini') return;
+  if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
+    recoverGeminiSession(state, Object.assign(new Error('Gemini Live browser socket is no longer open.'), {
+      code: 'GEMINI_BROWSER_SOCKET_STALLED'
+    }));
+    return;
+  }
   if (document.visibilityState === 'hidden') {
     state.wasHidden = true;
     state.heartbeatPendingSeq = 0;
