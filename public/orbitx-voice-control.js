@@ -343,7 +343,7 @@ export function parseVoiceCommand(value) {
     if (query) return { type: 'history-search', value: query, fa: 'جست‌وجوی تاریخچه: ' + query, en: 'History search: ' + query };
   }
 
-  const toolSearchSubject = /(?:ابزارها|ابزارهای محاسباتی|quick tools|tools panel)/u.test(text);
+  const toolSearchSubject = /(?:ابزارها|ابزارهای محاسباتی|quick tools|tools? panel|tools?)/u.test(text);
   if (toolSearchSubject && SEARCH_COMMAND.test(text)) {
     const query = toolSearchQuery(text);
     if (query) return { type: 'tool-search', value: query, fa: 'جست‌وجوی ابزارها: ' + query, en: 'Tool search: ' + query };
