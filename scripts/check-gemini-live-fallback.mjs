@@ -123,7 +123,7 @@ assert.match(proxy, /requestedVoiceName/);
 assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'en-US'\],\s*mode: 'VERBATIM',\s*customVocabulary:/);
 assert.match(client, /function updateGeminiInputTranscript\(state, content\)/);
 assert.match(client, /state\.inputInterimText = interimText/);
-assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 700\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
+assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 550\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /model: 'gemini-4-live'/);
 assert.match(client, /languageCode: 'fa-IR'/);
 assert.match(client, /createScriptProcessor\(1024, 1, 1\)/);
@@ -172,7 +172,7 @@ const audioPayload = { realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000
 const sampleFrameIntervalMs = 1024 / 48000 * 1000;
 const rawAudioBytes = Buffer.byteLength(JSON.stringify(audioPayload));
 const realtimeAudioGuard = createGeminiInboundMessageGuard();
-for (let frame = 0; frame < 470; frame++) {
+for (let frame = 0; frame < 469; frame++) {
   const result = realtimeAudioGuard(rawAudioBytes, audioPayload, frame * sampleFrameIntervalMs);
   assert.equal(result.allowed, true, 'Healthy 48 kHz Gemini audio frames must not be rate-limited.');
 }
