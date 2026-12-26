@@ -4,15 +4,15 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
 const server = (await readFile(new URL('../src/pages.js', import.meta.url), 'utf8')) + '\n' + (await readFile(new URL('../server.js', import.meta.url), 'utf8'));
 
-assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=14"><\/script>/,
+assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=15"><\/script>/,
   'the assembled page loads the newly cached conversation-mode script');
-assert.equal((server.match(/orbitx-conversation-mode\.js\?v=14/g) || []).length, 1,
+assert.equal((server.match(/orbitx-conversation-mode\.js\?v=15/g) || []).length, 1,
   'server injects exactly one conversation-mode script');
 assert.ok(server.indexOf("orbitV1495Html = orbitV1495Html.replace('</body>'") >= 0,
   'conversation-mode script is injected at the end of the assembled HTML body');
-assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context') < server.indexOf('orbitx-conversation-mode.js?v=14'),
+assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context') < server.indexOf('orbitx-conversation-mode.js?v=15'),
   'conversation mode loads after the attachment store and page scripts');
-assert.ok(server.indexOf('orbitx-conversation-mode.js?v=14') < server.indexOf('orbit-voice.js?v=1.8.1'),
+assert.ok(server.indexOf('orbitx-conversation-mode.js?v=15') < server.indexOf('orbit-voice.js?v=1.8.1'),
   'the voice engine remains loaded after the conversation UI module');
 assert.ok(server.includes("const orbitVoiceScript = '<script type=\"module\" src=\"/orbit-voice.js?v=1.8.1\"></script>';"),
   'the orbit-voice.js asset is versioned to refresh the live voice fixes');
@@ -61,8 +61,11 @@ assert.match(source, /bd\.addEventListener\('click', \(\) => closeSheet\(true\)\
 
 /* Brief panel class changes during sheet/popover opening must not end the conversation. */
 assert.match(source, /let offT = 0/);
-assert.match(source, /if \(panel\.classList\.contains\('active'\)\) \{ clearTimeout\(offT\); offT = 0; return; \}/);
-assert.match(source, /if \(!offT\) offT = setTimeout\(\(\) => \{ offT = 0; if \(active && !panel\.classList\.contains\('active'\)\) set\(false\); \}, 450\)/);
+assert.match(source, /const preserveVoiceControl = \(\) =>/);
+assert.match(source, /window\.OrbitXVoiceControl\?\.isEnabled\?\.\(\)/);
+assert.match(source, /document\.addEventListener\('orbitx:voice-control-state', syncConversationPanel\)/);
+assert.match(source, /if \(panel\.classList\.contains\('active'\) \|\| preserveVoiceControl\(\)\)/);
+assert.match(source, /if \(active && !panel\.classList\.contains\('active'\) && !preserveVoiceControl\(\)\) set\(false\)/);
 
 /* Voice picker and event bridge remain intact. */
 assert.match(source, /id: 'sara', name: 'Sara'[\s\S]*id: 'myriam', name: 'Myriam'[\s\S]*id: 'javid', name: 'Javid'[\s\S]*id: 'kasra', name: 'Kasra'/);
