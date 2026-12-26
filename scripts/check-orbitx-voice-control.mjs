@@ -71,6 +71,29 @@ expect('مکالمه رو پایان بده', 'stop-conversation');
 expect('open voice settings', 'open-settings');
 expect('کنترل برنامه با صدا را خاموش کن', 'disable-control');
 
+expect('لطفاً می‌خوام برم تو قسمت ماشین حساب', 'navigate', 'calc');
+expect('میشه صفحه ماشین‌حساب رو بیاری بالا', 'navigate', 'calc');
+expect('منو ببر تو تاریخچه محاسبات', 'navigate', 'history');
+expect('برو تو ابزارهای سریع', 'navigate', 'tools');
+expect('یه ابزار میانگین رو برام باز کن', 'tool', 'mean');
+expect('میشه مبدل دما رو بیاری', 'tool', 'temperature');
+expect('تبدیل فشار رو نشون بده', 'tool', 'pressure');
+expect('لطفاً ابزار درصدگیری رو بازش کن', 'tool', 'percent');
+expect('تم رو بذار روی اقیانوس عمیق', 'theme', 'oceandeep');
+expect('پوسته روشن رو اعمال کن', 'theme', 'light');
+expect('حالت رادیان رو بزن', 'angle', 'rad');
+expect('میکروفون رو روشن کن', 'unmute-mic');
+expect('میکروفونو قطع کن', 'mute-mic');
+expect('بلندگو رو فعال کن', 'unmute-speaker');
+expect('صدای دستیار رو قطع کن لطفا', 'mute-speaker');
+expect('گفتگو رو خاتمه بده', 'stop-conversation');
+expect('پنجره تنظیمات صدا رو بیار', 'open-settings');
+expect('کنترل صوتی رو روشن کن', 'enable-control');
+expect('can you open the average tool for me', 'tool', 'mean');
+expect('take me to history', 'navigate', 'history');
+expect('please bring up the date converter', 'tool', 'date');
+expect('go to the averge tool', 'tool', 'mean');
+
 reject('سلام، می‌تونی دربارهٔ میانگین توضیح بدی؟');
 reject('ماشین حساب چه قابلیت‌هایی دارد؟');
 reject('به نظرم تم روشن بهتر است');
@@ -82,6 +105,10 @@ reject('باز کن');
 reject('delete history');
 reject('send my files');
 reject('turn off');
+reject('چرا صدای دستیار قطع شد؟');
+reject('میکروفونم ضعیفه');
+reject('تاریخچه را پاک کن');
+reject('میکروفون رو قطع نکن');
 
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const mode = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
@@ -103,8 +130,11 @@ assert.match(control, /function attachControlRow\(\)/, 'control toggle must atta
 assert.match(control, /attachObserver\.observe\(doc\.documentElement, \{ childList: true, subtree: true \}\)/, 'settings attachment must survive delayed voice-sheet creation');
 assert.match(control, /if \(list\) list\.before\(row\)/, 'voice-control switch must render inside the voice settings sheet');
 assert.match(control, /detail\.role !== 'user'/, 'assistant text must never trigger app commands');
+assert.match(control, /orbitvoice:interim-message/, 'stable interim transcripts must trigger command parsing before turn completion');
+assert.match(control, /INTERIM_STABILITY_MS/, 'interim commands must pass a short stability window');
+assert.match(control, /commandAllowedWhileDisabled/, 'the explicit enable command can re-enable the optional feature');
 assert.match(control, /sessionIsActive\(\)/, 'commands must require an active voice session');
 assert.match(control, /DEDUPE_MS/, 'repeated finalized transcript events must be deduplicated');
 assert.doesNotMatch(control, /\beval\s*\(|new Function|fetch\s*\(|WebSocket|getUserMedia/i, 'voice-control module must not introduce executable model code, network or another speech transport');
 
-console.log('[ORBIT X] voice-control checks passed: Persian/English commands, conservative intent matching, safe allowlist, duplicate-safe event integration, opt-in keep-alive, and unchanged provider transport.');
+console.log('[ORBIT X] voice-control checks passed: expanded Persian/English colloquial and typo-tolerant commands, safe intent matching, stable interim barge-in, final-event dedupe, and unchanged provider transport.');
