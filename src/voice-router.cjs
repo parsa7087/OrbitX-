@@ -12,6 +12,17 @@ let runtimeReady = false;
 let runtimeFailed = false;
 let tokenIssuedHandler = null;
 let voiceProfileResolver = null;
+
+function extractConversationCredential(transport, payload) {
+  const key = transport === 'websocket' ? 'signed_url' : 'token';
+  const credential = typeof payload?.[key] === 'string' ? payload[key].trim() : '';
+  if (!credential) return null;
+  const rawConversationId = typeof payload?.conversation_id === 'string' ? payload.conversation_id.trim() : '';
+  const conversationId = rawConversationId && rawConversationId.length <= 160 ? rawConversationId : '';
+  return { credential, conversationId };
+}
+
+router.extractConversationCredential = extractConversationCredential;
 const runtimeWaiters = new Set();
 
 function resolveRuntimeWaiters(ready) {
@@ -315,17 +326,15 @@ router.get('/token', limiter, async (req, res) => {
     const endpoint = transport === 'websocket'
       ? '/v1/convai/conversation/get-signed-url'
       : '/v1/convai/conversation/token';
-    if (transport === 'websocket') query.set('include_conversation_id', 'true');
     const upstream = await fetch('https://api.elevenlabs.io' + endpoint + '?' + query, {
       headers: { 'xi-api-key': apiKey },
       signal: controller.signal
     });
     let data = null;
     try { data = await upstream.json(); } catch (_) {}
-    const credential = transport === 'websocket' ? data?.signed_url : data?.token;
-    const validConversationId = transport !== 'websocket' ||
-      (typeof data?.conversation_id === 'string' && data.conversation_id.length > 0);
-    if (!upstream.ok || typeof credential !== 'string' || !credential || !validConversationId) {
+    const parsedCredential = extractConversationCredential(transport, data);
+    const credential = parsedCredential?.credential || '';
+    if (!upstream.ok || !credential) {
       const providerFailure = classifyElevenLabsError(upstream.status, data);
       let code = 'VOICE_TOKEN_FAILED';
       let error = 'ElevenLabs نتوانست اتصال مکالمه را آماده کند.';
@@ -358,7 +367,7 @@ router.get('/token', limiter, async (req, res) => {
       catch (_) { console.warn('[ORBIT X] voice context setup failed.'); }
     }
     return transport === 'websocket'
-      ? res.json({ signedUrl: credential, conversationId: data.conversation_id, transport })
+      ? res.json({ signedUrl: credential, ...(parsedCredential.conversationId ? { conversationId: parsedCredential.conversationId } : {}), transport })
       : res.json({ token: credential, transport });
   } catch (error) {
     console.warn('[ORBIT X] ElevenLabs conversation credential request failed:', {
