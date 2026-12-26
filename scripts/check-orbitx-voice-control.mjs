@@ -203,6 +203,7 @@ assert.ok(control.includes('function openSolverSection'), 'solver subpanels must
 assert.ok(control.includes('data-motion-mode'), 'motion preferences must use existing settings controls');
 assert.ok(control.includes('setFeedbackState'), 'key-sound and vibration controls must be state-aware');
 assert.ok(control.includes('historySearchQuery') && control.includes('toolSearchQuery'), 'search commands must route through existing search inputs');
+assert.equal((control.match(/if \(!await activatePanel\('calc'\)\) return false;/g) || []).length, 4, 'calculator-only settings must reveal the calculator panel before changing the control');
 assert.ok(control.includes('INTERIM_STABILITY_MS = 135'), 'early command recognition must retain a short stability guard');
 
 assert.doesNotMatch(control, /\beval\s*\(|new Function|fetch\s*\(|WebSocket|getUserMedia/i, 'voice-control module must not introduce executable model code, network or another speech transport');
