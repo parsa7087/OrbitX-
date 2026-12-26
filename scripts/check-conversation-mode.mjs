@@ -4,15 +4,15 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
 const server = (await readFile(new URL('../src/pages.js', import.meta.url), 'utf8')) + '\n' + (await readFile(new URL('../server.js', import.meta.url), 'utf8'));
 
-assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=15"><\/script>/,
+assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=16"><\/script>/,
   'the assembled page loads the newly cached conversation-mode script');
-assert.equal((server.match(/orbitx-conversation-mode\.js\?v=15/g) || []).length, 1,
+assert.equal((server.match(/orbitx-conversation-mode\.js\?v=16/g) || []).length, 1,
   'server injects exactly one conversation-mode script');
 assert.ok(server.indexOf("orbitV1495Html = orbitV1495Html.replace('</body>'") >= 0,
   'conversation-mode script is injected at the end of the assembled HTML body');
-assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context') < server.indexOf('orbitx-conversation-mode.js?v=15'),
+assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context') < server.indexOf('orbitx-conversation-mode.js?v=16'),
   'conversation mode loads after the attachment store and page scripts');
-assert.ok(server.indexOf('orbitx-conversation-mode.js?v=15') < server.indexOf('orbit-voice.js?v=1.8.1'),
+assert.ok(server.indexOf('orbitx-conversation-mode.js?v=16') < server.indexOf('orbit-voice.js?v=1.8.1'),
   'the voice engine remains loaded after the conversation UI module');
 assert.ok(server.includes("const orbitVoiceScript = '<script type=\"module\" src=\"/orbit-voice.js?v=1.8.1\"></script>';"),
   'the orbit-voice.js asset is versioned to refresh the live voice fixes');

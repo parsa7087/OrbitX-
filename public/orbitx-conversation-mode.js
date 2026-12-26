@@ -71,10 +71,10 @@
 #botPanel .obot-compose.ob-vc{opacity:0!important;pointer-events:none!important;transition:opacity .25s}
 #botPanel .obot-compose.ob-vc *{pointer-events:none!important}
 /* ── bottom dock (fixed to the screen's bottom edge, like Claude's voice mode) ── */
-.ob-dock{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);z-index:9001;display:grid;grid-template-columns:1fr 78px 1fr;align-items:center;column-gap:22px;direction:ltr;pointer-events:none;
+.ob-dock{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);z-index:9001;display:grid;grid-template-columns:minmax(0,1fr) 54px 54px 78px 54px minmax(0,1fr);align-items:center;column-gap:clamp(8px,2vw,16px);direction:ltr;pointer-events:none;
  opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s .45s}
 .ob-dock.show{opacity:1;visibility:visible;transition-delay:0s}
-.ob-dspk{justify-self:end}.ob-dend{justify-self:start}
+.ob-dset{grid-column:2}.ob-dspk{grid-column:3}.ob-dmic{grid-column:4}.ob-dend{grid-column:5}.ob-dset,.ob-dspk,.ob-dmic,.ob-dend{justify-self:center}
 .ob-db{--ob-mic-bg:color-mix(in srgb,var(--text,#f4f7ff) 13%,var(--bg2,#0b1220));position:relative;flex:none;display:grid;place-items:center;width:54px;height:54px;margin:0;padding:0;border:0;border-radius:50%;cursor:pointer;pointer-events:auto;
  color:var(--text,#f4f7ff);background:var(--ob-mic-bg);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);-webkit-tap-highlight-color:transparent;touch-action:manipulation;
  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--text,#f4f7ff) 16%,transparent),0 8px 22px -10px rgba(0,0,0,.7);
@@ -314,12 +314,13 @@ html.orbitx-reduce-motion .ob-vrow::before{animation:none!important;transition:n
   };
   const dock = mk('div', 'ob-dock');
   const dBtn = (cls, html, fn) => { const b = mk('button', 'ob-db ' + cls, html); b.type = 'button'; b.addEventListener('click', e => { e.preventDefault(); fn(); }); return b; };
+  const dSet = dBtn('ob-dset', sv(ICO.set), () => openSheet());
   const dSpk = dBtn('ob-dspk', sv(ICO.spkOn), () => { setSpeaker(!spkOn); buzz(6); });
   const dMic = dBtn('ob-dmic', '<span class="ob-mw"></span>' + sv(ICO.mic), () => setMuted(!muted));
   const dEnd = dBtn('ob-dend', sv(ICO.end), () => set(false));
   dMic.setAttribute('aria-pressed', 'false');
   dMic.querySelector('.ob-mw').append(cv);
-  dock.append(dSpk, dMic, dEnd);
+  dock.append(dSet, dSpk, dMic, dEnd);
   document.body.append(dock);
 
   const label = () => {
@@ -331,6 +332,7 @@ html.orbitx-reduce-motion .ob-vrow::before{animation:none!important;transition:n
   const setLabel = (b, l) => { b.setAttribute('aria-label', l); b.title = l; };
   const micLabel = () => setLabel(dMic, muted ? T('باز کردن میکروفون', 'Unmute microphone') : T('قطع میکروفون', 'Mute microphone'));
   function dockLabels() {
+    setLabel(dSet, T('تنظیمات صدای دستیار', 'Assistant voice settings'));
     micLabel();
     setLabel(dEnd, T('پایان مکالمه', 'End conversation'));
   }
