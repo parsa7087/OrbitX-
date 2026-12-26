@@ -272,7 +272,7 @@ function orbitFileFollowupIntent(message){
  const suffix=/(?:اسمش|سبکش|متنش|صداش|آهنگش|موزیکش|فایلش|ترجمه.?ش|خلاصه.?ش|بررسیش|تحلیلش|بخونش|بخوانش|پخشش|گوشش بده|(?:متن|اسم|سبک|صدا|آهنگ|موزیک|فایل|ترجمه|خلاصه|ادامه)(?:شو|ش رو|ش را|ش|اش))/i.test(value);
  const objectReference=reference||/(?:آهنگ|موزیک|موسیقی|ترانه|صوت|صدا|mp3|mpga|mpeg|m4a|wav|flac|ogg|opus|aac|فایل|پیوست|سند|pdf|docx?|xlsx?|pptx?|csv|txt|عکس|تصویر|image|photo)\s*(?:رو|را)/i.test(value);
  const nameMatch=value.match(/([A-Za-z0-9\u0600-\u06FF_(). -]{1,90}\.(?:mp3|mpga|mpeg|m4a|wav|flac|ogg|opus|aac|pdf|docx?|xlsx?|pptx?|csv|txt|png|jpe?g|webp))/i);
- if(!((objectReference&&(audio||image||document||suffix))||(suffix&&action)||(nameMatch&&action)))return null;
+ if(!((objectReference&&(audio||image||document||suffix))||(reference&&action)||(suffix&&action)||(nameMatch&&action)))return null;
  return{kind:audio?'audio':image?'image':document?'document':'any',filename:nameMatch?nameMatch[1].trim():''};
 }
 async function orbitResolvePreviousAttachmentContext(message,extra){
