@@ -1,383 +1,19 @@
-const VERSION = '1.1.0';
+import { parseVoiceCommand, normalizeVoiceCommand, advanceContext, isInterimSafe, isComplete, VOICE_CATALOG } from './orbitx-voice-nlu.js?v=2.0.0';
+import { CONTROLS, FIELDS, UNITS, SOLVER_TABS } from './orbitx-voice-registry.js?v=2.0.0';
+
+export { parseVoiceCommand, normalizeVoiceCommand };
+
+const VERSION = '2.0.0';
 const CONTROL_KEY = 'orbitx-voice-control-enabled-v1';
 const DEDUPE_MS = 1250;
 const INTERIM_STABILITY_MS = 135;
+const INTERIM_COMPLETE_MS = 70;
+const REFERENCE_TTL_MS = 30000;
+const CLARIFY_TTL_MS = 12000;
+const TURN_TTL_MS = 15000;
 
-const PANELS = [
-  ['calc', ['ماشین حساب', 'ماشینحساب', 'حساب', 'ماشین حساب علمی', 'ماشین حساب مهندسی', 'calculator', 'scientific calculator', 'calculator panel']],
-  ['history', ['تاریخچه', 'تاریخچه محاسبات', 'سوابق محاسبات', 'محاسبات قبلی', 'history', 'calculation history', 'recent calculations']],
-  ['tools', ['ابزارها', 'ابزارهای محاسباتی', 'ابزارهای سریع', 'ابزار کاربردی', 'tools', 'quick tools', 'utilities']],
-  ['math', ['حلگر', 'حل گر', 'حل گر ریاضی', 'حلگر ریاضی', 'حل مسائل', 'حل مسئله', 'حل معادلات', 'math solver', 'solver', 'math tools']],
-  ['themes', ['تم ها', 'تم', 'گالری تم', 'پوسته ها', 'ظاهر برنامه', 'رنگ بندی', 'themes', 'theme gallery', 'appearance', 'app theme']],
-  ['bot', ['بات', 'چت بات', 'دستیار', 'گفتگوی هوشمند', 'گفتگو با هوش مصنوعی', 'ربات', 'orbit bot', 'chatbot', 'assistant', 'bot']]
-].map(([id, aliases]) => ({ id, aliases }));
-
-const TOOLS = [
-  ['percent', ['درصد', 'درصدگیری', 'محاسبه درصد', 'درصد یک عدد', 'percentage', 'percent', 'percentage calculator']],
-  ['quadratic', ['معادله درجه دو', 'معادله درجه دوم', 'حل معادله درجه دو', 'معادله دوم', 'معادله مربعی', 'quadratic', 'quadratic equation', 'quadratic solver']],
-  ['mean', ['میانگین', 'میانگین اعداد', 'میانگین گیری', 'میانگین حسابی', 'average', 'mean', 'average calculator']],
-  ['convert', ['تبدیل سرعت', 'مبدل سرعت', 'سرعت سنج', 'واحد سرعت', 'speed conversion', 'speed converter', 'speed unit converter']],
-  ['stats', ['آمار', 'آمار توصیفی', 'آمار داده ها', 'تحلیل آماری', 'statistics', 'stats', 'descriptive statistics']],
-  ['circle', ['دایره', 'محاسبه دایره', 'محاسبات دایره', 'محیط و مساحت دایره', 'circle', 'circle calculator']],
-  ['temperature', ['دما', 'تبدیل دما', 'مبدل دما', 'حرارت', 'درجه حرارت', 'temperature', 'temperature converter', 'temperature conversion']],
-  ['time', ['زمان', 'تبدیل زمان', 'مبدل زمان', 'واحد زمان', 'time', 'time converter', 'time conversion']],
-  ['date', ['تاریخ', 'تبدیل تاریخ', 'مبدل تاریخ', 'تقویم', 'date', 'date converter', 'calendar converter']],
-  ['length', ['طول', 'تبدیل طول', 'مبدل طول', 'واحد طول', 'فاصله', 'length', 'length converter', 'length conversion']],
-  ['area', ['مساحت', 'تبدیل مساحت', 'مبدل مساحت', 'واحد مساحت', 'area', 'area converter', 'area conversion']],
-  ['pressure', ['فشار', 'تبدیل فشار', 'مبدل فشار', 'واحد فشار', 'pressure', 'pressure converter', 'pressure conversion']],
-  ['volume', ['حجم', 'تبدیل حجم', 'مبدل حجم', 'واحد حجم', 'volume', 'volume converter', 'volume conversion']],
-  ['energy', ['انرژی', 'تبدیل انرژی', 'مبدل انرژی', 'واحد انرژی', 'energy', 'energy converter', 'energy conversion']],
-  ['force', ['نیرو', 'تبدیل نیرو', 'مبدل نیرو', 'واحد نیرو', 'force', 'force converter', 'force conversion']],
-  ['density', ['چگالی', 'دانسیته', 'تبدیل چگالی', 'واحد چگالی', 'density', 'density converter', 'density conversion']],
-  ['power', ['توان', 'تبدیل توان', 'مبدل توان', 'قدرت', 'واحد توان', 'power', 'power converter', 'power conversion']]
-].map(([id, aliases]) => ({ id, aliases }));
-
-const THEMES = [
-  ['orbit', ['تاریک', 'تیره', 'حالت تاریک', 'پیش فرض', 'پیشفرض', 'orbit', 'dark', 'dark mode', 'default theme']],
-  ['light', ['روشن', 'حالت روشن', 'سفید', 'light', 'light mode']],
-  ['midnight', ['نیمه شب', 'نیمه‌شب', 'midnight']],
-  ['emerald', ['زمردی', 'سبز زمردی', 'emerald']],
-  ['aurora', ['شفق', 'آورورا', 'aurora']],
-  ['sunset', ['غروب', 'خورشیدی غروب', 'sunset']],
-  ['rose', ['رز', 'صورتی', 'rose']],
-  ['graphite', ['گرافیت', 'گرافیتی', 'graphite']],
-  ['cobalt', ['کبالت', 'آبی کبالت', 'cobalt']],
-  ['amethyst', ['آمیتیست', 'بنفش', 'amethyst']],
-  ['citrus', ['مرکبات', 'لیمو', 'citrus']],
-  ['copper', ['مسی', 'مس', 'copper']],
-  ['neonflux', ['نئون', 'نئونی', 'neon flux', 'neonflux']],
-  ['oceandeep', ['اقیانوس عمیق', 'اقیانوس', 'آبی اقیانوسی', 'oceandeep', 'ocean deep']],
-  ['solarflare', ['شراره خورشیدی', 'خورشیدی', 'solar flare', 'solarflare']],
-  ['cherrypulse', ['ضربان گیلاس', 'گیلاسی', 'cherry pulse', 'cherrypulse']],
-  ['obsidian', ['ابسیدین', 'مشکی', 'سیاه', 'obsidian']],
-  ['sakura', ['ساکورا', 'شکوفه گیلاس', 'sakura']],
-  ['mintgelato', ['نعنایی', 'بستنی نعنایی', 'mint gelato', 'mintgelato']],
-  ['saffron', ['زعفرانی', 'طلایی زعفرانی', 'saffron']],
-  ['lavendermist', ['مه اسطوخودوس', 'اسطوخودوس', 'یاسی', 'lavender mist', 'lavendermist']],
-  ['lapisgold', ['لاجوردی طلایی', 'لاجوردی', 'lapis gold', 'lapisgold']]
-].map(([id, aliases]) => ({ id, aliases }));
-
-
-const SOLVER_SECTIONS = [
-  ['fraction', 'solveFraction', ['کسر', 'کسرها', 'محاسبه کسر', 'محاسبه کسرها', 'حل کسر', 'حل کسرها', 'ماشین حساب کسر', 'fraction', 'fractions', 'fraction calculator', 'fraction solver']],
-  ['inequality', 'solveIneq', ['نامعادله', 'نامعادله خطی', 'حل نامعادله', 'حل نامعادله خطی', 'معادله نامساوی', 'inequality', 'linear inequality', 'inequality solver']],
-  ['system', 'solveSystem', ['دستگاه', 'دستگاه معادلات', 'دستگاه دو معادله', 'دستگاه معادلات خطی', 'حل دستگاه', 'حل دستگاه معادلات', 'system of equations', 'linear system', 'equation system']],
-  ['matrix', 'solveMatrix', ['ماتریس', 'ماتریس ها', 'محاسبات ماتریس', 'عملیات ماتریس', 'حل ماتریس', 'matrix', 'matrices', 'matrix calculator', 'matrix operations']],
-  ['trig', 'trigGraphCard', ['نمودار مثلثاتی', 'نمودار توابع مثلثاتی', 'نمودار سینوس', 'نمودار کسینوس', 'رسم نمودار مثلثاتی', 'تابع مثلثاتی', 'trigonometric graph', 'trig graph', 'trigonometry graph']],
-  ['limit', 'limitCalculatorCard', ['حد', 'حد تابع', 'محاسبه حد', 'ماشین حساب حد', 'حل حد', 'حد و پیوستگی', 'limit', 'limits', 'limit calculator']],
-  ['derivative', 'calculusDerivativeTab', ['مشتق', 'مشتق گیری', 'مشتق گیری تابع', 'حل مشتق', 'مشتق تابع', 'مشتق حسابان', 'derivative', 'differentiate', 'differentiation']],
-  ['integral', 'calculusIntegralTab', ['انتگرال', 'انتگرال گیری', 'انتگرال گیری تابع', 'حل انتگرال', 'انتگرال تابع', 'integral', 'integrate', 'integration']]
-].map(([id, element, aliases]) => ({ id, element, aliases }));
-
-const TARGET_STOP_WORDS = new Set((
-  'لطفا خواهشا خواهش میکنم میشه میتونی میتونید میخواهم میخوام میخام میخاستم میخواستم یه یک من منو من را برای برام برامن لطفا please kindly can could would you will i want to for me the a an app program section panel page tab screen tool go goto into in my bring up open show switch change set apply select enable disable turn on off take navigate enter launch visit برو بروید برم بریم برو تو به داخل تو صفحه بخش قسمت تب پنل منو رو را واسه به سمت سمت بالا باز بازش کن کنید کنی کنین بکن بکنش بیار بیاربالا نشون نمایش بده بدید انتخاب اعمال فعال خاموش قطع وصل ساکت بیصدا mute unmute ممنون زحمت ابزار'
-).split(' '));
-
-const PREPARED_MATCH_INDEX = new Map();
-const KNOWN_TARGET_TOKENS = new Set();
-for (const group of [PANELS, TOOLS, THEMES, SOLVER_SECTIONS]) {
-  const prepared = [];
-  for (const entry of group) {
-    for (const alias of entry.aliases) {
-      const phrase = normalizeVoiceCommand(alias).split(' ')
-        .filter(token => token && !TARGET_STOP_WORDS.has(token));
-      if (!phrase.length) continue;
-      phrase.forEach(token => KNOWN_TARGET_TOKENS.add(token));
-      prepared.push({ entry, phrase, joinedLength: phrase.join('').length });
-    }
-  }
-  PREPARED_MATCH_INDEX.set(group, prepared);
-}
-
-const NEGATIVE_ACTION = /(?:\b(?:dont|do not|never|not|cannot|can't|won't)\b|نکن(?:م|ی|ید|ه|ین|ش)?|نکنه|انجام نده|اجرا نکن)/u;
-const OPEN_COMMAND = /(?:\b(?:open|show(?:\s+me)?|bring(?:\s+me)?(?:\s+up)?|go\s+to|goto|switch\s+to|navigate\s+to|take\s+me\s+to|enter|launch|visit|display|load|pull\s+up)\b|(?:باز(?:ش)?\s+(?:کن|کنی|کنید|کنین|بکن|بکنید)|بیار(?:ی|ید)?(?:\s+بالا)?|نشون\s+بده|نشونم\s+بده|نمایش\s+بده|نمایش\s+بدهید|برو(?:ید)?(?:\s+(?:به|تو|داخل|سمت))?|برم\s+(?:به|تو|داخل)|بریم\s+(?:به|تو|داخل)|ببر(?:م)?\s+(?:به|تو|داخل)|وارد\s+شو|وارد\s+بشو|بزن\s+به|بیارش|بیار\s+بالا))/u;
-const CHANGE_COMMAND = /(?:\b(?:set|apply|change|switch\s+to|select|enable|disable|turn\s+(?:on|off)|choose)\b|(?:فعال\s+(?:کن|کنید|کنین|بکن|بکنید)|غیرفعال\s+(?:کن|کنید|کنین)|اعمال\s+کن|انتخاب\s+کن|بذار|بگذار|عوض\s+کن|تغییر\s+بده|تغییر\s+کن|روشن\s+کن|خاموش\s+کن|وصل\s+کن|بزن|تنظیم\s+کن))/u;
-const ENABLE_COMMAND = /(?:\b(?:enable|turn\s+on|switch\s+on|activate)\b|(?:فعال|روشن|وصل)\s+(?:کن|کنید|کنین|بکن|بکنید)|(?:انگلیسی|فارسی)\s+(?:کن|بکن))/u;
-const DISABLE_COMMAND = /(?:\b(?:disable|turn\s+off|switch\s+off|deactivate)\b|(?:خاموش|غیرفعال|غیر\s+فعال|قطع)\s+(?:کن|کنید|کنین|بکن|بکنید))/u;
-const MUTE_COMMAND = /(?:\b(?:mute|silence|disable)\b|\bturn\s+off\b|\bstop\s+audio\b|(?:بی\s*صدا|بیصدا|ساکت|قطع|خاموش)(?:ش)?\s+(?:کن|کنید|کنین|بکن|بکنید|بکنش))/u;
-const UNMUTE_COMMAND = /(?:\b(?:unmute|enable|resume\s+audio)\b|\bturn\s+on\b|(?:با\s+صدا|از\s+بی\s*صدا\s+خارج|از\s+حالت\s+سکوت\s+خارج|روشن|فعال|وصل)\s+(?:کن|کنید|کنین|بکن|بکنید))/u;
-const END_CONVERSATION_COMMAND = /(?:\b(?:end|stop|finish|close|exit)\s+(?:the\s+)?(?:conversation|voice\s+mode|voice\s+chat)\b|(?:تمام(?:ش)?|تموم(?:ش)?|پایان|خاتمه|متوقف|قطع)(?:\s+(?:کن|کنید|کنین|بده|ببند))|ببند\s+(?:کن|کنید)?|خروج\s+کن)/u;
-const CLOSE_COMMAND = /(?:\b(?:close|hide|exit|leave|collapse|turn\s+off|disable)\b|(?:ببند|ببندش|بسته\s+کن|جمع\s+کن|خارج\s+شو|برگرد|برو\s+بیرون|خاموش\s+کن|غیرفعال\s+کن))/u;
-const SEARCH_COMMAND = /(?:\b(?:search|find|look\s+for)\b|(?:جستجو|جست\s*وجو|بگرد|پیدا\s+کن|دنبالش\s+بگرد))/u;
-
-export function normalizeVoiceCommand(value) {
-  const faDigits = '۰۱۲۳۴۵۶۷۸۹';
-  const arDigits = '٠١٢٣٤٥٦٧٨٩';
-  return String(value == null ? '' : value).normalize('NFKC').toLowerCase()
-    .replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه')
-    .replace(/[ۀة]/g, 'ه').replace(/[\u064b-\u065f\u0670\u0640]/g, '').replace(/[\u200c\u200d]/g, ' ')
-    .replace(/[۰-۹]/g, ch => String(faDigits.indexOf(ch)))
-    .replace(/[٠-٩]/g, ch => String(arDigits.indexOf(ch)))
-    .replace(/[،؛؟?!.,:;'"“”(){}\[\]<>]/g, ' ').replace(/[‐‑‒–—_-]/g, ' ')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
-}
-
-function tokenDistanceOne(a, b) {
-  if (a === b) return true;
-  if (!a || !b || Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 4) return false;
-  let i = 0, j = 0, edits = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { i++; j++; continue; }
-    if (++edits > 1) return false;
-    if (a.length > b.length) i++;
-    else if (b.length > a.length) j++;
-    else { i++; j++; }
-  }
-  if (i < a.length || j < b.length) edits++;
-  return edits <= 1;
-}
-
-function canonicalTargetToken(token, aliasTokens) {
-  if (aliasTokens.has(token)) return token;
-  if (token.length > 4 && token.endsWith('و') && aliasTokens.has(token.slice(0, -1))) return token.slice(0, -1);
-  if (token.length > 5 && token.endsWith('رو') && aliasTokens.has(token.slice(0, -2))) return token.slice(0, -2);
-  return token;
-}
-
-
-function targetTokens(value, alreadyNormalized = false) {
-  const normalized = alreadyNormalized ? String(value || '') : normalizeVoiceCommand(value);
-  return normalized.split(' ')
-    .filter(Boolean)
-    .filter(token => !TARGET_STOP_WORDS.has(token))
-    .map(token => canonicalTargetToken(token, KNOWN_TARGET_TOKENS));
-}
-
-function findEntryMatch(value, entries, sharedTokens) {
-  const heardTokens = sharedTokens || targetTokens(value);
-  const prepared = PREPARED_MATCH_INDEX.get(entries) || [];
-  let best = null;
-  let bestScore = -1;
-  for (const item of prepared) {
-    const phrase = item.phrase;
-    if (phrase.length > heardTokens.length) continue;
-    for (let start = 0; start <= heardTokens.length - phrase.length; start++) {
-      let edits = 0, matches = true;
-      for (let j = 0; j < phrase.length; j++) {
-        const heard = heardTokens[start + j], expected = phrase[j];
-        if (heard === expected) continue;
-        if (edits === 0 && tokenDistanceOne(heard, expected)) { edits++; continue; }
-        matches = false;
-        break;
-      }
-      if (!matches) continue;
-      const score = phrase.length * 100 + item.joinedLength + (edits ? 0 : 4);
-      if (score > bestScore) {
-        best = { entry: item.entry, score };
-        bestScore = score;
-      } else if (score === bestScore && best && best.entry.id !== item.entry.id) {
-        best = null;
-      }
-    }
-  }
-  return best;
-}
-
-function hasAction(text, pattern) {
-  return pattern.test(text) && !NEGATIVE_ACTION.test(text);
-}
-
-function requestedOnOff(text) {
-  const off = DISABLE_COMMAND.test(text) || MUTE_COMMAND.test(text) || CLOSE_COMMAND.test(text);
-  const on = ENABLE_COMMAND.test(text) || UNMUTE_COMMAND.test(text) || OPEN_COMMAND.test(text);
-  if (off === on) return null;
-  return on ? 'on' : 'off';
-}
-
-function historySearchQuery(text) {
-  const patterns = [
-    /(?:در\s+)?تاریخچه(?:\s+(?:محاسبات|قبلی))?.*?(?:برای|دنبال)\s+(.+)$/u,
-    /(?:جستجو|جست\s*وجو|بگرد|پیدا\s+کن).*?تاریخچه.*?(?:برای|دنبال)?\s+(.+)$/u,
-    /\b(?:search|find)\s+(?:in\s+)?(?:the\s+)?history\s+(?:for\s+)?(.+)$/u
-  ];
-  for (const pattern of patterns) {
-    const match = text.match(pattern);
-    if (match && match[1] && match[1].trim().length >= 2) return match[1].trim().replace(/\s+(?:بگرد|بگردید|بگردین|پیدا کن|پیدا کنید|جستجو کن|جستجو کنید|search|find)$/u, '').trim();
-  }
-  return '';
-}
-
-function toolSearchQuery(text) {
-  const patterns = [
-    /(?:ابزارها?|ابزارهای\s+(?:محاسباتی|سریع)).*?(?:برای|دنبال)\s+(.+)$/u,
-    /(?:جستجو|جست\s*وجو|بگرد|پیدا\s+کن).*?(?:در\s+)?ابزارها?.*?(?:برای|دنبال)?\s+(.+)$/u,
-    /\b(?:search|find)\s+(?:the\s+)?tools?\s+(?:for\s+)?(.+)$/u
-  ];
-  for (const pattern of patterns) {
-    const match = text.match(pattern);
-    if (match && match[1] && match[1].trim().length >= 2) return match[1].trim();
-  }
-  return '';
-}
-
-export function parseVoiceCommand(value) {
-  const text = normalizeVoiceCommand(value);
-  if (!text || text.length > 240 || NEGATIVE_ACTION.test(text)) return null;
-  const heardTokens = targetTokens(text, true);
-
-  const mic = /(?:میکروفون(?:و)?|میکروفن|میک(?:روفون)?\b|mic\b|microphone)/u.test(text);
-  const controlSubject = /(?:کنترل برنامه|کنترل صوتی|کنترل با صدا|voice control|app control|voice app control)/u.test(text);
-  const keySoundSubject = /(?:صدای کلیدها|صدای دکمه ها|صدای دکمه|صدای صفحه کلید|key sounds?|keyboard sounds?)/u.test(text);
-  const speaker = !controlSubject && !keySoundSubject &&
-    /(?:صدای دستیار|صدای برنامه|بلندگو|اسپیکر|speaker|assistant audio|assistant voice|صدا)/u.test(text);
-  const mutedAction = MUTE_COMMAND.test(text);
-  const unmutedAction = UNMUTE_COMMAND.test(text);
-
-  if (mic && mutedAction) return { type: 'mute-mic', fa: 'میکروفون بی‌صدا شد', en: 'Microphone muted' };
-  if (mic && unmutedAction) return { type: 'unmute-mic', fa: 'میکروفون فعال شد', en: 'Microphone enabled' };
-  if (speaker && mutedAction && !unmutedAction) return { type: 'mute-speaker', fa: 'صدای دستیار قطع شد', en: 'Assistant audio muted' };
-  if (speaker && unmutedAction) return { type: 'unmute-speaker', fa: 'صدای دستیار فعال شد', en: 'Assistant audio enabled' };
-
-  const conversationSubject = /(?:مکالمه|گفتگو|گفت و گو|چت صوتی|حالت صوتی|voice mode|conversation|voice chat)/u.test(text);
-  if (conversationSubject && hasAction(text, END_CONVERSATION_COMMAND)) {
-    return { type: 'stop-conversation', fa: 'مکالمه پایان یافت', en: 'Conversation ended' };
-  }
-
-  const voiceSettingsSubject = /(?:تنظیمات صدا|تنظیمات صوت|انتخاب صدا|صدای دستیار|صداهای دستیار|voice settings|assistant voice settings|voice selection|choose voice)/u.test(text);
-  if (voiceSettingsSubject && hasAction(text, OPEN_COMMAND)) {
-    return { type: 'open-settings', fa: 'تنظیمات صدای دستیار', en: 'Assistant voice settings' };
-  }
-
-  if (controlSubject && CHANGE_COMMAND.test(text)) {
-    if (DISABLE_COMMAND.test(text)) return { type: 'disable-control', fa: 'کنترل صوتی برنامه خاموش شد', en: 'Voice app control disabled' };
-    if (ENABLE_COMMAND.test(text)) return { type: 'enable-control', fa: 'کنترل صوتی برنامه روشن شد', en: 'Voice app control enabled' };
-  }
-
-  const state = requestedOnOff(text);
-  const settingsSubject = /(?:تنظیمات(?: کلی| برنامه| اپلیکیشن)?|preferences|app settings|settings panel)/u.test(text);
-  if (settingsSubject && (hasAction(text, OPEN_COMMAND) || hasAction(text, CLOSE_COMMAND))) {
-    return { type: 'app-settings', value: CLOSE_COMMAND.test(text) ? 'close' : 'open',
-      fa: CLOSE_COMMAND.test(text) ? 'تنظیمات برنامه بسته شد' : 'تنظیمات برنامه باز شد',
-      en: CLOSE_COMMAND.test(text) ? 'App settings closed' : 'App settings opened' };
-  }
-
-  const themeStudioSubject = /(?:استودیو(?:ی)? تم|استودیوی شخصی سازی تم|شخصی سازی تم|سفارشی سازی تم|theme studio|custom theme studio|theme customizer)/u.test(text);
-  if (themeStudioSubject && hasAction(text, OPEN_COMMAND)) {
-    return { type: 'open-studio', value: 'theme', fa: 'استودیوی تم باز شد', en: 'Theme studio opened' };
-  }
-  const keyStudioSubject = /(?:استودیو(?:ی)? (?:دکمه|کلید)|استودیوی دکمه ها|شخصی سازی (?:دکمه|کلید)|سفارشی سازی (?:دکمه|کلید)|button studio|key studio|button customizer)/u.test(text);
-  if (keyStudioSubject && hasAction(text, OPEN_COMMAND)) {
-    return { type: 'open-studio', value: 'keys', fa: 'استودیوی کلیدها باز شد', en: 'Key studio opened' };
-  }
-
-  const fullscreenSubject = /(?:تمام صفحه|تمام‌صفحه|صفحه کامل|full screen|fullscreen)/u.test(text);
-  const fullscreenState = state || (/(?:تمام صفحه|تمام‌صفحه|صفحه کامل)\s+(?:کن|بکن|فعال کن)/u.test(text) ? 'on' : null);
-  if (fullscreenSubject && fullscreenState) {
-    return { type: 'fullscreen', value: fullscreenState, fa: fullscreenState === 'on' ? 'حالت تمام‌صفحه فعال شد' : 'از حالت تمام‌صفحه خارج شد',
-      en: fullscreenState === 'on' ? 'Fullscreen enabled' : 'Fullscreen disabled' };
-  }
-
-  const languageSubject = /(?:زبان برنامه|زبان رابط|زبان|language|app language)/u.test(text);
-  const wantsEnglish = /(?:انگلیسی|english|انگلیش)/u.test(text);
-  const wantsPersian = /(?:فارسی|پارسی|persian|farsi)/u.test(text);
-  if (languageSubject && (CHANGE_COMMAND.test(text) || /(?:انگلیسی|فارسی)\s+(?:کن|بکن)/u.test(text)) && wantsEnglish !== wantsPersian) {
-    return { type: 'language', value: wantsEnglish ? 'en' : 'fa',
-      fa: wantsEnglish ? 'زبان برنامه انگلیسی شد' : 'زبان برنامه فارسی شد',
-      en: wantsEnglish ? 'App language set to English' : 'App language set to Persian' };
-  }
-  if (!languageSubject && (wantsEnglish || wantsPersian) && /(?:زبان برنامه را|برنامه را|برنامه رو).*(?:کن|بکن)/u.test(text)) {
-    return { type: 'language', value: wantsEnglish ? 'en' : 'fa',
-      fa: wantsEnglish ? 'زبان برنامه انگلیسی شد' : 'زبان برنامه فارسی شد',
-      en: wantsEnglish ? 'App language set to English' : 'App language set to Persian' };
-  }
-
-  const motionSubject = /(?:کاهش حرکت|حرکت(?: برنامه| رابط)?|انیمیشن ها|انیمیشن|motion|animations?)/u.test(text);
-  if (motionSubject && (CHANGE_COMMAND.test(text) || OPEN_COMMAND.test(text) || /(?:خودکار|اتوماتیک|کامل)\s+کن/u.test(text))) {
-    let motion = '';
-    if (/(?:خودکار|اتوماتیک|automatic|auto)/u.test(text)) motion = 'auto';
-    else if (/(?:کاهش|کم|روان تر? و ساده|غیرفعال کردن انیمیشن|خاموش|reduce|reduced|off|disable|turn off)/u.test(text)) motion = 'reduce';
-    else if (/(?:کامل|عادی|همه حرکت|فعال کردن انیمیشن|روشن|full motion|full|normal|on|enable|turn on)/u.test(text)) motion = 'full';
-    if (motion) return { type: 'motion', value: motion,
-      fa: motion === 'auto' ? 'حرکت روی حالت خودکار قرار گرفت' : motion === 'reduce' ? 'کاهش حرکت فعال شد' : 'حرکت کامل فعال شد',
-      en: motion === 'auto' ? 'Motion set to automatic' : motion === 'reduce' ? 'Reduced motion enabled' : 'Full motion enabled' };
-  }
-
-  if (keySoundSubject && state) {
-    return { type: 'key-sound', value: state, fa: state === 'on' ? 'صدای کلیدها روشن شد' : 'صدای کلیدها خاموش شد',
-      en: state === 'on' ? 'Key sounds enabled' : 'Key sounds disabled' };
-  }
-  const vibrationSubject = /(?:ویبره|لرزش|بازخورد لرزشی|vibration|haptic feedback|haptics)/u.test(text);
-  if (vibrationSubject && state) {
-    return { type: 'vibration', value: state, fa: state === 'on' ? 'بازخورد لرزشی روشن شد' : 'بازخورد لرزشی خاموش شد',
-      en: state === 'on' ? 'Vibration enabled' : 'Vibration disabled' };
-  }
-  const feedbackSubject = /(?:بازخورد کلیدها|تنظیمات بازخورد|feedback settings|key feedback)/u.test(text);
-  if (feedbackSubject && hasAction(text, OPEN_COMMAND)) {
-    return { type: 'open-feedback', fa: 'تنظیمات بازخورد کلیدها باز شد', en: 'Key feedback settings opened' };
-  }
-
-  const scientificSubject = /(?:نماد علمی|نمایش علمی|حالت اعشاری|نمایش اعشاری|scientific notation|decimal notation|scientific format)/u.test(text);
-  if (scientificSubject && (CHANGE_COMMAND.test(text) || OPEN_COMMAND.test(text))) {
-    const sci = /(?:نماد علمی|نمایش علمی|scientific)/u.test(text);
-    const decimal = /(?:اعشاری|decimal)/u.test(text);
-    if (sci !== decimal) return { type: 'scientific', value: sci ? 'sci' : 'decimal',
-      fa: sci ? 'نمایش نماد علمی فعال شد' : 'نمایش اعشاری فعال شد',
-      en: sci ? 'Scientific notation enabled' : 'Decimal display enabled' };
-  }
-
-  const moreSubject = /(?:نمادهای بیشتر|نمادهای ریاضی|ابزارهای بیشتر|پنل نمادها|more symbols|more tools|symbol panel)/u.test(text);
-  if (moreSubject && (hasAction(text, OPEN_COMMAND) || hasAction(text, CLOSE_COMMAND))) {
-    const closing = CLOSE_COMMAND.test(text);
-    return { type: 'more-panel', value: closing ? 'close' : 'open',
-      fa: closing ? 'پنل نمادهای بیشتر بسته شد' : 'پنل نمادهای بیشتر باز شد',
-      en: closing ? 'More symbols panel closed' : 'More symbols panel opened' };
-  }
-
-  const memorySubject = /(?:حافظه ماشین حساب|حافظه محاسباتی|حافظه و نمایش|calculator memory|calculation memory|memory panel)/u.test(text);
-  if (memorySubject && hasAction(text, OPEN_COMMAND)) {
-    return { type: 'memory-panel', fa: 'پنل حافظهٔ ماشین‌حساب باز شد', en: 'Calculator memory panel opened' };
-  }
-
-  const historySubject = /(?:تاریخچه|محاسبات قبلی|calculation history|history)/u.test(text);
-  const filterExact = /(?:دقیق|موارد دقیق|exact)/u.test(text);
-  const filterApprox = /(?:تقریبی|تخمینی|approximate|approx)/u.test(text);
-  const filterAll = /(?:همه|تمام موارد|all entries|all history)/u.test(text);
-  if (historySubject && (filterExact || filterApprox || filterAll) && hasAction(text, OPEN_COMMAND)) {
-    const filter = filterExact ? 'exact' : filterApprox ? 'approx' : 'all';
-    return { type: 'history-filter', value: filter,
-      fa: filter === 'exact' ? 'فقط محاسبات دقیق نمایش داده می‌شوند' : filter === 'approx' ? 'محاسبات تقریبی نمایش داده می‌شوند' : 'همهٔ محاسبات نمایش داده می‌شوند',
-      en: filter === 'exact' ? 'Showing exact calculations' : filter === 'approx' ? 'Showing approximate calculations' : 'Showing all calculations' };
-  }
-  if (historySubject && SEARCH_COMMAND.test(text)) {
-    const query = historySearchQuery(text);
-    if (query) return { type: 'history-search', value: query, fa: 'جست‌وجوی تاریخچه: ' + query, en: 'History search: ' + query };
-  }
-
-  const toolSearchSubject = /(?:ابزارها|ابزارهای محاسباتی|quick tools|tools? panel|tools?)/u.test(text);
-  if (toolSearchSubject && SEARCH_COMMAND.test(text)) {
-    const query = toolSearchQuery(text);
-    if (query) return { type: 'tool-search', value: query, fa: 'جست‌وجوی ابزارها: ' + query, en: 'Tool search: ' + query };
-  }
-
-  const solverMatch = findEntryMatch(text, SOLVER_SECTIONS, heardTokens);
-  if (solverMatch && hasAction(text, OPEN_COMMAND)) {
-    return { type: 'solver-section', value: solverMatch.entry.id, fa: 'رفتن به بخش حل‌گر: ' + solverMatch.entry.id,
-      en: 'Opening solver section: ' + solverMatch.entry.id };
-  }
-
-  const radians = /(?:رادیان|رادیانی|radians?|rad mode)/u.test(text);
-  const degrees = /(?:حالت درجه|درجه ها|درجه‌ها|degree mode|degrees?)/u.test(text);
-  if (radians && CHANGE_COMMAND.test(text)) return { type: 'angle', value: 'rad', fa: 'حالت رادیان فعال شد', en: 'Radian mode enabled' };
-  if (degrees && CHANGE_COMMAND.test(text) && !/درجه (?:دو|دوم)/u.test(text)) return { type: 'angle', value: 'deg', fa: 'حالت درجه فعال شد', en: 'Degree mode enabled' };
-
-  const themeSubject = /(?:تم|پوسته|رنگ بندی|ظاهر برنامه|theme|appearance)/u.test(text);
-  if (themeSubject && CHANGE_COMMAND.test(text)) {
-    const theme = findEntryMatch(text, THEMES, heardTokens)?.entry;
-    if (theme) return { type: 'theme', value: theme.id, fa: 'تغییر تم', en: 'Change theme' };
-  }
-
-  if (!hasAction(text, OPEN_COMMAND)) return null;
-  const panelMatch = findEntryMatch(text, PANELS, heardTokens);
-  const toolMatch = findEntryMatch(text, TOOLS, heardTokens);
-  if (panelMatch && toolMatch) {
-    if (toolMatch.score > panelMatch.score) return { type: 'tool', value: toolMatch.entry.id, fa: 'باز کردن ابزار', en: 'Open tool' };
-    if (panelMatch.score > toolMatch.score) return { type: 'navigate', value: panelMatch.entry.id, fa: 'رفتن به بخش برنامه', en: 'Navigate to app section' };
-    return null;
-  }
-  if (toolMatch) return { type: 'tool', value: toolMatch.entry.id, fa: 'باز کردن ابزار', en: 'Open tool' };
-  if (panelMatch) return { type: 'navigate', value: panelMatch.entry.id, fa: 'رفتن به بخش برنامه', en: 'Navigate to app section' };
-  return null;
-}
+const CONTROL_BY_KEY = new Map(CONTROLS.map(c => [c.key, c]));
+const FIELD_BY_KEY = new Map(FIELDS.map(f => [f.key, f]));
 
 function installVoiceControl() {
   const doc = document;
@@ -527,7 +163,26 @@ function installVoiceControl() {
     if (!card || card.disabled) return false;
     card.hidden = false;
     card.click();
-    return true;
+    /* The app animates theme changes and queues clicks made mid-animation: confirm the real result. */
+    for (let attempt = 0; attempt < 60; attempt++) {
+      if (root.getAttribute('data-theme') === id) return true;
+      await wait(50);
+    }
+    return false;
+  }
+
+  async function openFeedback() {
+    if (!await ensureAppSettingsOpen()) return false;
+    const popover = doc.getElementById('feedbackPopover');
+    const keyPanel = doc.getElementById('orbitKeySettingsPanel');
+    if (keyPanel && keyPanel.hidden && popover && keyPanel.contains(popover)) {
+      if (!await execute({ type: 'open-studio', value: 'keys' })) return false;
+      await wait(60);
+    }
+    const trigger = doc.getElementById('feedbackTrigger');
+    if (!trigger || !popover) return false;
+    if (popover.hidden) trigger.click();
+    return !popover.hidden;
   }
 
 
@@ -572,18 +227,19 @@ function installVoiceControl() {
   }
 
   async function openSolverSection(id) {
-    const entry = SOLVER_SECTIONS.find(item => item.id === id);
+    const entry = VOICE_CATALOG.solvers.find(item => item.id === id);
     if (!entry || !await activatePanel('math')) return false;
     await wait(35);
+    const tabButton = doc.getElementById('orbit-solver-tab-v338-' + SOLVER_TABS[id]);
+    if (tabButton) { tabButton.click(); await wait(30); }
     const target = doc.getElementById(entry.element);
     if (!target) return false;
     if (id === 'derivative' || id === 'integral') {
-      const tab = target;
-      if (!tab.classList.contains('active') && tab.getAttribute('aria-selected') !== 'true') tab.click();
+      if (!target.classList.contains('active') && target.getAttribute('aria-selected') !== 'true') target.click();
     }
     const anchor = (id === 'derivative' || id === 'integral')
-      ? doc.getElementById('solveCalculusCard')
-      : (target.closest('.solver-card') || target.closest('section') || target);
+      ? doc.getElementById('orbit-solver-card-v338-7')
+      : (target.closest('[id^="orbit-solver-card-v338-"]') || target);
     if (!anchor) return false;
     try {
       anchor.scrollIntoView({ behavior: window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -593,19 +249,207 @@ function installVoiceControl() {
     return true;
   }
 
+  const shown = el => !!el && el.getClientRects().length > 0 && !el.closest('[hidden]');
+  const isOpen = id => { const el = doc.getElementById(id); return !!el && !el.hidden; };
+  const activeToolId = () => {
+    const workspace = doc.getElementById('toolWorkspace');
+    if (!workspace || workspace.hidden) return '';
+    const card = doc.querySelector('#toolsPanel .tool-grid [data-tool].active');
+    return card ? card.dataset.tool : openedTool;
+  };
+  let openedTool = '';
+  doc.addEventListener('click', event => {
+    const card = event.target && event.target.closest ? event.target.closest('#toolsPanel .tool-grid [data-tool]') : null;
+    if (card) openedTool = card.dataset.tool;
+  }, true);
+
+  /* What is on screen now; used to resolve "this" and same-named controls. */
+  function readContext() {
+    const tab = doc.querySelector('.tab.active[data-panel]');
+    const panel = tab ? tab.dataset.panel : '';
+    let solver = '';
+    if (panel === 'math') {
+      const index = [0, 1, 2, 3, 4, 5, 6, 7].find(i => doc.getElementById('orbit-solver-tab-v338-' + i)?.getAttribute('aria-selected') === 'true' ||
+        doc.getElementById('orbit-solver-tab-v338-' + i)?.classList.contains('active'));
+      solver = index === 7
+        ? (doc.getElementById('calculusIntegralTab')?.getAttribute('aria-selected') === 'true' ? 'integral' : 'derivative')
+        : Object.keys(SOLVER_TABS).find(key => SOLVER_TABS[key] === index) || '';
+    }
+    const now = Date.now();
+    return {
+      panel, solver, tool: panel === 'tools' ? activeToolId() : '',
+      settings: isOpen('orbitSettingsPanel'), keystudio: isOpen('orbitKeySettingsPanel'),
+      last: lastCommand && now - lastCommandAt < REFERENCE_TTL_MS ? lastCommand : null,
+      pending: pendingOptions && now - pendingAt < CLARIFY_TTL_MS ? pendingOptions : null
+    };
+  }
+
+  /* Bring the screen that owns a registry entry into view. */
+  async function openContext(ctx) {
+    const [head, sub] = ctx.split(':');
+    if (head === 'calc') return activatePanel('calc');
+    if (head === 'calc-more') return execute({ type: 'more-panel', value: 'open' });
+    if (head === 'memory') return execute({ type: 'memory-panel', value: 'open' });
+    if (head === 'history' || head === 'tools' || head === 'themes' || head === 'bot') return activatePanel(head);
+    if (head === 'tool') return sub ? (activeToolId() === sub && doc.querySelector('.tab.active[data-panel="tools"]') ? true : openTool(sub)) : !!activeToolId();
+    if (head === 'solver') {
+      const current = readContext().solver;
+      return current === sub ? true : openSolverSection(sub);
+    }
+    if (head === 'settings') return ensureAppSettingsOpen();
+    if (head === 'layout-menu') {
+      if (!await openContext('keystudio')) return false;
+      const trigger = doc.getElementById('keyLayoutTrigger');
+      if (!trigger) return false;
+      if (trigger.getAttribute('aria-expanded') !== 'true') { trigger.click(); await wait(40); }
+      return true;
+    }
+    if (head === 'feedback') return openFeedback();
+    if (head === 'keystudio') return isOpen('orbitKeySettingsPanel') ? true : execute({ type: 'open-studio', value: 'keys' });
+    if (head === 'themestudio') {
+      if (!await activatePanel('themes')) return false;
+      const trigger = doc.getElementById('ctsStudioToggle');
+      if (!trigger) return false;
+      if (trigger.getAttribute('aria-expanded') !== 'true') { trigger.click(); await wait(80); }
+      return trigger.getAttribute('aria-expanded') === 'true';
+    }
+    return false;
+  }
+
+  /* Only selectors written in the registry are ever queried; heard text never becomes a selector. */
+  async function findControl(entry) {
+    if (!entry || !await openContext(entry.ctx)) return null;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const usable = Array.from(doc.querySelectorAll(entry.selector)).filter(node => shown(node) || node.matches('select,input[type=checkbox]'));
+      const el = usable[entry.nth || 0];
+      if (!el && entry.reveal && attempt === 1) {
+        const trigger = doc.querySelector(entry.reveal);
+        if (trigger && !trigger.disabled) trigger.click();
+      }
+      if (el) return el.disabled ? null : el;
+      await wait(40);
+    }
+    return null;
+  }
+
+  function writeValue(el, value) {
+    if (el.tagName === 'SELECT' && !Array.from(el.options).some(option => option.value === value)) return false;
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    return el.tagName === 'SELECT' || el.type === 'range' ? true : el.value !== '' && Number(el.value) === Number(value);
+  }
+
+  async function pressControl(key) {
+    const entry = CONTROL_BY_KEY.get(key);
+    const el = await findControl(entry);
+    if (!el) return false;
+    if (entry.selectValue) return writeValue(el, entry.selectValue);
+    if (entry.choice && (el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-checked') === 'true')) return true;
+    /* SVG chips have no click() method. */
+    if (typeof el.click === 'function') el.click();
+    else el.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    return true;
+  }
+
+  async function setControl(key, wanted) {
+    const entry = CONTROL_BY_KEY.get(key);
+    const el = entry && entry.toggle ? await findControl(entry) : null;
+    if (!el) return false;
+    const read = () => entry.toggle === 'checked' ? !!el.checked : el.getAttribute(entry.toggle) === 'true';
+    if (read() !== wanted) el.click();
+    await wait(0);
+    return read() === wanted;
+  }
+
+  async function typeKeys(keys) {
+    if (!await openContext('calc')) return false;
+    const names = { '+': 'calc.plus', '−': 'calc.minus', '×': 'calc.multiply', '÷': 'calc.divide', '.': 'calc.decimal', '=': 'calc.equals' };
+    for (const key of keys) {
+      const name = /\d/.test(key) ? 'calc.digit' + key : names[key];
+      if (!name || !await pressControl(name)) return false;
+    }
+    return true;
+  }
+
+  async function setField(key, value) {
+    const el = await findControl(FIELD_BY_KEY.get(key));
+    return !!el && /^-?\d+(\.\d+)?$/.test(value) && writeValue(el, value);
+  }
+
+  async function setUnits(command) {
+    const def = UNITS[command.value];
+    if (!def || !await openContext('tool:' + command.value)) return false;
+    await wait(40);
+    const el = selector => doc.querySelector('#toolWorkspace ' + selector);
+    if (def.buttons) {
+      const groups = new Map();
+      for (const button of doc.querySelectorAll('#toolWorkspace [data-unit]')) {
+        if (!groups.has(button.parentElement)) groups.set(button.parentElement, []);
+        groups.get(button.parentElement).push(button);
+      }
+      const [from, to] = Array.from(groups.values());
+      for (const [group, unit] of [[from, command.from], [to, command.to]]) {
+        if (!unit) continue;
+        const button = group && group.find(node => node.dataset.unit === unit);
+        if (!button) return false;
+        button.click();
+      }
+    } else if (def.pair) {
+      const select = el(def.from);
+      if (!select) return false;
+      const [currentFrom, currentTo] = select.value.split('-');
+      let from = command.from || currentFrom, to = command.to || currentTo;
+      if (from === to) { if (command.from) to = currentFrom; else from = currentTo; }
+      if (!writeValue(select, from + '-' + to)) return false;
+    } else {
+      if (command.from && !(el(def.from) && writeValue(el(def.from), command.from))) return false;
+      if (command.to && command.to !== command.from) {
+        if (def.to === def.from && command.from) return false;
+        if (!(el(def.to) && writeValue(el(def.to), command.to))) return false;
+      }
+    }
+    if (command.amount !== undefined) {
+      const field = FIELD_BY_KEY.get(command.value + '.value');
+      if (!field || !await setField(field.key, command.amount)) return false;
+    }
+    return true;
+  }
+
   async function execute(command) {
     const conversation = window.OrbitConversation;
     switch (command.type) {
       case 'navigate': return activatePanel(command.value);
       case 'tool': return openTool(command.value);
-      case 'theme': return applyTheme(command.value);
+      case 'theme': {
+        const before = root.getAttribute('data-theme') || doc.querySelector('.theme-card.active[data-theme]')?.dataset.theme || 'orbit';
+        const ok = await applyTheme(command.value);
+        if (ok && before !== command.value) previousTheme = before;
+        return ok;
+      }
+      case 'theme-previous':
+        return previousTheme ? execute({ type: 'theme', value: previousTheme }) : false;
+      case 'press': return pressControl(command.value);
+      case 'set-control': return setControl(command.value, command.state);
+      case 'keys': return typeKeys(command.value);
+      case 'input': return setField(command.value, command.text);
+      case 'unit': return setUnits(command);
+      case 'sequence': {
+        for (const step of command.steps) {
+          if (!await execute(step)) return false;
+          remember(step);
+          if (step.type === 'stop-conversation') break;
+          await wait(60);
+        }
+        return true;
+      }
       case 'solver-section': return openSolverSection(command.value);
       case 'app-settings': {
         const panel = doc.getElementById('orbitSettingsPanel');
         if (!panel) return false;
         if (command.value === 'close') {
           if (!panel.hidden) doc.getElementById('settingsClose')?.click();
-          await wait(0);
+          for (let attempt = 0; attempt < 20 && !panel.hidden; attempt++) await wait(40);
           return panel.hidden;
         }
         return ensureAppSettingsOpen();
@@ -647,13 +491,7 @@ function installVoiceControl() {
       }
       case 'key-sound': return setFeedbackState('soundToggle', command.value === 'on');
       case 'vibration': return setFeedbackState('vibrationToggle', command.value === 'on');
-      case 'open-feedback': {
-        const trigger = doc.getElementById('feedbackTrigger');
-        const popover = doc.getElementById('feedbackPopover');
-        if (!trigger || !popover) return false;
-        if (popover.hidden) trigger.click();
-        return !popover.hidden;
-      }
+      case 'open-feedback': return openFeedback();
       case 'scientific': {
         if (!await activatePanel('calc')) return false;
         return setPressedState('sciToggle', command.value === 'sci');
@@ -670,8 +508,9 @@ function installVoiceControl() {
         if (!await activatePanel('calc')) return false;
         const button = doc.getElementById('memoryHubToggle');
         if (!button || button.disabled) return false;
-        if (button.getAttribute('aria-expanded') !== 'true') button.click();
-        return button.getAttribute('aria-expanded') === 'true';
+        const wanted = command.value !== 'close';
+        if (button.getAttribute('aria-expanded') !== String(wanted)) button.click();
+        return button.getAttribute('aria-expanded') === String(wanted);
       }
       case 'history-filter': {
         if (!await activatePanel('history')) return false;
@@ -738,9 +577,35 @@ function installVoiceControl() {
   }
 
   const recentCommands = new Map();
+  const turnExecuted = new Map();
+  const samples = [];
   let interimTimer = 0;
   let interimCommandKey = '';
   let interimCommand = null;
+  let interimText = '';
+  let lastCommand = null;
+  let lastCommandAt = 0;
+  let pendingOptions = null;
+  let pendingAt = 0;
+  let previousTheme = '';
+  let queue = Promise.resolve();
+
+  function timedParse(heard) {
+    const clock = window.performance && window.performance.now ? () => window.performance.now() : () => Date.now();
+    const started = clock();
+    const command = parseVoiceCommand(heard, readContext());
+    samples.push(clock() - started);
+    if (samples.length > 500) samples.shift();
+    return command;
+  }
+
+  function metrics() {
+    const sorted = samples.slice().sort((a, b) => a - b);
+    const at = p => sorted.length ? Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] * 1000) / 1000 : 0;
+    return { samples: sorted.length, p50: at(0.5), p95: at(0.95), unit: 'ms' };
+  }
+
+  const commandKey = command => [command.type, command.value || '', command.state, command.text, command.from, command.to, command.amount].join('|');
 
   function clearInterimCandidate() {
     if (interimTimer) window.clearTimeout(interimTimer);
@@ -749,19 +614,36 @@ function installVoiceControl() {
     interimCommand = null;
   }
 
+  function remember(command) {
+    if (command.type === 'sequence' || command.type === 'clarify') return;
+    lastCommand = command;
+    lastCommandAt = Date.now();
+  }
+
   function runParsedCommand(command) {
+    if (command.type === 'clarify') {
+      pendingOptions = command.options;
+      pendingAt = Date.now();
+      showFeedback(langIsEnglish() ? command.en : command.fa);
+      return;
+    }
     const now = Date.now();
-    const key = command.type + '|' + String(command.value || '');
+    const key = commandKey(command);
     if (now - (recentCommands.get(key) || 0) < DEDUPE_MS) return;
     recentCommands.set(key, now);
     for (const [oldKey, time] of recentCommands) if (now - time > 8000) recentCommands.delete(oldKey);
     while (recentCommands.size > 30) recentCommands.delete(recentCommands.keys().next().value);
+    pendingOptions = null;
 
-    Promise.resolve(execute(command)).then(ok => {
-      if (ok) showFeedback(command.type === 'navigate' || command.type === 'tool' || command.type === 'theme'
-        ? (langIsEnglish() ? 'Command completed' : 'فرمان اجرا شد')
-        : (langIsEnglish() ? command.en : command.fa));
-      else showFeedback(langIsEnglish() ? 'That command could not be completed.' : 'اجرای این فرمان ممکن نشد.');
+    /* One command at a time, so a later correction cannot be overtaken by an earlier one. */
+    queue = queue.then(() => execute(command)).then(ok => {
+      if (ok) {
+        remember(command);
+        showFeedback(command.type === 'navigate' || command.type === 'tool' || command.type === 'theme'
+          ? (langIsEnglish() ? 'Command completed' : 'فرمان اجرا شد')
+          : (langIsEnglish() ? command.en : command.fa));
+      } else showFeedback(langIsEnglish() ? 'That command could not be completed.' : 'اجرای این فرمان ممکن نشد.');
+      doc.dispatchEvent(new CustomEvent('orbitx:voice-command', { detail: { type: command.type, value: command.value || '', ok: !!ok } }));
     }).catch(() => showFeedback(langIsEnglish() ? 'That command could not be completed.' : 'اجرای این فرمان ممکن نشد.'));
   }
 
@@ -778,10 +660,12 @@ function installVoiceControl() {
     const detail = event && event.detail;
     if (!detail || detail.role !== 'user' || !sessionIsActive()) return;
     const heard = String(detail.text || '').trim();
-    if (!heard || heard.length > 220) { clearInterimCandidate(); return; }
-    const command = parseVoiceCommand(heard);
-    if (!command || !canProcess(detail, command)) { clearInterimCandidate(); return; }
-    const key = command.type + '|' + String(command.value || '');
+    if (!heard || heard.length > 220) { clearInterimCandidate(); interimText = ''; return; }
+    if (heard === interimText) return;
+    interimText = heard;
+    const command = timedParse(heard);
+    if (!isInterimSafe(command) || !canProcess(detail, command)) { clearInterimCandidate(); return; }
+    const key = commandKey(command);
     if (interimCommandKey === key && interimTimer) {
       window.clearTimeout(interimTimer);
     } else {
@@ -795,22 +679,30 @@ function installVoiceControl() {
       clearInterimCandidate();
       if (!ready || !readyKey || !sessionIsActive() ||
           (!enabled && !commandAllowedWhileDisabled(ready))) return;
+      turnExecuted.set(readyKey, Date.now());
       runParsedCommand(ready);
-    }, INTERIM_STABILITY_MS);
+    }, isComplete(heard) ? INTERIM_COMPLETE_MS : INTERIM_STABILITY_MS);
   });
 
   window.addEventListener('orbitvoice:message', event => {
     const detail = event && event.detail;
     if (!detail || detail.role !== 'user') return;
     const heard = String(detail.text || '').trim();
-    if (!heard || heard.length > 220) { clearInterimCandidate(); return; }
     clearInterimCandidate();
-    const command = parseVoiceCommand(heard);
+    interimText = '';
+    const executed = new Map(turnExecuted);
+    turnExecuted.clear();
+    if (!heard || heard.length > 220) return;
+    const command = timedParse(heard);
     if (!command || !canProcess(detail, command)) return;
+    /* The final transcript decides; a step already run from this turn's interim text is not repeated. */
+    if (Date.now() - (executed.get(commandKey(command)) || 0) < TURN_TTL_MS) return;
     runParsedCommand(command);
   });
 
-  window.OrbitXVoiceControl = Object.freeze({ version: VERSION, isEnabled: () => enabled });
+  /* probe() only reports whether a registry entry resolves to a usable element; it never presses anything. */
+  const probe = async key => !!await findControl(CONTROL_BY_KEY.get(key) || FIELD_BY_KEY.get(key));
+  window.OrbitXVoiceControl = Object.freeze({ version: VERSION, isEnabled: () => enabled, metrics, probe });
   updateToggle();
   new MutationObserver(updateToggle).observe(root, { attributes: true, attributeFilter: ['lang'] });
   try { doc.dispatchEvent(new CustomEvent('orbitx:voice-control-state', { detail: { enabled } })); } catch (_) {}

@@ -11,6 +11,7 @@
 | ظاهر و رفتار صفحهٔ اصلی چت (HTML، CSS، JS داخلی) | `client/parts/v1495/part-001.txt … part-070.txt` |
 | دکمهٔ مکالمه، میوت، حالت مکالمه | `public/orbitx-conversation-mode.js` |
 | موتور صوتی سمت کاربر | `public/orbit-voice.js` |
+| فرمان صوتی برنامه (کنترل با صدا) | `public/orbitx-voice-control.js`، `-nlu.js`، `-registry.js`؛ [راهنما](VOICE-CONTROL.md) |
 | مسیرهای صوتی سرور (`/api/voice/status`، `/voices`، `/token`) | `src/voice-router.cjs` |
 | اتصال WebSocket به Gemini Live (`/api/voice/gemini-live`) | `src/gemini-live-proxy.js` |
 | صفحهٔ راه‌اندازی صدا و `POST /api/voice/setup` | `public/voice-setup.html` و `server.js` |
