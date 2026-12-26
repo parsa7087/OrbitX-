@@ -32,6 +32,7 @@ const MAX_PENDING_AUDIO_BYTES = 32 * 1024;
 const GEMINI_HEARTBEAT_INTERVAL_MS = 12000;
 const GEMINI_HEARTBEAT_TIMEOUT_MS = 30000;
 const GEMINI_RESPONSE_STALL_TIMEOUT_MS = 25000;
+const GEMINI_AUDIO_OUTPUT_STALL_TIMEOUT_MS = 12000;
 const GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000;
 const GEMINI_AUDIO_BACKPRESSURE_TIMEOUT_MS = 8000;
 const GEMINI_HEALTH_POLL_MS = 4000;
@@ -876,9 +877,17 @@ function flushGeminiPlayback(state) {
   state.sources.clear();
   state.playhead = 0;
   state.outputLevel = 0;
+  if (state.pendingOutputAudio) state.pendingOutputAudio.length = 0;
 }
 function queueGeminiAudio(state, base64Data) {
   if (!state || state.disposed || !state.audioContext || !state.outputGain) return;
+  if (state.audioContext.state !== 'running') {
+    const pending = state.pendingOutputAudio || (state.pendingOutputAudio = []);
+    if (pending.length < 32) pending.push(base64Data);
+    else console.warn('[ORBIT X] Gemini output audio queue reached its safety bound while AudioContext was not running.');
+    requestGeminiAudioResume(state, performance.now());
+    return;
+  }
   let binary;
   try { binary = window.atob(String(base64Data || '')); } catch (_) { return; }
   if (!binary || binary.length < 2) return;
@@ -1017,14 +1026,22 @@ function clearGeminiHealthMonitor(state) {
 
 function requestGeminiAudioResume(state, now = performance.now()) {
   const context = state?.audioContext;
-  if (!context || context.state !== 'suspended' || state.disposed) return;
+  if (!context || context.state === 'running' || context.state === 'closed' || state.disposed) return;
   if (!state.audioContextSuspendedAt) state.audioContextSuspendedAt = now;
   const lastAttempt = Number(state.lastAudioResumeAttemptAt) || 0;
   if (!state.audioResumePromise && now - lastAttempt >= 4000) {
     state.lastAudioResumeAttemptAt = now;
     state.audioResumePromise = Promise.resolve()
       .then(() => context.resume())
-      .catch(() => {})
+      .then(() => {
+        if (state.disposed || context.state !== 'running') return;
+        state.audioContextSuspendedAt = 0;
+        const pending = Array.isArray(state.pendingOutputAudio) ? state.pendingOutputAudio.splice(0) : [];
+        for (const chunk of pending) queueGeminiAudio(state, chunk);
+      })
+      .catch(error => {
+        console.warn('[ORBIT X] Gemini output AudioContext resume failed:', String(error?.name || 'Error'));
+      })
       .finally(() => { state.audioResumePromise = null; });
   }
 }
@@ -1121,6 +1138,17 @@ function geminiHealthTick(state) {
     }
   }
 
+  if (state.audioExpectedAt && now - state.audioExpectedAt > GEMINI_AUDIO_OUTPUT_STALL_TIMEOUT_MS) {
+    console.warn('[ORBIT X] Gemini returned response text but no playable audio chunk arrived:', {
+      waitedMs: Math.round(now - state.audioExpectedAt), connectionId: state.connectionId || undefined
+    });
+    state.audioExpectedAt = 0;
+    recoverGeminiSession(state, Object.assign(new Error('Gemini audio output stalled after response text.'), {
+      code: 'GEMINI_AUDIO_OUTPUT_STALLED'
+    }));
+    return;
+  }
+
   if (state.responseExpectedAt && now - state.responseExpectedAt > GEMINI_RESPONSE_STALL_TIMEOUT_MS) {
     const pendingText = String(state.responseExpectedText || S.lastUserText || '').trim();
     console.warn('[ORBIT X] Gemini Live response stalled after finalized user speech:', {
@@ -1195,6 +1223,8 @@ function handleGeminiServerMessage(state, payload) {
     state.inputText = updateGeminiInputTranscript(state, content);
     const finalizedInput = String(content.inputTranscription?.text || '').trim();
     if (finalizedInput && !state.seededUserText) {
+      state.audioExpectedAt = 0;
+      state.audioReceivedForTurn = false;
       state.responseExpectedAt = performance.now();
       state.responseExpectedText = String(state.inputText || finalizedInput).trim();
       if (state.responseExpectedText) S.lastUserText = state.responseExpectedText;
@@ -1208,6 +1238,7 @@ function handleGeminiServerMessage(state, payload) {
   if (outputText) {
     state.responseExpectedAt = 0;
     state.responseExpectedText = '';
+    if (!state.audioReceivedForTurn && !state.audioExpectedAt) state.audioExpectedAt = performance.now();
     state.outputText = mergeTranscript(state.outputText, outputText);
     state.outputStreamKey ||= 'gemini:' + state.generation + ':assistant:' + (++state.streamSequence);
     updateVoiceStream('assistant', state.outputStreamKey, state.outputText);
@@ -1220,6 +1251,8 @@ function handleGeminiServerMessage(state, payload) {
       if (typeof data === 'string' && data) {
         state.responseExpectedAt = 0;
         state.responseExpectedText = '';
+        state.audioExpectedAt = 0;
+        state.audioReceivedForTurn = true;
         queueGeminiAudio(state, data);
       }
     }
@@ -1251,6 +1284,13 @@ function recoverGeminiSession(state, error) {
   S.session = null;
   if (S.gemini === state) S.gemini = null;
   disposeGeminiState(state);
+  if (code === 'GEMINI_SESSION_ALREADY_CONNECTED') {
+    S.geminiResumeHandle = '';
+    S.reconnectAttempts = 1;
+    console.warn('[ORBIT X] Gemini resume target is still attached to an older socket; retrying with a fresh session.');
+    scheduleReconnect(state.generation, { reason: 'error' });
+    return;
+  }
   if (code === 'GEMINI_SETUP_INVALID' && S.geminiResumeHandle) {
     S.geminiResumeHandle = '';
     console.warn('[ORBIT X] Gemini resumption handle was rejected; retrying with a clean session.');
@@ -1309,12 +1349,12 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     voiceKey: String(voiceKey || '').trim().toLowerCase(),
     inputStream: null, inputSource: null, processor: null, silentGain: null, outputGain: null,
     audioContext: null, sharedAudioResources: true, audioReadyPromise: null,
-    sources: new Set(), playhead: 0, inputLevel: 0, outputLevel: 0,
+    sources: new Set(), pendingOutputAudio: [], playhead: 0, inputLevel: 0, outputLevel: 0,
     inputText: '', inputFinalText: '', inputInterimText: '',
     outputText: '', seededUserText: String(pendingText || '').trim(),
     inputStreamKey: '', outputStreamKey: '', streamSequence: 0,
     lastCommittedOutput: '', turnComplete: false, turnTimer: 0, setupTimer: 0,
-    responseExpectedAt: 0, responseExpectedText: '', audioStreamEnded: false,
+    responseExpectedAt: 0, responseExpectedText: '', audioExpectedAt: 0, audioReceivedForTurn: false, audioStreamEnded: false,
     audioStarting: false, timing
   };
   S.gemini = state;
@@ -1326,6 +1366,11 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     const fail = error => {
       if (settled) return;
       settled = true;
+      if (error?.code === 'GEMINI_SESSION_ALREADY_CONNECTED') {
+        S.geminiResumeHandle = '';
+        S.reconnectAttempts = 1;
+        console.warn('[ORBIT X] Gemini resume target is still attached to an older socket; retrying with a fresh session.');
+      }
       if (state.setupTimer) window.clearTimeout(state.setupTimer);
       disposeGeminiState(state);
       if (S.gemini === state) S.gemini = null;
@@ -1900,6 +1945,10 @@ async function startInternal(options = {}) {
     } catch (error) {
       if (generation !== S.generation || !S.wanted) return;
       S.starting = false;
+      if (error?.code === 'GEMINI_SESSION_ALREADY_CONNECTED') {
+        S.geminiResumeHandle = '';
+        S.reconnectAttempts = 1;
+      }
       const startCode = String(error?.code || error?.name || 'Error');
       console.warn('[ORBIT X] Gemini Live reconnect failed:', startCode);
       if (shouldRetryGeminiStart(error)) {
