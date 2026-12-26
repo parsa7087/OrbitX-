@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.9\.6-fast-provider-failover/);
+assert.match(pages, /orbit-voice\.js\?v=1\.9\.7-voice-stall-fixes/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
 assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000/);

@@ -320,7 +320,7 @@ export function attachGeminiLiveProxy(httpServer) {
           ).trim();
           const isAllowedVoice = !requestedVoiceName || GEMINI_PERSIAN_VOICE_NAMES.has(requestedVoiceName);
           const isDedicatedPersianVoiceSession =
-            requested === 'gemini-3.8-live' && GEMINI_PERSIAN_VOICE_NAMES.has(requestedVoiceName);
+            GEMINI_SUPPORTED_MODELS.has(requested) && GEMINI_PERSIAN_VOICE_NAMES.has(requestedVoiceName);
           if (setupReceived || !isAllowedVoice || (requested !== model && !isDedicatedPersianVoiceSession)) {
             safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_MODEL_INVALID' } });
             cleanup();
