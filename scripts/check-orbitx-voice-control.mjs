@@ -153,6 +153,7 @@ expect('محاسبات تقریبی رو نمایش بده در تاریخچه',
 expect('همه موارد رو نمایش بده در تاریخچه', 'history-filter', 'all');
 expect('جستجو در تاریخچه برای سینوس', 'history-search', 'سینوس');
 expect('در تاریخچه دنبال مشتق بگرد', 'history-search', 'مشتق');
+expect('تاریخچه رو برای جواب نهایی جستجو کن', 'history-search', 'جواب نهایی');
 expect('جستجوی ابزارها برای دما', 'tool-search', 'دما');
 expect('search in history for matrix', 'history-search', 'matrix');
 expect('search tools for pressure', 'tool-search', 'pressure');
