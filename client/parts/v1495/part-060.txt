@@ -162,7 +162,7 @@ async function orbitRemoteReply(message,extra){
  // Native Gemini audio is used for one supported audio file. Other files (including
  // PDFs and multiple audio tracks) use the existing provider-independent file pipeline.
  const endpoint=audioFiles.length&&geminiCompatible?ORBIT_PROVIDER_ENDPOINTS.gemini:
-  (attachments.length&&!geminiCompatible?'/api/chat':ORBIT_REMOTE_CONFIG.endpoint);
+  (attachments.length?'/api/chat':ORBIT_REMOTE_CONFIG.endpoint);
  const controller=new AbortController();orbitRemoteReply.abort=()=>controller.abort();
  const requestTimeoutMs=attachments.length?11*60*1000:ORBIT_CHAT_TIMEOUT_MS;
  const timer=setTimeout(()=>controller.abort(),requestTimeoutMs);
