@@ -120,12 +120,14 @@ const engine = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const control = await readFile(new URL('../public/orbitx-voice-control.js', import.meta.url), 'utf8');
 
 assert.equal((pages.match(/orbitx-voice-control\.js\?v=1\.0\.1-settings-access/g) || []).length, 1, 'voice-control module must be injected exactly once');
-assert.ok(pages.indexOf('orbit-voice.js?v=1.8.1') < pages.indexOf('orbitx-voice-control.js?v=1.0.1-settings-access'), 'voice control must load after the current voice module');
+assert.ok(pages.indexOf('orbit-voice.js?v=1.8.2-interim-barge-in') < pages.indexOf('orbitx-voice-control.js?v=1.0.2-live-intent-commands'), 'voice control must load after the current voice module');
 assert.ok(pages.includes('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context'), 'existing same-chat attachment context script must remain');
 assert.ok(pages.includes('orbitx-conversation-mode.js?v=16'), 'conversation UI script cache version must advance');
 assert.ok(mode.includes('preserveVoiceControl'), 'conversation UI must preserve the live session only when opt-in app control is enabled');
 assert.ok(mode.includes("document.addEventListener('orbitx:voice-control-state', syncConversationPanel)"), 'turning voice app control off must re-evaluate panel exit');
 assert.ok(engine.includes("window.dispatchEvent(new CustomEvent('orbitvoice:message'"), 'existing voice engine transcript event remains the command source');
+assert.ok(engine.includes("orbitvoice:interim-message"), 'voice engine must publish interim transcripts for early command recognition');
+assert.ok(engine.includes("silenceDurationMs: 700"), 'Gemini Live must use a balanced speech-end window for reduced turn latency');
 assert.ok(mode.includes('window.OrbitConversation = {') && mode.includes('setMuted') && mode.includes('setSpeaker'), 'existing microphone and speaker controls remain available');
 assert.match(mode, /const dSet = dBtn\('ob-dset', sv\(ICO\.set\), \(\) => openSheet\(\)\)/, 'voice dock must expose an actual settings button');
 assert.match(mode, /dock\.append\(dSet, dSpk, dMic, dEnd\)/, 'voice settings button must be part of the visible dock');
