@@ -513,7 +513,7 @@ function startMeter(session) {
     } catch (_) {
       try { OC.setLevel(0); OC.setOutputLevel(0); } catch (_) {}
     } finally { busy = false; }
-  }, 90);
+  }, 40);
 }
 
 

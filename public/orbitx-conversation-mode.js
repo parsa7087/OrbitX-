@@ -268,6 +268,12 @@ html.orbitx-reduce-motion .ob-stage,html.orbitx-reduce-motion .ob-scrim{transiti
 .ob-rp b{position:absolute;border-radius:50%;background:radial-gradient(closest-side,currentColor 45%,transparent);opacity:0}
 html.orbitx-reduce-motion .ob-vrow::before{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){.ob-vrow::before{animation:none!important;transition:none!important}}
+/* ── living hero orb: the shader draws past the sphere (membrane, corona, sound rings) ── */
+.ob-stage .ob-vorb.ob-hero.gl{overflow:visible;background:none}
+.ob-stage .ob-hero.gl .gl-c{inset:-30%;width:160%;height:160%;max-width:none;border-radius:0}
+.ob-stage .ob-hero.gl u{display:none}
+.ob-stage .ob-hero{will-change:scale,translate}
+.ob-stage .ob-aura{inset:-48%;background:radial-gradient(closest-side,var(--c2) 18%,color-mix(in srgb,var(--c2) 35%,transparent) 55%,transparent 100%)}
 `;
   const style = document.createElement('style');
   style.id = 'orbitx-conversation-css';
@@ -476,7 +482,7 @@ html.orbitx-reduce-motion .ob-vrow::before{animation:none!important;transition:n
     on = !!on;
     if (on === active) return active;
     active = on;
-    if (on) { size(); h = []; v = []; hist.fill(0); L = 0; t0 = 0; muted = false; mm = 0; kick = 0; enterVoice(); setTimeout(() => { if (active && !sheetOpen) chip.classList.add('show'); }, still() ? 0 : 320); }
+    if (on) { size(); h = []; v = []; hist.fill(0); L = 0; t0 = 0; muted = false; mm = 0; kick = 0; lowQ = false; frameAvg = 16.7; enterVoice(); setTimeout(() => { if (active && !sheetOpen) chip.classList.add('show'); }, still() ? 0 : 320); }
     else { closeSheet(false); stopPreview(); chip.classList.remove('show'); muted = false; leaveVoice(); }
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-pressed', String(on));
@@ -550,6 +556,9 @@ html.orbitx-reduce-motion .ob-vrow::before{animation:none!important;transition:n
     if (st === 'thinking') tg = calm ? .26 : .24 + .15 * Math.sin(t * 1.5);
     else if (st === 'speaking') tg = Math.min(1, 1.12 * (now - outAt < 400 ? outExt : (calm ? .4 : demoLevel(t * .85 + 4.2))) + .06);
     else tg = muted ? 0 : L;
+    voiceSig = st === 'thinking' || (muted && st === 'listening') ? 0
+      : st === 'speaking' ? (now - outAt < 400 ? outExt : tg)
+      : now - extAt < 400 ? external : L;
     tg = clamp(tg + kick * .5, 0, 1);
     hl += (tg - hl) * (1 - Math.exp(-dt / (tg > hl ? 50 : 240)));
     kick *= Math.exp(-dt / 520);
@@ -567,7 +576,7 @@ html.orbitx-reduce-motion .ob-vrow::before{animation:none!important;transition:n
     if (!sheetOpen && cols !== hcs) { hcs = cols; cols.split('|').forEach((c, i) => halo.style.setProperty('--hc' + (i + 1), c)); }
   }
   /* orb engine: every orb's colour swirls and light blobs are moved here (not by CSS keyframes) so their speed and swell follow the voice level */
-  let orbs = [], fr = 0, stage = null, aura = null, heroOrb = null;
+  let orbs = [], fr = 0, stage = null, aura = null, heroOrb = null, voiceSig = 0, frameAvg = 16.7, lowQ = false;
   const scrim = el('div', 'ob-scrim');
   let big = false, room = null;
   function makeRoom(on) {
@@ -583,7 +592,7 @@ html.orbitx-reduce-motion .ob-vrow::before{animation:none!important;transition:n
   function setBig(on) {
     big = on;
     stage.style.setProperty('--k', (Math.min(innerWidth * .6, innerHeight * .34, 260) / 92).toFixed(3));
-    heroOrb.cw = on ? 220 : 100;
+    heroOrb.cw = on ? 370 : 148;
     heroShow();
   }
   function heroShow() {
@@ -615,41 +624,83 @@ html.orbitx-reduce-motion .ob-vrow::before{animation:none!important;transition:n
    * complementary partners), bright veins and a breathing core react to the voice level. One tiny context per canvas size renders the
    * orb and it is copied into the orb's own canvas; if WebGL is missing or lost, the CSS blobs above simply keep running. */
   const GL_VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
-  const GL_FS = `precision highp float;uniform vec2 uR;uniform float uT,uE,uS,uK;uniform vec3 uA,uB,uC,uD;
+  const GL_FS = `precision highp float;uniform vec2 uR,uG;uniform float uT,uE,uS,uK,uH,uZ,uO,uMu;uniform vec3 uA,uB,uC,uD,uW;
 float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1.,0.)),f.x),mix(hs(i+vec2(0.,1.)),hs(i+vec2(1.,1.)),f.x),f.y);}
 float fb(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<3;i++){v+=a*nz(p);p=m*p;a*=.46;}return v*1.18;}
+vec2 rot(vec2 p,float a){float c=cos(a),s=sin(a);return vec2(c*p.x-s*p.y,s*p.x+c*p.y);}
+/* a tilted halo orbiting inside the glass: a bright comet head, the near side brighter than the far side */
+float halo(vec2 p,float tilt,float sq,float rad,float spin){vec2 q=rot(p,tilt);q.y/=sq;float e=abs(length(q)-rad);
+ float head=pow(.5+.5*cos(atan(q.y,q.x)-spin),6.);return (exp(-e*e*1400.)*.7+exp(-e*13.)*.22)*(.18+1.5*head)*(.5+.5*smoothstep(-.3,.3,q.y));}
+float dust(vec2 p){vec2 g=p*6.5+vec2(uT*.22,-uT*.5);vec2 i=floor(g),f=fract(g)-.5;float h=hs(i);vec2 o=vec2(hs(i+3.1),hs(i+7.7))-.5;
+ float tw=.5+.5*sin(uT*2.6+h*40.);return step(.7,h)*tw*tw*exp(-dot(f-o*.6,f-o*.6)*110.);}
 void main(){
- vec2 uv=gl_FragCoord.xy/uR*2.-1.;float an=atan(uv.y,uv.x);
- float R=.955+uE*.026*(sin(an*3.+uT*3.1)+.6*sin(an*5.-uT*4.3));
- vec2 n=uv/R;float d=length(n);float z=sqrt(max(0.,1.-d*d));
- float t=uT*.3;float sw=t*.45+(1.-d)*(.9+uS*1.2);
- vec2 p=mat2(cos(sw),sin(sw),-sin(sw),cos(sw))*n/(.64+.36*z);
- vec2 q=vec2(fb(p*1.1+vec2(0.,t)),fb(p*1.1+vec2(5.2,1.3)-vec2(t*.8,0.)));
- vec2 w=vec2(fb(p+2.2*q+vec2(1.7,9.2)+t*.6),fb(p+2.2*q+vec2(8.3,2.8)-t*.5));
- vec3 col=mix(uA,uB,smoothstep(.3,.84,fb(p*.9+1.8*w)));
- col=mix(col,uC,smoothstep(.4,.78,w.x)*.92);
- float cl=smoothstep(.56,.98,fb(n*1.3+1.8*w-vec2(0.,t*.9))-n.y*.14);
- col=mix(col,mix(uC,uD,.62),cl*.55);
- col=mix(col,uA,smoothstep(-.1,1.1,-n.y+(q.x-.5)*1.2)*.46);
- float y1=p.y+.3*sin(p.x*2.6+t*2.3+w.x*3.)+(q.x-.5)*.7;
- float y2=(p.x-p.y)*.7+.26*sin((p.x+p.y)*3.-t*2.8+w.y*3.)-.18;
- col+=uD*exp(-y1*y1*40.)*(.13+.3*uE);
- col+=mix(uC,uD,.45)*exp(-y2*y2*75.)*(.13+.28*uE);
- col+=uD*exp(-dot(n,n)*6.)*(.02+.3*uE+.035*sin(uT*2.2));
- float g=length(n+(q-.5)*.34);
- col=mix(col,mix(uC,uD,.4),exp(-g*g*mix(14.,3.2,uK))*uK*.55);
- col+=mix(uB,uD,.5)*exp(-pow((g-.2-.52*uK)*7.,2.))*uK*.34;
- col=mix(col,col.brg,smoothstep(.45,.9,w.y)*uS*.16);
- col*=1.-.24*smoothstep(.55,1.,d);
- col+=mix(uC,uD,.5+.5*sin(an*2.+uT*.8))*pow(1.-z,2.6)*.52;
- col+=mix(uC,uD,.35)*smoothstep(.66,.9,d)*(1.-smoothstep(.9,1.,d))*smoothstep(.25,.95,-n.y)*.34;
- vec2 h=n-vec2(-.33,.47);col+=vec3(exp(-(h.x*h.x*24.+h.y*h.y*70.))*.34);
- col=max(mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.14),0.);
- col=min(col,.8+.2*(1.-exp(-max(col-.8,0.)*5.)));
- col+=(hs(gl_FragCoord.xy)-.5)*.012;
- float m=1.-smoothstep(1.-3./uR.x,1.,d);
- gl_FragColor=vec4(col*m,m);}`;
+ vec2 uv=(gl_FragCoord.xy/uR*2.-1.)*uZ;float an=atan(uv.y,uv.x);
+ /* the membrane: whole numbers of waves around the circle, so the outline never has a seam */
+ float Rs=.955+uE*.026*(sin(an*3.+uT*3.1)+.6*sin(an*5.-uT*4.3));
+ float Rh=.958+.009*sin(an*2.+uT*1.3)+uE*(.026*sin(an*3.+uT*2.7)+.015*sin(an*5.-uT*3.9))+uO*.017*sin(an*8.+uT*7.)*sin(an*3.-uT*2.);
+ float R=mix(Rs,Rh,uH);
+ vec2 n=uv/R;float d=length(n);float z=sqrt(max(0.,1.-d*d));float px=2.*uZ/uR.x;
+ float m=1.-smoothstep(1.-px*1.5,1.,d);
+ vec3 col=vec3(0.);
+ if(m>0.){
+  float t=uT*.3;float sw=t*.45+(1.-d)*(.9+uS*1.2+uW.y*1.6);
+  vec2 p=rot(n,sw)/(.64+.36*z);
+  p+=n*sin(d*13.-uT*7.)*.022*uO*uH;
+  vec2 q=vec2(fb(p*1.1+vec2(0.,t)),fb(p*1.1+vec2(5.2,1.3)-vec2(t*.8,0.)));
+  vec2 w=vec2(fb(p+2.2*q+vec2(1.7,9.2)+t*.6),fb(p+2.2*q+vec2(8.3,2.8)-t*.5));
+  col=mix(uA,uB,smoothstep(.3,.84,fb(p*.9+1.8*w)));
+  col=mix(col,uC,smoothstep(.4,.78,w.x)*.92);
+  float cl=smoothstep(.56,.98,fb(n*1.3+1.8*w-vec2(0.,t*.9))-n.y*.14);
+  col=mix(col,mix(uC,uD,.62),cl*.55);
+  col=mix(col,uA,smoothstep(-.1,1.1,-n.y+(q.x-.5)*1.2)*.46);
+  float y1=p.y+(.3+.16*uE*uH)*sin(p.x*2.6+t*2.3+w.x*3.)+(q.x-.5)*.7;
+  float y2=(p.x-p.y)*.7+.26*sin((p.x+p.y)*3.-t*2.8+w.y*3.)-.18;
+  col+=uD*(exp(-y1*y1*40.)*(.13+.3*uE)+exp(-y1*y1*700.)*(.08+.28*uE)*uH);
+  col+=mix(uC,uD,.45)*(exp(-y2*y2*75.)*(.13+.28*uE)+exp(-y2*y2*900.)*(.06+.22*uE)*uH);
+  col+=uD*exp(-dot(n,n)*6.)*(.02+.3*uE+.035*sin(uT*2.2));
+  float g=length(n+(q-.5)*.34);
+  col=mix(col,mix(uC,uD,.4),exp(-g*g*mix(14.,3.2,uK))*uK*.55);
+  col+=mix(uB,uD,.5)*exp(-pow((g-.2-.52*uK)*7.,2.))*uK*.34;
+  col=mix(col,col.brg,smoothstep(.45,.9,w.y)*uS*.16);
+  if(uH>.5){
+   col+=mix(uD,vec3(1.),.2)*halo(n,-.5+.14*sin(uT*.37),.34,.7+.06*uE,uT*1.5)*(.34+.62*uE+.3*uW.y);
+   col+=mix(uC,vec3(1.),.25)*halo(n,.9+.12*cos(uT*.29),.45,.52+.08*uE,2.-uT*1.15)*(.26+.66*uE+.3*uW.y);
+   col+=mix(uB,uD,.6)*halo(n,2.2+uT*.09,.7,.36+.12*uE,uT*2.1)*(.12+.5*uE);
+   col+=mix(uD,vec3(1.),.6)*(dust(p)+.6*dust(p*1.7+4.))*(.35+.9*uE);
+   float c=length(n-vec2(.07*sin(uT*.9),.06*cos(uT*.71)));
+   col+=mix(uD,vec3(1.),.5)*exp(-c*c*(38.-20.*uE))*(.14+.44*uE+.2*uO);
+  }
+  col*=1.-.24*smoothstep(.55,1.,d);
+  col+=mix(uC,uD,.5+.5*sin(an*2.+uT*.8))*pow(1.-z,2.6)*(.52+.3*uE*uH);
+  col+=mix(uC,uD,.35)*smoothstep(.66,.9,d)*(1.-smoothstep(.9,1.,d))*smoothstep(.25,.95,-n.y)*.34;
+  col+=vec3(1.)*pow(smoothstep(.93,1.,d),3.)*(.1+.2*smoothstep(-.2,.9,dot(n,vec2(-.55,.83))))*uH;
+  vec2 h=n-vec2(-.33,.47);col+=vec3(exp(-(h.x*h.x*24.+h.y*h.y*70.))*.34);
+  vec2 h2=n-vec2(.46,-.5);col+=vec3(exp(-dot(h2,h2)*190.)*.22)*uH;
+  col=max(mix(vec3(dot(col,vec3(.299,.587,.114))),col,1.14),0.);
+  col=min(col,.8+.2*(1.-exp(-max(col-.8,0.)*5.)));
+  col+=(hs(gl_FragCoord.xy)-.5)*.012;
+  col=mix(col,vec3(dot(col,vec3(.299,.587,.114)))*.6,uMu*.75);
+ }
+ vec3 pm=col*m;float al=m;
+ if(uH>.5&&m<1.){
+  /* everything around the sphere: corona, sound rings (out while it speaks, in while it listens), comets while it thinks */
+  float o=max(d-.985,0.);float fl=nz(vec2(cos(an),sin(an))*2.3+vec2(uT*.34,-uT*.27));
+  vec3 hc=mix(uB,uC,.5+.5*sin(an*2.+uT*.9+fl*3.));hc=mix(hc,uD,smoothstep(.55,.9,fl)*.6);
+  float k=(exp(-o/(.045+.07*uE))*(.2+.52*uE)+exp(-o/(.17+.16*uE))*(.07+.24*uE))*(.55+fl*.9);
+  float rr=length(uv);float rg=0.;
+  for(int i=0;i<2;i++){float g=i==0?uG.x:uG.y;float rad=mix(1.5-.45*g,1.02+.5*g,step(uW.x,uW.z));
+   float e=rr-rad;rg+=exp(-e*e*mix(2600.,500.,g))*(1.-g)*(1.-g)*smoothstep(0.,.08,g);}
+  k+=rg*.62*(1.-uW.y);
+  float cm=0.;
+  for(int i=0;i<2;i++){float s=float(i);float e=rr-(1.13+.12*s);float a=an-uT*(2.6-s*4.6)-s*2.4;
+   cm+=exp(-e*e*1500.)*pow(.5+.5*cos(a),7.);}
+  k+=cm*.85*uW.y;
+  k*=(1.-smoothstep(1.3,1.58,rr))*(1.-uMu*.65);
+  k=clamp(k,0.,1.);
+  pm+=mix(hc,vec3(1.),clamp(rg*.3+cm*.3*uW.y,0.,.5))*k*(1.-m);al+=k*(1.-m);
+ }
+ gl_FragColor=vec4(pm,al);}`;
   const glCache = {};
   let glDead = false;
   function glFor(px) {
@@ -673,7 +724,8 @@ void main(){
       gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
       gl.viewport(0, 0, px, px);
       gl.uniform2f(gl.getUniformLocation(pr, 'uR'), px, px);
-      const G = { cv, gl, uT: gl.getUniformLocation(pr, 'uT'), uE: gl.getUniformLocation(pr, 'uE'), uS: gl.getUniformLocation(pr, 'uS'), uK: gl.getUniformLocation(pr, 'uK'), uP: ['uA', 'uB', 'uC', 'uD'].map(n => gl.getUniformLocation(pr, n)), lost: false };
+      const u = n => gl.getUniformLocation(pr, n);
+      const G = { cv, gl, uT: u('uT'), uE: u('uE'), uS: u('uS'), uK: u('uK'), uH: u('uH'), uZ: u('uZ'), uO: u('uO'), uMu: u('uMu'), uW: u('uW'), uG: u('uG'), uP: ['uA', 'uB', 'uC', 'uD'].map(u) };
       cv.addEventListener('webglcontextlost', ev => { ev.preventDefault(); G.lost = true; glDead = true; }, false);
       return (glCache[px] = G);
     } catch (_) { glDead = true; return null; }
@@ -701,12 +753,15 @@ void main(){
     const now = performance.now();
     // Keep the decorative WebGL layer below the realtime audio workload on mobile devices.
     // CSS orb motion continues at display refresh rate; only the expensive shader is throttled.
-    if (!force && o.lastGLPaintAt != null && now - o.lastGLPaintAt < 42) return;
+    /* The big orb follows the display; small ones (and slow devices) stay at the old cap. */
+    const gap = o.hero && !lowQ ? 15 : 42;
+    if (!force && o.lastGLPaintAt != null && now - o.lastGLPaintAt < gap) return;
     o.lastGLPaintAt = now;
     if (glDead) { glOff(o); return; }
     try {
       const d = Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
-      const px = Math.min(320, Math.round((o.cw || (o.cw = o.e.clientWidth)) * d * .8));
+      let px = Math.min(320, Math.round((o.cw || (o.cw = o.e.clientWidth)) * d * .8));
+      if (o.hero && !lowQ) px = Math.min(440, Math.round(o.cw * d * .8));
       if (px < 8) return;
       const G = glFor(px);
       if (!G) { glOff(o); return; }
@@ -718,6 +773,12 @@ void main(){
       G.gl.uniform1f(G.uS, o.hero ? o.es || 0 : o.lv);
       G.gl.uniform1f(G.uK, o.hero ? o.lv : 0);
       G.uP.forEach((uniform, i) => G.gl.uniform3f(uniform, o.pc[i * 3], o.pc[i * 3 + 1], o.pc[i * 3 + 2]));
+      G.gl.uniform1f(G.uH, o.hero ? 1 : 0);
+      G.gl.uniform1f(G.uZ, o.hero ? 1.6 : 1);
+      G.gl.uniform1f(G.uO, o.hero ? o.on : 0);
+      G.gl.uniform1f(G.uMu, o.hero ? mm : 0);
+      G.gl.uniform3f(G.uW, o.hero ? wL : 0, o.hero ? wT : 0, o.hero ? wS : 0);
+      G.gl.uniform2f(G.uG, o.hero ? o.ages[0] : 1, o.hero ? o.ages[1] : 1);
       G.gl.drawArrays(G.gl.TRIANGLE_STRIP, 0, 4);
       o.c2.clearRect(0, 0, px, px);
       o.c2.drawImage(G.cv, 0, 0);
@@ -732,7 +793,8 @@ void main(){
   function mkOrb(e) {
     const id = (e.closest('.ob-vrow') || {}).dataset ? e.closest('.ob-vrow').dataset.id : '', seed = [...String(id || 'chip')].reduce((x, c) => (x * 31 + c.charCodeAt(0)) % 997, 7);
     const o = { e, pl: e.querySelector('.pl'), b: [...e.querySelectorAll('.pl i')], s1: e.querySelector('.s1'), s2: e.querySelector('.s2'), row: e.closest('.ob-vrow'),
-      a1: (seed * 13) % 360, a2: (seed * 29) % 360, ph: [0, 1, 2, 3, 4].map(k => ((seed * (k + 3) * 0.61803) % 1) * 6.2832), t: (seed % 40) * 0.7, sp: .86 + (seed % 31) / 100, rate: 1, lv: 0, q: -1 };
+      a1: (seed * 13) % 360, a2: (seed * 29) % 360, ph: [0, 1, 2, 3, 4].map(k => ((seed * (k + 3) * 0.61803) % 1) * 6.2832), t: (seed % 40) * 0.7, sp: .86 + (seed % 31) / 100, rate: 1, lv: 0, q: -1,
+      env: 0, slow: 0, pos: 0, vel: 0, on: 0, hit: 0, ri: 0, ages: [1, 1], es: 0 };
     orbPlace(o);
     o.hc = o.hT = hueTarget(o);
     o.pc = palTarget(o);
@@ -755,14 +817,13 @@ void main(){
     if (still()) return;
     const list_ = sheetOpen ? orbs.concat(dotOrb) : heroOrb && active ? [dotOrb, heroOrb] : [dotOrb], tt = performance.now() / 1000;
     fr++;
+    frameAvg += (dt - frameAvg) * .04;
+    if (frameAvg > 27 && fr > 90) lowQ = true;
     for (const [n, o] of list_.entries()) {
       const r = o.row, sel = r && r.getAttribute('aria-checked') === 'true', pl = r && r.classList.contains('playing');
       const tg = pl || o.hero ? hl : sel ? .1 + .06 * Math.sin(tt * 2.1 + o.ph[0]) : r ? 0 : hl * .8;
-      if (o.hero) {
-        const x = Math.pow(clamp(hl, 0, 1), .65);
-        o.lv += (x - o.lv) * (1 - Math.exp(-dt / (x > o.lv ? 42 : 230)));
-        o.es = (o.es || 0) + (o.lv - (o.es || 0)) * (1 - Math.exp(-dt / 320));
-      } else o.lv += (tg - o.lv) * (1 - Math.exp(-dt / 110));
+      if (o.hero) heroStep(o, tt, dt);
+      else o.lv += (tg - o.lv) * (1 - Math.exp(-dt / 110));
       o.rate += ((1 + o.lv * 2.6 + (sel ? .55 : 0)) * o.sp - o.rate) * (1 - Math.exp(-dt / 420));
       o.t += dt * .001 * o.rate;
       o.a1 = (o.a1 + dt * .001 * 19 * o.rate) % 360; o.a2 = (o.a2 - dt * .001 * 27 * o.rate) % 360;
@@ -777,15 +838,40 @@ void main(){
         o.pc = o.pc.map((c, i) => c + (pt[i] - c) * pk);
         if (!r || sel || pl || (fr + n) % 3 === 0) glPaint(o);
       }
-      if (o.hero) {
-        o.e.style.scale = (1 + o.lv * .13).toFixed(3);
-        aura.style.scale = (.9 + o.lv * .3).toFixed(3);
-        aura.style.opacity = (.22 + o.lv * .34).toFixed(2);
-      }
+      if (o.hero) heroMove(o, tt);
       if (r) o.e.style.scale = pl ? (1.08 + o.lv * .12).toFixed(3) : '';
       const q = Math.round(o.lv * 40);
       if (!o.g && q !== o.q) { o.q = q; o.e.style.setProperty('--lv', (q / 40).toFixed(2)); }
     }
+  }
+  /* The voice drives a fast envelope (syllables) and a slow one (phrases). Where the fast one jumps above the slow one a syllable has
+   * started: a ring leaves and the membrane shivers. Size rides an underdamped spring, so it overshoots a little and settles. */
+  function heroStep(o, tt, dt) {
+    const x = Math.pow(clamp(voiceSig * 1.15, 0, 1), .65), now = tt * 1000;
+    o.env += (x - o.env) * (1 - Math.exp(-dt / (x > o.env ? 34 : 160)));
+    o.slow += (o.env - o.slow) * (1 - Math.exp(-dt / 280));
+    if (o.env - o.slow > .075 && o.env > .22 && now - o.hit > 270) {
+      o.hit = now; o.ri ^= 1; o.ages[o.ri] = 0;
+      o.on = Math.min(1, o.on + .35 + (o.env - o.slow) * 2);
+    }
+    o.on *= Math.exp(-dt / 210);
+    o.ages = o.ages.map(a => Math.min(1, a + dt / 1150));
+    const goal = o.env * (1 - wT) + wT * (.16 + .07 * Math.sin(tt * 2.4));
+    for (let left = Math.min(dt, 50) / 1000; left > 0; left -= .008) {
+      const h = Math.min(.008, left);
+      o.vel += ((goal - o.pos) * 300 - o.vel * 17) * h;
+      o.pos += o.vel * h;
+    }
+    o.lv = clamp(o.pos, 0, 1.15);
+    o.es += (o.slow - o.es) * (1 - Math.exp(-dt / 320));
+  }
+  function heroMove(o, tt) {
+    const breathe = .012 * Math.sin(tt * 1.55) * (1 - Math.min(1, o.env * 2));
+    const size = 1 + breathe + o.pos * .12 + o.on * .012, squash = clamp(o.vel * .008, -.032, .032);
+    o.e.style.scale = (size * (1 + squash)).toFixed(4) + ' ' + (size * (1 - squash)).toFixed(4);
+    o.e.style.translate = (Math.sin(tt * .83) * 1.1).toFixed(2) + 'px ' + (Math.sin(tt * 1.17) * 1.7 - o.pos * 2.4).toFixed(2) + 'px';
+    aura.style.scale = (.88 + o.es * .26 + o.on * .05).toFixed(3);
+    aura.style.opacity = ((.2 + o.es * .3 + o.on * .08) * (1 - mm * .6)).toFixed(3);
   }
   function bloom() {
     kick = .18; run();
@@ -850,6 +936,8 @@ void main(){
   stageHue();
   heroOrb = mkOrb(stage.lastChild);
   heroOrb.hero = true;
+  heroOrb.cw = 148;
+  glPaint(heroOrb, true);
   let sx = null, swiped = false;
   stage.addEventListener('pointerdown', e => { sx = e.clientX; swiped = false; });
   stage.addEventListener('pointerup', e => {
@@ -857,7 +945,6 @@ void main(){
     sx = null;
   });
   stage.addEventListener('click', e => { e.stopPropagation(); if (!swiped) setBig(!big); });
-  heroOrb.cw = 100;
 
   /* — the sheet — */
   const wrap = el('div', 'ob-vwrap');
