@@ -13,7 +13,7 @@ assert.ok(!chat.includes('function orbitWantsMusicGeneration('), 'remove automat
 assert.ok(!chat.includes('orbitWantsMusicGeneration('), 'plain chat text must never trigger the music generator');
 assert.ok(chat.includes("if(extra.tools.includes('music')&&!extra.attachments.length)"), 'generation must require explicit music tool selection');
 assert.ok(chat.includes("else if(extra.tools.includes('music')){body="), 'music mode with unsupported attachments must fail safely');
-assert.equal((chat.match(/window\\.OrbitMusic\\.make/g) || []).length, 1, 'keep one explicit OpenSoundBox generation call');
+assert.equal(chat.split('window.OrbitMusic.make').length - 1, 1, 'keep one explicit OpenSoundBox generation call');
 
 assert.ok(plus.includes("['music','🎵 آهنگ‌ساز','🎵 Music maker']"), 'music tool must be represented in the Plus tool registry');
 assert.ok(plus.includes("['music',t('آهنگ‌ساز','Music maker'),t('ساخت آهنگ با هوش مصنوعی','Generate a song')]"), 'music maker must be visible in the Plus menu');
