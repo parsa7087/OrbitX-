@@ -12,9 +12,9 @@ assert.ok(server.indexOf("orbitV1495Html = orbitV1495Html.replace('</body>'") >=
   'conversation-mode script is injected at the end of the assembled HTML body');
 assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context') < server.indexOf('orbitx-conversation-mode.js?v=16'),
   'conversation mode loads after the attachment store and page scripts');
-assert.ok(server.indexOf('orbitx-conversation-mode.js?v=16') < server.indexOf('orbit-voice.js?v=1.9.1-bidirectional-provider-recovery'),
+assert.ok(server.indexOf('orbitx-conversation-mode.js?v=16') < server.indexOf('orbit-voice.js?v=1.9.2-live-audio-backpressure-latency'),
   'the voice engine remains loaded after the conversation UI module');
-assert.ok(server.includes("const orbitVoiceScript = '<script type=\"module\" src=\"/orbit-voice.js?v=1.9.1-bidirectional-provider-recovery\"></script>';"),
+assert.ok(server.includes("const orbitVoiceScript = '<script type=\"module\" src=\"/orbit-voice.js?v=1.9.2-live-audio-backpressure-latency\"></script>';"),
   'the orbit-voice.js asset is versioned to refresh the live voice fixes');
 
 /* Conversation button and bottom dock. */
