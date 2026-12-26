@@ -185,9 +185,9 @@ function requestedOnOff(text) {
 
 function historySearchQuery(text) {
   const patterns = [
-    /(?:در\\s+)?تاریخچه(?:\\s+(?:محاسبات|قبلی))?.*?(?:برای|دنبال)\\s+(.+)$/u,
-    /(?:جستجو|جست\\s*وجو|بگرد|پیدا\\s+کن).*?تاریخچه.*?(?:برای|دنبال)?\\s+(.+)$/u,
-    /\\b(?:search|find)\\s+(?:in\\s+)?(?:the\\s+)?history\\s+(?:for\\s+)?(.+)$/u
+    /(?:در\s+)?تاریخچه(?:\s+(?:محاسبات|قبلی))?.*?(?:برای|دنبال)\s+(.+)$/u,
+    /(?:جستجو|جست\s*وجو|بگرد|پیدا\s+کن).*?تاریخچه.*?(?:برای|دنبال)?\s+(.+)$/u,
+    /\b(?:search|find)\s+(?:in\s+)?(?:the\s+)?history\s+(?:for\s+)?(.+)$/u
   ];
   for (const pattern of patterns) {
     const match = text.match(pattern);
@@ -198,9 +198,9 @@ function historySearchQuery(text) {
 
 function toolSearchQuery(text) {
   const patterns = [
-    /(?:ابزارها?|ابزارهای\\s+(?:محاسباتی|سریع)).*?(?:برای|دنبال)\\s+(.+)$/u,
-    /(?:جستجو|جست\\s*وجو|بگرد|پیدا\\s+کن).*?(?:در\\s+)?ابزارها?.*?(?:برای|دنبال)?\\s+(.+)$/u,
-    /\\b(?:search|find)\\s+(?:the\\s+)?tools?\\s+(?:for\\s+)?(.+)$/u
+    /(?:ابزارها?|ابزارهای\s+(?:محاسباتی|سریع)).*?(?:برای|دنبال)\s+(.+)$/u,
+    /(?:جستجو|جست\s*وجو|بگرد|پیدا\s+کن).*?(?:در\s+)?ابزارها?.*?(?:برای|دنبال)?\s+(.+)$/u,
+    /\b(?:search|find)\s+(?:the\s+)?tools?\s+(?:for\s+)?(.+)$/u
   ];
   for (const pattern of patterns) {
     const match = text.match(pattern);
@@ -260,15 +260,16 @@ export function parseVoiceCommand(value) {
   }
 
   const fullscreenSubject = /(?:تمام صفحه|تمام‌صفحه|صفحه کامل|full screen|fullscreen)/u.test(text);
-  if (fullscreenSubject && state) {
-    return { type: 'fullscreen', value: state, fa: state === 'on' ? 'حالت تمام‌صفحه فعال شد' : 'از حالت تمام‌صفحه خارج شد',
-      en: state === 'on' ? 'Fullscreen enabled' : 'Fullscreen disabled' };
+  const fullscreenState = state || (/(?:تمام صفحه|تمام‌صفحه|صفحه کامل)\s+(?:کن|بکن|فعال کن)/u.test(text) ? 'on' : null);
+  if (fullscreenSubject && fullscreenState) {
+    return { type: 'fullscreen', value: fullscreenState, fa: fullscreenState === 'on' ? 'حالت تمام‌صفحه فعال شد' : 'از حالت تمام‌صفحه خارج شد',
+      en: fullscreenState === 'on' ? 'Fullscreen enabled' : 'Fullscreen disabled' };
   }
 
   const languageSubject = /(?:زبان برنامه|زبان رابط|زبان|language|app language)/u.test(text);
   const wantsEnglish = /(?:انگلیسی|english|انگلیش)/u.test(text);
   const wantsPersian = /(?:فارسی|پارسی|persian|farsi)/u.test(text);
-  if (languageSubject && CHANGE_COMMAND.test(text) && wantsEnglish !== wantsPersian) {
+  if (languageSubject && (CHANGE_COMMAND.test(text) || /(?:انگلیسی|فارسی)\s+(?:کن|بکن)/u.test(text)) && wantsEnglish !== wantsPersian) {
     return { type: 'language', value: wantsEnglish ? 'en' : 'fa',
       fa: wantsEnglish ? 'زبان برنامه انگلیسی شد' : 'زبان برنامه فارسی شد',
       en: wantsEnglish ? 'App language set to English' : 'App language set to Persian' };
@@ -279,8 +280,8 @@ export function parseVoiceCommand(value) {
       en: wantsEnglish ? 'App language set to English' : 'App language set to Persian' };
   }
 
-  const motionSubject = /(?:کاهش حرکت|حرکت برنامه|حرکت رابط|انیمیشن ها|انیمیشن|motion|animations?)/u.test(text);
-  if (motionSubject && (CHANGE_COMMAND.test(text) || OPEN_COMMAND.test(text))) {
+  const motionSubject = /(?:کاهش حرکت|حرکت(?: برنامه| رابط)?|انیمیشن ها|انیمیشن|motion|animations?)/u.test(text);
+  if (motionSubject && (CHANGE_COMMAND.test(text) || OPEN_COMMAND.test(text) || /(?:خودکار|اتوماتیک|کامل)\s+کن/u.test(text))) {
     let motion = '';
     if (/(?:خودکار|اتوماتیک|automatic|auto)/u.test(text)) motion = 'auto';
     else if (/(?:کاهش|کم|روان تر? و ساده|غیرفعال کردن انیمیشن|خاموش|reduce|reduced)/u.test(text)) motion = 'reduce';
