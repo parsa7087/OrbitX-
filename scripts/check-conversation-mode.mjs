@@ -4,17 +4,17 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
 const server = (await readFile(new URL('../src/pages.js', import.meta.url), 'utf8')) + '\n' + (await readFile(new URL('../server.js', import.meta.url), 'utf8'));
 
-assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=13"><\/script>/,
+assert.match(server, /<script src="\/orbitx-conversation-mode\.js\?v=14"><\/script>/,
   'the assembled page loads the newly cached conversation-mode script');
-assert.equal((server.match(/orbitx-conversation-mode\.js\?v=13/g) || []).length, 1,
+assert.equal((server.match(/orbitx-conversation-mode\.js\?v=14/g) || []).length, 1,
   'server injects exactly one conversation-mode script');
 assert.ok(server.indexOf("orbitV1495Html = orbitV1495Html.replace('</body>'") >= 0,
   'conversation-mode script is injected at the end of the assembled HTML body');
-assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.0.0') < server.indexOf('orbitx-conversation-mode.js?v=13'),
+assert.ok(server.indexOf('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context') < server.indexOf('orbitx-conversation-mode.js?v=14'),
   'conversation mode loads after the attachment store and page scripts');
-assert.ok(server.indexOf('orbitx-conversation-mode.js?v=13') < server.indexOf('orbit-voice.js?v=1.8.0'),
+assert.ok(server.indexOf('orbitx-conversation-mode.js?v=14') < server.indexOf('orbit-voice.js?v=1.8.1'),
   'the voice engine remains loaded after the conversation UI module');
-assert.ok(server.includes("const orbitVoiceScript = '<script type=\"module\" src=\"/orbit-voice.js?v=1.8.0\"></script>';"),
+assert.ok(server.includes("const orbitVoiceScript = '<script type=\"module\" src=\"/orbit-voice.js?v=1.8.1\"></script>';"),
   'the orbit-voice.js asset is versioned to refresh the live voice fixes');
 
 /* Conversation button and bottom dock. */
@@ -80,7 +80,7 @@ assert.match(source, /bindStream\(ms\)/);
 
 /* Decorative WebGL must remain bounded and fail closed to CSS without breaking the voice UI. */
 assert.ok(source.includes('function glPaint(o, force = false)'), 'shader renderer exposes a throttled paint path');
-assert.ok(source.includes('now - o.lastGLPaintAt < 42'), 'shader paints are capped below display refresh rate');
+assert.ok(source.includes('o.hero && !lowQ ? 15 : 42'), 'only the hero orb paints every frame; small orbs and slow devices stay capped');
 assert.ok(source.includes('Math.min(320, Math.round((o.cw || (o.cw = o.e.clientWidth)) * d * .8))'),
   'shader pixel work is bounded on mobile GPUs');
 assert.ok(source.includes('glDead = true;\n      glOff(o);'),
