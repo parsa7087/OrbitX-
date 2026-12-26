@@ -654,8 +654,12 @@ function installVoiceControl() {
         if (popover.hidden) trigger.click();
         return !popover.hidden;
       }
-      case 'scientific': return setPressedState('sciToggle', command.value === 'sci');
+      case 'scientific': {
+        if (!await activatePanel('calc')) return false;
+        return setPressedState('sciToggle', command.value === 'sci');
+      }
       case 'more-panel': {
+        if (!await activatePanel('calc')) return false;
         const button = doc.getElementById('moreToggle');
         if (!button || button.disabled) return false;
         const wanted = command.value === 'open';
@@ -663,6 +667,7 @@ function installVoiceControl() {
         return button.getAttribute('aria-expanded') === String(wanted);
       }
       case 'memory-panel': {
+        if (!await activatePanel('calc')) return false;
         const button = doc.getElementById('memoryHubToggle');
         if (!button || button.disabled) return false;
         if (button.getAttribute('aria-expanded') !== 'true') button.click();
@@ -692,6 +697,7 @@ function installVoiceControl() {
         return input.value === command.value;
       }
       case 'angle': {
+        if (!await activatePanel('calc')) return false;
         const button = doc.getElementById(command.value === 'rad' ? 'rad' : 'deg');
         if (!button || button.disabled) return false;
         if (button.getAttribute('aria-pressed') !== 'true') button.click();
