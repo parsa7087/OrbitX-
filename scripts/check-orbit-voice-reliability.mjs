@@ -6,6 +6,13 @@ const packageJson = JSON.parse(await readFile(new URL('../package.json', import.
 
 assert.match(pages, /orbit-voice\.js\?v=1\.9\.0-live-session-recovery/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
+assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
+assert.match(client, /GEMINI_AUDIO_FRAME_TIMEOUT_MS = 20000/);
+assert.match(client, /GEMINI_HEALTH_POLL_MS = 5000/);
+assert.match(client, /state\.heartbeatPendingSeq/);
+assert.match(client, /document\.addEventListener\('visibilitychange'/);
+assert.match(client, /context\.resume\(\)/);
+assert.match(client, /scheduleReconnect\(state\.generation, \{ reason: 'error' \}\)/);
 
 const mergeStart = client.indexOf('function mergeTranscript(');
 const mergeEnd = client.indexOf('\nfunction recentConversationContext', mergeStart);
