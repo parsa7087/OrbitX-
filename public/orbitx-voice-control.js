@@ -61,8 +61,13 @@ const TARGET_STOP_WORDS = new Set((
   'لطفا خواهشا خواهش میکنم میشه میتونی میتونید میخواهم میخوام میخام میخاستم میخواستم یه یک من منو من را برای برام برامن لطفا please kindly can could would you will i want to for me the a an app program section panel page tab screen tool tools go goto into in my bring up open show switch change set apply select enable disable turn on off take navigate enter launch visit برو بروید برم بریم برو تو به داخل تو صفحه بخش قسمت تب پنل منو رو را واسه به سمت سمت بالا باز بازش کن کنید کنی کنین بکن بکنش بیار بیاربالا نشون نمایش بده بدید انتخاب اعمال فعال روشن خاموش قطع وصل ساکت بیصدا mute unmute ممنون زحمت ابزار'
 ).split(' '));
 const NEGATIVE_ACTION = /(?:\b(?:dont|do not|never|not|cannot|can't|won't)\b|نکن(?:م|ی|ید|ه|ین|ش)?|نکنه|انجام نده|اجرا نکن)/u;
-const OPEN_INTENT = /(?:\b(?:open|show|bring|go|goto|switch|navigate|take|enter|launch|visit)\b|باز|بیار|نشون|نمایش|برو|بریم|برم|ببر|وارد|بزن)/u;
-const CHANGE_INTENT = /(?:\b(?:set|apply|change|switch|select|enable|turn|make)\b|فعال|اعمال|انتخاب|بذار|بگذار|عوض|تغییر|روشن|خاموش|بزن)/u;
+const OPEN_COMMAND = /(?:\b(?:open|show(?:\s+me)?|bring(?:\s+me)?(?:\s+up)?|go\s+to|goto|switch\s+to|navigate\s+to|take\s+me\s+to|enter|launch|visit)\b|(?:باز(?:ش)?\s+(?:کن|کنی|کنید|کنین|بکن|بکنید)|بیار(?:ی|ید)?(?:\s+بالا)?|نشون\s+بده|نمایش\s+بده|برو(?:ید)?(?:\s+(?:به|تو|داخل))?|برم\s+(?:به|تو|داخل)|بریم\s+(?:به|تو|داخل)|ببر(?:م)?\s+(?:به|تو|داخل)|وارد\s+شو|بزن\s+به))/u;
+const CHANGE_COMMAND = /(?:\b(?:set|apply|change|switch\s+to|select|enable|disable|turn\s+(?:on|off))\b|(?:فعال\s+(?:کن|کنید|کنین|بکن)|اعمال\s+کن|انتخاب\s+کن|بذار|بگذار|عوض\s+کن|تغییر\s+بده|روشن\s+کن|خاموش\s+کن|وصل\s+کن|بزن))/u;
+const ENABLE_COMMAND = /(?:\b(?:enable|turn\s+on|switch\s+on)\b|(?:روشن|فعال|وصل)\s+(?:کن|کنید|کنین|بکن|بکنید))/u;
+const DISABLE_COMMAND = /(?:\b(?:disable|turn\s+off|switch\s+off)\b|(?:خاموش|غیرفعال|غیر\s+فعال)\s+(?:کن|کنید|کنین|بکن|بکنید))/u;
+const MUTE_COMMAND = /(?:\b(?:mute|silence|disable)\b|\bturn\s+off\b|\bstop\s+audio\b|(?:بی\s*صدا|بیصدا|ساکت|قطع|خاموش)(?:ش)?\s+(?:کن|کنید|کنین|بکن|بکنید|بکنش))/u;
+const UNMUTE_COMMAND = /(?:\b(?:unmute|enable|resume\s+audio)\b|\bturn\s+on\b|(?:با\s+صدا|از\s+بی\s*صدا\s+خارج|از\s+حالت\s+سکوت\s+خارج|روشن|فعال|وصل)\s+(?:کن|کنید|کنین|بکن|بکنید))/u;
+const END_CONVERSATION_COMMAND = /(?:\b(?:end|stop|finish|close|exit)\s+(?:the\s+)?(?:conversation|voice\s+mode|voice\s+chat)\b|(?:تمام(?:ش)?|تموم(?:ش)?|پایان|خاتمه|متوقف|قطع)(?:\s+(?:کن|کنید|کنین|بده|ببند))|ببند\s+(?:کن|کنید)?|خروج\s+کن)/u;
 
 export function normalizeVoiceCommand(value) {
   const faDigits = '۰۱۲۳۴۵۶۷۸۹';
@@ -142,8 +147,8 @@ export function parseVoiceCommand(value) {
 
   const mic = /(?:میکروفون(?:و)?|میکروفن|میک(?:روفون)?\b|mic\b|microphone)/u.test(text);
   const speaker = /(?:صدای دستیار|صدای برنامه|بلندگو|اسپیکر|speaker|assistant audio|assistant voice|صدا)/u.test(text);
-  const mutedAction = /(?:بی صدا|بیصدا|ساکت|قطع|خاموش|mute|silence|stop audio|turn off|disable)/u.test(text);
-  const unmutedAction = /(?:با صدا|از بی صدا خارج|از بیصدا خارج|از حالت سکوت خارج|فعال|روشن|وصل|unmute|turn on|enable|resume audio)/u.test(text);
+  const mutedAction = MUTE_COMMAND.test(text);
+  const unmutedAction = UNMUTE_COMMAND.test(text);
 
   if (mic && mutedAction) return { type: 'mute-mic', fa: 'میکروفون بی‌صدا شد', en: 'Microphone muted' };
   if (mic && unmutedAction) return { type: 'unmute-mic', fa: 'میکروفون فعال شد', en: 'Microphone enabled' };
@@ -151,38 +156,37 @@ export function parseVoiceCommand(value) {
   if (speaker && unmutedAction) return { type: 'unmute-speaker', fa: 'صدای دستیار فعال شد', en: 'Assistant audio enabled' };
 
   const conversationSubject = /(?:مکالمه|گفتگو|گفت و گو|چت صوتی|حالت صوتی|voice mode|conversation|voice chat)/u.test(text);
-  const endAction = /(?:تمام|تموم|پایان|خاتمه|متوقف|قطع|ببند|خروج|end|stop|finish|close|exit)/u.test(text);
-  if (conversationSubject && endAction && hasAction(text, /(?:تمام|تموم|پایان|خاتمه|متوقف|قطع|ببند|خروج|end|stop|finish|close|exit)/u)) {
+  if (conversationSubject && hasAction(text, END_CONVERSATION_COMMAND)) {
     return { type: 'stop-conversation', fa: 'مکالمه پایان یافت', en: 'Conversation ended' };
   }
 
   const settingsSubject = /(?:تنظیمات صدا|تنظیمات صوت|انتخاب صدا|صدای دستیار|صداهای دستیار|voice settings|assistant voice settings|voice selection|choose voice)/u.test(text);
-  if (settingsSubject && hasAction(text, OPEN_INTENT)) {
+  if (settingsSubject && hasAction(text, OPEN_COMMAND)) {
     return { type: 'open-settings', fa: 'تنظیمات صدای دستیار', en: 'Assistant voice settings' };
   }
 
   const controlSubject = /(?:کنترل برنامه|کنترل صوتی|کنترل با صدا|voice control|app control|voice app control)/u.test(text);
-  if (controlSubject && CHANGE_INTENT.test(text)) {
-    if (/(?:خاموش|غیرفعال|غیر فعال|disable|turn off|switch off)/u.test(text)) {
+  if (controlSubject && CHANGE_COMMAND.test(text)) {
+    if (DISABLE_COMMAND.test(text)) {
       return { type: 'disable-control', fa: 'کنترل صوتی برنامه خاموش شد', en: 'Voice app control disabled' };
     }
-    if (/(?:روشن|فعال|enable|turn on|switch on)/u.test(text)) {
+    if (ENABLE_COMMAND.test(text)) {
       return { type: 'enable-control', fa: 'کنترل صوتی برنامه روشن شد', en: 'Voice app control enabled' };
     }
   }
 
   const radians = /(?:رادیان|رادیانی|radians?|rad mode)/u.test(text);
   const degrees = /(?:حالت درجه|درجه ها|درجه‌ها|degree mode|degrees?)/u.test(text);
-  if (radians && CHANGE_INTENT.test(text)) return { type: 'angle', value: 'rad', fa: 'حالت رادیان فعال شد', en: 'Radian mode enabled' };
-  if (degrees && CHANGE_INTENT.test(text) && !/درجه (?:دو|دوم)/u.test(text)) return { type: 'angle', value: 'deg', fa: 'حالت درجه فعال شد', en: 'Degree mode enabled' };
+  if (radians && CHANGE_COMMAND.test(text)) return { type: 'angle', value: 'rad', fa: 'حالت رادیان فعال شد', en: 'Radian mode enabled' };
+  if (degrees && CHANGE_COMMAND.test(text) && !/درجه (?:دو|دوم)/u.test(text)) return { type: 'angle', value: 'deg', fa: 'حالت درجه فعال شد', en: 'Degree mode enabled' };
 
   const themeSubject = /(?:تم|پوسته|رنگ بندی|ظاهر برنامه|theme|appearance)/u.test(text);
-  if (themeSubject && CHANGE_INTENT.test(text)) {
+  if (themeSubject && CHANGE_COMMAND.test(text)) {
     const theme = findEntryMatch(text, THEMES)?.entry;
     if (theme) return { type: 'theme', value: theme.id, fa: 'تغییر تم', en: 'Change theme' };
   }
 
-  if (!hasAction(text, OPEN_INTENT)) return null;
+  if (!hasAction(text, OPEN_COMMAND)) return null;
   const panelMatch = findEntryMatch(text, PANELS);
   const toolMatch = findEntryMatch(text, TOOLS);
   if (panelMatch && toolMatch) {
