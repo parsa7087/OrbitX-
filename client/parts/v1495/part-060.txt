@@ -268,7 +268,7 @@ function orbitFileFollowupIntent(message){
  const image=/(?:عکس|تصویر|اسکرین.?شات|image|photo|screenshot)/i.test(value);
  const document=/(?:فایل|پیوست|سند|file|pdf|docx?|xlsx?|pptx?|csv|txt|document|attachment)/i.test(value);
  const reference=/(?:این|همین|همون|همان|قبلی|بالایی|پیشین|ارسال.?شده|دریافتی|توی چت|در چت|اون|آن|this|that|previous|earlier|above|attached|\bit\b|\bthem\b|\bthose\b)/i.test(value);
- const action=/(?:تحلیل|بررسی|بخون|بخوان|گوش بده|پخش|متن|خلاصه|توضیح|ترجمه|اسمش|سبک|کیه|چیست|چیه|ادامه|مقایسه|بده|بگو|بنویس|استخراج|تبدیل|analy[sz]e|review|summari[sz]e|transcribe|listen|play|describe|identify|what|which|continue|compare|extract)/i.test(value);
+ const action=/(?:تحلیل|بررسی|بخون|بخوان|گوش بده|پخش|متن|خلاصه|توضیح|ترجمه|اسمش|سبک|کیه|چیست|چیه|چطوره|چقدر|چه قدر|خونده|خوانده|ادامه|مقایسه|بده|بگو|بنویس|استخراج|تبدیل|analy[sz]e|review|summari[sz]e|transcribe|listen|play|describe|identify|what|which|continue|compare|extract)/i.test(value);
  const suffix=/(?:اسمش|سبکش|متنش|صداش|آهنگش|موزیکش|فایلش|ریتمش|کیفیتش|خواننده.?ش|خواننده.?اش|توضیحش|شرحش|ترجمه.?ش|خلاصه.?ش|بررسیش|تحلیلش|بخونش|بخوانش|پخشش|گوشش بده|(?:متن|اسم|سبک|صدا|آهنگ|موزیک|فایل|ترجمه|خلاصه|ادامه)(?:شو|ش رو|ش را|ش|اش))/i.test(value);
  const objectReference=reference||/(?:آهنگ|موزیک|موسیقی|ترانه|صوت|صدا|mp3|mpga|mpeg|m4a|wav|flac|ogg|opus|aac|فایل|پیوست|سند|pdf|docx?|xlsx?|pptx?|csv|txt|عکس|تصویر|image|photo)\s*(?:رو|را)/i.test(value);
  const nameMatch=value.match(/([A-Za-z0-9\u0600-\u06FF_(). -]{1,90}\.(?:mp3|mpga|mpeg|m4a|wav|flac|ogg|opus|aac|pdf|docx?|xlsx?|pptx?|csv|txt|png|jpe?g|webp))/i);
