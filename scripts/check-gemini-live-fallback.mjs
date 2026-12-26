@@ -93,7 +93,7 @@ assert.match(proxy, /requestedVoiceName/);
 assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'en-US'\],\s*mode: 'VERBATIM',\s*customVocabulary:/);
 assert.match(client, /function updateGeminiInputTranscript\(state, content\)/);
 assert.match(client, /state\.inputInterimText = interimText/);
-assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 850\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
+assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 700\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /model: 'gemini-4-live'/);
 assert.match(client, /languageCode: 'fa-IR'/);
 assert.match(client, /createScriptProcessor\(2048, 1, 1\)/);
