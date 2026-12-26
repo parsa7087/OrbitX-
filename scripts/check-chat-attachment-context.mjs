@@ -26,9 +26,12 @@ assert.equal(detectIntent('این آهنگ قبلی رو تحلیل کن')?.kind
 assert.equal(detectIntent('این MP3 رو متن‌نگاری کن')?.kind, 'audio');
 assert.equal(detectIntent('متنشو بده')?.kind, 'any');
 assert.equal(detectIntent('این فایل PDF رو خلاصه کن')?.kind, 'document');
-assert.equal(detectIntent('Analyze the previous file')?.kind, 'any');
+assert.equal(detectIntent('Analyze the previous file')?.kind, 'document');
+assert.equal(detectIntent('توضیحش بده')?.kind, 'any');
+assert.equal(detectIntent('سبکش چطوره')?.kind, 'audio');
 assert.equal(detectIntent('یه آهنگ بساز'), null, 'new song generation must not attach an older song');
 assert.equal(detectIntent('درباره سبک موسیقی توضیح بده'), null, 'general music questions must not attach an older track');
+assert.equal(detectIntent('این رو بررسی کن'), null, 'ambiguous pronouns must not attach an unrelated prior file');
 assert.equal(detectIntent('Explain how to make an MP3'), null, 'how-to questions must not attach old audio');
 
 assert.ok(chat.includes('async function orbitResolvePreviousAttachmentContext(message,extra)'), 'chat must resolve previous attachments before sending the next request');
