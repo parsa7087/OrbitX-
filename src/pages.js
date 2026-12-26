@@ -464,7 +464,7 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', audioPlayerScript + '\n</body>');
 
       // Conversation-mode button (appearance step); loads after the page scripts so the composer exists.
-      orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=14"></script>\n</body>');
+      orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-conversation-mode.js?v=15"></script>\n</body>');
 
       // Expose the OpenSoundBox-backed OrbitMusic client to the existing bot composer.
       const orbitMusicScript = '<script src="/orbitx-music-client.js?v=1.2.0-opensoundbox"></script>';
@@ -479,6 +479,14 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
         throw new Error('ORBIT X voice client injection point is invalid or duplicated.');
       }
       orbitV1495Html = orbitV1495Html.replace('</body>', orbitVoiceScript + '\n</body>');
+
+      // Runs after the existing live voice transport and consumes only finalized user transcripts.
+      const orbitVoiceControlScript = '<script type="module" src="/orbitx-voice-control.js?v=1.0.0"></script>';
+      if (countOccurrences(orbitV1495Html, 'orbitx-voice-control.js') !== 0 ||
+          countOccurrences(orbitV1495Html, '</body>') !== 1) {
+        throw new Error('ORBIT X voice-control script injection point is invalid or duplicated.');
+      }
+      orbitV1495Html = orbitV1495Html.replace('</body>', orbitVoiceControlScript + '\n</body>');
 
       // Attach the existing Neon conversation bridge after the page scripts have initialized.
       const memoryBridge = '<script src="/orbitx-memory-bridge-v1428.js?v=1.5.1-upload-nonblocking"></script>';

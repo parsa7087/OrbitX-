@@ -470,13 +470,21 @@ html.orbitx-reduce-motion .ob-vrow::before{animation:none!important;transition:n
     fly(true);
     dock.classList.remove('show');
   }
-  /* Leaving the bot screen ends the conversation, so nothing keeps listening in the background. */
+  /* Leaving the bot screen ends the conversation unless the user opted into app-wide voice control. */
   let offT = 0;
-  new MutationObserver(() => {
+  const preserveVoiceControl = () => {
+    try { return !!window.OrbitXVoiceControl?.isEnabled?.(); } catch (_) { return false; }
+  };
+  const syncConversationPanel = () => {
     if (!active) return;
-    if (panel.classList.contains('active')) { clearTimeout(offT); offT = 0; return; }
-    if (!offT) offT = setTimeout(() => { offT = 0; if (active && !panel.classList.contains('active')) set(false); }, 450);
-  }).observe(panel, { attributes: true, attributeFilter: ['class'] });
+    if (panel.classList.contains('active') || preserveVoiceControl()) { clearTimeout(offT); offT = 0; return; }
+    if (!offT) offT = setTimeout(() => {
+      offT = 0;
+      if (active && !panel.classList.contains('active') && !preserveVoiceControl()) set(false);
+    }, 450);
+  };
+  new MutationObserver(syncConversationPanel).observe(panel, { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('orbitx:voice-control-state', syncConversationPanel);
 
   function set(on) {
     on = !!on;
