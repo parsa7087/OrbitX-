@@ -32,6 +32,10 @@ const GEMINI_HEARTBEAT_INTERVAL_MS = 12000;
 const GEMINI_HEARTBEAT_TIMEOUT_MS = 30000;
 const GEMINI_AUDIO_FRAME_TIMEOUT_MS = 20000;
 const GEMINI_HEALTH_POLL_MS = 5000;
+const FOREGROUND_RECOVERY_MIN_HIDDEN_MS = 12000;
+const FOREGROUND_RECOVERY_COOLDOWN_MS = 45000;
+let voiceHiddenAt = 0;
+let lastForegroundRecoveryAt = 0;
 
 function createVoiceTiming(provider) {
   return { provider, startedAt: performance.now(), marks: Object.create(null), completed: false };
@@ -509,6 +513,33 @@ function stopMeter() {
   S.meter = 0;
   try { OC.setLevel(0); OC.setOutputLevel(0); } catch (_) {}
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    voiceHiddenAt = performance.now();
+    return;
+  }
+  const hiddenAt = voiceHiddenAt;
+  voiceHiddenAt = 0;
+  if (!hiddenAt) return;
+  const hiddenMs = performance.now() - hiddenAt;
+  if (hiddenMs < FOREGROUND_RECOVERY_MIN_HIDDEN_MS ||
+      Date.now() - lastForegroundRecoveryAt < FOREGROUND_RECOVERY_COOLDOWN_MS ||
+      !S.wanted || S.provider !== 'elevenlabs' || !S.session ||
+      S.starting || S.reconnectTimer || !OC.isActive()) return;
+  const expectedGeneration = S.generation;
+  const expectedSession = S.session;
+  window.setTimeout(() => {
+    if (document.visibilityState === 'hidden' || !S.wanted ||
+        S.generation !== expectedGeneration || S.session !== expectedSession ||
+        S.provider !== 'elevenlabs' || S.starting || !OC.isActive()) return;
+    lastForegroundRecoveryAt = Date.now();
+    console.warn('[ORBIT X] restoring ElevenLabs session after mobile background suspension:', {
+      hiddenMs: Math.round(hiddenMs)
+    });
+    void restartForVoice();
+  }, 750);
+});
+
 function startMeter(session) {
   stopMeter();
   let busy = false;
@@ -937,6 +968,12 @@ function geminiHealthTick(state) {
   }
 
   const context = state.audioContext;
+  if (context?.state === 'closed') {
+    recoverGeminiSession(state, Object.assign(new Error('The microphone AudioContext closed unexpectedly.'), {
+      code: 'GEMINI_AUDIO_CONTEXT_CLOSED'
+    }));
+    return;
+  }
   if (context?.state === 'suspended') {
     requestGeminiAudioResume(state, now);
     if (state.audioContextSuspendedAt && now - state.audioContextSuspendedAt > 15000) {
