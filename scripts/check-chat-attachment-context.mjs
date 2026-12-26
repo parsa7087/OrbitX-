@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const [store, chat, pages] = await Promise.all([
@@ -16,6 +17,20 @@ assert.ok(store.includes('maxTotalBytes = 15 * 1024 * 1024'), 'restored file con
 assert.ok(store.includes('scanned >= 80'), 'lookup must bound its IndexedDB scan');
 
 assert.ok(chat.includes('function orbitFileFollowupIntent(message)'), 'chat must recognize file-referencing follow-up prompts');
+
+const intentStart = chat.indexOf('function orbitFileFollowupIntent(message){');
+const intentEnd = chat.indexOf('async function orbitResolvePreviousAttachmentContext', intentStart);
+assert.ok(intentStart >= 0 && intentEnd > intentStart, 'file follow-up intent function must remain extractable');
+const detectIntent = vm.runInNewContext(chat.slice(intentStart, intentEnd) + '\\norbitFileFollowupIntent;');
+assert.equal(detectIntent('این آهنگ قبلی رو تحلیل کن')?.kind, 'audio');
+assert.equal(detectIntent('این MP3 رو متن‌نگاری کن')?.kind, 'audio');
+assert.equal(detectIntent('متنشو بده')?.kind, 'any');
+assert.equal(detectIntent('این فایل PDF رو خلاصه کن')?.kind, 'document');
+assert.equal(detectIntent('Analyze the previous file')?.kind, 'any');
+assert.equal(detectIntent('یه آهنگ بساز'), null, 'new song generation must not attach an older song');
+assert.equal(detectIntent('درباره سبک موسیقی توضیح بده'), null, 'general music questions must not attach an older track');
+assert.equal(detectIntent('Explain how to make an MP3'), null, 'how-to questions must not attach old audio');
+
 assert.ok(chat.includes('async function orbitResolvePreviousAttachmentContext(message,extra)'), 'chat must resolve previous attachments before sending the next request');
 assert.ok(chat.includes("requestExtra={...extra,attachments:prior.files,attachmentContext:prior.context}"), 'previous files must be added to the model request without changing the displayed user message');
 assert.ok(chat.includes('orbitRemoteReply(q,requestExtra)'), 'model request must receive the recovered attachment data');
