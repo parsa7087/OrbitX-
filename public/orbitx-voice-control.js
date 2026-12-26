@@ -192,7 +192,7 @@ function historySearchQuery(text) {
   ];
   for (const pattern of patterns) {
     const match = text.match(pattern);
-    if (match && match[1] && match[1].trim().length >= 2) return match[1].trim().replace(/\\s+(?:بگرد|بگردید|بگردین|پیدا کن|پیدا کنید|جستجو کن|جستجو کنید|search|find)$/u, '').trim();
+    if (match && match[1] && match[1].trim().length >= 2) return match[1].trim().replace(/\s+(?:بگرد|بگردید|بگردین|پیدا کن|پیدا کنید|جستجو کن|جستجو کنید|search|find)$/u, '').trim();
   }
   return '';
 }
