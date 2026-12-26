@@ -481,7 +481,7 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', orbitVoiceScript + '\n</body>');
 
       // Runs after the existing live voice transport and handles stable interim plus finalized user transcripts.
-      const orbitVoiceControlScript = '<script type="module" src="/orbitx-voice-control.js?v=1.0.2-live-intent-commands"></script>';
+      const orbitVoiceControlScript = '<script type="module" src="/orbitx-voice-control.js?v=1.1.0-all-sections-fast-index"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-voice-control.js') !== 0 ||
           countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X voice-control script injection point is invalid or duplicated.');
