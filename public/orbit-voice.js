@@ -665,6 +665,21 @@ function makeGeminiSystemInstruction(pendingText) {
   const context = recentConversationContext(pendingText);
   return context ? base + '\n\nزمینهٔ اخیر گفت‌وگو (برای حفظ پیوستگی):\n' + context : base;
 }
+const GEMINI_TARGET_AUDIO_FRAMES_PER_SECOND = 48;
+const GEMINI_SCRIPT_PROCESSOR_BUFFER_SIZES = Object.freeze([
+  256, 512, 1024, 2048, 4096, 8192, 16384
+]);
+
+// Keep realtime frame traffic comfortably below the proxy's 60-message/second
+// guard, independent of the microphone AudioContext's native sample rate.
+function getGeminiProcessorBufferSize(sampleRate) {
+  const rate = Number(sampleRate);
+  if (!Number.isFinite(rate) || rate <= 0) return 1024;
+  const minimumSamples = rate / GEMINI_TARGET_AUDIO_FRAMES_PER_SECOND;
+  return GEMINI_SCRIPT_PROCESSOR_BUFFER_SIZES.find(size => size >= minimumSamples)
+    || GEMINI_SCRIPT_PROCESSOR_BUFFER_SIZES[GEMINI_SCRIPT_PROCESSOR_BUFFER_SIZES.length - 1];
+}
+
 const RESAMPLER_RADIUS = 8;
 const RESAMPLER_PHASES = 256;
 const geminiResamplerKernels = new Map();
@@ -910,7 +925,15 @@ async function initializeGeminiAudio(state, resources) {
   state.outputGain.gain.value = S.speaker ? 1 : 0;
   state.outputGain.connect(context.destination);
   state.inputSource = context.createMediaStreamSource(state.inputStream);
-  state.processor = context.createScriptProcessor(1024, 1, 1);
+  const processorBufferSize = getGeminiProcessorBufferSize(context.sampleRate);
+  state.processor = context.createScriptProcessor(processorBufferSize, 1, 1);
+  console.info('[ORBIT X] Gemini microphone capture configured:', {
+    sampleRateHz: context.sampleRate,
+    processorBufferSamples: processorBufferSize,
+    frameDurationMs: Math.round(processorBufferSize / context.sampleRate * 1000 * 10) / 10,
+    estimatedFramesPerSecond: Math.round(context.sampleRate / processorBufferSize * 10) / 10,
+    inputMimeType: 'audio/pcm;rate=16000'
+  });
   state.silentGain = context.createGain();
   state.silentGain.gain.value = 0;
   state.inputSource.connect(state.processor);
