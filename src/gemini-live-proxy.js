@@ -11,8 +11,8 @@ const MAX_STARTS_PER_MINUTE = 5;
 const SESSION_START_WINDOW_MS = 60000;
 const recentStarts = [];
 const MAX_MESSAGE_BYTES = 512 * 1024;
-// A 2,048-sample ScriptProcessor emits about 23.4 audio frames/second at 48 kHz.
-// A single 220-message budget per 10 seconds therefore rejected healthy live audio.
+// A 1,024-sample ScriptProcessor emits about 46.9 audio frames/second at 48 kHz.
+// Keep the independent 600-message/10-second audio budget above that normal rate.
 // Separate audio and control budgets, and bound audio bytes independently.
 const MAX_AUDIO_MESSAGES_PER_WINDOW = 600;
 const MAX_AUDIO_BYTES_PER_WINDOW = 2 * 1024 * 1024;
