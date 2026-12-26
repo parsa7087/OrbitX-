@@ -4,19 +4,21 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.9\.1-bidirectional-provider-recovery/);
+assert.match(pages, /orbit-voice\.js\?v=1\.9.2-live-audio-backpressure-latency/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
-assert.match(client, /GEMINI_AUDIO_FRAME_TIMEOUT_MS = 20000/);
-assert.match(client, /GEMINI_HEALTH_POLL_MS = 5000/);
+assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000/);
+assert.match(client, /GEMINI_AUDIO_BACKPRESSURE_TIMEOUT_MS = 8000/);
+assert.match(client, /GEMINI_HEALTH_POLL_MS = 4000/);
 assert.match(client, /state\.heartbeatPendingSeq/);
 assert.match(client, /FOREGROUND_RECOVERY_MIN_HIDDEN_MS = 12000/);
 assert.match(client, /FOREGROUND_RECOVERY_COOLDOWN_MS = 45000/);
 assert.match(client, /restoring ElevenLabs session after mobile background suspension/);
 assert.match(client, /restartForVoice\(\)/);
 assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
-assert.match(client, /GEMINI_AUDIO_FRAME_TIMEOUT_MS = 20000/);
-assert.match(client, /GEMINI_HEALTH_POLL_MS = 5000/);
+assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000/);
+assert.match(client, /GEMINI_AUDIO_BACKPRESSURE_TIMEOUT_MS = 8000/);
+assert.match(client, /GEMINI_HEALTH_POLL_MS = 4000/);
 assert.match(client, /state\.heartbeatPendingSeq/);
 assert.match(client, /document\.addEventListener\('visibilitychange'/);
 assert.match(client, /context\.resume\(\)/);
@@ -70,10 +72,13 @@ assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'e
 assert.match(client, /'انتگرال'/);
 assert.match(client, /'مشتق'/);
 assert.match(client, /'معادله'/);
-const resampleStart = client.indexOf('function resampleTo16k(');
+const resampleStart = client.indexOf('const RESAMPLER_RADIUS =');
 const resampleEnd = client.indexOf('\nfunction pcmToBase64', resampleStart);
 assert.ok(resampleStart >= 0 && resampleEnd > resampleStart);
-const resampleTo16k = new Function(client.slice(resampleStart, resampleEnd) + '; return resampleTo16k;')();
+const resamplerSource = client.slice(resampleStart, resampleEnd);
+assert.doesNotMatch(resamplerSource.slice(resamplerSource.indexOf('function resampleTo16k(')), /Math\.sin|Math\.cos/,
+  'Trigonometric filter weights must not be recalculated inside each microphone frame.');
+const resampleTo16k = new Function(resamplerSource + '; return resampleTo16k;')();
 const dcOut = resampleTo16k(new Float32Array(4800).fill(0.25), 48000);
 assert.equal(dcOut.length, 1600);
 assert.ok(dcOut.every(value => Math.abs(value - 0.25) < 0.015));
@@ -83,6 +88,23 @@ const speechBand = rms(resampleTo16k(tone(1000), 48000));
 const aboveNyquist = rms(resampleTo16k(tone(12000), 48000));
 assert.ok(speechBand > 0.55);
 assert.ok(aboveNyquist < speechBand * 0.25);
+assert.equal(resampleTo16k(new Float32Array(1024).fill(0.1), 48000).length, 341);
+assert.match(client, /createScriptProcessor\(1024, 1, 1\)/);
+assert.match(client, /silenceDurationMs: 550/);
+assert.match(client, /\.slice\(-10\);\s*const pending/);
+const audioHealthStart = client.indexOf('function getGeminiAudioHealthFailure(');
+const audioHealthEnd = client.indexOf('\nfunction geminiHealthTick', audioHealthStart);
+assert.ok(audioHealthStart >= 0 && audioHealthEnd > audioHealthStart);
+const getGeminiAudioHealthFailure = new Function(
+  'GEMINI_AUDIO_CAPTURE_TIMEOUT_MS',
+  'GEMINI_AUDIO_BACKPRESSURE_TIMEOUT_MS',
+  client.slice(audioHealthStart, audioHealthEnd) + '; return getGeminiAudioHealthFailure;'
+)(12000, 8000);
+assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 9900, lastAudioFrameAt: 9800 }, 10000), '');
+assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 7000, lastAudioFrameAt: 7000 }, 20000), 'GEMINI_AUDIO_CAPTURE_STALLED');
+assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 19000, lastAudioFrameAt: 10000, backpressureSinceAt: 10000 }, 19001), 'GEMINI_AUDIO_BACKPRESSURE');
+assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 19000, lastAudioFrameAt: 10000 }, 23001), 'GEMINI_AUDIO_STREAM_STALLED');
+assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 19000, lastAudioFrameAt: 10000, backpressureSinceAt: 18000 }, 23001), '');
 
 const queueStart = client.indexOf('function createCoalescedTaskRunner(');
 const queueEnd = client.indexOf('\nlet voiceSelectionRevision', queueStart);
@@ -140,8 +162,11 @@ assert.match(client, /if \(eventType === 'tentative_user_transcript'\) \{\s*disp
 assert.match(client, /dispatchVoiceMessage\('user', S\.lastUserText\);\s*armElevenLabsReplyWatchdog\(S\.lastUserText\)/);
 assert.match(client, /if \(type === 'start'\) \{\s*\/\/ The model has begun producing a reply; do not trigger the no-reply fallback\.\s*clearReplyWatchdog\(\)/);
 assert.match(client, /pendingStart\.then\(launchRetry, launchRetry\)/);
-assert.match(client, /MAX_PENDING_AUDIO_BYTES = 64 \* 1024/);
-assert.match(client, /createScriptProcessor\(2048, 1, 1\)/);
+assert.match(client, /MAX_PENDING_AUDIO_BYTES = 32 \* 1024/);
+assert.match(client, /createScriptProcessor\(1024, 1, 1\)/);
+assert.match(client, /state\.lastCaptureFrameAt = frameNow/);
+assert.match(client, /state\.backpressureSinceAt = frameNow/);
+assert.match(client, /GEMINI_AUDIO_BACKPRESSURE/);
 assert.doesNotMatch(client, /createScriptProcessor\(4096, 1, 1\)/);
 assert.match(client, /startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH'/);
 assert.match(client, /endOfSpeechSensitivity: 'END_SENSITIVITY_LOW'/);
