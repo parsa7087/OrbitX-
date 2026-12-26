@@ -171,7 +171,7 @@ assert.doesNotMatch(client, /createScriptProcessor\(4096, 1, 1\)/);
 assert.match(client, /startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH'/);
 assert.match(client, /endOfSpeechSensitivity: 'END_SENSITIVITY_LOW'/);
 assert.match(client, /prefixPaddingMs: 200/);
-assert.match(client, /silenceDurationMs: 700/);
+assert.match(client, /silenceDurationMs: 550/);
 assert.match(client, /activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /eventType === 'interruption'/);
 assert.match(client, /languageCodes: \['fa-IR', 'en-US'\]/);
