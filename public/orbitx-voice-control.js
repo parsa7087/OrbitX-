@@ -188,9 +188,32 @@ function installVoiceControl() {
   toggle.append(track);
   row.append(copy, toggle);
 
-  const sheet = doc.querySelector('body .ob-vwrap .ob-vsheet');
-  const list = sheet && sheet.querySelector('.ob-vlist');
-  if (sheet && list && !sheet.querySelector('.ox-vc-row')) list.before(row);
+  let rowAttached = false;
+  function attachControlRow() {
+    const sheet = doc.querySelector('body .ob-vwrap .ob-vsheet');
+    if (!sheet) return false;
+    if (sheet.contains(row)) { rowAttached = true; return true; }
+    const list = sheet.querySelector('.ob-vlist');
+    const heading = sheet.querySelector('.ob-vhead');
+    if (list) list.before(row);
+    else if (heading) heading.after(row);
+    else sheet.append(row);
+    rowAttached = row.isConnected;
+    if (rowAttached) {
+      updateToggle();
+      return true;
+    }
+    return false;
+  }
+  if (!attachControlRow()) {
+    const attachObserver = new MutationObserver(() => {
+      if (attachControlRow()) attachObserver.disconnect();
+    });
+    attachObserver.observe(doc.documentElement, { childList: true, subtree: true });
+    if (doc.readyState === 'loading') {
+      doc.addEventListener('DOMContentLoaded', attachControlRow, { once: true });
+    }
+  }
 
   toggle.addEventListener('click', () => setEnabled(!enabled));
   function updateToggle() {

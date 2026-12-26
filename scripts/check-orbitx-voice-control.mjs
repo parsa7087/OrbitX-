@@ -88,14 +88,20 @@ const mode = await readFile(new URL('../public/orbitx-conversation-mode.js', imp
 const engine = await readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8');
 const control = await readFile(new URL('../public/orbitx-voice-control.js', import.meta.url), 'utf8');
 
-assert.equal((pages.match(/orbitx-voice-control\.js\?v=1\.0\.0/g) || []).length, 1, 'voice-control module must be injected exactly once');
-assert.ok(pages.indexOf('orbit-voice.js?v=1.8.1') < pages.indexOf('orbitx-voice-control.js?v=1.0.0'), 'voice control must load after the current voice module');
+assert.equal((pages.match(/orbitx-voice-control\.js\?v=1\.0\.1-settings-access/g) || []).length, 1, 'voice-control module must be injected exactly once');
+assert.ok(pages.indexOf('orbit-voice.js?v=1.8.1') < pages.indexOf('orbitx-voice-control.js?v=1.0.1-settings-access'), 'voice control must load after the current voice module');
 assert.ok(pages.includes('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context'), 'existing same-chat attachment context script must remain');
-assert.ok(pages.includes('orbitx-conversation-mode.js?v=15'), 'conversation UI script cache version must advance');
+assert.ok(pages.includes('orbitx-conversation-mode.js?v=16'), 'conversation UI script cache version must advance');
 assert.ok(mode.includes('preserveVoiceControl'), 'conversation UI must preserve the live session only when opt-in app control is enabled');
 assert.ok(mode.includes("document.addEventListener('orbitx:voice-control-state', syncConversationPanel)"), 'turning voice app control off must re-evaluate panel exit');
 assert.ok(engine.includes("window.dispatchEvent(new CustomEvent('orbitvoice:message'"), 'existing voice engine transcript event remains the command source');
-assert.ok(mode.includes('window.OrbitConversation = {') && mode.includes('setMuted') && mode.includes('setSpeaker'), 'existing microphone and speaker controls remain the only audio controls');
+assert.ok(mode.includes('window.OrbitConversation = {') && mode.includes('setMuted') && mode.includes('setSpeaker'), 'existing microphone and speaker controls remain available');
+assert.match(mode, /const dSet = dBtn\('ob-dset', sv\(ICO\.set\), \(\) => openSheet\(\)\)/, 'voice dock must expose an actual settings button');
+assert.match(mode, /dock\.append\(dSet, dSpk, dMic, dEnd\)/, 'voice settings button must be part of the visible dock');
+assert.match(mode, /setLabel\(dSet, T\('تنظیمات صدای دستیار', 'Assistant voice settings'\)\)/, 'settings button must have accessible labels');
+assert.match(control, /function attachControlRow\(\)/, 'control toggle must attach to the live settings sheet');
+assert.match(control, /attachObserver\.observe\(doc\.documentElement, \{ childList: true, subtree: true \}\)/, 'settings attachment must survive delayed voice-sheet creation');
+assert.match(control, /if \(list\) list\.before\(row\)/, 'voice-control switch must render inside the voice settings sheet');
 assert.match(control, /detail\.role !== 'user'/, 'assistant text must never trigger app commands');
 assert.match(control, /sessionIsActive\(\)/, 'commands must require an active voice session');
 assert.match(control, /DEDUPE_MS/, 'repeated finalized transcript events must be deduplicated');
