@@ -126,7 +126,7 @@ assert.match(client, /state\.inputInterimText = interimText/);
 assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 550\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /model: 'gemini-4-live'/);
 assert.match(client, /languageCode: 'fa-IR'/);
-assert.match(client, /createScriptProcessor\(1024, 1, 1\)/);
+assert.match(client, /createScriptProcessor\(processorBufferSize, 1, 1\)/);
 assert.match(client, /'اوربیت ایکس'/);
 assert.match(client, /'چت‌جی‌پی‌تی'/);
 assert.match(client, /outputAudioTranscription: \{\}/);
