@@ -143,6 +143,7 @@ assert.match(client, /payload\?\.orbitx\?\.type === 'pong'/);
 assert.match(client, /GEMINI_AUDIO_CAPTURE_STALLED/);
 assert.match(client, /GEMINI_AUDIO_TRACK_ENDED/);
 assert.match(client, /GEMINI_AUDIO_CONTEXT_SUSPENDED/);
+assert.match(client, /GEMINI_AUDIO_CONTEXT_CLOSED/);
 assert.match(client, /clearGeminiHealthMonitor\(state\)/);
 assert.match(client, /visibilitychange/);
 assert.match(client, /GEMINI_DAILY_LIMIT/);
