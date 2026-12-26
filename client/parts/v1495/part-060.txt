@@ -264,7 +264,7 @@ function orbitFileFollowupIntent(message){
  if(!value)return null;
  // A new-generation request must never pull in an older track by accident.
  if(/(?:آهنگ|موزیک|موسیقی|ترانه|song|music|track)[\s\S]{0,70}(?:بساز|بسازش|تولید\s*کن|ایجاد\s*کن|درست\s*کن|create|generate|compose|make)|(?:create|generate|compose|make)[\s\S]{0,70}(?:song|music|track)|(?:بساز|تولید\s*کن|ایجاد\s*کن)[\s\S]{0,70}(?:آهنگ|موسیقی|ترانه)/i.test(value))return null;
- const audio=/(?:آهنگ|موزیک|موسیقی|ترانه|mp3|mpga|mpeg|m4a|wav|flac|ogg|opus|aac|صوت|صدا|song|music|audio|track|recording)/i.test(value);
+ const audio=/(?:آهنگ|موزیک|موسیقی|ترانه|سبک|mp3|mpga|mpeg|m4a|wav|flac|ogg|opus|aac|صوت|صدا|song|music|audio|track|recording)/i.test(value);
  const image=/(?:عکس|تصویر|اسکرین.?شات|image|photo|screenshot)/i.test(value);
  const document=/(?:فایل|پیوست|سند|file|pdf|docx?|xlsx?|pptx?|csv|txt|document|attachment)/i.test(value);
  const reference=/(?:این|همین|همون|همان|قبلی|بالایی|پیشین|ارسال.?شده|دریافتی|توی چت|در چت|اون|آن|this|that|previous|earlier|above|attached|\bit\b|\bthem\b|\bthose\b)/i.test(value);
