@@ -326,6 +326,7 @@ router.get('/token', limiter, async (req, res) => {
     const endpoint = transport === 'websocket'
       ? '/v1/convai/conversation/get-signed-url'
       : '/v1/convai/conversation/token';
+    if (transport === 'websocket') query.set('include_conversation_id', 'true');
     const upstream = await fetch('https://api.elevenlabs.io' + endpoint + '?' + query, {
       headers: { 'xi-api-key': apiKey },
       signal: controller.signal
