@@ -17,10 +17,29 @@ const S = {
   liveTextStreams: new Map(), completedTextStreams: new Map()
 };
 const GEMINI_VOICE_PROFILES = Object.freeze({
-  myriam: Object.freeze({ voiceName: 'Sulafat', model: 'gemini-4-live' }),
-  javid: Object.freeze({ voiceName: 'Achird', model: 'gemini-4-live' }),
-  kasra: Object.freeze({ voiceName: 'Algieba', model: 'gemini-4-live' })
+  myriam: Object.freeze({
+    voiceName: 'Sulafat', model: 'gemini-4-live',
+    voiceNamesByModel: Object.freeze({ 'gemini-4-live': 'Sulafat', 'gemini-3.8-live': 'Sulafat', 'gemini-live-1': 'Fola' })
+  }),
+  javid: Object.freeze({
+    voiceName: 'Achird', model: 'gemini-4-live',
+    voiceNamesByModel: Object.freeze({ 'gemini-4-live': 'Achird', 'gemini-3.8-live': 'Achird', 'gemini-live-1': 'Puck' })
+  }),
+  kasra: Object.freeze({
+    voiceName: 'Algieba', model: 'gemini-4-live',
+    voiceNamesByModel: Object.freeze({ 'gemini-4-live': 'Algieba', 'gemini-3.8-live': 'Algieba', 'gemini-live-1': 'Charon' })
+  })
 });
+function getGeminiVoiceSelection(profile, configuredModel) {
+  const preferredModel = String(configuredModel || '').trim();
+  if (!profile) return { model: preferredModel || 'gemini-4-live', voiceName: '' };
+  const mappedVoice = preferredModel ? profile.voiceNamesByModel?.[preferredModel] : '';
+  if (mappedVoice) return { model: preferredModel, voiceName: String(mappedVoice) };
+  return {
+    model: String(profile.model || 'gemini-4-live'),
+    voiceName: String(profile.voiceName || '')
+  };
+}
 const RECONNECT_DELAYS = [800, 1700, 3400];
 const MAX_RECONNECT_ATTEMPTS = RECONNECT_DELAYS.length;
 
@@ -1430,7 +1449,9 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     });
   }
   const selectedGeminiProfile = GEMINI_VOICE_PROFILES[String(voiceKey || '').trim().toLowerCase()] || null;
-  const requestedGeminiModel = selectedGeminiProfile?.model || String(status.model || 'gemini-4-live');
+  const geminiVoiceSelection = getGeminiVoiceSelection(selectedGeminiProfile, status.model);
+  const requestedGeminiModel = geminiVoiceSelection.model;
+  const requestedGeminiVoiceName = geminiVoiceSelection.voiceName;
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const socketUrl = protocol + '//' + window.location.host + '/api/voice/gemini-live';
   const socket = new WebSocket(socketUrl);
@@ -1494,11 +1515,11 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
           },
           generationConfig: {
             responseModalities: ['AUDIO'],
-            ...(selectedGeminiProfile ? {
+            ...(requestedGeminiVoiceName ? {
               speechConfig: {
                 languageCode: 'fa-IR',
                 voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName: selectedGeminiProfile.voiceName }
+                  prebuiltVoiceConfig: { voiceName: requestedGeminiVoiceName }
                 }
               }
             } : {})

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createGeminiInboundMessageGuard, geminiLiveStatus, isAllowedGeminiOrigin, parseGeminiClientHeartbeat } from '../src/gemini-live-proxy.js';
+import { createGeminiInboundMessageGuard, geminiLiveStatus, isAllowedGeminiOrigin, isAllowedGeminiVoice, parseGeminiClientHeartbeat } from '../src/gemini-live-proxy.js';
 
 const [server, client, proxy, packageJson, envExample, memory, ui] = await Promise.all([
   Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
@@ -19,6 +19,14 @@ assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'pong', seq: 1 } }), n
 assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: '1' } }), null);
 assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: -1 } }), null);
 assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 1, extra: true } }), null);
+assert.equal(isAllowedGeminiVoice('gemini-4-live', 'Sulafat'), true);
+assert.equal(isAllowedGeminiVoice('gemini-4-live', 'Fola'), false);
+assert.equal(isAllowedGeminiVoice('gemini-live-1', 'Fola'), true);
+assert.equal(isAllowedGeminiVoice('gemini-live-1', 'Puck'), true);
+assert.equal(isAllowedGeminiVoice('gemini-live-1', 'Charon'), true);
+assert.equal(isAllowedGeminiVoice('gemini-live-1', 'Achird'), false);
+assert.equal(isAllowedGeminiVoice('unknown-model', 'Fola'), false);
+assert.equal(isAllowedGeminiVoice('gemini-live-1', ''), true);
 assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 1 }, extra: true }), null);
 
 const pkg = JSON.parse(packageJson);
@@ -30,17 +38,17 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.9\.8-speech-engine-renewal/);
+assert.match(server, /orbit-voice\.js\?v=1\.9\.9-gemini-live-1-optin/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
 assert.match(proxy, /GEMINI_API_KEY/);
 assert.match(proxy, /GEMINI_TTS_API_KEY/);
 assert.match(proxy, /credentialSource: configuredApiKeySource\(\)/);
-assert.match(proxy, /const GEMINI_SUPPORTED_MODELS = new Set\(\['gemini-4-live', 'gemini-3\.8-live'\]\)/);
+assert.match(proxy, /const GEMINI_SUPPORTED_MODELS = new Set\(\['gemini-4-live', 'gemini-3\.8-live', 'gemini-live-1'\]\)/);
 assert.match(proxy, /const GEMINI_DEFAULT_MODEL = 'gemini-4-live'/);
 assert.match(proxy, /model: ' \+ configuredModel\(\)/);
-assert.doesNotMatch(proxy, /gemini-live-1/);
+assert.match(proxy, /GEMINI_VOICE_NAMES_BY_MODEL/);
 assert.match(proxy, /MAX_ACTIVE_SESSIONS = 5/);
 assert.match(proxy, /MAX_STARTS_PER_MINUTE = 20/);
 assert.match(proxy, /MAX_AUDIO_MESSAGES_PER_WINDOW = 1200/);
@@ -119,7 +127,8 @@ assert.match(proxy, /let pendingSetupMessage = null/);
 assert.match(proxy, /if \(upstream\.readyState !== WebSocket\.OPEN\)/);
 assert.match(proxy, /pendingSetupMessage = raw/);
 assert.match(proxy, /upstream\.send\(firstFrame\)/);
-assert.match(proxy, /GEMINI_PERSIAN_VOICE_NAMES/);
+assert.match(proxy, /GEMINI_VOICE_NAMES_BY_MODEL/);
+assert.match(proxy, /modelRequiresPaidTier: model === 'gemini-live-1'/);
 assert.match(proxy, /isDedicatedPersianVoiceSession/);
 assert.match(proxy, /requestedVoiceName/);
 assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'en-US'\],\s*mode: 'VERBATIM',\s*customVocabulary:/);
@@ -127,6 +136,39 @@ assert.match(client, /function updateGeminiInputTranscript\(state, content\)/);
 assert.match(client, /state\.inputInterimText = interimText/);
 assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 550\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /model: 'gemini-4-live'/);
+assert.match(client, /'gemini-live-1': 'Fola'/);
+assert.match(client, /'gemini-live-1': 'Puck'/);
+assert.match(client, /'gemini-live-1': 'Charon'/);
+const selectionStart = client.indexOf('function getGeminiVoiceSelection(');
+const selectionEnd = client.indexOf('\nconst RECONNECT_DELAYS', selectionStart);
+assert.ok(selectionStart >= 0 && selectionEnd > selectionStart);
+const getGeminiVoiceSelection = new Function(
+  client.slice(selectionStart, selectionEnd) + '; return getGeminiVoiceSelection;'
+)();
+const testVoiceProfile = {
+  model: 'gemini-4-live',
+  voiceName: 'Sulafat',
+  voiceNamesByModel: {
+    'gemini-4-live': 'Sulafat',
+    'gemini-3.8-live': 'Sulafat',
+    'gemini-live-1': 'Fola'
+  }
+};
+assert.deepEqual(getGeminiVoiceSelection(testVoiceProfile, 'gemini-4-live'), {
+  model: 'gemini-4-live', voiceName: 'Sulafat'
+});
+assert.deepEqual(getGeminiVoiceSelection(testVoiceProfile, 'gemini-3.8-live'), {
+  model: 'gemini-3.8-live', voiceName: 'Sulafat'
+});
+assert.deepEqual(getGeminiVoiceSelection(testVoiceProfile, 'gemini-live-1'), {
+  model: 'gemini-live-1', voiceName: 'Fola'
+});
+assert.deepEqual(getGeminiVoiceSelection(null, 'gemini-live-1'), {
+  model: 'gemini-live-1', voiceName: ''
+});
+assert.deepEqual(getGeminiVoiceSelection(testVoiceProfile, 'unsupported-model'), {
+  model: 'gemini-4-live', voiceName: 'Sulafat'
+});
 assert.match(client, /languageCode: 'fa-IR'/);
 assert.match(client, /createScriptProcessor\(processorBufferSize, 1, 1\)/);
 assert.match(client, /'اوربیت ایکس'/);
@@ -221,11 +263,12 @@ try {
   process.env.GEMINI_API_KEY = '   ';
   process.env.GEMINI_TTS_API_KEY = 'test-google-tts-key';
   process.env.GEMINI_LIVE_MODEL = 'gemini-live-1';
-  const fallbackStatus = readStatus();
-  assert.equal(fallbackStatus.statusCode, 200);
-  assert.equal(fallbackStatus.body.enabled, true);
-  assert.equal(fallbackStatus.body.credentialSource, 'GEMINI_TTS_API_KEY');
-  assert.equal(fallbackStatus.body.model, 'gemini-4-live', 'legacy/unsupported model settings must normalize to the current stable model');
+  const liveOneStatus = readStatus();
+  assert.equal(liveOneStatus.statusCode, 200);
+  assert.equal(liveOneStatus.body.enabled, true);
+  assert.equal(liveOneStatus.body.credentialSource, 'GEMINI_TTS_API_KEY');
+  assert.equal(liveOneStatus.body.model, 'gemini-live-1', 'the paid-tier model must be selectable explicitly');
+  assert.equal(liveOneStatus.body.modelRequiresPaidTier, true);
 
   process.env.GEMINI_LIVE_MODEL = 'gemini-3.8-live';
   const alternateModelStatus = readStatus();
@@ -234,6 +277,7 @@ try {
   process.env.GEMINI_LIVE_MODEL = 'unknown-model';
   const invalidModelStatus = readStatus();
   assert.equal(invalidModelStatus.body.model, 'gemini-4-live', 'unknown model identifiers must never be passed upstream');
+  assert.equal(invalidModelStatus.body.modelRequiresPaidTier, false);
 
   process.env.GEMINI_API_KEY = 'test-primary-google-key';
   const primaryStatus = readStatus();

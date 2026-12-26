@@ -3,9 +3,20 @@ import WebSocket, { WebSocketServer } from 'ws';
 
 const GEMINI_LIVE_PATH = '/api/voice/gemini-live';
 const GEMINI_LIVE_ENDPOINT = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
-const GEMINI_SUPPORTED_MODELS = new Set(['gemini-4-live', 'gemini-3.8-live']);
+const GEMINI_SUPPORTED_MODELS = new Set(['gemini-4-live', 'gemini-3.8-live', 'gemini-live-1']);
 const GEMINI_DEFAULT_MODEL = 'gemini-4-live';
-const GEMINI_PERSIAN_VOICE_NAMES = new Set(['Achird', 'Algieba', 'Sulafat']);
+// Voice presets are model-specific. Never forward a voice name that is not documented
+// for the selected model; Gemini Live 1 has a separate preset library.
+const GEMINI_VOICE_NAMES_BY_MODEL = new Map([
+  ['gemini-4-live', new Set(['Achird', 'Algieba', 'Sulafat'])],
+  ['gemini-3.8-live', new Set(['Achird', 'Algieba', 'Sulafat'])],
+  ['gemini-live-1', new Set(['Fola', 'Puck', 'Charon'])]
+]);
+export function isAllowedGeminiVoice(model, voiceName = '') {
+  const name = String(voiceName || '').trim();
+  if (!name) return true;
+  return Boolean(GEMINI_VOICE_NAMES_BY_MODEL.get(String(model || '').trim())?.has(name));
+}
 const MAX_ACTIVE_SESSIONS = 5;
 // Application admission control, not a Google project quota. Allow bounded reconnect bursts
 // across the single Render instance while MAX_ACTIVE_SESSIONS remains the hard concurrency guard.
@@ -185,7 +196,16 @@ export function geminiLiveStatus(_req, res) {
   // Do not reject it from Fetch Metadata: direct navigation and some WebViews mark
   // a harmless status GET as cross-site even when the voice client is same-origin.
   res.set('Cache-Control', 'no-store');
-  return res.json({ enabled: Boolean(configuredApiKey()), credentialSource: configuredApiKeySource(), provider: 'google', model: configuredModel(), maxConcurrentSessions: MAX_ACTIVE_SESSIONS, maxSessionStartsPerMinute: MAX_STARTS_PER_MINUTE });
+  const model = configuredModel();
+  return res.json({
+    enabled: Boolean(configuredApiKey()),
+    credentialSource: configuredApiKeySource(),
+    provider: 'google',
+    model,
+    modelRequiresPaidTier: model === 'gemini-live-1',
+    maxConcurrentSessions: MAX_ACTIVE_SESSIONS,
+    maxSessionStartsPerMinute: MAX_STARTS_PER_MINUTE
+  });
 }
 
 export function attachGeminiLiveProxy(httpServer) {
@@ -327,9 +347,9 @@ export function attachGeminiLiveProxy(httpServer) {
           const requestedVoiceName = String(
             payload.setup?.generationConfig?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName || ''
           ).trim();
-          const isAllowedVoice = !requestedVoiceName || GEMINI_PERSIAN_VOICE_NAMES.has(requestedVoiceName);
+          const isAllowedVoice = isAllowedGeminiVoice(requested, requestedVoiceName);
           const isDedicatedPersianVoiceSession =
-            GEMINI_SUPPORTED_MODELS.has(requested) && GEMINI_PERSIAN_VOICE_NAMES.has(requestedVoiceName);
+            Boolean(requestedVoiceName) && isAllowedVoice && GEMINI_SUPPORTED_MODELS.has(requested);
           if (setupReceived || !isAllowedVoice || (requested !== model && !isDedicatedPersianVoiceSession)) {
             safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_MODEL_INVALID' } });
             cleanup();

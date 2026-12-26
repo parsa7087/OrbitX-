@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.9\.8-speech-engine-renewal/);
+assert.match(pages, /orbit-voice\.js\?v=1\.9\.9-gemini-live-1-optin/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
 assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000/);
@@ -65,9 +65,10 @@ assert.equal(dispatchedInterim.length, 4, 'Only changed, non-final transcript sn
 assert.deepEqual(dispatchedInterim[0], { role: 'user', text: 'سلام', provider: 'gemini' });
 assert.deepEqual(dispatchedInterim[3], { role: 'user', text: 'سلام خوبی فردا ساعت پنج', provider: 'gemini' });
 
-assert.match(client, /myriam: Object\.freeze\(\{ voiceName: 'Sulafat', model: 'gemini-4-live' \}\)/);
-assert.match(client, /javid: Object\.freeze\(\{ voiceName: 'Achird', model: 'gemini-4-live' \}\)/);
-assert.match(client, /kasra: Object\.freeze\(\{ voiceName: 'Algieba', model: 'gemini-4-live' \}\)/);
+assert.match(client, /myriam: Object\.freeze\(\{[\s\S]*?voiceName: 'Sulafat'[\s\S]*?'gemini-live-1': 'Fola'/);
+assert.match(client, /javid: Object\.freeze\(\{[\s\S]*?voiceName: 'Achird'[\s\S]*?'gemini-live-1': 'Puck'/);
+assert.match(client, /kasra: Object\.freeze\(\{[\s\S]*?voiceName: 'Algieba'[\s\S]*?'gemini-live-1': 'Charon'/);
+assert.match(client, /function getGeminiVoiceSelection\(profile, configuredModel\)/);
 assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'en-US'\],\s*mode: 'VERBATIM'/);
 assert.match(client, /'انتگرال'/);
 assert.match(client, /'مشتق'/);
