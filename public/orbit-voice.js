@@ -868,7 +868,6 @@ async function initializeGeminiAudio(state, resources) {
   state.lastAudioFrameAt = performance.now();
   state.processor.onaudioprocess = event => {
     if (state.disposed || !state.setupComplete || !state.socket || state.socket.readyState !== WebSocket.OPEN) return;
-    state.lastAudioFrameAt = performance.now();
     if (S.muted || S.previewing || state.socket.bufferedAmount > MAX_PENDING_AUDIO_BYTES) {
       state.inputLevel = 0;
       if (!S.muted && !S.previewing && state.socket.bufferedAmount > MAX_PENDING_AUDIO_BYTES) {
@@ -892,7 +891,12 @@ async function initializeGeminiAudio(state, resources) {
           audio: { mimeType: 'audio/pcm;rate=16000', data }
         }
       }));
-    } catch (_) {}
+      state.lastAudioFrameAt = performance.now();
+    } catch (_) {
+      recoverGeminiSession(state, Object.assign(new Error('Gemini Live audio frame could not be sent.'), {
+        code: 'GEMINI_AUDIO_SEND_FAILED'
+      }));
+    }
   };
   state.inputStream.getAudioTracks().forEach(track => { track.enabled = !S.muted && !S.previewing; });
 }
