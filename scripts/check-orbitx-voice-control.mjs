@@ -157,6 +157,7 @@ expect('تاریخچه رو برای جواب نهایی جستجو کن', 'hist
 expect('جستجوی ابزارها برای دما', 'tool-search', 'دما');
 expect('search in history for matrix', 'history-search', 'matrix');
 expect('search tools for pressure', 'tool-search', 'pressure');
+expect('find tools for area', 'tool-search', 'area');
 
 reject('صدای کلیدها چقدر خوب است؟');
 reject('آیا تنظیمات برنامه باز است؟');
