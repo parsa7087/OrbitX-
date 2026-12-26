@@ -119,7 +119,7 @@ const mode = await readFile(new URL('../public/orbitx-conversation-mode.js', imp
 const engine = await readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8');
 const control = await readFile(new URL('../public/orbitx-voice-control.js', import.meta.url), 'utf8');
 
-assert.equal((pages.match(/orbitx-voice-control\.js\?v=1\.0\.1-settings-access/g) || []).length, 1, 'voice-control module must be injected exactly once');
+assert.equal((pages.match(/orbitx-voice-control\.js\?v=1\.0\.2-live-intent-commands/g) || []).length, 1, 'voice-control module must be injected exactly once');
 assert.ok(pages.indexOf('orbit-voice.js?v=1.8.2-interim-barge-in') < pages.indexOf('orbitx-voice-control.js?v=1.0.2-live-intent-commands'), 'voice control must load after the current voice module');
 assert.ok(pages.includes('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context'), 'existing same-chat attachment context script must remain');
 assert.ok(pages.includes('orbitx-conversation-mode.js?v=16'), 'conversation UI script cache version must advance');
