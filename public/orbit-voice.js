@@ -1213,6 +1213,8 @@ function handleGeminiServerMessage(state, payload) {
   if (content.interrupted) {
     state.responseExpectedAt = 0;
     state.responseExpectedText = '';
+    state.audioExpectedAt = 0;
+    state.audioReceivedForTurn = false;
     flushGeminiPlayback(state);
     setState('listening');
   }
@@ -2046,18 +2048,27 @@ async function startInternal(options = {}) {
         const closeReason = String(details?.closeReason || '').slice(0, 100);
         const closeCode = Number(details?.closeCode) || undefined;
         console.warn('[ORBIT X] voice session disconnected:', { reason, contextType, contextReason, closeReason, closeCode });
+        if (/(?:3000|ai agent.*not available|agent.*not available)/i.test([reason, contextType, contextReason, closeReason, closeCode || ''].join(' '))) {
+          console.warn('[ORBIT X] ElevenLabs agent is unavailable; switching immediately to Gemini fallback.');
+          void activateGeminiFallback('elevenlabs_agent_unavailable', S.lastUserText);
+          return;
+        }
         scheduleReconnect(generation, details);
       },
       onError: (message, context) => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs' || disconnectHandled) return;
         disconnectHandled = true;
         clearConnectionWatchdog();
-        const detail = String(message || context?.message || context?.code || 'Unknown voice error').slice(0, 120);
+        const detail = [message, context?.message, context?.code, context?.error?.code, context?.error?.message]
+          .filter(Boolean).join(' ').slice(0, 180);
         S.starting = false;
         const staleSession = S.session;
         S.session = null;
         if (staleSession) void Promise.resolve(staleSession.endSession()).catch(() => {});
-        if (/\b(401|403)\b|unauthori[sz]ed|permission|invalid (?:api )?(?:key|token)|authentication/i.test(detail)) {
+        if (/(?:3000|ai agent.*not available|agent.*not available)/i.test(detail)) {
+          console.warn('[ORBIT X] ElevenLabs agent is unavailable; switching immediately to Gemini fallback.');
+          void activateGeminiFallback('elevenlabs_agent_unavailable', S.lastUserText);
+        } else if (/\b(401|403)\b|unauthori[sz]ed|permission|invalid (?:api )?(?:key|token)|authentication/i.test(detail)) {
           if (S.fallbackActive) {
             console.warn('[ORBIT X] ElevenLabs fallback authorization failed; stopping bounded recovery:', detail);
             finishVoiceSession(generation, T('موتور پشتیبان صوتی احراز هویت نشد.', 'The backup voice engine could not authenticate.'));
