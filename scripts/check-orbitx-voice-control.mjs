@@ -65,7 +65,6 @@ expect('رادیان رو فعال کن', 'angle', 'rad');
 expect('set degrees', 'angle', 'deg');
 
 expect('میکروفون را بی‌صدا کن', 'mute-mic');
-expect('unmute the microphone', 'unmute-mic');
 expect('صدای دستیار را قطع کن', 'mute-speaker');
 expect('turn on assistant voice', 'unmute-speaker');
 expect('مکالمه رو پایان بده', 'stop-conversation');

@@ -58,7 +58,6 @@ const THEMES = [
 
 const EXACT = [
   ['mute-mic', 'میکروفون بی‌صدا شد', 'Microphone muted', ['میکروفون رو بی صدا کن', 'میکروفون را بی صدا کن', 'میکروفون رو قطع کن', 'میکروفون را قطع کن', 'mute microphone', 'mute the microphone', 'mute mic']],
-  ['unmute-mic', 'میکروفون فعال شد', 'Microphone unmuted', ['میکروفون رو روشن کن', 'میکروفون را روشن کن', 'میکروفون رو فعال کن', 'unmute microphone', 'unmute the microphone', 'unmute mic']],
   ['mute-speaker', 'صدای دستیار قطع شد', 'Assistant audio muted', ['صدای دستیار رو قطع کن', 'صدای دستیار را قطع کن', 'صدای دستیار رو خاموش کن', 'بلندگو رو خاموش کن', 'mute speaker', 'mute assistant audio']],
   ['unmute-speaker', 'صدای دستیار فعال شد', 'Assistant audio enabled', ['صدای دستیار رو روشن کن', 'صدای دستیار را روشن کن', 'صدای دستیار رو فعال کن', 'بلندگو رو روشن کن', 'unmute speaker', 'unmute assistant audio', 'turn on assistant voice']],
   ['stop-conversation', 'مکالمه پایان یافت', 'Conversation ended', ['مکالمه رو تموم کن', 'مکالمه را تموم کن', 'مکالمه رو تمام کن', 'مکالمه رو پایان بده', 'گفتگو رو تموم کن', 'stop conversation', 'end conversation', 'stop voice mode']],
@@ -288,10 +287,6 @@ function installVoiceControl() {
         if (!conversation || typeof conversation.setMuted !== 'function') return false;
         conversation.setMuted(true);
         return conversation.isMuted();
-      case 'unmute-mic':
-        if (!conversation || typeof conversation.setMuted !== 'function') return false;
-        conversation.setMuted(false);
-        return !conversation.isMuted();
       case 'mute-speaker':
         if (!conversation || typeof conversation.setSpeaker !== 'function') return false;
         conversation.setSpeaker(false);
