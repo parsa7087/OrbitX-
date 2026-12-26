@@ -135,8 +135,9 @@ function canonicalTargetToken(token, aliasTokens) {
 }
 
 
-function targetTokens(value) {
-  return normalizeVoiceCommand(value).split(' ')
+function targetTokens(value, alreadyNormalized = false) {
+  const normalized = alreadyNormalized ? String(value || '') : normalizeVoiceCommand(value);
+  return normalized.split(' ')
     .filter(Boolean)
     .filter(token => !TARGET_STOP_WORDS.has(token))
     .map(token => canonicalTargetToken(token, KNOWN_TARGET_TOKENS));
@@ -191,7 +192,7 @@ function historySearchQuery(text) {
   ];
   for (const pattern of patterns) {
     const match = text.match(pattern);
-    if (match && match[1] && match[1].trim().length >= 2) return match[1].trim();
+    if (match && match[1] && match[1].trim().length >= 2) return match[1].trim().replace(/\\s+(?:بگرد|بگردید|بگردین|پیدا کن|پیدا کنید|جستجو کن|جستجو کنید|search|find)$/u, '').trim();
   }
   return '';
 }
@@ -212,11 +213,11 @@ function toolSearchQuery(text) {
 export function parseVoiceCommand(value) {
   const text = normalizeVoiceCommand(value);
   if (!text || text.length > 240 || NEGATIVE_ACTION.test(text)) return null;
-  const heardTokens = targetTokens(text);
+  const heardTokens = targetTokens(text, true);
 
   const mic = /(?:میکروفون(?:و)?|میکروفن|میک(?:روفون)?\b|mic\b|microphone)/u.test(text);
   const controlSubject = /(?:کنترل برنامه|کنترل صوتی|کنترل با صدا|voice control|app control|voice app control)/u.test(text);
-  const keySoundSubject = /(?:صدای کلیدها|صدای دکمه ها|صدای دکمه|صدای صفحه کلید|کیبورد|key sounds?|keyboard sounds?)/u.test(text);
+  const keySoundSubject = /(?:صدای کلیدها|صدای دکمه ها|صدای دکمه|صدای صفحه کلید|key sounds?|keyboard sounds?)/u.test(text);
   const speaker = !controlSubject && !keySoundSubject &&
     /(?:صدای دستیار|صدای برنامه|بلندگو|اسپیکر|speaker|assistant audio|assistant voice|صدا)/u.test(text);
   const mutedAction = MUTE_COMMAND.test(text);
@@ -284,8 +285,8 @@ export function parseVoiceCommand(value) {
   if (motionSubject && (CHANGE_COMMAND.test(text) || OPEN_COMMAND.test(text) || /(?:خودکار|اتوماتیک|کامل)\s+کن/u.test(text))) {
     let motion = '';
     if (/(?:خودکار|اتوماتیک|automatic|auto)/u.test(text)) motion = 'auto';
-    else if (/(?:کاهش|کم|روان تر? و ساده|غیرفعال کردن انیمیشن|خاموش|reduce|reduced)/u.test(text)) motion = 'reduce';
-    else if (/(?:کامل|عادی|همه حرکت|فعال کردن انیمیشن|روشن|full motion|full|normal)/u.test(text)) motion = 'full';
+    else if (/(?:کاهش|کم|روان تر? و ساده|غیرفعال کردن انیمیشن|خاموش|reduce|reduced|off|disable|turn off)/u.test(text)) motion = 'reduce';
+    else if (/(?:کامل|عادی|همه حرکت|فعال کردن انیمیشن|روشن|full motion|full|normal|on|enable|turn on)/u.test(text)) motion = 'full';
     if (motion) return { type: 'motion', value: motion,
       fa: motion === 'auto' ? 'حرکت روی حالت خودکار قرار گرفت' : motion === 'reduce' ? 'کاهش حرکت فعال شد' : 'حرکت کامل فعال شد',
       en: motion === 'auto' ? 'Motion set to automatic' : motion === 'reduce' ? 'Reduced motion enabled' : 'Full motion enabled' };
