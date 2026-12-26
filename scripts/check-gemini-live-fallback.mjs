@@ -30,7 +30,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.9\.1-bidirectional-provider-recovery/);
+assert.match(server, /orbit-voice\.js\?v=1\.9\.2-live-audio-backpressure-latency/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
@@ -123,10 +123,10 @@ assert.match(proxy, /requestedVoiceName/);
 assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'en-US'\],\s*mode: 'VERBATIM',\s*customVocabulary:/);
 assert.match(client, /function updateGeminiInputTranscript\(state, content\)/);
 assert.match(client, /state\.inputInterimText = interimText/);
-assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 700\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
+assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 550\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /model: 'gemini-4-live'/);
 assert.match(client, /languageCode: 'fa-IR'/);
-assert.match(client, /createScriptProcessor\(2048, 1, 1\)/);
+assert.match(client, /createScriptProcessor\(1024, 1, 1\)/);
 assert.match(client, /'اوربیت ایکس'/);
 assert.match(client, /'چت‌جی‌پی‌تی'/);
 assert.match(client, /outputAudioTranscription: \{\}/);
@@ -166,13 +166,13 @@ assert.match(envExample, /GEMINI_LIVE_MODEL=gemini-4-live/);
 assert.doesNotMatch(envExample, removedProvider);
 assert.doesNotMatch(proxy + client + envExample, removedProvider);
 
-// A 2,048-sample ScriptProcessor at 48 kHz emits about 23.4 audio frames/s.
-// These normal live frames exceeded the old 22-message/s aggregate limiter.
-const audioPayload = { realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: 'A'.repeat(1822) } } };
-const sampleFrameIntervalMs = 2048 / 48000 * 1000;
+// A 1,024-sample ScriptProcessor at 48 kHz emits about 46.9 audio frames/s.
+// The independent 600-message/10-second guard must allow the healthy frame rate.
+const audioPayload = { realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: 'A'.repeat(912) } } };
+const sampleFrameIntervalMs = 1024 / 48000 * 1000;
 const rawAudioBytes = Buffer.byteLength(JSON.stringify(audioPayload));
 const realtimeAudioGuard = createGeminiInboundMessageGuard();
-for (let frame = 0; frame < 235; frame++) {
+for (let frame = 0; frame < 469; frame++) {
   const result = realtimeAudioGuard(rawAudioBytes, audioPayload, frame * sampleFrameIntervalMs);
   assert.equal(result.allowed, true, 'Healthy 48 kHz Gemini audio frames must not be rate-limited.');
 }

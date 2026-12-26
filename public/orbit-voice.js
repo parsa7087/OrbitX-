@@ -27,11 +27,12 @@ let geminiStatusPromise = null;
 let geminiStatusCache = null;
 let geminiStatusCachedAt = 0;
 let voiceStartTask = null;
-const MAX_PENDING_AUDIO_BYTES = 64 * 1024;
+const MAX_PENDING_AUDIO_BYTES = 32 * 1024;
 const GEMINI_HEARTBEAT_INTERVAL_MS = 12000;
 const GEMINI_HEARTBEAT_TIMEOUT_MS = 30000;
-const GEMINI_AUDIO_FRAME_TIMEOUT_MS = 20000;
-const GEMINI_HEALTH_POLL_MS = 5000;
+const GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000;
+const GEMINI_AUDIO_BACKPRESSURE_TIMEOUT_MS = 8000;
+const GEMINI_HEALTH_POLL_MS = 4000;
 const FOREGROUND_RECOVERY_MIN_HIDDEN_MS = 12000;
 const FOREGROUND_RECOVERY_COOLDOWN_MS = 45000;
 let voiceHiddenAt = 0;
@@ -645,16 +646,16 @@ function recentConversationContext(pendingText) {
   const items = Array.from(log.querySelectorAll('.obot-msg.me, .obot-msg.bot'))
     .map(node => ({
       role: node.classList.contains('me') ? 'user' : 'assistant',
-      text: String(node.innerText || node.textContent || '').trim().slice(0, 1800)
+      text: String(node.innerText || node.textContent || '').trim().slice(-900)
     }))
     .filter(item => item.text)
-    .slice(-16);
+    .slice(-10);
   const pending = String(pendingText || '').trim();
   if (pending && items.length) {
     const last = items[items.length - 1];
     if (last.role === 'user') items.pop();
   }
-  return items.map(item => (item.role === 'user' ? 'کاربر: ' : 'دستیار: ') + item.text).join('\n').slice(-8500);
+  return items.map(item => (item.role === 'user' ? 'کاربر: ' : 'دستیار: ') + item.text).join('\n').slice(-5000);
 }
 function makeGeminiSystemInstruction(pendingText) {
   const isEnglish = document.documentElement.lang === 'en';
@@ -664,6 +665,41 @@ function makeGeminiSystemInstruction(pendingText) {
   const context = recentConversationContext(pendingText);
   return context ? base + '\n\nزمینهٔ اخیر گفت‌وگو (برای حفظ پیوستگی):\n' + context : base;
 }
+const RESAMPLER_RADIUS = 8;
+const RESAMPLER_PHASES = 256;
+const geminiResamplerKernels = new Map();
+
+function getGeminiResamplerKernel(inputRate) {
+  const rate = Math.round(Number(inputRate));
+  const cached = geminiResamplerKernels.get(rate);
+  if (cached) return cached;
+  const ratio = rate / 16000;
+  const cutoff = Math.min(0.499, 8000 / rate);
+  const coefficients = new Array(RESAMPLER_PHASES);
+  const sums = new Float64Array(RESAMPLER_PHASES);
+  const pi = Math.PI;
+  for (let phase = 0; phase < RESAMPLER_PHASES; phase++) {
+    const fraction = phase / RESAMPLER_PHASES;
+    const taps = new Float64Array(RESAMPLER_RADIUS * 2 + 1);
+    let total = 0;
+    for (let tap = 0; tap < taps.length; tap++) {
+      const distance = (tap - RESAMPLER_RADIUS) - fraction;
+      const x = 2 * cutoff * distance;
+      const sinc = Math.abs(x) < 1e-8 ? 1 : Math.sin(pi * x) / (pi * x);
+      const window = 0.54 + 0.46 * Math.cos(pi * distance / (RESAMPLER_RADIUS + 1));
+      const weight = 2 * cutoff * sinc * window;
+      taps[tap] = weight;
+      total += weight;
+    }
+    coefficients[phase] = taps;
+    sums[phase] = total;
+  }
+  const kernel = { ratio, coefficients, sums };
+  if (geminiResamplerKernels.size >= 8) geminiResamplerKernels.delete(geminiResamplerKernels.keys().next().value);
+  geminiResamplerKernels.set(rate, kernel);
+  return kernel;
+}
+
 function resampleTo16k(input, inputRate) {
   const rate = Number(inputRate);
   const ratio = rate / 16000;
@@ -671,25 +707,36 @@ function resampleTo16k(input, inputRate) {
   const outputLength = Math.max(1, Math.floor(input.length / ratio));
   const output = new Float32Array(outputLength);
   if (ratio >= 1) {
-    const cutoff = Math.min(0.499, 8000 / rate);
-    const radius = 8;
-    const pi = Math.PI;
+    const kernel = getGeminiResamplerKernel(rate);
+    const radius = RESAMPLER_RADIUS;
     for (let i = 0; i < outputLength; i++) {
-      const center = i * ratio;
-      const first = Math.max(0, Math.floor(center - radius));
-      const last = Math.min(input.length - 1, Math.ceil(center + radius));
-      let weighted = 0, weightTotal = 0;
-      for (let j = first; j <= last; j++) {
-        const distance = j - center;
-        if (Math.abs(distance) > radius) continue;
-        const x = 2 * cutoff * distance;
-        const sinc = Math.abs(x) < 1e-8 ? 1 : Math.sin(pi * x) / (pi * x);
-        const window = 0.54 + 0.46 * Math.cos(pi * distance / (radius + 1));
-        const weight = 2 * cutoff * sinc * window;
-        weighted += input[j] * weight;
-        weightTotal += weight;
+      const center = i * kernel.ratio;
+      let base = Math.floor(center);
+      let phase = Math.round((center - base) * RESAMPLER_PHASES);
+      if (phase === RESAMPLER_PHASES) {
+        base++;
+        phase = 0;
       }
-      output[i] = weightTotal ? weighted / weightTotal : input[Math.min(input.length - 1, Math.round(center))];
+      const weights = kernel.coefficients[phase];
+      let weighted = 0;
+      if (base >= radius && base + radius < input.length) {
+        for (let tap = 0; tap < weights.length; tap++) {
+          weighted += input[base + tap - radius] * weights[tap];
+        }
+        output[i] = weighted / kernel.sums[phase];
+      } else {
+        let weightTotal = 0;
+        for (let tap = 0; tap < weights.length; tap++) {
+          const index = base + tap - radius;
+          if (index < 0 || index >= input.length) continue;
+          const weight = weights[tap];
+          weighted += input[index] * weight;
+          weightTotal += weight;
+        }
+        output[i] = weightTotal
+          ? weighted / weightTotal
+          : input[Math.min(input.length - 1, Math.max(0, Math.round(center)))];
+      }
     }
     return output;
   }
@@ -863,26 +910,39 @@ async function initializeGeminiAudio(state, resources) {
   state.outputGain.gain.value = S.speaker ? 1 : 0;
   state.outputGain.connect(context.destination);
   state.inputSource = context.createMediaStreamSource(state.inputStream);
-  state.processor = context.createScriptProcessor(2048, 1, 1);
+  state.processor = context.createScriptProcessor(1024, 1, 1);
   state.silentGain = context.createGain();
   state.silentGain.gain.value = 0;
   state.inputSource.connect(state.processor);
   state.processor.connect(state.silentGain);
   state.silentGain.connect(context.destination);
+  state.lastCaptureFrameAt = performance.now();
   state.lastAudioFrameAt = performance.now();
+  state.backpressureSinceAt = 0;
+  state.lastBackpressureWarningAt = 0;
   state.processor.onaudioprocess = event => {
     if (state.disposed || !state.setupComplete || !state.socket || state.socket.readyState !== WebSocket.OPEN) return;
-    if (S.muted || S.previewing || state.socket.bufferedAmount > MAX_PENDING_AUDIO_BYTES) {
+    const frameNow = performance.now();
+    state.lastCaptureFrameAt = frameNow;
+    const bufferedBytes = Number(state.socket.bufferedAmount) || 0;
+    if (S.muted || S.previewing) {
       state.inputLevel = 0;
-      if (!S.muted && !S.previewing && state.socket.bufferedAmount > MAX_PENDING_AUDIO_BYTES) {
-        const now = performance.now();
-        if (!state.lastBackpressureWarningAt || now - state.lastBackpressureWarningAt > 5000) {
-          state.lastBackpressureWarningAt = now;
-          console.warn('[ORBIT X] Gemini Live audio backpressure; dropping stale frames to keep speech realtime.', { bufferedBytes: state.socket.bufferedAmount });
-        }
+      state.backpressureSinceAt = 0;
+      return;
+    }
+    if (bufferedBytes > MAX_PENDING_AUDIO_BYTES) {
+      state.inputLevel = 0;
+      if (!state.backpressureSinceAt) state.backpressureSinceAt = frameNow;
+      if (!state.lastBackpressureWarningAt || frameNow - state.lastBackpressureWarningAt > 5000) {
+        state.lastBackpressureWarningAt = frameNow;
+        console.warn('[ORBIT X] Gemini Live audio backpressure; dropping stale frames to keep speech realtime.', {
+          bufferedBytes,
+          pressureMs: Math.round(frameNow - state.backpressureSinceAt)
+        });
       }
       return;
     }
+    state.backpressureSinceAt = 0;
     const input = event.inputBuffer.getChannelData(0);
     let sum = 0;
     for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
@@ -895,7 +955,7 @@ async function initializeGeminiAudio(state, resources) {
           audio: { mimeType: 'audio/pcm;rate=16000', data }
         }
       }));
-      state.lastAudioFrameAt = performance.now();
+      state.lastAudioFrameAt = frameNow;
     } catch (_) {
       recoverGeminiSession(state, Object.assign(new Error('Gemini Live audio frame could not be sent.'), {
         code: 'GEMINI_AUDIO_SEND_FAILED'
@@ -946,6 +1006,16 @@ function sendGeminiHeartbeat(state, now = performance.now()) {
     }));
     return false;
   }
+}
+
+function getGeminiAudioHealthFailure(state, now) {
+  const captureAt = Number(state?.lastCaptureFrameAt) || 0;
+  if (!captureAt || now - captureAt > GEMINI_AUDIO_CAPTURE_TIMEOUT_MS) return 'GEMINI_AUDIO_CAPTURE_STALLED';
+  const pressureAt = Number(state?.backpressureSinceAt) || 0;
+  if (pressureAt && now - pressureAt > GEMINI_AUDIO_BACKPRESSURE_TIMEOUT_MS) return 'GEMINI_AUDIO_BACKPRESSURE';
+  const sentAt = Number(state?.lastAudioFrameAt) || 0;
+  if (!pressureAt && sentAt && now - sentAt > GEMINI_AUDIO_CAPTURE_TIMEOUT_MS) return 'GEMINI_AUDIO_STREAM_STALLED';
+  return '';
 }
 
 function geminiHealthTick(state) {
@@ -1001,12 +1071,14 @@ function geminiHealthTick(state) {
     state.lastAudioResumeAttemptAt = 0;
   }
 
-  if (!S.muted && !S.previewing && context?.state === 'running' &&
-      state.lastAudioFrameAt && now - state.lastAudioFrameAt > GEMINI_AUDIO_FRAME_TIMEOUT_MS) {
-    recoverGeminiSession(state, Object.assign(new Error('Gemini microphone audio frames stopped.'), {
-      code: 'GEMINI_AUDIO_CAPTURE_STALLED'
-    }));
-    return;
+  if (!S.muted && !S.previewing && context?.state === 'running') {
+    const audioFailure = getGeminiAudioHealthFailure(state, now);
+    if (audioFailure) {
+      recoverGeminiSession(state, Object.assign(new Error('Gemini realtime audio path became unhealthy.'), {
+        code: audioFailure
+      }));
+      return;
+    }
   }
 
   if (state.heartbeatPendingSeq && state.heartbeatSentAt &&
@@ -1094,6 +1166,19 @@ function recoverGeminiSession(state, error) {
   if (!state || state.disposed || state.generation !== S.generation || !S.wanted || S.provider !== 'gemini') return;
   const code = String(error?.code || 'GEMINI_UPSTREAM_UNAVAILABLE');
   const failure = Object.assign(new Error('Gemini Live is unavailable.'), { code });
+  const now = performance.now();
+  const track = state.inputStream?.getAudioTracks?.()[0];
+  console.warn('[ORBIT X] Gemini Live recovery requested:', {
+    code,
+    captureAgeMs: state.lastCaptureFrameAt ? Math.round(now - state.lastCaptureFrameAt) : null,
+    sendAgeMs: state.lastAudioFrameAt ? Math.round(now - state.lastAudioFrameAt) : null,
+    backpressureMs: state.backpressureSinceAt ? Math.round(now - state.backpressureSinceAt) : 0,
+    bufferedBytes: Number(state.socket?.bufferedAmount) || 0,
+    audioContextState: String(state.audioContext?.state || 'unavailable'),
+    microphoneTrackState: String(track?.readyState || 'unavailable'),
+    pageHidden: document.visibilityState === 'hidden',
+    connectionId: state.connectionId || undefined
+  });
   S.session = null;
   if (S.gemini === state) S.gemini = null;
   disposeGeminiState(state);
@@ -1175,7 +1260,7 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     });
     state.setupTimer = window.setTimeout(() => {
       fail(Object.assign(new Error('Gemini Live connection timed out.'), { code: 'GEMINI_CONNECT_TIMEOUT' }));
-    }, 20000);
+    }, 15000);
     const sendSetup = () => {
       if (state.setupSent || socket.readyState !== WebSocket.OPEN || state.disposed) return;
       state.setupSent = true;
@@ -1200,7 +1285,7 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
               startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
               endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
               prefixPaddingMs: 200,
-              silenceDurationMs: 700
+              silenceDurationMs: 550
             },
             activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'
           },

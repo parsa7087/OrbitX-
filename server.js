@@ -3539,7 +3539,7 @@ async function handleOrbitVoiceTranscript(transcript,signal,session){
   try{
     const response=await fetch('http://127.0.0.1:'+port+'/api/chat',{
       method:'POST',headers,body:JSON.stringify({
-        message,history:messages.slice(0,current).slice(-12),
+        message,history:messages.slice(0,current).slice(-8).map(item=>({...item,content:item.content.slice(-900)})),
         conversationId:context?.appConversationId||randomUUID(),stream:true
       }),signal
     });
