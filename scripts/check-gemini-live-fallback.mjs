@@ -21,7 +21,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.8\.1/);
+assert.match(server, /orbit-voice\.js\?v=1\.8\.2-interim-barge-in/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
@@ -93,7 +93,7 @@ assert.match(proxy, /requestedVoiceName/);
 assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'en-US'\],\s*mode: 'VERBATIM',\s*customVocabulary:/);
 assert.match(client, /function updateGeminiInputTranscript\(state, content\)/);
 assert.match(client, /state\.inputInterimText = interimText/);
-assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 850\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
+assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 700\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /model: 'gemini-4-live'/);
 assert.match(client, /languageCode: 'fa-IR'/);
 assert.match(client, /createScriptProcessor\(2048, 1, 1\)/);

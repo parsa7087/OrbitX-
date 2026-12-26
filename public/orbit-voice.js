@@ -160,6 +160,13 @@ function toast(message) {
 function dispatchVoiceMessage(role, text) {
   try { window.dispatchEvent(new CustomEvent('orbitvoice:message', { detail: { role, text } })); } catch (_) {}
 }
+function dispatchVoiceInterimMessage(role, text, provider) {
+  try {
+    window.dispatchEvent(new CustomEvent('orbitvoice:interim-message', {
+      detail: { role, text, provider: String(provider || ''), interim: true }
+    }));
+  } catch (_) {}
+}
 function updateVoiceStream(role, key, text) {
   if (!log) return null;
   const id = String(key || (role + ':active'));
@@ -584,9 +591,13 @@ function updateGeminiInputTranscript(state, content) {
     state.inputInterimText = interimText;
   }
 
+  const previousText = String(state.inputText || '');
   state.inputText = state.inputInterimText
     ? mergeTranscript(state.inputFinalText, state.inputInterimText)
     : String(state.inputFinalText || '');
+  if (state.inputText && state.inputText !== previousText && !state.seededUserText) {
+    dispatchVoiceInterimMessage('user', state.inputText, 'gemini');
+  }
   return state.inputText;
 }
 
@@ -997,7 +1008,7 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
               startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
               endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
               prefixPaddingMs: 200,
-              silenceDurationMs: 850
+              silenceDurationMs: 700
             },
             activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'
           },
@@ -1017,7 +1028,15 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
               'چندجمله‌ای', 'ماتریس', 'بردار', 'لگاریتم', 'مثلثات',
               'احتمال', 'هندسه', 'حسابان', 'کسر', 'توان', 'رادیکال',
               'مخرج', 'صورت', 'ضریب', 'ریشه', 'نمودار', 'محاسبه',
-              'فیزیک', 'شیمی', 'فرمول', 'متغیر'
+              'فیزیک', 'شیمی', 'فرمول', 'متغیر',
+              'ماشین حساب', 'تاریخچه', 'ابزارها', 'حلگر', 'گالری تم',
+              'میانگین', 'درصد', 'معادله درجه دو', 'آمار توصیفی', 'دایره',
+              'تبدیل سرعت', 'تبدیل دما', 'تبدیل زمان', 'تبدیل تاریخ',
+              'تبدیل طول', 'تبدیل مساحت', 'تبدیل فشار', 'تبدیل حجم',
+              'تبدیل انرژی', 'تبدیل نیرو', 'تبدیل چگالی', 'تبدیل توان',
+              'میکروفون', 'بلندگو', 'صدای دستیار', 'تنظیمات صدا',
+              'رادیان', 'درجه', 'تم روشن', 'تم تاریک', 'اقیانوس عمیق',
+              'زمردی', 'گرافیتی', 'نئونی', 'ساکورا', 'زعفرانی'
             ]
           },
           outputAudioTranscription: {}
@@ -1534,7 +1553,13 @@ async function startInternal(options = {}) {
         if (text.trim()) {
           S.lastUserText = text.trim();
           updateVoiceStream('user', 'elevenlabs:user:active', text);
-          if (eventType === 'user_transcript') armElevenLabsReplyWatchdog(S.lastUserText);
+          if (eventType === 'tentative_user_transcript') {
+            dispatchVoiceInterimMessage('user', S.lastUserText, 'elevenlabs');
+          } else {
+            // Dispatch the final ASR event immediately; display-message callbacks can follow later.
+            dispatchVoiceMessage('user', S.lastUserText);
+            armElevenLabsReplyWatchdog(S.lastUserText);
+          }
         }
       },
       onModeChange: modeEvent => {
@@ -1721,7 +1746,7 @@ if (voiceSheet && window.MutationObserver) {
 
 window.addEventListener('pagehide', () => { void stop(); }, { once: true });
 window.OrbitConversationEngine = {
-  version: '1.4.2',
+  version: '1.4.3',
   state: () => !S.wanted ? 'idle' : S.session ? 'connected' : 'connecting',
   isRunning: () => S.wanted || !!S.session,
   stop

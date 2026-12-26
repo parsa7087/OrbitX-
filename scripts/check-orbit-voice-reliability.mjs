@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.8\.1/);
+assert.match(pages, /orbit-voice\.js\?v=1\.8\.2-interim-barge-in/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 
 const mergeStart = client.indexOf('function mergeTranscript(');
@@ -20,9 +20,11 @@ assert.equal(mergeTranscript('first part', 'second part'), 'first part second pa
 const transcriptHelperStart = client.indexOf('function mergeTranscript(');
 const transcriptHelperEnd = client.indexOf('\nfunction recentConversationContext', transcriptHelperStart);
 assert.ok(transcriptHelperStart >= 0 && transcriptHelperEnd > transcriptHelperStart);
+const dispatchedInterim = [];
 const updateGeminiInputTranscript = new Function(
+  'dispatchVoiceInterimMessage',
   client.slice(transcriptHelperStart, transcriptHelperEnd) + '\nreturn updateGeminiInputTranscript;'
-)();
+)((role, text, provider) => dispatchedInterim.push({ role, text, provider }));
 const transcriptState = { inputFinalText: '', inputInterimText: '', inputText: '' };
 assert.equal(updateGeminiInputTranscript(transcriptState, {
   interimInputTranscription: { text: 'سلام' }
@@ -42,6 +44,9 @@ assert.equal(updateGeminiInputTranscript(transcriptState, {
 assert.equal(updateGeminiInputTranscript(transcriptState, {
   inputTranscription: { text: 'فردا ساعت پنج' }
 }), 'سلام خوبی فردا ساعت پنج');
+assert.equal(dispatchedInterim.length, 4, 'Only changed, non-final transcript snapshots should emit interim voice events.');
+assert.deepEqual(dispatchedInterim[0], { role: 'user', text: 'سلام', provider: 'gemini' });
+assert.deepEqual(dispatchedInterim[3], { role: 'user', text: 'سلام خوبی فردا ساعت پنج', provider: 'gemini' });
 
 assert.match(client, /myriam: Object\.freeze\(\{ voiceName: 'Sulafat', model: 'gemini-4-live' \}\)/);
 assert.match(client, /javid: Object\.freeze\(\{ voiceName: 'Achird', model: 'gemini-4-live' \}\)/);
@@ -102,7 +107,8 @@ assert.match(client, /\}, 8000\);/);
 assert.match(client, /const transport = \/Android\/i.test\(navigator.userAgent \|\| ''\) \? 'websocket' : 'webrtc'/);
 assert.match(client, /connectionType: 'websocket'/);
 assert.match(client, /signedUrl: token/);
-assert.match(client, /if \(eventType === 'user_transcript'\) armElevenLabsReplyWatchdog\(S\.lastUserText\)/);
+assert.match(client, /if \(eventType === 'tentative_user_transcript'\) \{\s*dispatchVoiceInterimMessage\('user', S\.lastUserText, 'elevenlabs'\)/);
+assert.match(client, /dispatchVoiceMessage\('user', S\.lastUserText\);\s*armElevenLabsReplyWatchdog\(S\.lastUserText\)/);
 assert.match(client, /if \(type === 'start'\) \{\s*\/\/ The model has begun producing a reply; do not trigger the no-reply fallback\.\s*clearReplyWatchdog\(\)/);
 assert.match(client, /pendingStart\.then\(launchRetry, launchRetry\)/);
 assert.match(client, /MAX_PENDING_AUDIO_BYTES = 64 \* 1024/);
@@ -111,7 +117,7 @@ assert.doesNotMatch(client, /createScriptProcessor\(4096, 1, 1\)/);
 assert.match(client, /startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH'/);
 assert.match(client, /endOfSpeechSensitivity: 'END_SENSITIVITY_LOW'/);
 assert.match(client, /prefixPaddingMs: 200/);
-assert.match(client, /silenceDurationMs: 850/);
+assert.match(client, /silenceDurationMs: 700/);
 assert.match(client, /activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /eventType === 'interruption'/);
 assert.match(client, /languageCodes: \['fa-IR', 'en-US'\]/);
