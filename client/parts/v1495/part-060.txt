@@ -169,7 +169,7 @@ async function orbitRemoteReply(message,extra){
  try{
   const attachmentContext=String(extra?.attachmentContext||'').trim();
   const requestMessage=attachmentContext?message+'\n\n'+attachmentContext:message;
-  const payload={message:requestMessage,model:ORBIT_REMOTE_CONFIG.model||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments}
+  const payload={message:requestMessage,model:ORBIT_REMOTE_CONFIG.model||undefined,language:/[\u0600-\u06FF]/.test(message)?'fa':'en',app:'ORBIT X',tools:extra?.tools||[],attachments};
   // GapGPT keeps its existing streaming path. File analysis uses a short 202
   // enqueue response followed by authenticated polling, not a long HTTP stream.
   if(endpoint==='/api/chat/gapgpt'&&!attachments.length)payload.stream=true;
@@ -263,13 +263,13 @@ function orbitFileFollowupIntent(message){
  const value=String(message||'').trim();
  if(!value)return null;
  // A new-generation request must never pull in an older track by accident.
- if(/(?:بساز|بسازش|تولید\s*کن|ایجاد\s*کن|درست\s*کن|compose|create|generate|make)\b[\s\S]{0,80}(?:آهنگ|موسیقی|ترانه|song|music|track)|(?:آهنگ|موسیقی|song|music)\b[\s\S]{0,50}(?:بساز|تولید|ایجاد|compose|create|generate|make)/i.test(value))return null;
+ if(/(?:آهنگ|موزیک|موسیقی|ترانه|song|music|track)[\s\S]{0,70}(?:بساز|بسازش|تولید\s*کن|ایجاد\s*کن|درست\s*کن|create|generate|compose|make)|(?:create|generate|compose|make)[\s\S]{0,70}(?:song|music|track)|(?:بساز|تولید\s*کن|ایجاد\s*کن)[\s\S]{0,70}(?:آهنگ|موسیقی|ترانه)/i.test(value))return null;
  const audio=/(?:آهنگ|موزیک|موسیقی|ترانه|mp3|mpga|mpeg|m4a|wav|flac|ogg|opus|aac|صوت|صدا|song|music|audio|track|recording)/i.test(value);
  const image=/(?:عکس|تصویر|اسکرین.?شات|image|photo|screenshot)/i.test(value);
  const document=/(?:فایل|پیوست|سند|pdf|docx?|xlsx?|pptx?|csv|txt|document|attachment)/i.test(value);
  const reference=/(?:این|همین|همون|همان|قبلی|بالایی|پیشین|ارسال.?شده|دریافتی|توی چت|در چت|اون|آن|this|that|previous|earlier|above|attached|\bit\b|\bthem\b|\bthose\b)/i.test(value);
- const action=/(?:تحلیل|بررسی|بخون|بخوان|گوش بده|پخش|متن|خلاصه|توضیح|ترجمه|اسمش|سبک|کیه|چیست|چیه|ادامه|مقایسه|analy[sz]e|review|summari[sz]e|transcribe|listen|play|describe|identify|what|which|continue|compare|extract)/i.test(value);
- const suffix=/(?:ش(?:و|رو|را|هم)?|اش(?:و|رو|را)?|شون(?:و|رو|را)?)/i.test(value);
+ const action=/(?:تحلیل|بررسی|بخون|بخوان|گوش بده|پخش|متن|خلاصه|توضیح|ترجمه|اسمش|سبک|کیه|چیست|چیه|ادامه|مقایسه|بده|بگو|بنویس|استخراج|تبدیل|analy[sz]e|review|summari[sz]e|transcribe|listen|play|describe|identify|what|which|continue|compare|extract)/i.test(value);
+ const suffix=/(?:اسمش|سبکش|متنش|صداش|آهنگش|موزیکش|فایلش|ترجمه.?ش|خلاصه.?ش|بررسیش|تحلیلش|بخونش|بخوانش|پخشش|گوشش بده|(?:متن|اسم|سبک|صدا|آهنگ|موزیک|فایل|ترجمه|خلاصه|ادامه)(?:شو|ش رو|ش را|ش|اش))/i.test(value);
  if(!((audio||image||document)&&(reference||action)||(reference||suffix)&&action))return null;
  const nameMatch=value.match(/([A-Za-z0-9\u0600-\u06FF_(). -]{1,90}\.(?:mp3|mpga|mpeg|m4a|wav|flac|ogg|opus|aac|pdf|docx?|xlsx?|pptx?|csv|txt|png|jpe?g|webp))/i);
  return{kind:audio?'audio':image?'image':document?'document':'any',filename:nameMatch?nameMatch[1].trim():''};
