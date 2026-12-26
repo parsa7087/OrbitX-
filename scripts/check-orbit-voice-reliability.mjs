@@ -148,7 +148,7 @@ assert.doesNotMatch(client, /function ensureMic\(\)/, 'ElevenLabs must not open 
 assert.doesNotMatch(client, /micPromise/, 'voice startup must not wait on a duplicate microphone preflight');
 assert.match(client, /const \[module, token\] = await Promise\.all\(\[modulePromise, tokenPromise\]\)/);
 assert.doesNotMatch(client, /await memoryBridge\?\.ready/, 'voice startup must not wait for Neon identity bootstrap');
-assert.match(client, /@elevenlabs\/client@1\.44\.1/);
+assert.match(client, /@elevenlabs\/client@1\.45\.0/);
 const recoveryStart = client.indexOf('function getVoiceRecoveryAction(');
 const recoveryEnd = client.indexOf('\nfunction scheduleReconnect', recoveryStart);
 assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart);
