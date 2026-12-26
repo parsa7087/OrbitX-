@@ -30,7 +30,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.9\.4-live-resumption-watchdog/);
+assert.match(server, /orbit-voice\.js\?v=1\.9\.5-audio-output-recovery/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
@@ -48,6 +48,8 @@ assert.match(proxy, /MAX_AUDIO_BYTES_PER_WINDOW = 2 \* 1024 \* 1024/);
 assert.match(proxy, /MAX_CONTROL_MESSAGES_PER_WINDOW = 60/);
 assert.doesNotMatch(proxy, /MAX_MESSAGES_PER_WINDOW = 220/);
 assert.match(proxy, /classifyGoogleClose/);
+assert.match(proxy, /GEMINI_SESSION_ALREADY_CONNECTED/);
+assert.match(proxy, /already connected to an existing client/);
 assert.match(proxy, /connectionId/);
 
 assert.ok(proxy.includes('parseGeminiClientHeartbeat(payload)'));
@@ -291,5 +293,9 @@ assert.ok(client.includes('payload?.goAway'));
 assert.ok(client.includes('audioStreamEnd: true'));
 assert.ok(client.includes('GEMINI_RESPONSE_STALL_TIMEOUT_MS = 25000'));
 assert.ok(client.includes('GEMINI_RESPONSE_STALLED'));
+assert.ok(client.includes('GEMINI_AUDIO_OUTPUT_STALLED'));
+assert.ok(client.includes('GEMINI_AUDIO_OUTPUT_STALL_TIMEOUT_MS = 12000'));
+assert.ok(client.includes('pendingOutputAudio'));
+assert.ok(client.includes('Gemini resume target is still attached to an older socket'));
 
 console.log('[ORBIT X] Google Gemini Live checks passed: normalized Origin validation, cross-site Fetch Metadata tolerance, direct Google WebSocket, server-only API key, free-tier session guards, ElevenLabs failover, PCM audio, Neon transcript continuity, and no retired provider path.');
