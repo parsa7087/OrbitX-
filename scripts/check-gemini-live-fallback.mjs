@@ -65,7 +65,10 @@ assert.ok(proxy.includes('GEMINI_UPSTREAM_HEARTBEAT_TIMEOUT'));
 assert.ok(client.includes('visibilitychange'));
 assert.ok(client.includes('state.lastAudioFrameAt = performance.now()'));
 assert.ok(client.includes('GEMINI_AUDIO_SEND_FAILED'));
-assert.ok(client.indexOf('state.socket.send(JSON.stringify({') < client.indexOf('state.lastAudioFrameAt = performance.now();', client.indexOf('state.socket.send(JSON.stringify({'))), 'Only a successfully queued audio frame may refresh the sender-health timestamp.');
+const geminiAudioSendAt = client.indexOf("state.socket.send(JSON.stringify({\n        realtimeInput:");
+const geminiAudioSentStampAt = client.indexOf('state.lastAudioFrameAt = performance.now();', geminiAudioSendAt);
+assert.ok(geminiAudioSendAt >= 0 && geminiAudioSentStampAt > geminiAudioSendAt,
+  'Only a successfully queued audio frame may refresh the sender-health timestamp.');
 
 assert.match(proxy, /initiatedBy: closed \? cleanupReason/);
 assert.match(proxy, /clientCloseCode/);
