@@ -20,9 +20,11 @@ assert.equal(mergeTranscript('first part', 'second part'), 'first part second pa
 const transcriptHelperStart = client.indexOf('function mergeTranscript(');
 const transcriptHelperEnd = client.indexOf('\nfunction recentConversationContext', transcriptHelperStart);
 assert.ok(transcriptHelperStart >= 0 && transcriptHelperEnd > transcriptHelperStart);
+const dispatchedInterim = [];
 const updateGeminiInputTranscript = new Function(
+  'dispatchVoiceInterimMessage',
   client.slice(transcriptHelperStart, transcriptHelperEnd) + '\nreturn updateGeminiInputTranscript;'
-)();
+)((role, text, provider) => dispatchedInterim.push({ role, text, provider }));
 const transcriptState = { inputFinalText: '', inputInterimText: '', inputText: '' };
 assert.equal(updateGeminiInputTranscript(transcriptState, {
   interimInputTranscription: { text: 'سلام' }
@@ -42,6 +44,9 @@ assert.equal(updateGeminiInputTranscript(transcriptState, {
 assert.equal(updateGeminiInputTranscript(transcriptState, {
   inputTranscription: { text: 'فردا ساعت پنج' }
 }), 'سلام خوبی فردا ساعت پنج');
+assert.equal(dispatchedInterim.length, 4, 'Only changed, non-final transcript snapshots should emit interim voice events.');
+assert.deepEqual(dispatchedInterim[0], { role: 'user', text: 'سلام', provider: 'gemini' });
+assert.deepEqual(dispatchedInterim[3], { role: 'user', text: 'سلام خوبی فردا ساعت پنج', provider: 'gemini' });
 
 assert.match(client, /myriam: Object\.freeze\(\{ voiceName: 'Sulafat', model: 'gemini-4-live' \}\)/);
 assert.match(client, /javid: Object\.freeze\(\{ voiceName: 'Achird', model: 'gemini-4-live' \}\)/);
