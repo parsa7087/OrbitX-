@@ -44,16 +44,16 @@ const THEMES = [
   ['amethyst', ['آمیتیست', 'بنفش', 'amethyst']],
   ['citrus', ['مرکبات', 'citrus']],
   ['copper', ['مسی', 'copper']],
-  ['neonflux', ['نئون', 'نئونی', 'neon flux']],
+  ['neonflux', ['نئون', 'نئونی', 'neon flux', 'neonflux']],
   ['oceandeep', ['اقیانوس عمیق', 'oceandeep', 'ocean deep']],
-  ['solarflare', ['شراره خورشیدی', 'solar flare']],
-  ['cherrypulse', ['ضربان گیلاس', 'cherry pulse']],
+  ['solarflare', ['شراره خورشیدی', 'solar flare', 'solarflare']],
+  ['cherrypulse', ['ضربان گیلاس', 'cherry pulse', 'cherrypulse']],
   ['obsidian', ['ابسیدین', 'مشکی', 'obsidian']],
   ['sakura', ['ساکورا', 'شکوفه گیلاس', 'sakura']],
-  ['mintgelato', ['نعنایی', 'بستنی نعنایی', 'mint gelato']],
+  ['mintgelato', ['نعنایی', 'بستنی نعنایی', 'mint gelato', 'mintgelato']],
   ['saffron', ['زعفرانی', 'saffron']],
-  ['lavendermist', ['مه اسطوخودوس', 'lavender mist']],
-  ['lapisgold', ['لاجوردی طلایی', 'lapis gold']]
+  ['lavendermist', ['مه اسطوخودوس', 'lavender mist', 'lavendermist']],
+  ['lapisgold', ['لاجوردی طلایی', 'lapis gold', 'lapisgold']]
 ].map(([id, aliases]) => ({ id, aliases }));
 
 const EXACT = [
