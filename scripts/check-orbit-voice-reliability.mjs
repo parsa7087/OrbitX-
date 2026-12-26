@@ -89,7 +89,26 @@ const aboveNyquist = rms(resampleTo16k(tone(12000), 48000));
 assert.ok(speechBand > 0.55);
 assert.ok(aboveNyquist < speechBand * 0.25);
 assert.equal(resampleTo16k(new Float32Array(1024).fill(0.1), 48000).length, 341);
-assert.match(client, /createScriptProcessor\(1024, 1, 1\)/);
+
+const captureBufferStart = client.indexOf('const GEMINI_TARGET_AUDIO_FRAMES_PER_SECOND =');
+const captureBufferEnd = client.indexOf('\\nconst RESAMPLER_RADIUS =', captureBufferStart);
+assert.ok(captureBufferStart >= 0 && captureBufferEnd > captureBufferStart);
+const captureBufferSource = client.slice(captureBufferStart, captureBufferEnd);
+const getGeminiProcessorBufferSize = new Function(captureBufferSource + '; return getGeminiProcessorBufferSize;')();
+for (const [sampleRate, expectedSize] of [
+  [8000, 256], [16000, 512], [32000, 1024],
+  [44100, 1024], [48000, 1024], [96000, 2048], [192000, 4096]
+]) {
+  const size = getGeminiProcessorBufferSize(sampleRate);
+  assert.equal(size, expectedSize, sampleRate + ' Hz capture buffer selection');
+  assert.ok([256, 512, 1024, 2048, 4096, 8192, 16384].includes(size));
+  assert.ok(sampleRate / size <= 48, sampleRate + ' Hz must stay at or below 48 frames/second');
+  assert.ok(sampleRate / size * 10 < 600, sampleRate + ' Hz must stay below the proxy 10-second frame guard');
+}
+assert.equal(getGeminiProcessorBufferSize(NaN), 1024, 'Invalid sample rates use the safe 1024-sample fallback.');
+assert.match(client, /const processorBufferSize = getGeminiProcessorBufferSize\\(context\\.sampleRate\\)/);
+
+assert.match(client, /createScriptProcessor\(processorBufferSize, 1, 1\)/);
 assert.match(client, /silenceDurationMs: 550/);
 assert.match(client, /\.slice\(-10\);\s*const pending/);
 const audioHealthStart = client.indexOf('function getGeminiAudioHealthFailure(');
@@ -163,7 +182,7 @@ assert.match(client, /dispatchVoiceMessage\('user', S\.lastUserText\);\s*armElev
 assert.match(client, /if \(type === 'start'\) \{\s*\/\/ The model has begun producing a reply; do not trigger the no-reply fallback\.\s*clearReplyWatchdog\(\)/);
 assert.match(client, /pendingStart\.then\(launchRetry, launchRetry\)/);
 assert.match(client, /MAX_PENDING_AUDIO_BYTES = 32 \* 1024/);
-assert.match(client, /createScriptProcessor\(1024, 1, 1\)/);
+assert.match(client, /createScriptProcessor\(processorBufferSize, 1, 1\)/);
 assert.match(client, /state\.lastCaptureFrameAt = frameNow/);
 assert.match(client, /state\.backpressureSinceAt = frameNow/);
 assert.match(client, /GEMINI_AUDIO_BACKPRESSURE/);
@@ -187,4 +206,4 @@ assert.match(prewarm, /loadSdk\(\)/);
 assert.match(prewarm, /getGeminiStatus\(\)/);
 assert.match(prewarm, /loadVoices\(\)/);
 assert.doesNotMatch(prewarm, /getUserMedia|fetchVoiceToken|startSession/);
-console.log('[ORBIT X] voice reliability checks passed: transcript overlap, anti-aliased PCM resampling, latest-wins voice switching, pending Gemini cleanup, mic permission cache, bounded audio backlog and bot-entry prewarm.');
+console.log('[ORBIT X] voice reliability checks passed: transcript overlap, anti-aliased PCM resampling, adaptive microphone frame sizing, latest-wins voice switching, pending Gemini cleanup, mic permission cache, bounded audio backlog and bot-entry prewarm.');
