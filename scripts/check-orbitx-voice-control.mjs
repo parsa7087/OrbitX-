@@ -117,13 +117,63 @@ reject('میکروفونم ضعیفه');
 reject('تاریخچه را پاک کن');
 reject('میکروفون رو قطع نکن');
 
+
+/* Additional app surfaces verified against the assembled v1495 DOM. */
+expect('ماشین حساب کسر رو باز کن', 'solver-section', 'fraction');
+expect('نامعادله خطی رو نمایش بده', 'solver-section', 'inequality');
+expect('بخش دستگاه معادلات رو باز کن', 'solver-section', 'system');
+expect('محاسبات ماتریس رو بیار', 'solver-section', 'matrix');
+expect('نمودار توابع مثلثاتی رو باز کن', 'solver-section', 'trig');
+expect('ماشین حساب حد رو باز کن', 'solver-section', 'limit');
+expect('بخش مشتق رو باز کن', 'solver-section', 'derivative');
+expect('بخش انتگرال رو باز کن', 'solver-section', 'integral');
+
+expect('تنظیمات برنامه رو باز کن', 'app-settings', 'open');
+expect('تنظیمات کلی رو ببند', 'app-settings', 'close');
+expect('صفحه رو تمام صفحه کن', 'fullscreen', 'on');
+expect('از حالت تمام صفحه خارج شو', 'fullscreen', 'off');
+expect('زبان برنامه رو انگلیسی کن', 'language', 'en');
+expect('برنامه رو فارسی کن', 'language', 'fa');
+expect('استودیوی تم رو باز کن', 'open-studio', 'theme');
+expect('استودیوی دکمه ها رو باز کن', 'open-studio', 'keys');
+expect('کاهش حرکت رو روشن کن', 'motion', 'reduce');
+expect('حرکت رو خودکار کن', 'motion', 'auto');
+expect('انیمیشن ها رو کامل فعال کن', 'motion', 'full');
+expect('صدای کلیدها رو روشن کن', 'key-sound', 'on');
+expect('صدای کلیدها رو قطع کن', 'key-sound', 'off');
+expect('ویبره رو روشن کن', 'vibration', 'on');
+expect('لرزش رو خاموش کن', 'vibration', 'off');
+expect('نمایش علمی رو فعال کن', 'scientific', 'sci');
+expect('حالت اعشاری رو فعال کن', 'scientific', 'decimal');
+expect('نمادهای بیشتر رو باز کن', 'more-panel', 'open');
+expect('پنل نمادها رو ببند', 'more-panel', 'close');
+expect('حافظه ماشین حساب رو باز کن', 'memory-panel');
+expect('محاسبات دقیق رو نمایش بده در تاریخچه', 'history-filter', 'exact');
+expect('محاسبات تقریبی رو نمایش بده در تاریخچه', 'history-filter', 'approx');
+expect('همه موارد رو نمایش بده در تاریخچه', 'history-filter', 'all');
+expect('جستجو در تاریخچه برای سینوس', 'history-search', 'سینوس');
+expect('در تاریخچه دنبال مشتق بگرد', 'history-search', 'مشتق');
+expect('جستجوی ابزارها برای دما', 'tool-search', 'دما');
+expect('search in history for matrix', 'history-search', 'matrix');
+expect('search tools for pressure', 'tool-search', 'pressure');
+
+reject('صدای کلیدها چقدر خوب است؟');
+reject('آیا تنظیمات برنامه باز است؟');
+reject('نمودار مثلثاتی چیست؟');
+reject('کاهش حرکت بهتر است یا کامل؟');
+reject('تاریخچه را پاک کن');
+reject('حافظه ماشین حساب را پاک کن');
+reject('استودیوی تم را حذف کن');
+reject('تمام صفحه چه کاربردی دارد؟');
+
+
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const mode = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
 const engine = await readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8');
 const control = await readFile(new URL('../public/orbitx-voice-control.js', import.meta.url), 'utf8');
 
 assert.equal((pages.match(/orbitx-voice-control\.js\?v=1\.0\.2-live-intent-commands/g) || []).length, 1, 'voice-control module must be injected exactly once');
-assert.ok(pages.indexOf('orbit-voice.js?v=1.8.2-interim-barge-in') < pages.indexOf('orbitx-voice-control.js?v=1.0.2-live-intent-commands'), 'voice control must load after the current voice module');
+assert.ok(pages.indexOf('orbit-voice.js?v=1.8.2-interim-barge-in') < pages.indexOf('orbitx-voice-control.js?v=1.1.0-all-sections-fast-index'), 'voice control must load after the current voice module');
 assert.ok(pages.includes('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context'), 'existing same-chat attachment context script must remain');
 assert.ok(pages.includes('orbitx-conversation-mode.js?v=16'), 'conversation UI script cache version must advance');
 assert.ok(mode.includes('preserveVoiceControl'), 'conversation UI must preserve the live session only when opt-in app control is enabled');
@@ -144,6 +194,15 @@ assert.match(control, /INTERIM_STABILITY_MS/, 'interim commands must pass a shor
 assert.match(control, /commandAllowedWhileDisabled/, 'the explicit enable command can re-enable the optional feature');
 assert.match(control, /sessionIsActive\(\)/, 'commands must require an active voice session');
 assert.match(control, /DEDUPE_MS/, 'repeated finalized transcript events must be deduplicated');
+
+assert.ok(control.includes('PREPARED_MATCH_INDEX'), 'voice target aliases must be precompiled instead of rebuilt for every interim update');
+assert.ok(control.includes('KNOWN_TARGET_TOKENS'), 'shared target vocabulary must be cached once');
+assert.ok(control.includes('function openSolverSection'), 'solver subpanels must be reachable through voice navigation');
+assert.ok(control.includes('data-motion-mode'), 'motion preferences must use existing settings controls');
+assert.ok(control.includes('setFeedbackState'), 'key-sound and vibration controls must be state-aware');
+assert.ok(control.includes('historySearchQuery') && control.includes('toolSearchQuery'), 'search commands must route through existing search inputs');
+assert.ok(control.includes('INTERIM_STABILITY_MS = 135'), 'early command recognition must retain a short stability guard');
+
 assert.doesNotMatch(control, /\beval\s*\(|new Function|fetch\s*\(|WebSocket|getUserMedia/i, 'voice-control module must not introduce executable model code, network or another speech transport');
 
 console.log('[ORBIT X] voice-control checks passed: expanded Persian/English colloquial and typo-tolerant commands, safe intent matching, stable interim barge-in, final-event dedupe, and unchanged provider transport.');
