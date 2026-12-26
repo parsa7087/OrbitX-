@@ -9,7 +9,7 @@ const [store, chat, pages] = await Promise.all([
   readFile(new URL('src/pages.js', root), 'utf8')
 ]);
 
-assert.ok(store.includes("index('chat').openCursor(chat, 'prev')"), 'lookup must read only the active chat and scan newest-first');
+assert.ok(store.includes("index('chat')") && store.includes("source.openCursor(chat, 'prev')"), 'lookup must read only the active chat and scan newest-first');
 assert.ok(store.includes('chat !== chatId()'), 'chat switches during lookup must cancel stale results');
 assert.ok(store.includes('window.ORBITX_ATTACHMENT_HISTORY = Object.freeze({ findLatestForFollowUp })'), 'the existing IndexedDB attachment store must expose a narrow lookup API');
 assert.ok(store.includes("mode === 'audio' ? candidates.slice(0, 1)"), 'audio follow-ups must select a single track for Gemini');
