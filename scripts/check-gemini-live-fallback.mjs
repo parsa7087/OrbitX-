@@ -30,7 +30,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.9\.3-adaptive-audio-framing/);
+assert.match(server, /orbit-voice\.js\?v=1\.9\.4-live-resumption-watchdog/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
@@ -43,7 +43,7 @@ assert.match(proxy, /model: ' \+ configuredModel\(\)/);
 assert.doesNotMatch(proxy, /gemini-live-1/);
 assert.match(proxy, /MAX_ACTIVE_SESSIONS = 5/);
 assert.match(proxy, /MAX_STARTS_PER_MINUTE = 5/);
-assert.match(proxy, /MAX_AUDIO_MESSAGES_PER_WINDOW = 600/);
+assert.match(proxy, /MAX_AUDIO_MESSAGES_PER_WINDOW = 1200/);
 assert.match(proxy, /MAX_AUDIO_BYTES_PER_WINDOW = 2 \* 1024 \* 1024/);
 assert.match(proxy, /MAX_CONTROL_MESSAGES_PER_WINDOW = 60/);
 assert.doesNotMatch(proxy, /MAX_MESSAGES_PER_WINDOW = 220/);
@@ -178,11 +178,11 @@ for (let frame = 0; frame < 469; frame++) {
 }
 
 // The independent per-session audio message guard remains bounded.
-const boundedAudioGuard = createGeminiInboundMessageGuard({ maxAudioMessages: 600 });
-for (let frame = 0; frame < 600; frame++) {
+const boundedAudioGuard = createGeminiInboundMessageGuard();
+for (let frame = 0; frame < 1200; frame++) {
   assert.equal(boundedAudioGuard(rawAudioBytes, audioPayload, 0).allowed, true);
 }
-assert.equal(boundedAudioGuard(rawAudioBytes, audioPayload, 0).reason, 'audio_message_rate');
+assert.equal(boundedAudioGuard(rawAudioBytes, audioPayload, 0).reason, 'audio_message_rate', 'The 1,201st frame in a 10-second window must still be rejected.');
 
 // Audio bytes have their own bounded budget.
 const boundedBytesGuard = createGeminiInboundMessageGuard({ maxAudioBytes: 2 * 1024 * 1024 });
@@ -281,5 +281,15 @@ assert.equal(isAllowedGeminiOrigin({
   headers: { origin: 'https://alt.example.com', host: 'orbit-x-ai.onrender.com', 'x-forwarded-proto': 'https' },
   socket: {}
 }), true);
+
+assert.ok(client.includes('sessionResumption: S.geminiResumeHandle'));
+assert.ok(client.includes('contextWindowCompression: {'));
+assert.ok(client.includes('triggerTokens: 96000'));
+assert.ok(client.includes('slidingWindow: { targetTokens: 72000 }'));
+assert.ok(client.includes('payload?.sessionResumptionUpdate'));
+assert.ok(client.includes('payload?.goAway'));
+assert.ok(client.includes('audioStreamEnd: true'));
+assert.ok(client.includes('GEMINI_RESPONSE_STALL_TIMEOUT_MS = 25000'));
+assert.ok(client.includes('GEMINI_RESPONSE_STALLED'));
 
 console.log('[ORBIT X] Google Gemini Live checks passed: normalized Origin validation, cross-site Fetch Metadata tolerance, direct Google WebSocket, server-only API key, free-tier session guards, ElevenLabs failover, PCM audio, Neon transcript continuity, and no retired provider path.');
