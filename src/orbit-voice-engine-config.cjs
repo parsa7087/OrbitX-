@@ -74,6 +74,9 @@ function buildOrbitVoiceSpeechEngineConfig(baseConfig, currentConfig = baseConfi
   const conversation = {
     ...currentConversation,
     ...baseConversation,
+    // ElevenLabs Speech Engine defaults to 600s and documents 7200s as its maximum.
+    // Keep sessions continuous for long live conversations without changing provider call quotas.
+    max_duration_seconds: 7200,
     client_events: [...new Set([...existingEvents, ...ORBIT_VOICE_REQUIRED_CLIENT_EVENTS])]
   };
 

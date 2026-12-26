@@ -180,10 +180,17 @@ async function providerAccountCheck() {
         quotaStatus: status === 'quota_exceeded' ? 'exhausted' : 'unknown'
       });
     }
-    return save({
-      status: 'authenticated',
-      quotaStatus: classifyElevenLabsQuota(body)
+    const quotaStatus = classifyElevenLabsQuota(body);
+    const characterCount = Number(body?.character_count);
+    const characterLimit = Number(body?.character_limit);
+    console.info('[ORBIT X] ElevenLabs subscription character-credit check (separate from Speech Engine call limits):', {
+      quotaStatus,
+      characterCount: Number.isFinite(characterCount) ? characterCount : null,
+      characterLimit: Number.isFinite(characterLimit) ? characterLimit : null,
+      remainingCharacters: Number.isFinite(characterCount) && Number.isFinite(characterLimit)
+        ? Math.max(0, characterLimit - characterCount) : null
     });
+    return save({ status: 'authenticated', quotaStatus });
   } catch (error) {
     return save({
       status: timedOut || error?.name === 'AbortError' ? 'timeout' : 'network_error',

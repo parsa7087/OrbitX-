@@ -394,7 +394,7 @@ function loadSdk() {
   if (sdkPromise) return sdkPromise;
   sdkPromise = (async () => {
     let last;
-    for (const url of ['https://esm.sh/@elevenlabs/client@1.44.1', 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.44.1/+esm']) {
+    for (const url of ['https://esm.sh/@elevenlabs/client@1.45.0', 'https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.45.0/+esm']) {
       try {
         const module = await import(url);
         if (module?.Conversation?.startSession) {

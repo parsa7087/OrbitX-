@@ -42,7 +42,7 @@ assert.match(proxy, /const GEMINI_DEFAULT_MODEL = 'gemini-4-live'/);
 assert.match(proxy, /model: ' \+ configuredModel\(\)/);
 assert.doesNotMatch(proxy, /gemini-live-1/);
 assert.match(proxy, /MAX_ACTIVE_SESSIONS = 5/);
-assert.match(proxy, /MAX_STARTS_PER_MINUTE = 5/);
+assert.match(proxy, /MAX_STARTS_PER_MINUTE = 20/);
 assert.match(proxy, /MAX_AUDIO_MESSAGES_PER_WINDOW = 1200/);
 assert.match(proxy, /MAX_AUDIO_BYTES_PER_WINDOW = 2 \* 1024 \* 1024/);
 assert.match(proxy, /MAX_CONTROL_MESSAGES_PER_WINDOW = 60/);

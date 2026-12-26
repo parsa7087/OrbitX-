@@ -3805,6 +3805,18 @@ async function attachOrbitVoiceEngine(httpServer) {
       });
     }
     baseConfig = await ensureOrbitVoiceStreamingClientEvents(apiKey, engineId, baseConfig);
+    const callLimits = baseConfig?.call_limits && typeof baseConfig.call_limits === 'object'
+      ? baseConfig.call_limits : {};
+    const asFiniteLimit = value => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    console.info('[ORBIT X] ElevenLabs Speech Engine limits verified:', {
+      agentConcurrencyLimit: asFiniteLimit(callLimits.agent_concurrency_limit),
+      dailyConversationLimit: asFiniteLimit(callLimits.daily_limit),
+      burstingEnabled: typeof callLimits.bursting_enabled === 'boolean' ? callLimits.bursting_enabled : null,
+      maxConversationDurationSeconds: asFiniteLimit(baseConfig?.conversation?.max_duration_seconds)
+    });
     const baseEngine = await elevenlabs.speechEngine.get(engineId);
     await baseEngine.attach(httpServer, '/ws', orbitVoiceSessionCallbacks());
     voiceRouter.setRuntimeReady(true);

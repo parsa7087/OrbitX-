@@ -74,7 +74,17 @@ assert.ok(ORBIT_VOICE_REQUIRED_CLIENT_EVENTS.includes('tentative_user_transcript
 assert.ok(expectedVoiceConfig.conversation.client_events.includes('base_custom_event'));
 assert.ok(expectedVoiceConfig.conversation.client_events.includes('profile_custom_event'));
 assert.ok(expectedVoiceConfig.conversation.client_events.includes('interruption'));
+assert.equal(expectedVoiceConfig.conversation.max_duration_seconds, 7200,
+  'Speech Engine sessions must use the documented 7,200-second maximum.');
 const speechConfigPatch = buildOrbitVoiceSpeechEnginePatch(baseSpeechConfig, existingVoiceConfig);
+assert.equal(speechConfigPatch.conversation.max_duration_seconds, 7200,
+  'Remote Speech Engine reconciliation must patch the maximum duration.');
+const staleDurationConfig = {
+  ...expectedVoiceConfig,
+  conversation: { ...expectedVoiceConfig.conversation, max_duration_seconds: 600 }
+};
+assert.equal(orbitVoiceSpeechEngineConfigMatches(staleDurationConfig, expectedVoiceConfig), false,
+  'A remote config that remains at the default 600 seconds must fail verification.');
 assert.deepEqual(Object.keys(speechConfigPatch).sort(), ['asr', 'conversation', 'turn', 'vad']);
 assert.equal(orbitVoiceSpeechEngineConfigMatches({ ...existingVoiceConfig, ...expectedVoiceConfig }, expectedVoiceConfig), true);
 
@@ -253,6 +263,11 @@ assert.match(server, /buildOrbitVoiceSpeechEngineConfig/);
 assert.match(server, /buildOrbitVoiceSpeechEnginePatch/);
 assert.match(server, /orbitVoiceSpeechEngineConfigMatches/);
 assert.match(server, /backgroundVoiceDetection: verified\?\.vad\?\.background_voice_detection === true/);
+assert.match(server, /ElevenLabs Speech Engine limits verified/);
+assert.match(server, /agentConcurrencyLimit/);
+assert.match(server, /dailyConversationLimit/);
+assert.match(server, /maxConversationDurationSeconds/);
+assert.match(router, /subscription character-credit check/);
 assert.match(engineConfig, /'agent_chat_response_part'/);
 assert.match(engineConfig, /'tentative_user_transcript'/);
 assert.match(server, /ensureOrbitVoiceStreamingClientEvents/);
@@ -373,4 +388,6 @@ assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
 assert.match(server, /orbit-voice\.js\?v=1\.9\.7-voice-stall-fixes/);
 
+assert.ok(client.includes('@elevenlabs/client@1.45.0'), 'Browser voice SDK must be pinned to the current stable release.');
+assert.match(engineConfig, /max_duration_seconds: 7200/);
 console.log('[ORBIT X] Speech Engine checks passed: live user/assistant transcript streaming, client-event reconciliation, WebSocket verification, reconnect safety, voice isolation, token routing, and server-only credentials.');

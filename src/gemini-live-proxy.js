@@ -7,7 +7,9 @@ const GEMINI_SUPPORTED_MODELS = new Set(['gemini-4-live', 'gemini-3.8-live']);
 const GEMINI_DEFAULT_MODEL = 'gemini-4-live';
 const GEMINI_PERSIAN_VOICE_NAMES = new Set(['Achird', 'Algieba', 'Sulafat']);
 const MAX_ACTIVE_SESSIONS = 5;
-const MAX_STARTS_PER_MINUTE = 5;
+// Application admission control, not a Google project quota. Allow bounded reconnect bursts
+// across the single Render instance while MAX_ACTIVE_SESSIONS remains the hard concurrency guard.
+const MAX_STARTS_PER_MINUTE = 20;
 const SESSION_START_WINDOW_MS = 60000;
 const recentStarts = [];
 const MAX_MESSAGE_BYTES = 512 * 1024;
@@ -210,11 +212,18 @@ export function attachGeminiLiveProxy(httpServer) {
       return writeUpgradeError(socket, 403, 'GEMINI_ORIGIN_FORBIDDEN');
     }
     if (active.size >= MAX_ACTIVE_SESSIONS) {
+      console.warn('[ORBIT X] Gemini Live local concurrency guard rejected a new session:', {
+        activeSessions: active.size, localLimit: MAX_ACTIVE_SESSIONS
+      });
       return writeUpgradeError(socket, 429, 'GEMINI_CAPACITY_LIMIT');
     }
     const now = Date.now();
     while (recentStarts.length && now - recentStarts[0] >= SESSION_START_WINDOW_MS) recentStarts.shift();
     if (recentStarts.length >= MAX_STARTS_PER_MINUTE) {
+      console.warn('[ORBIT X] Gemini Live local start-rate guard rejected a new session:', {
+        startsInWindow: recentStarts.length, windowMs: SESSION_START_WINDOW_MS,
+        localLimit: MAX_STARTS_PER_MINUTE
+      });
       return writeUpgradeError(socket, 429, 'GEMINI_RATE_LIMITED');
     }
     recentStarts.push(now);
