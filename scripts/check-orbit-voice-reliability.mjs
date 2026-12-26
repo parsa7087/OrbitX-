@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.9\.3-adaptive-audio-framing/);
+assert.match(pages, /orbit-voice\.js\?v=1\.9\.4-live-resumption-watchdog/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
 assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000/);
@@ -206,4 +206,9 @@ assert.match(prewarm, /loadSdk\(\)/);
 assert.match(prewarm, /getGeminiStatus\(\)/);
 assert.match(prewarm, /loadVoices\(\)/);
 assert.doesNotMatch(prewarm, /getUserMedia|fetchVoiceToken|startSession/);
+assert.ok(client.includes('sessionResumption: S.geminiResumeHandle'));
+assert.ok(client.includes('contextWindowCompression: {'));
+assert.ok(client.includes('payload?.goAway'));
+assert.ok(client.includes('audioStreamEnd: true'));
+assert.ok(client.includes('GEMINI_RESPONSE_STALLED'));
 console.log('[ORBIT X] voice reliability checks passed: transcript overlap, anti-aliased PCM resampling, adaptive microphone frame sizing, latest-wins voice switching, pending Gemini cleanup, mic permission cache, bounded audio backlog and bot-entry prewarm.');
