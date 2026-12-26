@@ -150,6 +150,8 @@ function quotaCode(detail) {
 function classifyGoogleClose(code, reason) {
   const detail = String(reason || '').toLowerCase();
   if (/resource_exhausted|quota|rate.?limit|requests per day|daily limit/.test(detail)) return quotaCode(detail);
+  // A resumable session may remain attached to its previous socket briefly after a mobile disconnect.
+  if (/already connected to an existing client|session is already connected/.test(detail)) return 'GEMINI_SESSION_ALREADY_CONNECTED';
   if (/api.?key|credential|unauthori[sz]ed|invalid key/.test(detail)) return 'GEMINI_AUTH_FAILED';
   if (/model.*(not found|unsupported|unavailable)|unknown model/.test(detail)) return 'GEMINI_MODEL_UNAVAILABLE';
   if (/permission|access denied|not enabled|forbidden/.test(detail)) return 'GEMINI_PERMISSION_DENIED';
