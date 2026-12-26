@@ -29,6 +29,8 @@ assert.equal(detectIntent('این فایل PDF رو خلاصه کن')?.kind, 'do
 assert.equal(detectIntent('Analyze the previous file')?.kind, 'document');
 assert.equal(detectIntent('توضیحش بده')?.kind, 'any');
 assert.equal(detectIntent('سبکش چطوره')?.kind, 'audio');
+assert.equal(detectIntent('مدتش چقدره')?.kind, 'audio');
+assert.equal(detectIntent('خواننده‌ش کیه')?.kind, 'audio');
 assert.equal(detectIntent('یه آهنگ بساز'), null, 'new song generation must not attach an older song');
 assert.equal(detectIntent('درباره سبک موسیقی توضیح بده'), null, 'general music questions must not attach an older track');
 assert.equal(detectIntent('این رو بررسی کن'), null, 'ambiguous pronouns must not attach an unrelated prior file');
