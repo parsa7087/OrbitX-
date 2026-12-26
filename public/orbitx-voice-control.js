@@ -137,7 +137,7 @@ export function parseVoiceCommand(value) {
   if (!target) return null;
   const panel = resolveAlias(target, PANELS);
   if (panel) return { type: 'navigate', value: panel.id, fa: 'رفتن به بخش برنامه', en: 'Navigate to app section' };
-  const toolTarget = target.replace(/^(?:ابزارها?|the tool|tool)\s+/, '');
+  const toolTarget = target.replace(/^(?:ابزارها|ابزار|the tool|tool)\s+/, '');
   const tool = resolveAlias(target, TOOLS) || resolveAlias(toolTarget, TOOLS);
   if (tool) return { type: 'tool', value: tool.id, fa: 'باز کردن ابزار', en: 'Open tool' };
   return null;
