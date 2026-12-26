@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createGeminiInboundMessageGuard, geminiLiveStatus, isAllowedGeminiOrigin } from '../src/gemini-live-proxy.js';
+import { createGeminiInboundMessageGuard, geminiLiveStatus, isAllowedGeminiOrigin, parseGeminiClientHeartbeat } from '../src/gemini-live-proxy.js';
 
 const [server, client, proxy, packageJson, envExample, memory, ui] = await Promise.all([
   Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
@@ -11,6 +11,15 @@ const [server, client, proxy, packageJson, envExample, memory, ui] = await Promi
   readFile(new URL('../public/orbitx-memory-bridge-v1428.js', import.meta.url), 'utf8'),
   readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8')
 ]);
+
+
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 1 } }), 1);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 9007199254740991 } }), 9007199254740991);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'pong', seq: 1 } }), null);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: '1' } }), null);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: -1 } }), null);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 1, extra: true } }), null);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 1 }, extra: true }), null);
 
 const pkg = JSON.parse(packageJson);
 const removedProvider = new RegExp(['DEEP', 'FA'].join(''), 'i');
@@ -40,6 +49,22 @@ assert.match(proxy, /MAX_CONTROL_MESSAGES_PER_WINDOW = 60/);
 assert.doesNotMatch(proxy, /MAX_MESSAGES_PER_WINDOW = 220/);
 assert.match(proxy, /classifyGoogleClose/);
 assert.match(proxy, /connectionId/);
+
+assert.match(proxy, /parseGeminiClientHeartbeat\\(payload\\)/);
+assert.match(proxy, /GEMINI_HEARTBEAT_UPSTREAM_UNAVAILABLE/);
+assert.match(proxy, /MAX_CLIENT_HEARTBEATS_PER_MINUTE = 10/);
+assert.match(proxy, /UPSTREAM_KEEPALIVE_INTERVAL_MS = 25000/);
+assert.match(proxy, /UPSTREAM_IDLE_TIMEOUT_MS = 55000/);
+assert.match(proxy, /upstream\\.on\\('pong'/);
+assert.match(proxy, /upstream\\.ping\\(\\)/);
+assert.match(proxy, /clearInterval\\(upstreamKeepaliveTimer\\)/);
+assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS/);
+assert.match(client, /startGeminiHealthMonitor\\(state\\)/);
+assert.match(client, /GEMINI_AUDIO_CAPTURE_STALLED/);
+assert.match(client, /GEMINI_UPSTREAM_HEARTBEAT_TIMEOUT/);
+assert.match(client, /visibilitychange/);
+assert.match(client, /state\\.lastAudioFrameAt = performance\\.now\\(\\)/);
+
 assert.match(proxy, /initiatedBy: closed \? cleanupReason/);
 assert.match(proxy, /clientCloseCode/);
 assert.match(proxy, /cleanup\('client_close'\)/);
