@@ -28,6 +28,10 @@ let geminiStatusCache = null;
 let geminiStatusCachedAt = 0;
 let voiceStartTask = null;
 const MAX_PENDING_AUDIO_BYTES = 64 * 1024;
+const GEMINI_HEARTBEAT_INTERVAL_MS = 12000;
+const GEMINI_HEARTBEAT_TIMEOUT_MS = 30000;
+const GEMINI_AUDIO_FRAME_TIMEOUT_MS = 20000;
+const GEMINI_HEALTH_POLL_MS = 5000;
 
 function createVoiceTiming(provider) {
   return { provider, startedAt: performance.now(), marks: Object.create(null), completed: false };
@@ -686,6 +690,7 @@ function disposeGeminiState(state) {
   state.manual = true;
   if (state.turnTimer) window.clearTimeout(state.turnTimer);
   if (state.setupTimer) window.clearTimeout(state.setupTimer);
+  clearGeminiHealthMonitor(state);
   if (state.processor) state.processor.onaudioprocess = null;
   for (const source of state.sources || []) {
     try { source.stop(); } catch (_) {}
@@ -829,8 +834,10 @@ async function initializeGeminiAudio(state, resources) {
   state.inputSource.connect(state.processor);
   state.processor.connect(state.silentGain);
   state.silentGain.connect(context.destination);
+  state.lastAudioFrameAt = performance.now();
   state.processor.onaudioprocess = event => {
     if (state.disposed || !state.setupComplete || !state.socket || state.socket.readyState !== WebSocket.OPEN) return;
+    state.lastAudioFrameAt = performance.now();
     if (S.muted || S.previewing || state.socket.bufferedAmount > MAX_PENDING_AUDIO_BYTES) {
       state.inputLevel = 0;
       if (!S.muted && !S.previewing && state.socket.bufferedAmount > MAX_PENDING_AUDIO_BYTES) {
@@ -858,6 +865,135 @@ async function initializeGeminiAudio(state, resources) {
   };
   state.inputStream.getAudioTracks().forEach(track => { track.enabled = !S.muted && !S.previewing; });
 }
+
+function clearGeminiHealthMonitor(state) {
+  if (!state) return;
+  if (state.healthTimer) window.clearInterval(state.healthTimer);
+  state.healthTimer = 0;
+  if (state.visibilityHandler) {
+    document.removeEventListener('visibilitychange', state.visibilityHandler);
+    state.visibilityHandler = null;
+  }
+}
+
+function requestGeminiAudioResume(state, now = performance.now()) {
+  const context = state?.audioContext;
+  if (!context || context.state !== 'suspended' || state.disposed) return;
+  if (!state.audioContextSuspendedAt) state.audioContextSuspendedAt = now;
+  const lastAttempt = Number(state.lastAudioResumeAttemptAt) || 0;
+  if (!state.audioResumePromise && now - lastAttempt >= 4000) {
+    state.lastAudioResumeAttemptAt = now;
+    state.audioResumePromise = Promise.resolve()
+      .then(() => context.resume())
+      .catch(() => {})
+      .finally(() => { state.audioResumePromise = null; });
+  }
+}
+
+function sendGeminiHeartbeat(state, now = performance.now()) {
+  if (!state || state.disposed || !state.setupComplete || !state.socket || state.socket.readyState !== WebSocket.OPEN) return false;
+  if (state.heartbeatPendingSeq) return true;
+  const seq = (Number(state.heartbeatSeq) || 0) + 1;
+  state.heartbeatSeq = seq;
+  state.heartbeatPendingSeq = seq;
+  state.heartbeatSentAt = now;
+  state.nextHeartbeatAt = now + GEMINI_HEARTBEAT_INTERVAL_MS;
+  try {
+    state.socket.send(JSON.stringify({ orbitx: { type: 'ping', seq } }));
+    return true;
+  } catch (_) {
+    recoverGeminiSession(state, Object.assign(new Error('Gemini Live heartbeat could not be sent.'), {
+      code: 'GEMINI_UPSTREAM_HEARTBEAT_FAILED'
+    }));
+    return false;
+  }
+}
+
+function geminiHealthTick(state) {
+  if (!state || state.disposed || state.generation !== S.generation || !S.wanted || S.provider !== 'gemini') return;
+  if (document.visibilityState === 'hidden') {
+    state.wasHidden = true;
+    state.heartbeatPendingSeq = 0;
+    state.heartbeatSentAt = 0;
+    state.nextHeartbeatAt = performance.now() + GEMINI_HEARTBEAT_INTERVAL_MS;
+    return;
+  }
+  const now = performance.now();
+  if (state.wasHidden) {
+    state.wasHidden = false;
+    state.heartbeatPendingSeq = 0;
+    state.heartbeatSentAt = 0;
+    state.lastAudioFrameAt = now;
+    state.nextHeartbeatAt = now;
+    requestGeminiAudioResume(state, now);
+  }
+
+  const track = state.inputStream?.getAudioTracks?.()[0];
+  if (track && track.readyState !== 'live') {
+    recoverGeminiSession(state, Object.assign(new Error('The microphone track ended.'), {
+      code: 'GEMINI_AUDIO_TRACK_ENDED'
+    }));
+    return;
+  }
+
+  const context = state.audioContext;
+  if (context?.state === 'suspended') {
+    requestGeminiAudioResume(state, now);
+    if (state.audioContextSuspendedAt && now - state.audioContextSuspendedAt > 15000) {
+      recoverGeminiSession(state, Object.assign(new Error('The microphone AudioContext remained suspended.'), {
+        code: 'GEMINI_AUDIO_CONTEXT_SUSPENDED'
+      }));
+      return;
+    }
+  } else {
+    state.audioContextSuspendedAt = 0;
+    state.lastAudioResumeAttemptAt = 0;
+  }
+
+  if (!S.muted && !S.previewing && context?.state === 'running' &&
+      state.lastAudioFrameAt && now - state.lastAudioFrameAt > GEMINI_AUDIO_FRAME_TIMEOUT_MS) {
+    recoverGeminiSession(state, Object.assign(new Error('Gemini microphone audio frames stopped.'), {
+      code: 'GEMINI_AUDIO_CAPTURE_STALLED'
+    }));
+    return;
+  }
+
+  if (state.heartbeatPendingSeq && state.heartbeatSentAt &&
+      now - state.heartbeatSentAt > GEMINI_HEARTBEAT_TIMEOUT_MS) {
+    recoverGeminiSession(state, Object.assign(new Error('Gemini Live heartbeat timed out.'), {
+      code: 'GEMINI_HEARTBEAT_TIMEOUT'
+    }));
+    return;
+  }
+  if (!state.heartbeatPendingSeq && now >= (Number(state.nextHeartbeatAt) || 0)) {
+    sendGeminiHeartbeat(state, now);
+  }
+}
+
+function startGeminiHealthMonitor(state) {
+  if (!state || state.disposed || state.healthTimer) return;
+  state.lastAudioFrameAt = performance.now();
+  state.nextHeartbeatAt = performance.now() + GEMINI_HEARTBEAT_INTERVAL_MS;
+  state.visibilityHandler = () => {
+    if (state.disposed) return;
+    if (document.visibilityState === 'hidden') {
+      state.wasHidden = true;
+      state.heartbeatPendingSeq = 0;
+      state.heartbeatSentAt = 0;
+      return;
+    }
+    state.heartbeatPendingSeq = 0;
+    state.heartbeatSentAt = 0;
+    state.lastAudioFrameAt = performance.now();
+    state.nextHeartbeatAt = performance.now();
+    requestGeminiAudioResume(state, performance.now());
+    geminiHealthTick(state);
+  };
+  document.addEventListener('visibilitychange', state.visibilityHandler);
+  state.healthTimer = window.setInterval(() => geminiHealthTick(state), GEMINI_HEALTH_POLL_MS);
+}
+
+
 function handleGeminiServerMessage(state, payload) {
   if (!payload || typeof payload !== 'object') return;
   if (payload.orbitx?.type === 'proxy_error') {
@@ -1057,6 +1193,13 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
       let payload;
       try { payload = JSON.parse(typeof event.data === 'string' ? event.data : await event.data.text()); }
       catch (_) { return; }
+      if (payload?.orbitx?.type === 'pong') {
+        if (Number(payload.orbitx.seq) === state.heartbeatPendingSeq) {
+          state.heartbeatPendingSeq = 0;
+          state.heartbeatSentAt = 0;
+        }
+        return;
+      }
       if (payload?.orbitx?.type === 'proxy_ready') {
         state.connectionId = String(payload.orbitx.connectionId || '').slice(0, 64);
         console.info('[ORBIT X] Gemini Live proxy ready:', { connectionId: state.connectionId || undefined });
@@ -1094,6 +1237,7 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
             return;
           }
           state.setupComplete = true;
+          startGeminiHealthMonitor(state);
           markVoiceTiming(timing, 'google-setup-complete');
           if (state.setupTimer) window.clearTimeout(state.setupTimer);
           state.setupTimer = 0;
