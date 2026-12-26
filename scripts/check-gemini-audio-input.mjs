@@ -61,6 +61,9 @@ const client = await readFile(new URL('../client/parts/v1495/part-060.txt', impo
 assert.ok(server.includes("import { parseGeminiAttachments, GeminiAttachmentError } from './src/gemini-audio-input.js';"));
 assert.ok(server.includes('({ imageParts, audioParts } = parseGeminiAttachments(attachments))'));
 assert.ok(server.includes('...imageParts, ...audioParts'));
-assert.ok(client.includes('const hasAudioAttachment=attachments.some('));
-assert.ok(client.includes('hasAudioAttachment?ORBIT_PROVIDER_ENDPOINTS.gemini:ORBIT_REMOTE_CONFIG.endpoint'));
+assert.ok(client.includes('const isAudioFile=file=>/^audio\\//i.test('));
+assert.ok(client.includes('const isGeminiAudio=file=>'));
+assert.ok(client.includes('audioFiles.length<=1'));
+assert.ok(client.includes('const endpoint=audioFiles.length&&geminiCompatible?ORBIT_PROVIDER_ENDPOINTS.gemini:'));
+assert.ok(client.includes("(attachments.length?'/api/chat':ORBIT_REMOTE_CONFIG.endpoint)"));
 console.log('[ORBIT X] Gemini audio input checks passed: audio MIME validation, size/count limits, mixed image+audio payloads, and Gemini-only audio routing.');

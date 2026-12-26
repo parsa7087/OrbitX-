@@ -164,7 +164,7 @@ assert.ok(!fileStudio.includes('.innerHTML =') && !fileStudio.includes('document
 
 const audioPlayer = await readFile(path.join(root, 'public', 'orbitx-audio-player.js'), 'utf8');
 const fileStudioAt = server.indexOf('orbitx-file-studio.js?v=1.0.7');
-const attachmentStoreAt = server.indexOf('/orbitx-attachment-store.js?v=1.1.0-bot-audio-persistence');
+const attachmentStoreAt = server.indexOf('/orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context');
 const audioPlayerAt = server.indexOf('/orbitx-audio-player.js?v=1.1.0-generated-music-attachment');
 const conversationModeTag = server.match(/\/orbitx-conversation-mode\.js\?v=\d+/);
 const conversationModeAt = conversationModeTag ? server.indexOf(conversationModeTag[0]) : -1;
@@ -199,7 +199,7 @@ assert.ok(musicRuntime.includes("audioFile:musicResult.audioFile||null"), 'OpenS
 assert.ok(musicRuntime.includes('const generatedAudioFile=generatedAudio?.audioFile||null;'), 'both music providers must use the same persistent MP3 attachment path');
 assert.ok(musicRuntime.includes("['instrumental_not_supported','music_provider_not_configured'].includes(musicResult?.error)"), 'only unsupported instrumental requests or missing OpenSoundBox configuration may use the backup engine');
 assert.ok(!musicRuntime.includes("'daily_quota_exceeded','provider_busy','provider_rate_limited'"), 'OpenSoundBox daily quota and rate limits must never be bypassed via the backup engine');
-assert.ok(server.includes('orbitx-attachment-store.js?v=1.1.0-bot-audio-persistence'), 'the active page must load the assistant-audio persistence runtime');
+assert.ok(server.includes('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context'), 'the active page must load the assistant-audio persistence runtime');
 assert.ok(server.includes('orbitx-music-client.js?v=1.2.0-opensoundbox'), 'the active page must load the music archive client');
 
 console.log('[ORBIT X] v1495 integration checks passed: 70 parts, provider routing, bundled Markdown/KaTeX, Neon bridge, root redirect, v1428 preservation, and safe file previews.');

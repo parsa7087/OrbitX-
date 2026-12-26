@@ -82,6 +82,84 @@
     await done((await table('readwrite')).add(record));
   }
 
+
+  const AUDIO_FILE_EXT = /\.(?:mp3|mpga|mpeg|m4a|wav|flac|ogg|oga|opus|aac|aiff?|webm)$/i;
+  const IMAGE_FILE_EXT = /\.(?:png|jpe?g|webp|gif|bmp|heic|heif)$/i;
+  const isAudioFile = file => /^audio\//i.test(String(file?.type || '')) ||
+    AUDIO_FILE_EXT.test(String(file?.name || '')) || /^data:audio\//i.test(String(file?.data || ''));
+  const isImageFile = file => /^image\//i.test(String(file?.type || '')) ||
+    IMAGE_FILE_EXT.test(String(file?.name || ''));
+  const encodedBytes = match => {
+    const value = match[2], padding = value.endsWith('==') ? 2 : value.endsWith('=') ? 1 : 0;
+    return Math.max(0, Math.floor(value.length * 3 / 4) - padding);
+  };
+
+  /* Resolve only files from the active chat. The cursor walks newest-first and
+     stops at the first matching original message, avoiding a full 200 MB read. */
+  async function findLatestForFollowUp(options = {}) {
+    const chat = chatId();
+    if (!chat) return null;
+    const mode = ['audio', 'image', 'document'].includes(options.kind) ? options.kind : 'any';
+    const filename = String(options.filename || '').trim().toLocaleLowerCase().slice(0, 100);
+    const maxFiles = mode === 'audio' ? 1 : mode === 'image' ? 3 : 4;
+    const maxTotalBytes = 15 * 1024 * 1024;
+    const source = (await table('readonly')).index('chat');
+
+    return await new Promise((resolve, reject) => {
+      let scanned = 0;
+      const request = source.openCursor(chat, 'prev');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor || scanned >= 80 || chat !== chatId()) return resolve(null);
+        scanned++;
+        const record = cursor.value;
+        const originalFiles = Array.isArray(record?.files) ? record.files : [];
+        let candidates = originalFiles.filter(file => {
+          if (!file || typeof file.data !== 'string') return false;
+          const match = /^data:([^;,]+);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(file.data);
+          if (!match) return false;
+          if (filename && !String(file.name || '').toLocaleLowerCase().includes(filename)) return false;
+          if (mode === 'audio' && !isAudioFile(file)) return false;
+          if (mode === 'image' && !isImageFile(file)) return false;
+          if (mode === 'document' && (isAudioFile(file) || isImageFile(file))) return false;
+          return true;
+        });
+        if (candidates.length) {
+          if (mode === 'audio') candidates = candidates.slice(0, 1);
+          else candidates = candidates.slice(0, maxFiles);
+          const files = [];
+          let totalBytes = 0;
+          for (const file of candidates) {
+            const match = /^data:([^;,]+);base64,([A-Za-z0-9+/]+={0,2})$/i.exec(file.data);
+            if (!match) continue;
+            const size = Number(file.size) > 0 ? Number(file.size) : encodedBytes(match);
+            if (!Number.isFinite(size) || size <= 0 || size > 8 * 1024 * 1024) continue;
+            if (totalBytes + size > maxTotalBytes) break;
+            totalBytes += size;
+            files.push({
+              name: String(file.name || 'conversation-attachment').slice(0, 180),
+              type: String(file.type || match[1]).slice(0, 100),
+              size,
+              data: file.data
+            });
+          }
+          if (files.length && chat === chatId()) {
+            return resolve({
+              role: record.role === 'assistant' ? 'assistant' : 'user',
+              message: String(record.key || '').slice(0, 200),
+              at: Number(record.at) || 0,
+              files
+            });
+          }
+        }
+        cursor.continue();
+      };
+    });
+  }
+
+  window.ORBITX_ATTACHMENT_HISTORY = Object.freeze({ findLatestForFollowUp });
+
   let running = false, again = false;
   async function restore() {
     if (running) { again = true; return; }

@@ -453,7 +453,7 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', chatTableDragScript + '\n</body>');
 
       // Keeps sent attachments visible after refresh; must load after the page scripts.
-      orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-attachment-store.js?v=1.1.0-bot-audio-persistence"></script>\n</body>');
+      orbitV1495Html = orbitV1495Html.replace('</body>', '<script src="/orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context"></script>\n</body>');
 
       // Player for audio attachments (card, tray preview, full screen); needs the attachment UI above.
       const audioPlayerScript = '<script src="/orbitx-audio-player.js?v=1.1.0-generated-music-attachment"></script>';
