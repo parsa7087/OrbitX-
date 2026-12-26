@@ -21,7 +21,7 @@ assert.ok(chat.includes('function orbitFileFollowupIntent(message)'), 'chat must
 const intentStart = chat.indexOf('function orbitFileFollowupIntent(message){');
 const intentEnd = chat.indexOf('async function orbitResolvePreviousAttachmentContext', intentStart);
 assert.ok(intentStart >= 0 && intentEnd > intentStart, 'file follow-up intent function must remain extractable');
-const detectIntent = vm.runInNewContext(chat.slice(intentStart, intentEnd) + '\\norbitFileFollowupIntent;');
+const detectIntent = vm.runInNewContext(chat.slice(intentStart, intentEnd) + '\norbitFileFollowupIntent;');
 assert.equal(detectIntent('این آهنگ قبلی رو تحلیل کن')?.kind, 'audio');
 assert.equal(detectIntent('این MP3 رو متن‌نگاری کن')?.kind, 'audio');
 assert.equal(detectIntent('متنشو بده')?.kind, 'any');
