@@ -173,9 +173,10 @@ const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8'
 const mode = await readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8');
 const engine = await readFile(new URL('../public/orbit-voice.js', import.meta.url), 'utf8');
 const control = await readFile(new URL('../public/orbitx-voice-control.js', import.meta.url), 'utf8');
+const nlu = await readFile(new URL('../public/orbitx-voice-nlu.js', import.meta.url), 'utf8');
 
-assert.equal((pages.match(/orbitx-voice-control\.js\?v=1\.1\.0-all-sections-fast-index/g) || []).length, 1, 'voice-control module must be injected exactly once');
-assert.ok(pages.indexOf('orbit-voice.js?v=1.9.0-live-session-recovery') < pages.indexOf('orbitx-voice-control.js?v=1.1.0-all-sections-fast-index'), 'voice control must load after the current voice module');
+assert.equal((pages.match(/orbitx-voice-control\.js\?v=2\.0\.0-registry-engine/g) || []).length, 1, 'voice-control module must be injected exactly once');
+assert.ok(pages.indexOf('orbit-voice.js?v=1.9.0-live-session-recovery') < pages.indexOf('orbitx-voice-control.js?v=2.0.0-registry-engine'), 'voice control must load after the current voice module');
 assert.ok(pages.includes('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context'), 'existing same-chat attachment context script must remain');
 assert.ok(pages.includes('orbitx-conversation-mode.js?v=16'), 'conversation UI script cache version must advance');
 assert.ok(mode.includes('preserveVoiceControl'), 'conversation UI must preserve the live session only when opt-in app control is enabled');
@@ -197,15 +198,171 @@ assert.match(control, /commandAllowedWhileDisabled/, 'the explicit enable comman
 assert.match(control, /sessionIsActive\(\)/, 'commands must require an active voice session');
 assert.match(control, /DEDUPE_MS/, 'repeated finalized transcript events must be deduplicated');
 
-assert.ok(control.includes('PREPARED_MATCH_INDEX'), 'voice target aliases must be precompiled instead of rebuilt for every interim update');
-assert.ok(control.includes('KNOWN_TARGET_TOKENS'), 'shared target vocabulary must be cached once');
+assert.ok(nlu.includes('PREPARED_MATCH_INDEX'), 'voice target aliases must be precompiled instead of rebuilt for every interim update');
+assert.ok(nlu.includes('KNOWN_TARGET_TOKENS'), 'shared target vocabulary must be cached once');
 assert.ok(control.includes('function openSolverSection'), 'solver subpanels must be reachable through voice navigation');
 assert.ok(control.includes('data-motion-mode'), 'motion preferences must use existing settings controls');
 assert.ok(control.includes('setFeedbackState'), 'key-sound and vibration controls must be state-aware');
-assert.ok(control.includes('historySearchQuery') && control.includes('toolSearchQuery'), 'search commands must route through existing search inputs');
+assert.ok(nlu.includes('historySearchQuery') && nlu.includes('toolSearchQuery'), 'search commands must route through existing search inputs');
 assert.equal((control.match(/if \(!await activatePanel\('calc'\)\) return false;/g) || []).length, 4, 'calculator-only settings must reveal the calculator panel before changing the control');
 assert.ok(control.includes('INTERIM_STABILITY_MS = 135'), 'early command recognition must retain a short stability guard');
 
-assert.doesNotMatch(control, /\beval\s*\(|new Function|fetch\s*\(|WebSocket|getUserMedia/i, 'voice-control module must not introduce executable model code, network or another speech transport');
+assert.doesNotMatch(control + nlu, /\beval\s*\(|new Function|fetch\s*\(|WebSocket|getUserMedia/i, 'voice-control module must not introduce executable model code, network or another speech transport');
 
 console.log('[ORBIT X] voice-control checks passed: expanded Persian/English colloquial and typo-tolerant commands, safe intent matching, stable interim barge-in, final-event dedupe, and unchanged provider transport.');
+
+/* ===== 2.0 engine: registry sweep, precision, context, coverage and latency ===== */
+const { advanceContext, isInterimSafe, isComplete, VOICE_CATALOG } = await import('../public/orbitx-voice-nlu.js');
+const { CONTROLS, FIELDS, EXCLUDED, HANDLED, UNITS } = await import('../public/orbitx-voice-registry.js');
+const isFa = text => /[\u0600-\u06ff]/.test(text);
+const brief = c => c && [c.type, c.value];
+let swept = 0;
+const sweep = (phrase, context, test) => {
+  swept++;
+  const command = parseVoiceCommand(phrase, context);
+  assert.ok(command && test(command), `wrong or missing mapping for "${phrase}": ${JSON.stringify(command)}`);
+};
+
+// Every panel, tool and solver, in several sentence shapes and both languages.
+const navFa = ['X رو باز کن', 'برو تو X', 'X رو بیار', 'میشه X رو برام باز کنی', 'باز کن X', 'لطفاً برو به بخش X', 'می‌خوام برم X', 'X را نشان بده', 'X رو وا کن'];
+const navEn = ['open X', 'take me to X', 'show me X please', 'can you open X', 'go to the X', 'i want to go to X'];
+const destinations = [
+  ['navigate', { calc: ['ماشین حساب', 'calculator'], history: ['تاریخچه', 'history'], tools: ['ابزارها', 'tools'], math: ['حلگر', 'math solver'], themes: ['گالری تم', 'theme gallery'], bot: ['چت‌بات', 'chatbot'] }],
+  ['tool', { percent: ['درصدگیری', 'percentage calculator'], quadratic: ['معادله درجه دو', 'quadratic solver'], mean: ['میانگین', 'average calculator'], convert: ['تبدیل سرعت', 'speed converter'],
+    stats: ['آمار توصیفی', 'statistics'], circle: ['محاسبه دایره', 'circle calculator'], temperature: ['تبدیل دما', 'temperature converter'], time: ['تبدیل زمان', 'time converter'],
+    date: ['تبدیل تاریخ', 'date converter'], length: ['تبدیل طول', 'length converter'], area: ['تبدیل مساحت', 'area converter'], pressure: ['تبدیل فشار', 'pressure converter'],
+    volume: ['تبدیل حجم', 'volume converter'], energy: ['تبدیل انرژی', 'energy converter'], force: ['تبدیل نیرو', 'force converter'], density: ['تبدیل چگالی', 'density converter'], power: ['تبدیل توان', 'power converter'] }],
+  ['solver-section', { fraction: ['محاسبه کسر', 'fraction calculator'], inequality: ['حل نامعادله', 'inequality solver'], system: ['دستگاه معادلات', 'system of equations'], matrix: ['ماتریس', 'matrix calculator'],
+    trig: ['نمودار مثلثاتی', 'trig graph'], limit: ['محاسبه حد', 'limit calculator'], derivative: ['مشتق', 'derivative'], integral: ['انتگرال', 'integral'] }]
+];
+for (const [type, map] of destinations) {
+  for (const [id, [fa, en]] of Object.entries(map)) {
+    for (const [name, shapes] of [[fa, navFa], [en, navEn]]) {
+      for (const shape of shapes) sweep(shape.replace('X', name), undefined, c => c.type === type && c.value === id);
+    }
+  }
+}
+assert.deepEqual(VOICE_CATALOG.tools.slice().sort(), Object.keys(destinations[1][1]).sort(), 'every tool must be swept');
+
+// Every control and field, through every alias, on the screen that owns it.
+const contextFor = ctx => {
+  const [head, sub] = ctx.split(':');
+  if (head === 'tool') return { panel: 'tools', tool: sub };
+  if (head === 'solver') return { panel: 'math', solver: sub };
+  if (head.startsWith('calc') || head === 'memory') return { panel: 'calc' };
+  if (head === 'keystudio') return { settings: true, keystudio: true };
+  if (['settings', 'feedback', 'layout-menu'].includes(head)) return { settings: true };
+  return { panel: head === 'themestudio' ? 'themes' : head };
+};
+for (const control of CONTROLS) {
+  for (const alias of control.aliases) {
+    for (const phrase of isFa(alias) ? [`دکمه ${alias} رو بزن`, `لطفاً ${alias} رو بزن`] : [`press ${alias}`, `tap the ${alias} button`]) {
+      sweep(phrase, contextFor(control.ctx), c => (c.type === 'press' || c.type === 'set-control') ? c.value === control.key : c.type === 'keys' && control.key.startsWith('calc.'));
+    }
+  }
+}
+for (const field of FIELDS) {
+  for (const alias of field.aliases) {
+    sweep(isFa(alias) ? `${alias} رو ۵ بذار` : `set ${alias} to 5`, contextFor(field.ctx), c => c.type === 'input' && c.value === field.key && c.text === '5');
+  }
+}
+
+// Ordinary speech, negations, questions and destructive requests never execute anything.
+const silent = `سلام حالت چطوره|امروز هوا خیلی سرد است|من دیروز ماشین حساب رو باز کردم|تاریخچه ایران را برایم تعریف کن|برو بابا|بزن بریم|زنگ بزن به مامانم|در رو باز کن|پنجره اتاق رو ببند
+|یه حساب بانکی باز کن|صدای بچه ها رو قطع کن|صدای تلویزیون رو کم کن|به من بگو چطور تاریخچه را باز کنم|اگه ماشین حساب رو باز کنم چی میشه|ماشین حساب رو باز نکن|تم رو عوض نکن|نمی‌خوام تاریخچه رو ببینم
+|هیچ وقت صدا رو قطع نکنید|لازم نیست تنظیمات رو باز کنی|من باید ماشین حساب رو باز کنم|don't open the calculator|do not mute the microphone|please never open history|open the door|open a new bank account
+|show me how to calculate percentage|what is the time|tell me about the history of Rome|can you explain matrices|the temperature is high today|close your eyes|turn off the lights|stop talking about that
+|set an alarm for 5|open the time machine story|برای من یک شعر بنویس|میانگین نمرات من خوب بود|برو سر اصل مطلب|حساب کتاب من درست نیست|فشار کاری زیاد است|توان مالی ندارم|یک دو سه امتحان می‌کنیم
+|پنج تا سیب بذار تو یخچال|۲ به علاوه ۲ چند می‌شود|حرف بزن|بلندتر حرف بزن|دوباره بگو|اینو ترجمه کن|باز کن|turn off|ممنون خداحافظ|دکمه را بزن|فایل رو پاک کن|همه تاریخچه رو پاک کن
+|دکمه پاک کردن تاریخچه رو بزن|حافظه رو پاک کن|تم رو حذف کن|پیام رو بفرست|clear the history|delete the theme`.split('|').map(s => s.trim());
+for (const phrase of silent) {
+  for (const context of [undefined, { panel: 'calc' }, { panel: 'history' }, { panel: 'tools', tool: 'length' }]) {
+    const command = parseVoiceCommand(phrase, context);
+    assert.ok(!command || command.type === 'clarify', `conversation was treated as a command: "${phrase}" -> ${JSON.stringify(brief(command))}`);
+  }
+}
+
+// Ambiguity asks a short question; the answer resolves it.
+for (const phrase of ['تبدیل رو باز کن', 'استودیو رو باز کن', 'تاریخچه رو فیلتر کن', 'ضریب a رو منفی ۳ بذار', 'این رو باز کن', 'بازش کن']) {
+  assert.equal(parseVoiceCommand(phrase)?.type, 'clarify', `should ask: ${phrase}`);
+}
+const asked = parseVoiceCommand('تبدیل رو باز کن');
+assert.deepEqual(brief(parseVoiceCommand('دما', { pending: asked.options })), ['tool', 'temperature']);
+assert.equal(parseVoiceCommand('دما'), null, 'a bare noun is not a command');
+
+// References only work with a clear, recent referent.
+const opened = { type: 'app-settings', value: 'open', fa: '', en: '' };
+assert.deepEqual(brief(parseVoiceCommand('ببندش', { last: opened })), ['app-settings', 'close']);
+assert.deepEqual(brief(parseVoiceCommand('دوباره بزن', { last: { type: 'press', value: 'calc.equals' } })), ['press', 'calc.equals']);
+assert.deepEqual(brief(parseVoiceCommand('خاموشش کن', { last: { type: 'key-sound', value: 'on' } })), ['key-sound', 'off']);
+assert.deepEqual(brief(parseVoiceCommand('تم قبلی رو برگردون')), ['theme-previous', undefined]);
+
+// Same word, different screen.
+assert.deepEqual(brief(parseVoiceCommand('دکمه سینوس رو بزن', { panel: 'calc' })), ['press', 'quick.sin']);
+assert.deepEqual(brief(parseVoiceCommand('دکمه سینوس رو بزن', { panel: 'math', solver: 'trig' })), ['press', 'trig.sin']);
+
+// Numbers (Persian, Arabic, words), units and multi-step commands.
+for (const phrase of ['عدد ۱۲۵ رو وارد کن', 'عدد ١٢٥ رو وارد کن', 'عدد صد و بیست و پنج رو وارد کن', 'type 125']) assert.deepEqual(brief(parseVoiceCommand(phrase)), ['keys', '125'], phrase);
+assert.equal(parseVoiceCommand('دو به علاوه سه مساوی رو بزن').value, '2+3=');
+assert.equal(parseVoiceCommand('ضریب a رو منفی ۳ ممیز ۵ بذار', { panel: 'math', solver: 'equation' }).text, '-3.5');
+assert.deepEqual((({ value, from, to, amount }) => [value, from, to, amount])(parseVoiceCommand('۵ کیلومتر رو به متر تبدیل کن')), ['length', 'km', 'm', '5']);
+assert.deepEqual((({ value, from, to }) => [value, from, to])(parseVoiceCommand('convert from celsius to fahrenheit', { panel: 'tools', tool: 'temperature' })), ['temperature', 'c', 'f']);
+const steps = parseVoiceCommand('برو تو ابزارها و بعد ابزار میانگین رو باز کن');
+assert.deepEqual(steps.steps.map(brief), [['navigate', 'tools'], ['tool', 'mean']]);
+assert.equal(parseVoiceCommand('تاریخچه رو باز کن و برو خرید'), null, 'a half-understood sentence runs nothing');
+assert.equal(advanceContext({}, steps.steps[1]).tool, 'mean');
+
+// Speech-to-text damage.
+for (const [phrase, type, value] of [['ماشینحساب رو باز کن', 'navigate', 'calc'], ['تنظیمارت رو باز کن', 'app-settings', 'open'], ['فول اسکرین کن', 'fullscreen', 'on'],
+  ['میکرفن رو قطع کن', 'mute-mic', undefined], ['صداتو قطع کن', 'mute-speaker', undefined], ['go to the averge tool', 'tool', 'mean']]) {
+  assert.deepEqual(brief(parseVoiceCommand(phrase)), [type, value], phrase);
+}
+
+// Only idempotent commands may run early.
+for (const phrase of ['دکمه هفت رو بزن', 'عدد ۱۲ رو وارد کن', 'برو تو ابزارها و بعد ابزار میانگین رو باز کن', 'تبدیل رو باز کن']) assert.equal(isInterimSafe(parseVoiceCommand(phrase)), false, phrase);
+assert.equal(isInterimSafe(parseVoiceCommand('تاریخچه رو باز کن')), true);
+assert.equal(isComplete('تاریخچه رو باز کن'), true);
+assert.equal(isComplete('open history'), false);
+
+// Coverage: every interactive element of the real UI is mapped or excluded with a reason.
+const inventory = JSON.parse(await readFile(new URL('./fixtures/orbitx-ui-inventory.json', import.meta.url), 'utf8'));
+function matchesCompound(element, compound) {
+  const part = compound.replace(/:not\([^)]*\)/g, '');
+  const token = /(\*)|#([\w-]+)|\.([\w-]+)|\[data-([\w-]+)(?:="([^"]*)")?\]|\[aria-label="([^"]*)"\]|^([a-z]+)/g;
+  let match, consumed = 0;
+  while ((match = token.exec(part))) {
+    consumed = token.lastIndex;
+    const [, , id, cls, data, dataValue, aria, tag] = match;
+    if (id && element.id !== id) return false;
+    if (cls && !element.cls.includes(cls)) return false;
+    if (data) {
+      const key = data.replace(/-(\w)/g, (_, c) => c.toUpperCase());
+      if (!(key in element.data) || (dataValue !== undefined && element.data[key] !== dataValue)) return false;
+    }
+    if (aria !== undefined && element.aria !== aria) return false;
+    if (tag && element.tag !== tag) return false;
+  }
+  return consumed === part.length;
+}
+const matches = (element, selector) => selector.split(/,\s*/).some(option => {
+  const parts = option.match(/(?:\[[^\]]*\]|[^\s[])+/g);
+  return matchesCompound(element, parts.at(-1)) && parts.slice(0, -1).every(p => p[0] === '#' ? element.anc.includes(p.slice(1)) : p[0] === '.' && element.ancCls.includes(p.slice(1)));
+});
+const selectors = [...CONTROLS.map(c => c.selector), ...FIELDS.map(f => f.selector), ...HANDLED, ...EXCLUDED.map(([s]) => s),
+  ...Object.values(UNITS).flatMap(u => [u.from, u.to].map(s => '#toolWorkspace ' + s))];
+const uncovered = inventory.filter(element => !selectors.some(s => matches(element, s)));
+assert.deepEqual(uncovered.map(e => e.tag + '#' + e.id + '.' + e.cls.join('.')), [], 'unreviewed interactive elements');
+assert.ok(EXCLUDED.every(([, reason]) => reason), 'every exclusion needs a reason');
+assert.equal(new Set(CONTROLS.map(c => c.key)).size, CONTROLS.length, 'registry keys are unique');
+assert.equal(new Set(FIELDS.map(f => f.key)).size, FIELDS.length, 'field keys are unique');
+
+// Latency of the local parser.
+const corpus = ['تاریخچه رو باز کن', 'لطفاً برو به بخش ابزار تبدیل دما', 'open the matrix calculator', '۵ کیلومتر رو به متر تبدیل کن', 'امروز هوا خیلی سرد است', 'برو تو ابزارها و بعد ابزار میانگین رو باز کن', 'صدای کلیدها رو خاموش کن'];
+const times = [];
+for (let round = 0; round < 300; round++) {
+  for (const phrase of corpus) { const start = performance.now(); parseVoiceCommand(phrase, { panel: 'calc' }); times.push(performance.now() - start); }
+}
+times.sort((a, b) => a - b);
+const p50 = times[Math.floor(times.length * 0.5)], p95 = times[Math.floor(times.length * 0.95)];
+assert.ok(p95 < 25, 'parser p95 too slow: ' + p95);
+console.log(`[ORBIT X] voice engine 2.0: ${swept} swept phrases, ${silent.length} non-commands, ${inventory.length} UI elements covered; parse p50 ${p50.toFixed(3)} ms, p95 ${p95.toFixed(3)} ms.`);
