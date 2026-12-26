@@ -126,7 +126,7 @@ assert.match(client, /state\.inputInterimText = interimText/);
 assert.match(client, /realtimeInputConfig: \{\s*automaticActivityDetection: \{\s*disabled: false,\s*startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',\s*endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',\s*prefixPaddingMs: 200,\s*silenceDurationMs: 700\s*\},\s*activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /model: 'gemini-4-live'/);
 assert.match(client, /languageCode: 'fa-IR'/);
-assert.match(client, /createScriptProcessor\(2048, 1, 1\)/);
+assert.match(client, /createScriptProcessor\(1024, 1, 1\)/);
 assert.match(client, /'اوربیت ایکس'/);
 assert.match(client, /'چت‌جی‌پی‌تی'/);
 assert.match(client, /outputAudioTranscription: \{\}/);
@@ -166,13 +166,13 @@ assert.match(envExample, /GEMINI_LIVE_MODEL=gemini-4-live/);
 assert.doesNotMatch(envExample, removedProvider);
 assert.doesNotMatch(proxy + client + envExample, removedProvider);
 
-// A 2,048-sample ScriptProcessor at 48 kHz emits about 23.4 audio frames/s.
-// These normal live frames exceeded the old 22-message/s aggregate limiter.
-const audioPayload = { realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: 'A'.repeat(1822) } } };
-const sampleFrameIntervalMs = 2048 / 48000 * 1000;
+// A 1,024-sample ScriptProcessor at 48 kHz emits about 46.9 audio frames/s.
+// The independent 600-message/10-second guard must allow the healthy frame rate.
+const audioPayload = { realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: 'A'.repeat(912) } } };
+const sampleFrameIntervalMs = 1024 / 48000 * 1000;
 const rawAudioBytes = Buffer.byteLength(JSON.stringify(audioPayload));
 const realtimeAudioGuard = createGeminiInboundMessageGuard();
-for (let frame = 0; frame < 235; frame++) {
+for (let frame = 0; frame < 470; frame++) {
   const result = realtimeAudioGuard(rawAudioBytes, audioPayload, frame * sampleFrameIntervalMs);
   assert.equal(result.allowed, true, 'Healthy 48 kHz Gemini audio frames must not be rate-limited.');
 }
