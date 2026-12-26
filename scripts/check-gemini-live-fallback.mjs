@@ -61,7 +61,7 @@ assert.ok(proxy.includes('clearInterval(upstreamKeepaliveTimer)'));
 assert.ok(client.includes('GEMINI_HEARTBEAT_TIMEOUT_MS'));
 assert.ok(client.includes('startGeminiHealthMonitor(state)'));
 assert.ok(client.includes('GEMINI_AUDIO_CAPTURE_STALLED'));
-assert.ok(client.includes('GEMINI_UPSTREAM_HEARTBEAT_TIMEOUT'));
+assert.ok(proxy.includes('GEMINI_UPSTREAM_HEARTBEAT_TIMEOUT'));
 assert.ok(client.includes('visibilitychange'));
 assert.ok(client.includes('state.lastAudioFrameAt = performance.now()'));
 
