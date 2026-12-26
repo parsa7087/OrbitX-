@@ -20,6 +20,9 @@ expect('ابزارها را باز کن', 'navigate', 'tools');
 expect('برو به حل‌گر ریاضی', 'navigate', 'math');
 expect('تم‌ها را باز کن', 'navigate', 'themes');
 expect('open the bot panel', 'navigate', 'bot');
+expect('open tools', 'navigate', 'tools');
+expect('take me to tools', 'navigate', 'tools');
+expect('go to utilities', 'navigate', 'tools');
 
 expect('میشه ابزار میانگین رو باز کنی', 'tool', 'mean');
 expect('open the speed converter tool', 'tool', 'convert');
