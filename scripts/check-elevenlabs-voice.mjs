@@ -315,6 +315,8 @@ assert.match(client, /@elevenlabs\/client@1\.44\.1/);
 assert.match(client, /RECONNECT_DELAYS = \[800, 1700, 3400\]/);
 assert.match(client, /MAX_RECONNECT_ATTEMPTS/);
 assert.match(client, /onDisconnect: details =>/);
+assert.match(client, /elevenlabs_agent_unavailable/);
+assert.match(client, /ai agent.*not available|agent.*not available/i);
 assert.match(client, /details\?\.reason/);
 assert.match(client, /function isIntentionalAgentEnd\(details\)/);
 assert.match(client, /details\?\.context\?\.type/);
@@ -369,6 +371,6 @@ assert.match(client, /orbitx:conversation-speaker/);
 assert.match(client, /orbitx:conversation-preview/);
 assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
-assert.match(server, /orbit-voice\.js\?v=1\.9.5-audio-output-recovery/);
+assert.match(server, /orbit-voice\.js\?v=1\.9.6-fast-provider-failover/);
 
 console.log('[ORBIT X] Speech Engine checks passed: live user/assistant transcript streaming, client-event reconciliation, WebSocket verification, reconnect safety, voice isolation, token routing, and server-only credentials.');
