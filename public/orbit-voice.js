@@ -10,7 +10,7 @@ const S = {
   wanted: false, starting: false, session: null, sdk: null, generation: 0, attempt: 0,
   muted: false, previewing: false, speaker: true, meter: 0, seen: new Map(),
   suppress: false, pendingVoice: false, reconnectTimer: 0, reconnectAttempts: 0, stableTimer: 0,
-  provider: 'elevenlabs', geminiVoiceKey: '', fallbackStarting: false, fallbackActive: false,
+  provider: 'elevenlabs', primaryProvider: 'elevenlabs', geminiVoiceKey: '', fallbackStarting: false, fallbackActive: false,
   responseWatchdog: 0, connectWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null,
   geminiAudioContext: null, geminiInputStream: null, geminiInputPromise: null,
   liveTextStreams: new Map(), completedTextStreams: new Map()
@@ -572,7 +572,11 @@ function armElevenLabsReplyWatchdog(text) {
   if (!text || S.provider !== 'elevenlabs' || !S.wanted) return;
   S.responseWatchdog = window.setTimeout(() => {
     S.responseWatchdog = 0;
-    if (S.provider === 'elevenlabs' && S.wanted && S.lastUserText === text) {
+    if (S.provider !== 'elevenlabs' || !S.wanted || S.lastUserText !== text) return;
+    if (S.fallbackActive) {
+      console.warn('[ORBIT X] ElevenLabs fallback did not answer before the reply deadline.');
+      scheduleReconnect(S.generation, { reason: 'error' });
+    } else {
       void activateGeminiFallback('elevenlabs_reply_timeout', text);
     }
   }, 8000);
@@ -1089,6 +1093,7 @@ function handleGeminiServerMessage(state, payload) {
 function recoverGeminiSession(state, error) {
   if (!state || state.disposed || state.generation !== S.generation || !S.wanted || S.provider !== 'gemini') return;
   const code = String(error?.code || 'GEMINI_UPSTREAM_UNAVAILABLE');
+  const failure = Object.assign(new Error('Gemini Live is unavailable.'), { code });
   S.session = null;
   if (S.gemini === state) S.gemini = null;
   disposeGeminiState(state);
@@ -1097,7 +1102,11 @@ function recoverGeminiSession(state, error) {
     'GEMINI_DAILY_LIMIT', 'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_INVALID',
     'GEMINI_MODEL_UNAVAILABLE', 'GEMINI_SETUP_INVALID', 'GEMINI_PROXY_TRAFFIC_LIMIT'
   ].includes(code)) {
-    finishVoiceSession(state.generation, explain(Object.assign(new Error('Gemini Live is unavailable.'), { code })));
+    if (S.primaryProvider === 'gemini' && !S.fallbackActive && shouldFallbackToElevenLabs(failure)) {
+      void activateElevenLabsFallback('gemini_runtime_error', S.lastUserText);
+    } else {
+      finishVoiceSession(state.generation, explain(failure));
+    }
   } else {
     scheduleReconnect(state.generation, { reason: 'error' });
   }
@@ -1284,6 +1293,7 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
             return;
           }
           state.setupComplete = true;
+          clearReconnectTimer();
           startGeminiHealthMonitor(state);
           markVoiceTiming(timing, 'google-setup-complete');
           if (state.setupTimer) window.clearTimeout(state.setupTimer);
@@ -1369,8 +1379,18 @@ function shouldRetryGeminiStart(error) {
     'NotAllowedError', 'NotFoundError', 'NotReadableError', 'OverconstrainedError', 'SecurityError'
   ].includes(code);
 }
+
+/* Do not switch providers when the underlying microphone/device permission is broken. */
+function shouldFallbackToElevenLabs(error) {
+  const code = String(error?.code || error?.name || '');
+  return ![
+    'GEMINI_AUDIO_UNAVAILABLE', 'NotAllowedError', 'NotFoundError', 'NotReadableError',
+    'OverconstrainedError', 'SecurityError', 'secure_context_required'
+  ].includes(code);
+}
+
 async function activateGeminiFallback(reason, pendingText) {
-  if (!S.wanted || S.provider === 'gemini' || S.fallbackStarting) return;
+  if (!S.wanted || S.provider === 'gemini' || S.fallbackStarting || S.fallbackActive) return;
   S.fallbackStarting = true;
   clearReplyWatchdog();
   clearConnectionWatchdog();
@@ -1378,17 +1398,20 @@ async function activateGeminiFallback(reason, pendingText) {
   clearStableTimer();
   const generation = ++S.generation;
   S.attempt++;
+  S.reconnectAttempts = 0;
   const previous = S.session;
   S.session = null;
   S.starting = true;
+  S.fallbackActive = true;
   stopMeter();
   setState('thinking');
   if (previous) {
     try { await previous.endSession(); } catch (_) {}
   }
+  if (generation !== S.generation || !S.wanted) return;
   S.provider = 'gemini';
   S.geminiVoiceKey = '';
-  S.fallbackActive = true;
+  console.warn('[ORBIT X] switching voice provider from ElevenLabs to Gemini fallback:', { reason: String(reason || 'unknown').slice(0, 64) });
   try {
     await startGeminiLiveSession(generation, String(pendingText || S.lastUserText || '').trim(), S.geminiVoiceKey, createVoiceTiming('gemini-fallback'));
   } catch (error) {
@@ -1397,6 +1420,45 @@ async function activateGeminiFallback(reason, pendingText) {
     console.warn('[ORBIT X] Gemini Live fallback unavailable:', String(error?.code || error?.name || 'Error'));
     if (shouldRetryGeminiStart(error)) scheduleReconnect(generation, { reason: 'error' });
     else finishVoiceSession(generation, explain(error));
+  } finally {
+    if (generation === S.generation) S.fallbackStarting = false;
+  }
+}
+
+async function activateElevenLabsFallback(reason, pendingText) {
+  if (!S.wanted || S.provider !== 'gemini' || S.primaryProvider !== 'gemini' || S.fallbackStarting || S.fallbackActive) return;
+  S.fallbackStarting = true;
+  clearReplyWatchdog();
+  clearConnectionWatchdog();
+  clearReconnectTimer();
+  clearStableTimer();
+  const generation = ++S.generation;
+  S.attempt++;
+  S.reconnectAttempts = 0;
+  const previousSession = S.session;
+  const previousGemini = S.gemini;
+  S.session = null;
+  S.gemini = null;
+  S.starting = true;
+  stopMeter();
+  setState('thinking');
+  if (previousSession) {
+    try { await previousSession.endSession(); } catch (_) {}
+  }
+  if (previousGemini) disposeGeminiState(previousGemini);
+  releaseGeminiAudioResources();
+  if (generation !== S.generation || !S.wanted) return;
+  S.provider = 'elevenlabs';
+  S.geminiVoiceKey = '';
+  S.fallbackActive = true;
+  S.starting = false;
+  console.warn('[ORBIT X] switching voice provider from Gemini to ElevenLabs fallback:', { reason: String(reason || 'unknown').slice(0, 64) });
+  toast(T('اتصال Gemini پایدار نماند؛ موتور صوتی پشتیبان فعال می‌شود.', 'Gemini Live is unavailable; switching to the backup voice engine.'));
+  try {
+    /* Run the retry path directly: this helper may be called from startInternal itself. */
+    await startInternal({ retry: true });
+  } catch (error) {
+    if (generation === S.generation && S.wanted) finishVoiceSession(generation, explain(error));
   } finally {
     if (generation === S.generation) S.fallbackStarting = false;
   }
@@ -1425,6 +1487,7 @@ function finishVoiceSession(generation, message) {
   S.session = null;
   S.gemini = null;
   S.provider = 'elevenlabs';
+  S.primaryProvider = 'elevenlabs';
   S.fallbackStarting = false;
   S.fallbackActive = false;
   S.reconnectAttempts = 0;
@@ -1458,11 +1521,14 @@ function isIntentionalAgentEnd(details) {
     /agent ended the call|end_call/.test(contextReason + ' ' + closeReason);
 }
 
-function getVoiceRecoveryAction(provider, reconnectAttempts, maxAttempts) {
+function getVoiceRecoveryAction(provider, reconnectAttempts, maxAttempts, primaryProvider = provider, fallbackActive = false) {
   const attempts = Math.max(0, Number(reconnectAttempts) || 0);
   const maximum = Math.max(1, Number(maxAttempts) || 1);
-  if (provider === 'elevenlabs') return attempts >= maximum ? 'fallback' : 'retry';
-  return attempts >= maximum ? 'finish' : 'retry';
+  if (attempts < maximum) return 'retry';
+  if (fallbackActive || provider !== primaryProvider) return 'finish';
+  if (provider === 'elevenlabs') return 'gemini-fallback';
+  if (provider === 'gemini') return 'elevenlabs-fallback';
+  return 'finish';
 }
 
 function scheduleReconnect(generation, details) {
@@ -1477,16 +1543,28 @@ function scheduleReconnect(generation, details) {
     return;
   }
 
-  const recovery = getVoiceRecoveryAction(S.provider, S.reconnectAttempts, MAX_RECONNECT_ATTEMPTS);
-  if (recovery === 'fallback') {
+  const recovery = getVoiceRecoveryAction(
+    S.provider, S.reconnectAttempts, MAX_RECONNECT_ATTEMPTS, S.primaryProvider, S.fallbackActive
+  );
+  if (recovery === 'gemini-fallback') {
     const pendingText = S.lastUserText;
-    console.warn('[ORBIT X] ElevenLabs reconnect attempts exhausted; switching to Gemini fallback.');
     S.reconnectAttempts = 0;
     S.session = null;
     S.starting = false;
     clearStableTimer();
     stopMeter();
     void activateGeminiFallback('elevenlabs_reconnect_exhausted', pendingText);
+    return;
+  }
+  if (recovery === 'elevenlabs-fallback') {
+    const pendingText = S.lastUserText;
+    S.reconnectAttempts = 0;
+    S.session = null;
+    S.gemini = null;
+    S.starting = false;
+    clearStableTimer();
+    stopMeter();
+    void activateElevenLabsFallback('gemini_reconnect_exhausted', pendingText);
     return;
   }
   if (recovery === 'finish') {
@@ -1542,6 +1620,7 @@ async function stop() {
   S.fallbackStarting = false;
   S.fallbackActive = false;
   S.provider = 'elevenlabs';
+  S.primaryProvider = 'elevenlabs';
   S.previewing = false;
   stopMeter();
   setState('');
@@ -1594,6 +1673,7 @@ async function startInternal(options = {}) {
     S.geminiVoiceKey = Object.prototype.hasOwnProperty.call(GEMINI_VOICE_PROFILES, selectedVoiceKey)
       ? selectedVoiceKey : '';
     S.provider = S.geminiVoiceKey ? 'gemini' : 'elevenlabs';
+    S.primaryProvider = S.provider;
     S.fallbackActive = false;
     S.lastUserText = '';
     prepareFallbackAudio();
@@ -1610,6 +1690,12 @@ async function startInternal(options = {}) {
     const generation = S.generation;
     try {
       await startGeminiLiveSession(generation, '', S.geminiVoiceKey, timing);
+      if (generation === S.generation && S.wanted && S.provider === 'gemini' && S.reconnectAttempts > 0) {
+        clearStableTimer();
+        S.stableTimer = window.setTimeout(() => {
+          if (generation === S.generation && S.wanted && S.provider === 'gemini' && S.gemini) S.reconnectAttempts = 0;
+        }, 30000);
+      }
     } catch (error) {
       if (generation !== S.generation || !S.wanted) return;
       S.starting = false;
@@ -1617,6 +1703,8 @@ async function startInternal(options = {}) {
       console.warn('[ORBIT X] Gemini Live reconnect failed:', startCode);
       if (shouldRetryGeminiStart(error)) {
         scheduleReconnect(generation, { reason: 'error' });
+      } else if (S.primaryProvider === 'gemini' && !S.fallbackActive && shouldFallbackToElevenLabs(error)) {
+        void activateElevenLabsFallback('gemini_start_failed', S.lastUserText);
       } else {
         finishVoiceSession(generation, explain(error));
       }
@@ -1667,8 +1755,13 @@ async function startInternal(options = {}) {
       S.connectWatchdog = 0;
       if (generation === S.generation && attemptId === S.attempt && S.wanted &&
           S.provider === 'elevenlabs' && !connected) {
-        console.warn('[ORBIT X] ElevenLabs session did not connect before deadline; activating Gemini fallback.');
-        void activateGeminiFallback('elevenlabs_connect_timeout', S.lastUserText);
+        if (S.fallbackActive) {
+          console.warn('[ORBIT X] ElevenLabs fallback did not connect before deadline; retrying within the bounded recovery budget.');
+          scheduleReconnect(generation, { reason: 'error' });
+        } else {
+          console.warn('[ORBIT X] ElevenLabs session did not connect before deadline; activating Gemini fallback.');
+          void activateGeminiFallback('elevenlabs_connect_timeout', S.lastUserText);
+        }
       }
     }, 8500);
     const connectionOptions = transport === 'websocket'
@@ -1685,6 +1778,7 @@ async function startInternal(options = {}) {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs') return;
         connected = true;
         clearConnectionWatchdog();
+        clearReconnectTimer();
         S.starting = false;
         markVoiceTiming(timing, 'provider-connected');
         completeVoiceTiming(timing);
@@ -1714,8 +1808,13 @@ async function startInternal(options = {}) {
         S.session = null;
         if (staleSession) void Promise.resolve(staleSession.endSession()).catch(() => {});
         if (/\b(401|403)\b|unauthori[sz]ed|permission|invalid (?:api )?(?:key|token)|authentication/i.test(detail)) {
-          console.warn('[ORBIT X] ElevenLabs authorization error; activating Gemini fallback:', detail);
-          void activateGeminiFallback('elevenlabs_runtime_error', S.lastUserText);
+          if (S.fallbackActive) {
+            console.warn('[ORBIT X] ElevenLabs fallback authorization failed; stopping bounded recovery:', detail);
+            finishVoiceSession(generation, T('موتور پشتیبان صوتی احراز هویت نشد.', 'The backup voice engine could not authenticate.'));
+          } else {
+            console.warn('[ORBIT X] ElevenLabs authorization error; activating Gemini fallback:', detail);
+            void activateGeminiFallback('elevenlabs_runtime_error', S.lastUserText);
+          }
         } else {
           console.warn('[ORBIT X] transient ElevenLabs error; attempting primary reconnect:', detail);
           scheduleReconnect(generation, { reason: 'error' });
@@ -1766,6 +1865,7 @@ async function startInternal(options = {}) {
         else if (status === 'connected') {
           connected = true;
           clearConnectionWatchdog();
+          clearReconnectTimer();
           markVoiceTiming(timing, 'provider-connected');
           completeVoiceTiming(timing);
           setState('listening');
@@ -1808,6 +1908,8 @@ async function startInternal(options = {}) {
       finishVoiceSession(generation, explain(error));
     } else if (retry && canRetryStart(error)) {
       scheduleReconnect(generation, { reason: 'error' });
+    } else if (S.fallbackActive) {
+      finishVoiceSession(generation, explain(error));
     } else {
       void activateGeminiFallback('elevenlabs_start_failed', S.lastUserText);
     }

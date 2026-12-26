@@ -176,7 +176,7 @@ const control = await readFile(new URL('../public/orbitx-voice-control.js', impo
 const nlu = await readFile(new URL('../public/orbitx-voice-nlu.js', import.meta.url), 'utf8');
 
 assert.equal((pages.match(/orbitx-voice-control\.js\?v=2\.0\.0-registry-engine/g) || []).length, 1, 'voice-control module must be injected exactly once');
-assert.ok(pages.indexOf('orbit-voice.js?v=1.9.0-live-session-recovery') < pages.indexOf('orbitx-voice-control.js?v=2.0.0-registry-engine'), 'voice control must load after the current voice module');
+assert.ok(pages.indexOf('orbit-voice.js?v=1.9.1-bidirectional-provider-recovery') < pages.indexOf('orbitx-voice-control.js?v=2.0.0-registry-engine'), 'voice control must load after the current voice module');
 assert.ok(pages.includes('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context'), 'existing same-chat attachment context script must remain');
 assert.ok(pages.includes('orbitx-conversation-mode.js?v=16'), 'conversation UI script cache version must advance');
 assert.ok(mode.includes('preserveVoiceControl'), 'conversation UI must preserve the live session only when opt-in app control is enabled');
