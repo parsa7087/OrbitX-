@@ -91,7 +91,7 @@ assert.ok(aboveNyquist < speechBand * 0.25);
 assert.equal(resampleTo16k(new Float32Array(1024).fill(0.1), 48000).length, 341);
 
 const captureBufferStart = client.indexOf('const GEMINI_TARGET_AUDIO_FRAMES_PER_SECOND =');
-const captureBufferEnd = client.indexOf('\\nconst RESAMPLER_RADIUS =', captureBufferStart);
+const captureBufferEnd = client.indexOf('const RESAMPLER_RADIUS =', captureBufferStart);
 assert.ok(captureBufferStart >= 0 && captureBufferEnd > captureBufferStart);
 const captureBufferSource = client.slice(captureBufferStart, captureBufferEnd);
 const getGeminiProcessorBufferSize = new Function(captureBufferSource + '; return getGeminiProcessorBufferSize;')();
@@ -106,7 +106,7 @@ for (const [sampleRate, expectedSize] of [
   assert.ok(sampleRate / size * 10 < 600, sampleRate + ' Hz must stay below the proxy 10-second frame guard');
 }
 assert.equal(getGeminiProcessorBufferSize(NaN), 1024, 'Invalid sample rates use the safe 1024-sample fallback.');
-assert.match(client, /const processorBufferSize = getGeminiProcessorBufferSize\\(context\\.sampleRate\\)/);
+assert.match(client, /const processorBufferSize = getGeminiProcessorBufferSize\(context\.sampleRate\)/);
 
 assert.match(client, /createScriptProcessor\(processorBufferSize, 1, 1\)/);
 assert.match(client, /silenceDurationMs: 550/);
