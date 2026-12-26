@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createGeminiInboundMessageGuard, geminiLiveStatus, isAllowedGeminiOrigin } from '../src/gemini-live-proxy.js';
+import { createGeminiInboundMessageGuard, geminiLiveStatus, isAllowedGeminiOrigin, parseGeminiClientHeartbeat } from '../src/gemini-live-proxy.js';
 
 const [server, client, proxy, packageJson, envExample, memory, ui] = await Promise.all([
   Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
@@ -12,6 +12,15 @@ const [server, client, proxy, packageJson, envExample, memory, ui] = await Promi
   readFile(new URL('../public/orbitx-conversation-mode.js', import.meta.url), 'utf8')
 ]);
 
+
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 1 } }), 1);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 9007199254740991 } }), 9007199254740991);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'pong', seq: 1 } }), null);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: '1' } }), null);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: -1 } }), null);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 1, extra: true } }), null);
+assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 1 }, extra: true }), null);
+
 const pkg = JSON.parse(packageJson);
 const removedProvider = new RegExp(['DEEP', 'FA'].join(''), 'i');
 assert.ok(pkg.dependencies.ws, 'The server WebSocket implementation must be an explicit dependency.');
@@ -21,7 +30,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.8\.2-interim-barge-in/);
+assert.match(server, /orbit-voice\.js\?v=1\.9\.0-live-session-recovery/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);
@@ -40,6 +49,27 @@ assert.match(proxy, /MAX_CONTROL_MESSAGES_PER_WINDOW = 60/);
 assert.doesNotMatch(proxy, /MAX_MESSAGES_PER_WINDOW = 220/);
 assert.match(proxy, /classifyGoogleClose/);
 assert.match(proxy, /connectionId/);
+
+assert.ok(proxy.includes('parseGeminiClientHeartbeat(payload)'));
+assert.ok(proxy.includes('GEMINI_HEARTBEAT_UPSTREAM_UNAVAILABLE'));
+assert.ok(proxy.includes('MAX_CLIENT_HEARTBEATS_PER_MINUTE = 10'));
+assert.ok(proxy.includes('UPSTREAM_KEEPALIVE_INTERVAL_MS = 25000'));
+assert.ok(proxy.includes('UPSTREAM_IDLE_TIMEOUT_MS = 55000'));
+assert.ok(proxy.includes("upstream.on('pong'"));
+assert.ok(proxy.includes('upstream.ping()'));
+assert.ok(proxy.includes('clearInterval(upstreamKeepaliveTimer)'));
+assert.ok(client.includes('GEMINI_HEARTBEAT_TIMEOUT_MS'));
+assert.ok(client.includes('startGeminiHealthMonitor(state)'));
+assert.ok(client.includes('GEMINI_AUDIO_CAPTURE_STALLED'));
+assert.ok(proxy.includes('GEMINI_UPSTREAM_HEARTBEAT_TIMEOUT'));
+assert.ok(client.includes('visibilitychange'));
+assert.ok(client.includes('state.lastAudioFrameAt = performance.now()'));
+assert.ok(client.includes('GEMINI_AUDIO_SEND_FAILED'));
+const geminiAudioSendAt = client.indexOf("state.socket.send(JSON.stringify({\n        realtimeInput:");
+const geminiAudioSentStampAt = client.indexOf('state.lastAudioFrameAt = performance.now();', geminiAudioSendAt);
+assert.ok(geminiAudioSendAt >= 0 && geminiAudioSentStampAt > geminiAudioSendAt,
+  'Only a successfully queued audio frame may refresh the sender-health timestamp.');
+
 assert.match(proxy, /initiatedBy: closed \? cleanupReason/);
 assert.match(proxy, /clientCloseCode/);
 assert.match(proxy, /cleanup\('client_close'\)/);
@@ -110,6 +140,18 @@ assert.match(client, /updateVoiceStream\('assistant'/);
 assert.match(client, /finalizeVoiceStream\('assistant'/);
 assert.match(client, /ORBITAI_CHAT_MEMORY/);
 assert.match(client, /recoverGeminiSession/);
+assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS/);
+assert.match(client, /GEMINI_HEARTBEAT_INTERVAL_MS/);
+assert.match(client, /startGeminiHealthMonitor\(state\)/);
+assert.match(client, /state\.socket\.send\(JSON\.stringify\(\{ orbitx: \{ type: 'ping', seq \} \}\)\)/);
+assert.match(client, /payload\?\.orbitx\?\.type === 'pong'/);
+assert.match(client, /GEMINI_AUDIO_CAPTURE_STALLED/);
+assert.match(client, /GEMINI_AUDIO_TRACK_ENDED/);
+assert.match(client, /GEMINI_AUDIO_CONTEXT_SUSPENDED/);
+assert.match(client, /GEMINI_AUDIO_CONTEXT_CLOSED/);
+assert.match(client, /GEMINI_BROWSER_SOCKET_STALLED/);
+assert.match(client, /clearGeminiHealthMonitor\(state\)/);
+assert.match(client, /visibilitychange/);
 assert.match(client, /GEMINI_DAILY_LIMIT/);
 assert.match(client, /GEMINI_PERMISSION_DENIED/);
 assert.match(client, /GEMINI_PROXY_TRAFFIC_LIMIT/);

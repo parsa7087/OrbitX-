@@ -4,8 +4,23 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.8\.2-interim-barge-in/);
+assert.match(pages, /orbit-voice\.js\?v=1\.9\.0-live-session-recovery/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
+assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
+assert.match(client, /GEMINI_AUDIO_FRAME_TIMEOUT_MS = 20000/);
+assert.match(client, /GEMINI_HEALTH_POLL_MS = 5000/);
+assert.match(client, /state\.heartbeatPendingSeq/);
+assert.match(client, /FOREGROUND_RECOVERY_MIN_HIDDEN_MS = 12000/);
+assert.match(client, /FOREGROUND_RECOVERY_COOLDOWN_MS = 45000/);
+assert.match(client, /restoring ElevenLabs session after mobile background suspension/);
+assert.match(client, /restartForVoice\(\)/);
+assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
+assert.match(client, /GEMINI_AUDIO_FRAME_TIMEOUT_MS = 20000/);
+assert.match(client, /GEMINI_HEALTH_POLL_MS = 5000/);
+assert.match(client, /state\.heartbeatPendingSeq/);
+assert.match(client, /document\.addEventListener\('visibilitychange'/);
+assert.match(client, /context\.resume\(\)/);
+assert.match(client, /scheduleReconnect\(state\.generation, \{ reason: 'error' \}\)/);
 
 const mergeStart = client.indexOf('function mergeTranscript(');
 const mergeEnd = client.indexOf('\nfunction recentConversationContext', mergeStart);

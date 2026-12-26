@@ -18,6 +18,9 @@ const MAX_AUDIO_MESSAGES_PER_WINDOW = 600;
 const MAX_AUDIO_BYTES_PER_WINDOW = 2 * 1024 * 1024;
 const MAX_CONTROL_MESSAGES_PER_WINDOW = 60;
 const MESSAGE_WINDOW_MS = 10000;
+const MAX_CLIENT_HEARTBEATS_PER_MINUTE = 10;
+const UPSTREAM_KEEPALIVE_INTERVAL_MS = 25000;
+const UPSTREAM_IDLE_TIMEOUT_MS = 55000;
 
 export function createGeminiInboundMessageGuard(options = {}) {
   const windowMs = Math.max(1000, Number(options.windowMs) || MESSAGE_WINDOW_MS);
@@ -62,6 +65,16 @@ export function createGeminiInboundMessageGuard(options = {}) {
       controlMessages
     };
   };
+}
+
+
+export function parseGeminiClientHeartbeat(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).length !== 1) return null;
+  const marker = payload.orbitx;
+  if (!marker || typeof marker !== 'object' || Array.isArray(marker)) return null;
+  const keys = Object.keys(marker);
+  if (keys.length !== 2 || !keys.includes('type') || !keys.includes('seq') || marker.type !== 'ping') return null;
+  return Number.isSafeInteger(marker.seq) && marker.seq >= 0 ? marker.seq : null;
 }
 
 function configuredModel() {
@@ -224,6 +237,10 @@ export function attachGeminiLiveProxy(httpServer) {
       let upstreamTransportError = false;
       const inboundMessageGuard = createGeminiInboundMessageGuard();
       let upstreamOpened = false;
+      let upstreamKeepaliveTimer = 0;
+      let lastUpstreamActivityAt = 0;
+      let heartbeatWindowStartedAt = Date.now();
+      let heartbeatCount = 0;
       const setupTimer = setTimeout(() => {
         if (!setupReceived && !closed) {
           safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_SETUP_TIMEOUT' } });
@@ -237,6 +254,8 @@ export function attachGeminiLiveProxy(httpServer) {
         closed = true;
         cleanupReason = String(reason || 'proxy_cleanup').slice(0, 48);
         clearTimeout(setupTimer);
+        if (upstreamKeepaliveTimer) clearInterval(upstreamKeepaliveTimer);
+        upstreamKeepaliveTimer = 0;
         active.delete(client);
         if (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING) {
           try { upstream.close(1000, 'Peer closed'); } catch (_) {}
@@ -263,6 +282,27 @@ export function attachGeminiLiveProxy(httpServer) {
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
           safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_MESSAGE_INVALID' } });
           cleanup();
+          return;
+        }
+        const heartbeatSeq = parseGeminiClientHeartbeat(payload);
+        if (heartbeatSeq !== null) {
+          if (!setupReceived || upstream.readyState !== WebSocket.OPEN) {
+            safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_HEARTBEAT_UPSTREAM_UNAVAILABLE' } });
+            cleanup('heartbeat_upstream_unavailable');
+            return;
+          }
+          const heartbeatNow = Date.now();
+          if (heartbeatNow < heartbeatWindowStartedAt || heartbeatNow - heartbeatWindowStartedAt >= 60000) {
+            heartbeatWindowStartedAt = heartbeatNow;
+            heartbeatCount = 0;
+          }
+          heartbeatCount++;
+          if (heartbeatCount > MAX_CLIENT_HEARTBEATS_PER_MINUTE) {
+            safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_HEARTBEAT_RATE_LIMIT' } });
+            cleanup('heartbeat_rate_limit');
+            return;
+          }
+          safeSend(client, { orbitx: { type: 'pong', seq: heartbeatSeq } });
           return;
         }
         const keys = Object.keys(payload);
@@ -321,6 +361,22 @@ export function attachGeminiLiveProxy(httpServer) {
 
       upstream.on('open', () => {
         upstreamOpened = true;
+        lastUpstreamActivityAt = Date.now();
+        upstreamKeepaliveTimer = setInterval(() => {
+          if (closed || upstream.readyState !== WebSocket.OPEN) return;
+          const now = Date.now();
+          if (lastUpstreamActivityAt && now - lastUpstreamActivityAt > UPSTREAM_IDLE_TIMEOUT_MS) {
+            console.warn('[ORBIT X] Gemini Live upstream keepalive expired:', { connectionId, idleMs: now - lastUpstreamActivityAt });
+            safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_UPSTREAM_HEARTBEAT_TIMEOUT', connectionId } });
+            try { upstream.terminate(); } catch (_) { cleanup('upstream_keepalive_timeout'); }
+            return;
+          }
+          try { upstream.ping(); }
+          catch (_) {
+            safeSend(client, { orbitx: { type: 'proxy_error', code: 'GEMINI_UPSTREAM_HEARTBEAT_FAILED', connectionId } });
+            try { upstream.terminate(); } catch (_) { cleanup('upstream_keepalive_failed'); }
+          }
+        }, UPSTREAM_KEEPALIVE_INTERVAL_MS);
         if (pendingSetupMessage) {
           const firstFrame = pendingSetupMessage;
           pendingSetupMessage = null;
@@ -329,8 +385,10 @@ export function attachGeminiLiveProxy(httpServer) {
         }
         safeSend(client, { orbitx: { type: 'proxy_ready', connectionId } });
       });
+      upstream.on('pong', () => { lastUpstreamActivityAt = Date.now(); });
       upstream.on('message', (data, isBinary) => {
         if (closed || client.readyState !== WebSocket.OPEN) return;
+        lastUpstreamActivityAt = Date.now();
         if (!isBinary) {
           try {
             const payload = JSON.parse(data.toString('utf8'));

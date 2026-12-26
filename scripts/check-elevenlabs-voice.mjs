@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
+const voiceRouter = require('../src/voice-router.cjs');
 const {
   classifyElevenLabsError,
   classifyElevenLabsQuota,
@@ -15,6 +16,28 @@ const {
   buildOrbitVoiceSpeechEnginePatch,
   orbitVoiceSpeechEngineConfigMatches
 } = require('../src/orbit-voice-engine-config.cjs');
+
+
+const signedUrlOnly = voiceRouter.extractConversationCredential('websocket', {
+  signed_url: 'wss://api.elevenlabs.io/v1/convai/conversation?signature=test'
+});
+assert.deepEqual(signedUrlOnly, {
+  credential: 'wss://api.elevenlabs.io/v1/convai/conversation?signature=test',
+  conversationId: ''
+}, 'A documented successful signed_url response must be accepted without conversation_id.');
+assert.deepEqual(voiceRouter.extractConversationCredential('websocket', {
+  signed_url: 'wss://api.elevenlabs.io/v1/convai/conversation?signature=test',
+  conversation_id: 'conv_optional_123'
+}), {
+  credential: 'wss://api.elevenlabs.io/v1/convai/conversation?signature=test',
+  conversationId: 'conv_optional_123'
+}, 'An optional conversation_id must remain available for server-side transcript mapping.');
+assert.deepEqual(voiceRouter.extractConversationCredential('webrtc', { token: '  token-value  ' }), {
+  credential: 'token-value',
+  conversationId: ''
+});
+assert.equal(voiceRouter.extractConversationCredential('websocket', { signed_url: '' }), null);
+assert.equal(voiceRouter.extractConversationCredential('websocket', { signed_url: 12 }), null);
 
 const baseSpeechConfig = {
   asr: {
@@ -239,7 +262,11 @@ assert.match(server, /\/ws\/voices\//);
 assert.match(server, /voiceRouter\.setVoiceProfileResolver/);
 assert.match(router, /\/v1\/convai\/conversation\/token/);
 assert.match(router, /get-signed-url/);
-assert.match(router, /include_conversation_id/);
+assert.match(router, /function extractConversationCredential\(transport, payload\)/);
+assert.match(router, /query\.set\('include_conversation_id', 'true'\)/, 'Request optional conversation metadata when supported.');
+assert.doesNotMatch(router, /validConversationId/, 'Missing conversation_id must never invalidate a successful signed URL.');
+assert.match(router, /parsedCredential\?\.credential/);
+assert.match(router, /parsedCredential\.conversationId \? \{ conversationId: parsedCredential\.conversationId \}/);
 assert.match(router, /transport === 'websocket'/);
 assert.match(client, /const transport = \/Android\/i.test\(navigator.userAgent \|\| ''\) \? 'websocket' : 'webrtc'/);
 assert.match(client, /signedUrl: token, connectionType: 'websocket'/);
@@ -342,6 +369,6 @@ assert.match(client, /orbitx:conversation-speaker/);
 assert.match(client, /orbitx:conversation-preview/);
 assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
-assert.match(server, /orbit-voice\.js\?v=1\.8\.2-interim-barge-in/);
+assert.match(server, /orbit-voice\.js\?v=1\.9\.0-live-session-recovery/);
 
 console.log('[ORBIT X] Speech Engine checks passed: live user/assistant transcript streaming, client-event reconciliation, WebSocket verification, reconnect safety, voice isolation, token routing, and server-only credentials.');
