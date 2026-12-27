@@ -20,6 +20,9 @@ assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: '1' } }),
 assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: -1 } }), null);
 assert.equal(parseGeminiClientHeartbeat({ orbitx: { type: 'ping', seq: 1, extra: true } }), null);
 assert.equal(isAllowedGeminiVoice('gemini-4-live', 'Sulafat'), true);
+assert.equal(isAllowedGeminiVoice('gemini-4-live', 'Aoede'), true);
+assert.equal(isAllowedGeminiVoice('gemini-3.8-live', 'Aoede'), true);
+assert.equal(isAllowedGeminiVoice('gemini-live-1', 'Aoede'), false);
 assert.equal(isAllowedGeminiVoice('gemini-4-live', 'Fola'), false);
 assert.equal(isAllowedGeminiVoice('gemini-live-1', 'Fola'), true);
 assert.equal(isAllowedGeminiVoice('gemini-live-1', 'Puck'), true);
@@ -38,7 +41,7 @@ assert.match(server, /geminiLiveStatus/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.10.1-speech-engine-webrtc/);
+assert.match(server, /orbit-voice\.js\?v=1\.10.2-sara-gemini-webrtc/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);

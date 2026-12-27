@@ -8,8 +8,8 @@ const GEMINI_DEFAULT_MODEL = 'gemini-4-live';
 // Voice presets are model-specific. Never forward a voice name that is not documented
 // for the selected model; Gemini Live 1 has a separate preset library.
 const GEMINI_VOICE_NAMES_BY_MODEL = new Map([
-  ['gemini-4-live', new Set(['Achird', 'Algieba', 'Sulafat'])],
-  ['gemini-3.8-live', new Set(['Achird', 'Algieba', 'Sulafat'])],
+  ['gemini-4-live', new Set(['Achird', 'Algieba', 'Aoede', 'Sulafat'])],
+  ['gemini-3.8-live', new Set(['Achird', 'Algieba', 'Aoede', 'Sulafat'])],
   ['gemini-live-1', new Set(['Fola', 'Puck', 'Charon'])]
 ]);
 export function isAllowedGeminiVoice(model, voiceName = '') {

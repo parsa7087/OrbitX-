@@ -63,7 +63,7 @@ const voicesLimiter = rateLimit({
 });
 
 const VOICES = [
-  { id: 'sara', name: 'Sara', desc: 'صدای زنانه', descEn: 'Female voice', provider: 'elevenlabs' },
+  { id: 'sara', name: 'Sara', desc: 'صدای زنانه', descEn: 'Female voice', provider: 'gemini', geminiVoiceName: 'Aoede' },
   { id: 'myriam', name: 'Myriam', desc: 'صدای زنانه', descEn: 'Female voice', provider: 'gemini', geminiVoiceName: 'Sulafat' },
   { id: 'javid', name: 'Javid', desc: 'صدای مردانه', descEn: 'Male voice', provider: 'gemini', geminiVoiceName: 'Achird' },
   { id: 'kasra', name: 'Kasra', desc: 'صدای مردانه', descEn: 'Male voice', provider: 'gemini', geminiVoiceName: 'Algieba' }

@@ -99,6 +99,15 @@ const audio = { modelTurn: { parts: [{ inlineData: { data: PCM } }] } };
 
 const scenarios = {
   'fresh connect, first response': async () => { const w = await world(); await w.connect(); await w.turn(); assert.equal(w.played(), 3); assert.equal(w.sockets.length, 1); },
+  'Sara selects Gemini Live Aoede, not ElevenLabs': async () => {
+    const w = await world({ voice: 'sara' });
+    await w.connect();
+    assert.equal(w.sockets.length, 1, 'Sara must open the Gemini Live socket.');
+    assert.equal(w.sdkSessions.length, 0, 'Sara must not create an ElevenLabs SDK session.');
+    const setup = w.ws().sent.find(message => message.setup)?.setup;
+    assert.equal(setup?.model, 'models/gemini-4-live');
+    assert.equal(setup?.generationConfig?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName, 'Aoede');
+  },
   '20 consecutive turns': async () => { const w = await world(); await w.connect(); for (let i = 0; i < 20; i++) await w.turn(); assert.equal(w.played(), 60); assert.equal(w.sockets.length, 1); },
   'short and long answers, no overlap': async () => { const w = await world(); await w.connect(); await w.turn(1); await w.turn(300); const p = w.contexts.at(-1).played; assert.equal(p.length, 301); for (let i = 2; i < p.length; i++) assert.ok(p[i].at >= p[i - 1].at + 0.1 - 1e-9); },
   'first chunk plays before turnComplete': async () => { const w = await world(); await w.connect(); await w.msg(audio); assert.equal(w.played(), 1); },

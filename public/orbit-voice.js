@@ -19,6 +19,11 @@ const S = {
 };
 
 const GEMINI_VOICE_PROFILES = Object.freeze({
+  // "Sara" is the app's display name; Aoede is the corresponding Gemini Live preset.
+  sara: Object.freeze({
+    voiceName: 'Aoede', model: 'gemini-4-live',
+    voiceNamesByModel: Object.freeze({ 'gemini-4-live': 'Aoede', 'gemini-3.8-live': 'Aoede', 'gemini-live-1': 'Fola' })
+  }),
   myriam: Object.freeze({
     voiceName: 'Sulafat', model: 'gemini-4-live',
     voiceNamesByModel: Object.freeze({ 'gemini-4-live': 'Sulafat', 'gemini-3.8-live': 'Sulafat', 'gemini-live-1': 'Fola' })
