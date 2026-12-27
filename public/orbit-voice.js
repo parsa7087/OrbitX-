@@ -1421,6 +1421,7 @@ function recoverGeminiSession(state, error) {
   const failure = Object.assign(new Error('Gemini Live is unavailable.'), { code });
   const now = performance.now();
   const track = state.inputStream?.getAudioTracks?.()[0];
+  diagVoice('recovery', { code, transport: state.transport });
   console.warn('[ORBIT X] Gemini Live recovery requested:', {
     code,
     captureAgeMs: state.lastCaptureFrameAt ? Math.round(now - state.lastCaptureFrameAt) : null,
