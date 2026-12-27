@@ -405,10 +405,10 @@ assert.ok(client.includes('slidingWindow: { targetTokens: 72000 }'));
 assert.ok(client.includes('payload?.sessionResumptionUpdate'));
 assert.ok(client.includes('payload?.goAway'));
 assert.ok(client.includes('audioStreamEnd: true'));
-assert.ok(client.includes('GEMINI_RESPONSE_STALL_TIMEOUT_MS = 25000'));
+assert.ok(client.includes('GEMINI_RESPONSE_STALL_TIMEOUT_MS = 35000'));
 assert.ok(client.includes('GEMINI_RESPONSE_STALLED'));
 assert.ok(client.includes('GEMINI_AUDIO_OUTPUT_STALLED'));
-assert.ok(client.includes('GEMINI_AUDIO_OUTPUT_STALL_TIMEOUT_MS = 12000'));
+assert.ok(client.includes('GEMINI_AUDIO_OUTPUT_STALL_TIMEOUT_MS = 18000'));
 assert.ok(client.includes('pendingOutputAudio'));
 assert.ok(client.includes('Gemini resume target is still attached to an older socket'));
 
