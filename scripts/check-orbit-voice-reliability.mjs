@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.10.3-gemini-audio-recovery-fast/);
+assert.match(pages, /orbit-voice\.js\?v=1\.10.4-gemini-direct-live/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
 assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000/);
@@ -24,7 +24,11 @@ assert.match(client, /document\.addEventListener\('visibilitychange'/);
 assert.match(client, /context\.resume\(\)/);
 assert.match(client, /scheduleReconnect\(state\.generation, \{ reason: 'error' \}\)/);
 
-const mergeStart = client.indexOf('function mergeTranscript(');
+const mergeStart = client.indexOf('function mergeTranscript(');assert.match(client, /fetchGeminiEphemeralToken/);
+assert.match(client, /BidiGenerateContentConstrained/);
+assert.match(client, /state\.transport === 'direct'/);
+
+
 const mergeEnd = client.indexOf('\nfunction recentConversationContext', mergeStart);
 assert.ok(mergeStart >= 0 && mergeEnd > mergeStart);
 const mergeTranscript = new Function(client.slice(mergeStart, mergeEnd) + '; return mergeTranscript;')();

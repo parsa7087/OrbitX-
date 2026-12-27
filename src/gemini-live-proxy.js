@@ -209,6 +209,60 @@ export function geminiLiveStatus(_req, res) {
 }
 
 export function attachGeminiLiveProxy(httpServer) {
+export async function geminiLiveToken(req, res) {
+  res.set('Cache-Control', 'no-store');
+  if (!isAllowedGeminiOrigin(req)) {
+    return res.status(403).json({ error: 'The browser origin is not allowed for Gemini Live.', code: 'GEMINI_ORIGIN_FORBIDDEN' });
+  }
+  const apiKey = configuredApiKey();
+  if (!apiKey) {
+    return res.status(503).json({ error: 'Gemini Live is not configured.', code: 'GEMINI_NOT_CONFIGURED' });
+  }
+  const startedAt = Date.now();
+  const now = Date.now();
+  const expireTime = new Date(now + 30 * 60 * 1000).toISOString();
+  const newSessionExpireTime = new Date(now + 60 * 1000).toISOString();
+  let upstream;
+  try {
+    upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/auth_tokens', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ uses: 1, expireTime, newSessionExpireTime }),
+      signal: AbortSignal.timeout(9000)
+    });
+  } catch (error) {
+    console.warn('[ORBIT X] Gemini ephemeral token request failed:', {
+      errorName: String(error?.name || 'Error').slice(0, 40),
+      elapsedMs: Date.now() - startedAt
+    });
+    return res.status(502).json({ error: 'Gemini Live could not issue a temporary session token.', code: 'GEMINI_TOKEN_UNAVAILABLE' });
+  }
+  let payload = {};
+  try { payload = await upstream.json(); } catch (_) {}
+  if (!upstream.ok) {
+    const googleMessage = String(payload?.error?.message || payload?.error?.status || '');
+    const classified = classifyGoogleHttpError(Number(upstream.status) || 0, googleMessage);
+    const code = Number(upstream.status) === 400 ? 'GEMINI_TOKEN_UNAVAILABLE' : classified;
+    console.warn('[ORBIT X] Gemini ephemeral token service rejected the request:', {
+      status: Number(upstream.status) || 0, code, elapsedMs: Date.now() - startedAt
+    });
+    const httpStatus = [401, 403, 429].includes(Number(upstream.status)) ? Number(upstream.status) : 502;
+    return res.status(httpStatus).json({ error: 'Gemini Live temporary authentication is unavailable.', code });
+  }
+  const token = String(payload?.name || '');
+  if (!/^auth_tokens\/[A-Za-z0-9_-]{20,}$/.test(token)) {
+    console.warn('[ORBIT X] Gemini ephemeral token response had no valid token name:', {
+      elapsedMs: Date.now() - startedAt
+    });
+    return res.status(502).json({ error: 'Gemini Live returned an invalid temporary token.', code: 'GEMINI_TOKEN_UNAVAILABLE' });
+  }
+  console.info('[ORBIT X] Gemini ephemeral session token issued:', {
+    expiresInMs: 30 * 60 * 1000, elapsedMs: Date.now() - startedAt
+  });
+  return res.json({ token, expiresAt: expireTime });
+}
+
+
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_MESSAGE_BYTES,

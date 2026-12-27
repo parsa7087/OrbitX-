@@ -13,7 +13,7 @@ import { createServer } from 'node:http';
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import voiceRouter from './src/voice-router.cjs';
 import elevenLabsDiagnostics from './src/elevenlabs-diagnostics.cjs';
-import { attachGeminiLiveProxy, geminiLiveStatus } from './src/gemini-live-proxy.js';
+import { attachGeminiLiveProxy, geminiLiveStatus, geminiLiveToken } from './src/gemini-live-proxy.js';
 import { geminiTtsCooldownDurationMs, sanitizeCillaProviderError, parseCillaModelIds, rankCillaTtsModelIds, normalizeTtsProviderOrder } from './src/tts-fallback.js';
 import { createFarsiHooshProvider } from './src/farsihoosh-tts.js';
 import mountFiles from './src/files.cjs';
@@ -730,6 +730,14 @@ app.get('/api/music/generate/:jobId', musicGenerationPollLimiter, (req, res) => 
   return res.json({ status: job.status, pollAfterMs: 2500 });
 });
 
+const geminiLiveTokenLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 12,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'درخواست دریافت مجوز موقت مکالمه بیش از حد تکرار شده است.', code: 'GEMINI_TOKEN_RATE_LIMITED' }
+});
+app.post('/api/voice/gemini-live/token', geminiLiveTokenLimiter, geminiLiveToken);
 app.get('/api/voice/gemini-live/status', geminiLiveStatus);
 const geminiVoiceMemoryLimiter = rateLimit({
   windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false,

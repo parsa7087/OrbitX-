@@ -1118,6 +1118,10 @@ function requestGeminiAudioResume(state, now = performance.now()) {
 
 function sendGeminiHeartbeat(state, now = performance.now()) {
   if (!state || state.disposed || !state.setupComplete || !state.socket || state.socket.readyState !== WebSocket.OPEN) return false;
+  if (state.transport === 'direct') {
+    state.nextHeartbeatAt = now + GEMINI_HEARTBEAT_INTERVAL_MS;
+    return true;
+  }
   if (state.heartbeatPendingSeq) return true;
   const seq = (Number(state.heartbeatSeq) || 0) + 1;
   state.heartbeatSeq = seq;
@@ -1412,6 +1416,14 @@ function recoverGeminiSession(state, error) {
   S.session = null;
   if (S.gemini === state) S.gemini = null;
   disposeGeminiState(state);
+  if (state.transport === 'direct' && ![
+    'GEMINI_GOAWAY', 'GEMINI_SESSION_ALREADY_CONNECTED', 'GEMINI_SETUP_INVALID',
+    'GEMINI_AUTH_FAILED', 'GEMINI_PERMISSION_DENIED', 'GEMINI_RATE_LIMITED',
+    'GEMINI_DAILY_LIMIT', 'GEMINI_CAPACITY_LIMIT', 'GEMINI_MODEL_UNAVAILABLE'
+  ].includes(code)) {
+    S.geminiTransportPreference = 'proxy';
+    console.warn('[ORBIT X] Gemini direct stream became unhealthy; switching the next attempt to proxy fallback:', { code });
+  }
   if (code === 'GEMINI_SESSION_ALREADY_CONNECTED') {
     const delayMs = registerGeminiResumeConflict('runtime');
     scheduleReconnect(state.generation, { reason: 'error', delayMs });
@@ -1438,11 +1450,36 @@ function recoverGeminiSession(state, error) {
   }
 }
 
-async function startGeminiLiveSession(generation, pendingText, voiceKey = '', timing = null) {
+async function startGeminiLiveSession(generation, pendingText, voiceKey = '', timing = null) {async function fetchGeminiEphemeralToken() {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 9000);
+  try {
+    const response = await fetch('/api/voice/gemini-live/token', {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: { Accept: 'application/json' }, signal: controller.signal
+    });
+    let payload = {};
+    try { payload = await response.json(); } catch (_) {}
+    if (!response.ok || typeof payload?.token !== 'string' || !payload.token.startsWith('auth_tokens/')) {
+      throw Object.assign(new Error('Gemini Live temporary token could not be issued.'), {
+        code: String(payload?.code || 'GEMINI_TOKEN_UNAVAILABLE')
+      });
+    }
+    return payload.token;
+  } catch (error) {
+    if (error?.code) throw error;
+    throw Object.assign(new Error('Gemini Live temporary token request failed.'), { code: 'GEMINI_TOKEN_UNAVAILABLE' });
+  } finally { window.clearTimeout(timeout); }
+}
+
+
   markVoiceTiming(timing, 'start');
   // Capture and audio-device initialization begin synchronously from the user's
   // conversation-mode gesture, in parallel with the cached server status check.
   const audioResourcesPromise = prepareGeminiAudioResources(generation, timing);
+  const ephemeralTokenPromise = S.geminiTransportPreference === 'proxy'
+    ? null
+    : fetchGeminiEphemeralToken().then(token => ({ token }), error => ({ error }));
   // Attach a rejection observer immediately; the status fetch below may still be
   // pending when microphone permission fails. The original promise remains rejecting
   // and is awaited by the session setup path.
@@ -1469,11 +1506,33 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
   const geminiVoiceSelection = getGeminiVoiceSelection(selectedGeminiProfile, status.model);
   const requestedGeminiModel = geminiVoiceSelection.model;
   const requestedGeminiVoiceName = geminiVoiceSelection.voiceName;
+  let ephemeralToken = '';
+  if (ephemeralTokenPromise) {
+    const tokenResult = await ephemeralTokenPromise;
+    if (tokenResult.error) {
+      const tokenCode = String(tokenResult.error?.code || 'GEMINI_TOKEN_UNAVAILABLE');
+      if (['GEMINI_AUTH_FAILED', 'GEMINI_PERMISSION_DENIED', 'GEMINI_RATE_LIMITED', 'GEMINI_DAILY_LIMIT', 'GEMINI_NOT_CONFIGURED'].includes(tokenCode)) {
+        void audioResourcesPromise.then(() => {
+          if (generation === S.generation && S.wanted && S.provider === 'gemini') releaseGeminiAudioResources();
+        }).catch(() => {});
+        throw tokenResult.error;
+      }
+      S.geminiTransportPreference = 'proxy';
+      console.warn('[ORBIT X] Gemini direct token unavailable; using existing Render proxy fallback:', { code: tokenCode });
+      diagVoice('token_proxy_fallback', { code: tokenCode });
+    } else {
+      ephemeralToken = tokenResult.token;
+      markVoiceTiming(timing, 'token-ready');
+    }
+  }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const socketUrl = protocol + '//' + window.location.host + '/api/voice/gemini-live';
+  const transport = ephemeralToken ? 'direct' : 'proxy';
+  const socketUrl = transport === 'direct'
+    ? 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=' + encodeURIComponent(ephemeralToken)
+    : protocol + '//' + window.location.host + '/api/voice/gemini-live';
   const socket = new WebSocket(socketUrl);
   const state = {
-    socket, generation, manual: false, disposed: false, setupSent: false, setupComplete: false,
+    socket, transport, generation, manual: false, disposed: false, setupSent: false, setupComplete: false,
     voiceKey: String(voiceKey || '').trim().toLowerCase(),
     inputStream: null, inputSource: null, processor: null, silentGain: null, outputGain: null,
     audioContext: null, sharedAudioResources: true, audioReadyPromise: null,
@@ -1494,6 +1553,14 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     const fail = error => {
       if (settled) return;
       settled = true;
+      if (state.transport === 'direct' && ![
+        'GEMINI_AUTH_FAILED', 'GEMINI_PERMISSION_DENIED', 'GEMINI_RATE_LIMITED',
+        'GEMINI_DAILY_LIMIT', 'GEMINI_MODEL_UNAVAILABLE', 'NotAllowedError',
+        'NotFoundError', 'NotReadableError', 'OverconstrainedError', 'SecurityError'
+      ].includes(String(error?.code || error?.name || ''))) {
+        S.geminiTransportPreference = 'proxy';
+        console.warn('[ORBIT X] Gemini direct WebSocket failed before setup; next retry will use proxy fallback.');
+      }
       if (error?.code === 'GEMINI_SESSION_ALREADY_CONNECTED') {
         S.geminiResumeHandle = '';
         S.reconnectAttempts = 1;
@@ -1588,8 +1655,7 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     };
     socket.onopen = () => {
       markVoiceTiming(timing, 'client-websocket-open');
-      // The proxy queues this first setup frame while its upstream Google socket opens.
-      // This removes an additional browser round trip from the critical path.
+      // Direct Google and the fallback proxy both accept the same initial setup frame.
       sendSetup();
     };
     socket.onmessage = async event => {
@@ -1743,10 +1809,23 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
         connectionId: state.connectionId || undefined
       });
       if (!settled) {
-        fail(Object.assign(new Error('Gemini Live closed before setup completed.'), { code: 'GEMINI_UPSTREAM_UNAVAILABLE' }));
+        const closeCode = Number(event?.code) || 0;
+        const reason = String(event?.reason || '').toLowerCase();
+        const code = /already connected to an existing client|session is already connected/.test(reason)
+          ? 'GEMINI_SESSION_ALREADY_CONNECTED'
+          : closeCode === 1008 ? 'GEMINI_PERMISSION_DENIED'
+            : closeCode === 1007 ? 'GEMINI_SETUP_INVALID'
+              : closeCode === 1013 ? 'GEMINI_RATE_LIMITED' : 'GEMINI_UPSTREAM_UNAVAILABLE';
+        fail(Object.assign(new Error('Gemini Live closed before setup completed.'), { code }));
         return;
       }
       if (!state.manual && generation === S.generation && S.wanted && S.provider === 'gemini') {
+        if (state.transport === 'direct') {
+          S.geminiTransportPreference = 'proxy';
+          console.warn('[ORBIT X] Gemini direct socket disconnected; reconnecting through proxy fallback.', {
+            closeCode: Number(event?.code) || 0
+          });
+        }
         S.session = null;
         if (S.gemini === state) S.gemini = null;
         disposeGeminiState(state);
@@ -1803,6 +1882,7 @@ async function activateGeminiFallback(reason, pendingText) {
   if (generation !== S.generation || !S.wanted) return;
   S.provider = 'gemini';
   S.geminiVoiceKey = '';
+  S.geminiTransportPreference = 'direct';
   console.warn('[ORBIT X] switching voice provider from ElevenLabs to Gemini fallback:', { reason: String(reason || 'unknown').slice(0, 64) });
   try {
     await startGeminiLiveSession(generation, String(pendingText || S.lastUserText || '').trim(), S.geminiVoiceKey, createVoiceTiming('gemini-fallback'));
@@ -2104,6 +2184,7 @@ async function startInternal(options = {}) {
     S.generation++;
     S.geminiResumeHandle = '';
     S.geminiResumeConflictCount = 0;
+    S.geminiTransportPreference = 'direct';
     const selectedVoiceKey = String(OC.getVoice?.() || '').trim().toLowerCase();
     S.geminiVoiceKey = Object.prototype.hasOwnProperty.call(GEMINI_VOICE_PROFILES, selectedVoiceKey)
       ? selectedVoiceKey : '';

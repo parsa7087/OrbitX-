@@ -35,7 +35,7 @@ async function world({ voice = 'myriam', android = true } = {}) {
   }
   class Socket {
     static OPEN = 1;
-    constructor() { this.readyState = 0; this.sent = []; this.bufferedAmount = 0; sockets.push(this); }
+    constructor(url) { this.url = String(url || ''); this.readyState = 0; this.sent = []; this.bufferedAmount = 0; sockets.push(this); }
     send(d) { const m = JSON.parse(d); this.sent.push(m); if (m.orbitx?.type === 'ping') queueMicrotask(() => this.server({ orbitx: { type: 'pong', seq: m.orbitx.seq } })); }
     close() { this.readyState = 3; }
     open() { this.readyState = 1; this.onopen?.(); }
@@ -55,7 +55,7 @@ async function world({ voice = 'myriam', android = true } = {}) {
     performance: { now: () => now }, Date: { now: () => now }, queueMicrotask, AbortController, URLSearchParams,
     CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } }, WebSocket: Socket,
     setTimeout: timer(false), clearTimeout: clear, setInterval: timer(true), clearInterval: clear,
-    fetch: async url => ({ ok: true, json: async () => url.includes('gemini-live/status') ? { enabled: true, model: 'gemini-4-live' } : url.includes('token') ? { signedUrl: 's', token: 't' } : {} })
+    fetch: async url => ({ ok: true, json: async () => url.includes('gemini-live/status') ? { enabled: true, model: 'gemini-4-live' } : url.includes('gemini-live/token') ? { token: 'auth_tokens/test-ephemeral-token-1234567890' } : {} })
   };
   g.window = { ...g, OrbitConversation, AudioContext: Ctx, isSecureContext: true, location: { protocol: 'https:', host: 'x' },
     addEventListener: on, removeEventListener: off, dispatchEvent(event) { voiceEvents.push(event); }, btoa, atob };
@@ -104,6 +104,7 @@ const scenarios = {
     const w = await world({ voice: 'sara' });
     await w.connect();
     assert.equal(w.sockets.length, 1, 'Sara must open the Gemini Live socket.');
+    assert.match(w.ws().url, /^wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContentConstrained\?access_token=/);
     assert.equal(w.sdkSessions.length, 0, 'Sara must not create an ElevenLabs SDK session.');
     const setup = w.ws().sent.find(message => message.setup)?.setup;
     assert.equal(setup?.model, 'models/gemini-4-live');

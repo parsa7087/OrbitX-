@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createGeminiInboundMessageGuard, geminiLiveStatus, isAllowedGeminiOrigin, isAllowedGeminiVoice, parseGeminiClientHeartbeat } from '../src/gemini-live-proxy.js';
+import { createGeminiInboundMessageGuard, geminiLiveStatus, geminiLiveToken, isAllowedGeminiOrigin, isAllowedGeminiVoice, parseGeminiClientHeartbeat } from '../src/gemini-live-proxy.js';
 
 const [server, client, proxy, packageJson, envExample, memory, ui] = await Promise.all([
   Promise.all([readFile(new URL('../src/pages.js', import.meta.url), 'utf8'), readFile(new URL('../server.js', import.meta.url), 'utf8')]).then(parts => parts.join('\n')),
@@ -38,6 +38,8 @@ assert.ok(pkg.dependencies.ws, 'The server WebSocket implementation must be an e
 assert.match(pkg.scripts.check, /check-gemini-live-fallback\.mjs/);
 assert.match(server, /attachGeminiLiveProxy\(httpServer\)/);
 assert.match(server, /geminiLiveStatus/);
+assert.match(server, /api\/voice\/gemini-live\/token/);
+assert.match(server, /geminiLiveTokenLimiter/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
@@ -94,7 +96,8 @@ assert.match(proxy, /GEMINI_PERMISSION_DENIED/);
 assert.match(proxy, /VOICE_ALLOWED_ORIGINS/);
 assert.match(proxy, /MAX_MESSAGE_BYTES/);
 assert.doesNotMatch(proxy, removedProvider);
-assert.doesNotMatch(proxy, /x-goog-api-key/);
+assert.match(proxy, /'x-goog-api-key': apiKey/);
+assert.doesNotMatch(client, /x-goog-api-key/);
 
 assert.match(client, /activateGeminiFallback\('elevenlabs_reply_timeout'/);
 assert.match(client, /activateGeminiFallback\('elevenlabs_start_failed'/);
@@ -107,6 +110,14 @@ assert.match(client, /speechConfig: \{/);
 assert.match(client, /prebuiltVoiceConfig: \{ voiceName: requestedGeminiVoiceName \}/);
 assert.match(client, /requestedGeminiModel/);
 assert.match(client, /getGeminiStatus\(\)/);
+assert.match(proxy, /v1beta\/auth_tokens/);
+assert.match(proxy, /newSessionExpireTime/);
+assert.match(proxy, /uses: 1/);
+assert.match(proxy, /BidiGenerateContentConstrained/);
+assert.match(client, /fetchGeminiEphemeralToken/);
+assert.match(client, /access_token=/);
+assert.match(client, /geminiTransportPreference/);
+assert.match(client, /state\.transport === 'direct'/);
 assert.match(client, /warmGeminiStatus\(\)/);
 assert.match(client, /prepareGeminiAudioResources\(generation, timing\)/);
 assert.match(client, /const audioResourcesPromise = prepareGeminiAudioResources\(generation, timing\)/);
@@ -311,6 +322,49 @@ try {
 }
 
 // Availability metadata remains readable when browser Fetch Metadata reports cross-site.
+const tokenEnv = { key: process.env.GEMINI_API_KEY, tts: process.env.GEMINI_TTS_API_KEY, origins: process.env.VOICE_ALLOWED_ORIGINS };
+const nativeFetch = globalThis.fetch;
+try {
+  process.env.GEMINI_API_KEY = 'test-google-key';
+  process.env.GEMINI_TTS_API_KEY = ' ';
+  process.env.VOICE_ALLOWED_ORIGINS = 'https://orbit-x-ai.onrender.com';
+  let fetchCalls = 0, capturedUrl = '', capturedOptions = null;
+  globalThis.fetch = async (url, options) => {
+    fetchCalls++; capturedUrl = String(url); capturedOptions = options;
+    return { ok: true, status: 200, json: async () => ({ name: 'auth_tokens/abcdefghijklmnopqrstuvwxyz123456' }) };
+  };
+  const makeResponse = () => ({
+    statusCode: 200, body: null, headers: {},
+    set(name, value) { this.headers[name] = value; return this; },
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; }
+  });
+  const tokenResponse = makeResponse();
+  await geminiLiveToken({ method: 'POST', headers: { origin: 'https://orbit-x-ai.onrender.com' } }, tokenResponse);
+  assert.equal(tokenResponse.statusCode, 200);
+  assert.equal(tokenResponse.body.token, 'auth_tokens/abcdefghijklmnopqrstuvwxyz123456');
+  assert.equal(tokenResponse.headers['Cache-Control'], 'no-store');
+  assert.equal(fetchCalls, 1);
+  assert.equal(capturedUrl, 'https://generativelanguage.googleapis.com/v1beta/auth_tokens');
+  assert.equal(capturedOptions.method, 'POST');
+  assert.equal(capturedOptions.headers['x-goog-api-key'], 'test-google-key');
+  const body = JSON.parse(capturedOptions.body);
+  assert.equal(body.uses, 1);
+  assert.ok(Date.parse(body.expireTime) > Date.now());
+  assert.ok(Date.parse(body.newSessionExpireTime) > Date.now());
+  assert.ok(Date.parse(body.newSessionExpireTime) < Date.parse(body.expireTime));
+  const blocked = makeResponse();
+  await geminiLiveToken({ method: 'POST', headers: { origin: 'https://attacker.example' } }, blocked);
+  assert.equal(blocked.statusCode, 403);
+  assert.equal(fetchCalls, 1);
+} finally {
+  globalThis.fetch = nativeFetch;
+  if (tokenEnv.key === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = tokenEnv.key;
+  if (tokenEnv.tts === undefined) delete process.env.GEMINI_TTS_API_KEY; else process.env.GEMINI_TTS_API_KEY = tokenEnv.tts;
+  if (tokenEnv.origins === undefined) delete process.env.VOICE_ALLOWED_ORIGINS; else process.env.VOICE_ALLOWED_ORIGINS = tokenEnv.origins;
+}
+
+
 process.env.GEMINI_API_KEY = 'test-google-key';
 process.env.GEMINI_TTS_API_KEY = ' ';
 const crossSiteStatus = readStatus('cross-site');
