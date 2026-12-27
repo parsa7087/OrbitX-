@@ -395,7 +395,7 @@ router.get('/token', limiter, async (req, res) => {
 
 const diagnosticsLimiter = rateLimit({ windowMs: 60000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false });
 const DIAGNOSTIC_TEXT_FIELDS = ['event', 'provider', 'connectionId', 'audioContext', 'transport', 'code', 'reason'];
-const DIAGNOSTIC_NUMBER_FIELDS = ['at', 'socket', 'reconnects', 'connectMs', 'startsInMs', 'chunks', 'queued', 'micLevel'];
+const DIAGNOSTIC_NUMBER_FIELDS = ['at', 'socket', 'reconnects', 'connectMs', 'startsInMs', 'chunks', 'queued', 'micLevel', 'closeCode', 'delayMs', 'attempt'];
 
 /* Only short identifier-like values and finite numbers survive, so speech or text cannot be logged. */
 function sanitizeDiagnostic(body) {

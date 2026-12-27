@@ -40,6 +40,7 @@ async function world({ voice = 'myriam', android = true } = {}) {
     close() { this.readyState = 3; }
     open() { this.readyState = 1; this.onopen?.(); }
     server(m) { return this.onmessage?.({ data: JSON.stringify(m) }); }
+    fail() { this.onerror?.(); this.drop(); }
     drop() { this.readyState = 3; this.onclose?.({ code: 1006 }); }
   }
   const track = { readyState: 'live', enabled: true, stop() {} };
@@ -144,6 +145,24 @@ const scenarios = {
   'ElevenLabs text without audio is reported': async () => { const w = await world({ voice: '' }); await w.connect(); w.sdkSessions[0].options.onAgentChatResponsePart({ type: 'start', response_id: 'a' }); await w.advance(20000); assert.ok(w.logs.some(l => /NO_AUDIO/.test(l))); },
   'rejected resumption handle reconnects clean': async () => { const w = await world(); await w.connect(); await w.ws().server({ sessionResumptionUpdate: { resumable: true, newHandle: 'old' } }); w.ws().drop(); await w.advance(1000); w.ws().open(); assert.equal(w.ws().sent[0].setup.sessionResumption.handle, 'old'); await w.ws().server({ orbitx: { type: 'proxy_error', code: 'GEMINI_SETUP_INVALID' } }); await w.advance(4000); assert.equal(w.sockets.length, 3); w.ws().open(); assert.equal(w.ws().sent[0].setup.sessionResumption.handle, undefined); },
   'abrupt socket close recovers audio': async () => { const w = await world(); await w.connect(); w.ws().drop(); await w.advance(1000); assert.equal(w.sockets.length, 2); await w.ready(); await w.turn(); assert.equal(w.played(), 3); },
+  'websocket error and close schedule only one reconnect': async () => { const w = await world(); await w.connect(); w.ws().fail(); await w.advance(1000); assert.equal(w.sockets.length, 2); await w.ready(); await w.turn(); assert.equal(w.played(), 3); },
+  'proxy reconnect resumes after repeated short 1006 drops': async () => {
+    const w = await world(); await w.connect();
+    const waits = [1000, 1900, 3700];
+    for (let i = 0; i < waits.length; i++) {
+      const handle = 'resume-' + i;
+      await w.ws().server({ sessionResumptionUpdate: { resumable: true, newHandle: handle } });
+      const previousCount = w.sockets.length;
+      w.ws().drop();
+      await w.advance(waits[i]);
+      assert.equal(w.sockets.length, previousCount + 1, 'reconnect attempt ' + (i + 1));
+      await w.ready();
+      const setup = w.ws().sent.find(message => message.setup)?.setup;
+      assert.equal(setup?.sessionResumption?.handle, handle, 'resume handle after drop ' + (i + 1));
+    }
+    await w.turn();
+    assert.equal(w.played(), 3);
+  },
   'suspended AudioContext keeps chunk order and count': async () => { const w = await world(); await w.connect(); const c = w.contexts.at(-1); c.state = 'suspended'; c.blocked = true; for (let i = 0; i < 50; i++) await w.msg(audio); c.blocked = false; c.state = 'running'; await w.msg(audio); await w.advance(8000); assert.equal(c.played.length, 51); },
   'GoAway mid-answer lets the answer finish': async () => { const w = await world(); await w.connect(); const first = w.ws(); await w.msg(audio); await first.server({ goAway: { timeLeft: '10s' } }); await w.msg(audio); assert.equal(w.played(), 2); await w.msg({ turnComplete: true }); await w.advance(2000); assert.equal(w.sockets.length, 2); },
   'long conversation (30 min) with renewal': async () => { const w = await world(); await w.connect(); for (let i = 0; i < 6; i++) { await w.advance(300000); await w.turn(); await w.ws().server({ sessionResumptionUpdate: { resumable: true, newHandle: 'h' + i } }); await w.ws().server({ goAway: { timeLeft: '5s' } }); await w.advance(1000); await w.ready(); } assert.equal(w.played(), 18); assert.equal(w.t.S.wanted, true); }

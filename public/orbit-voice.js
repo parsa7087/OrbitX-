@@ -14,7 +14,7 @@ const S = {
   provider: 'elevenlabs', primaryProvider: 'elevenlabs', geminiVoiceKey: '', fallbackStarting: false, fallbackActive: false,
   responseWatchdog: 0, connectWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null,
   geminiAudioContext: null, geminiInputStream: null, geminiInputPromise: null,
-  geminiResumeHandle: '', geminiResumeConflictCount: 0,
+  geminiResumeHandle: '', geminiResumeConflictCount: 0, geminiTransportPreference: 'proxy',
   liveTextStreams: new Map(), completedTextStreams: new Map()
 };
 
@@ -47,7 +47,7 @@ function getGeminiVoiceSelection(profile, configuredModel) {
     voiceName: String(profile.voiceName || '')
   };
 }
-const RECONNECT_DELAYS = [800, 1700, 3400];
+const RECONNECT_DELAYS = [900, 1800, 3600, 6500, 11000, 18000];
 const MAX_RECONNECT_ATTEMPTS = RECONNECT_DELAYS.length;
 
 let geminiStatusPromise = null;
@@ -58,9 +58,9 @@ const MAX_PENDING_AUDIO_BYTES = 32 * 1024;
 const MAX_SUSPENDED_AUDIO_CHARS = 2 * 1024 * 1024; // about 30 s of 24 kHz PCM
 const GEMINI_HEARTBEAT_INTERVAL_MS = 12000;
 const GEMINI_HEARTBEAT_TIMEOUT_MS = 30000;
-const GEMINI_RESPONSE_STALL_TIMEOUT_MS = 25000;
-const GEMINI_AUDIO_OUTPUT_STALL_TIMEOUT_MS = 12000;
-const GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000;
+const GEMINI_RESPONSE_STALL_TIMEOUT_MS = 35000;
+const GEMINI_AUDIO_OUTPUT_STALL_TIMEOUT_MS = 18000;
+const GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 20000;
 const GEMINI_AUDIO_BACKPRESSURE_TIMEOUT_MS = 8000;
 const GEMINI_HEALTH_POLL_MS = 4000;
 const LATE_TRANSCRIPT_WINDOW_MS = 1500;
@@ -1220,7 +1220,7 @@ function geminiHealthTick(state) {
     state.lastAudioResumeAttemptAt = 0;
   }
 
-  if (!S.muted && !S.previewing && context?.state === 'running') {
+  if (!S.muted && !S.previewing && context?.state === 'running' && now >= (Number(state.foregroundGraceUntil) || 0)) {
     const audioFailure = getGeminiAudioHealthFailure(state, now);
     if (audioFailure) {
       recoverGeminiSession(state, Object.assign(new Error('Gemini realtime audio path became unhealthy.'), {
@@ -1280,11 +1280,14 @@ function startGeminiHealthMonitor(state) {
       state.heartbeatSentAt = 0;
       return;
     }
+    const foregroundAt = performance.now();
     state.heartbeatPendingSeq = 0;
     state.heartbeatSentAt = 0;
-    state.lastAudioFrameAt = performance.now();
-    state.nextHeartbeatAt = performance.now();
-    requestGeminiAudioResume(state, performance.now());
+    state.lastAudioFrameAt = foregroundAt;
+    state.lastCaptureFrameAt = foregroundAt;
+    state.foregroundGraceUntil = foregroundAt + 8000;
+    state.nextHeartbeatAt = foregroundAt;
+    requestGeminiAudioResume(state, foregroundAt);
     geminiHealthTick(state);
   };
   document.addEventListener('visibilitychange', state.visibilityHandler);
@@ -1824,9 +1827,14 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     };
     socket.onerror = () => {
       const error = Object.assign(new Error('Gemini Live websocket failed.'), { code: 'GEMINI_UPSTREAM_UNAVAILABLE' });
-      if (!settled) fail(error); else recoverGeminiSession(state, error);
+      if (!settled) fail(error);
+      else diagVoice('socket_error', { code: 'GEMINI_UPSTREAM_UNAVAILABLE', transport: state.transport });
+      // For an established socket, let the following close event drive exactly one recovery.
     };
     socket.onclose = event => {
+      const diagnosticCloseCode = Number(event?.code) || 0;
+      const diagnosticReason = String(event?.reason || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_').slice(0, 48) || 'none';
+      diagVoice('socket_closed', { closeCode: diagnosticCloseCode, reason: diagnosticReason, transport: state.transport });
       console.warn('[ORBIT X] Gemini Live browser socket closed:', {
         closeCode: Number(event?.code) || 0,
         reason: String(event?.reason || '').slice(0, 120),
@@ -1909,7 +1917,7 @@ async function activateGeminiFallback(reason, pendingText) {
   if (generation !== S.generation || !S.wanted) return;
   S.provider = 'gemini';
   S.geminiVoiceKey = '';
-  S.geminiTransportPreference = 'direct';
+  S.geminiTransportPreference = 'proxy';
   console.warn('[ORBIT X] switching voice provider from ElevenLabs to Gemini fallback:', { reason: String(reason || 'unknown').slice(0, 64) });
   try {
     await startGeminiLiveSession(generation, String(pendingText || S.lastUserText || '').trim(), S.geminiVoiceKey, createVoiceTiming('gemini-fallback'));
@@ -2121,6 +2129,7 @@ function scheduleReconnect(generation, details) {
   const delay = Number.isFinite(requestedDelay) && requestedDelay > 0
     ? Math.max(500, Math.min(10000, requestedDelay))
     : RECONNECT_DELAYS[Math.min(attempt - 1, RECONNECT_DELAYS.length - 1)];
+  diagVoice('reconnect_scheduled', { attempt, delayMs: delay });
   console.info('[ORBIT X] scheduling voice reconnect:', { provider: S.provider, attempt, maxAttempts: MAX_RECONNECT_ATTEMPTS, delayMs: delay });
   if (attempt === 1) {
     toast(T('ارتباط صوتی ناپایدار شد؛ در حال تلاش برای اتصال مجدد…', 'Voice connection dropped briefly. Reconnecting…'));
@@ -2130,6 +2139,7 @@ function scheduleReconnect(generation, details) {
     if (generation !== S.generation || !S.wanted) return;
     const launchRetry = () => {
       if (generation !== S.generation || !S.wanted || S.starting || S.session) return;
+      diagVoice('reconnect_start', { attempt });
       void start({ retry: true });
     };
     // Do not race a still-resolving startSession() against its replacement.
@@ -2211,7 +2221,7 @@ async function startInternal(options = {}) {
     S.generation++;
     S.geminiResumeHandle = '';
     S.geminiResumeConflictCount = 0;
-    S.geminiTransportPreference = 'direct';
+    S.geminiTransportPreference = 'proxy';
     const selectedVoiceKey = String(OC.getVoice?.() || '').trim().toLowerCase();
     S.geminiVoiceKey = Object.prototype.hasOwnProperty.call(GEMINI_VOICE_PROFILES, selectedVoiceKey)
       ? selectedVoiceKey : '';

@@ -4,10 +4,10 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.10\.5-voice-diagnostics/);
+assert.match(pages, /orbit-voice\.js\?v=1\.11\.0-proxy-first-resume/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
-assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000/);
+assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 20000/);
 assert.match(client, /GEMINI_AUDIO_BACKPRESSURE_TIMEOUT_MS = 8000/);
 assert.match(client, /GEMINI_HEALTH_POLL_MS = 4000/);
 assert.match(client, /state\.heartbeatPendingSeq/);
@@ -16,7 +16,7 @@ assert.match(client, /FOREGROUND_RECOVERY_COOLDOWN_MS = 45000/);
 assert.match(client, /restoring ElevenLabs session after mobile background suspension/);
 assert.match(client, /restartForVoice\(\)/);
 assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
-assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000/);
+assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 20000/);
 assert.match(client, /GEMINI_AUDIO_BACKPRESSURE_TIMEOUT_MS = 8000/);
 assert.match(client, /GEMINI_HEALTH_POLL_MS = 4000/);
 assert.match(client, /state\.heartbeatPendingSeq/);
@@ -27,6 +27,9 @@ assert.match(client, /scheduleReconnect\(state\.generation, \{ reason: 'error' \
 const mergeStart = client.indexOf('function mergeTranscript(');assert.match(client, /fetchGeminiEphemeralToken/);
 assert.match(client, /BidiGenerateContentConstrained/);
 assert.match(client, /state\.transport === 'direct'/);
+assert.match(client, /geminiTransportPreference: 'proxy'/);
+assert.match(client, /RECONNECT_DELAYS = \[900, 1800, 3600, 6500, 11000, 18000\]/);
+assert.match(client, /diagVoice\('socket_closed'/);
 
 
 const mergeEnd = client.indexOf('\nfunction recentConversationContext', mergeStart);
@@ -127,11 +130,12 @@ const getGeminiAudioHealthFailure = new Function(
   'GEMINI_AUDIO_CAPTURE_TIMEOUT_MS',
   'GEMINI_AUDIO_BACKPRESSURE_TIMEOUT_MS',
   client.slice(audioHealthStart, audioHealthEnd) + '; return getGeminiAudioHealthFailure;'
-)(12000, 8000);
+)(20000, 8000);
 assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 9900, lastAudioFrameAt: 9800 }, 10000), '');
-assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 7000, lastAudioFrameAt: 7000 }, 20000), 'GEMINI_AUDIO_CAPTURE_STALLED');
+assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 7000, lastAudioFrameAt: 7000 }, 20000), '');
+assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 7000, lastAudioFrameAt: 7000 }, 27001), 'GEMINI_AUDIO_CAPTURE_STALLED');
 assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 19000, lastAudioFrameAt: 10000, backpressureSinceAt: 10000 }, 19001), 'GEMINI_AUDIO_BACKPRESSURE');
-assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 19000, lastAudioFrameAt: 10000 }, 23001), 'GEMINI_AUDIO_STREAM_STALLED');
+assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 19000, lastAudioFrameAt: 10000 }, 30001), 'GEMINI_AUDIO_STREAM_STALLED');
 assert.equal(getGeminiAudioHealthFailure({ lastCaptureFrameAt: 19000, lastAudioFrameAt: 10000, backpressureSinceAt: 18000 }, 23001), '');
 
 const queueStart = client.indexOf('function createCoalescedTaskRunner(');
@@ -162,13 +166,13 @@ const recoveryStart = client.indexOf('function getVoiceRecoveryAction(');
 const recoveryEnd = client.indexOf('\nfunction scheduleReconnect', recoveryStart);
 assert.ok(recoveryStart >= 0 && recoveryEnd > recoveryStart);
 const getVoiceRecoveryAction = new Function(client.slice(recoveryStart, recoveryEnd) + '; return getVoiceRecoveryAction;')();
-assert.equal(getVoiceRecoveryAction('elevenlabs', 0, 3, 'elevenlabs', false), 'retry');
-assert.equal(getVoiceRecoveryAction('elevenlabs', 2, 3, 'elevenlabs', false), 'retry');
-assert.equal(getVoiceRecoveryAction('elevenlabs', 3, 3, 'elevenlabs', false), 'gemini-fallback');
-assert.equal(getVoiceRecoveryAction('gemini', 2, 3, 'gemini', false), 'retry');
-assert.equal(getVoiceRecoveryAction('gemini', 3, 3, 'gemini', false), 'elevenlabs-fallback');
-assert.equal(getVoiceRecoveryAction('gemini', 3, 3, 'elevenlabs', true), 'finish');
-assert.equal(getVoiceRecoveryAction('elevenlabs', 3, 3, 'gemini', true), 'finish');
+assert.equal(getVoiceRecoveryAction('elevenlabs', 0, 6, 'elevenlabs', false), 'retry');
+assert.equal(getVoiceRecoveryAction('elevenlabs', 5, 6, 'elevenlabs', false), 'retry');
+assert.equal(getVoiceRecoveryAction('elevenlabs', 6, 6, 'elevenlabs', false), 'gemini-fallback');
+assert.equal(getVoiceRecoveryAction('gemini', 5, 6, 'gemini', false), 'retry');
+assert.equal(getVoiceRecoveryAction('gemini', 6, 6, 'gemini', false), 'elevenlabs-fallback');
+assert.equal(getVoiceRecoveryAction('gemini', 6, 6, 'elevenlabs', true), 'finish');
+assert.equal(getVoiceRecoveryAction('elevenlabs', 6, 6, 'gemini', true), 'finish');
 
 const fallbackSafetyStart = client.indexOf('function shouldFallbackToElevenLabs(');
 const fallbackSafetyEnd = client.indexOf('async function activateGeminiFallback', fallbackSafetyStart);
@@ -227,7 +231,7 @@ assert.ok(client.includes('contextWindowCompression: {'));
 assert.ok(client.includes('payload?.goAway'));
 assert.ok(client.includes('audioStreamEnd: true'));
 assert.ok(client.includes('GEMINI_RESPONSE_STALLED'));
-assert.match(client, /GEMINI_AUDIO_OUTPUT_STALL_TIMEOUT_MS = 12000/);
+assert.match(client, /GEMINI_AUDIO_OUTPUT_STALL_TIMEOUT_MS = 18000/);
 assert.match(client, /state\.audioExpectedAt/);
 assert.match(client, /state\.audioReceivedForTurn/);
 assert.match(client, /pendingOutputAudio/);
