@@ -43,7 +43,7 @@ assert.match(server, /geminiLiveTokenLimiter/);
 assert.match(server, /api\/voice\/gemini-live\/transcript/);
 assert.match(server, /memory\.saveMessage\(userId, conversationId, item\.role, item\.content\)/);
 assert.match(server, /memory\.isConversationDeleted\(userId, conversationId\)/);
-assert.match(server, /orbit-voice\.js\?v=1\.10.4-gemini-direct-live/);
+assert.match(server, /orbit-voice\.js\?v=1\.10\.5-voice-diagnostics/);
 
 assert.match(proxy, /wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContent/);
 assert.match(proxy, /searchParams\.set\('key', apiKey\)/);

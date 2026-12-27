@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const client = read('public/orbit-voice.js'), router = read('src/voice-router.cjs'), server = read('server.js');
+assert.ok(client.includes("socket.binaryType = 'arraybuffer'"), 'binary frames must be decoded in order');
+assert.ok(client.includes("diagVoice('interrupted'") && client.includes("diagVoice('recovery'"), 'interruption and recovery must be diagnosable');
+assert.ok(router.includes("router.post('/diagnostics'"), 'diagnostics route');
+assert.ok(server.includes("'wss://generativelanguage.googleapis.com'"), 'CSP must allow the direct Gemini socket');
+const block = router.slice(router.indexOf('const DIAGNOSTIC_TEXT_FIELDS'), router.indexOf('router.sanitizeDiagnostic'));
+const sanitize = vm.runInNewContext(block + ';sanitizeDiagnostic', {});
+assert.deepEqual({ ...sanitize({ event: 'interrupted', queued: 4, reason: 'free text with spaces', text: 'secret', code: 'سلام' }) }, { event: 'interrupted', queued: 4 });
+console.log('[ORBIT X] voice follow-up checks passed.');

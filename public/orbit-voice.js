@@ -81,6 +81,21 @@ function diagVoice(event, data = {}) {
   voiceDiagEvents.push(entry);
   if (voiceDiagEvents.length > 400) voiceDiagEvents.shift();
   if (!['first_input', 'first_text', 'first_audio_chunk', 'input_transcript'].includes(event)) console.info('[ORBIT X][diag]', entry);
+  reportVoiceDiag(entry);
+}
+let voiceDiagSentAt = [];
+function reportVoiceDiag(entry) {
+  const now = Date.now();
+  voiceDiagSentAt = voiceDiagSentAt.filter(at => now - at < 60000);
+  if (voiceDiagSentAt.length >= 30) return;
+  voiceDiagSentAt.push(now);
+  try {
+    void fetch('/api/voice/diagnostics', {
+      method: 'POST', credentials: 'same-origin', keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...entry, transport: S.gemini?.transport || '' })
+    }).catch(() => {});
+  } catch (_) {}
 }
 window.ORBITX_VOICE_DIAG = { export: () => voiceDiagEvents.map(entry => ({ ...entry })) };
 function createVoiceTiming(provider) {
@@ -362,6 +377,7 @@ function addMessage(props) {
     if (S.wanted && S.provider === 'elevenlabs') armElevenLabsReplyWatchdog(text);
   } else {
     clearReplyWatchdog();
+    S.lastUserText = '';
   }
   if (role === 'user') {
     const pendingUserKey = 'elevenlabs:user:active';
@@ -891,7 +907,8 @@ function commitGeminiTranscripts(state) {
     finalizeVoiceStream('assistant', state.outputStreamKey || ('gemini:' + state.generation + ':assistant:final'), outputText);
     state.lastCommittedOutput = outputText;
   }
-  if (inputText) S.lastUserText = inputText;
+  if (outputText) S.lastUserText = '';
+  else if (inputText) S.lastUserText = inputText;
   const persisted = [];
   if (canonicalUserText) persisted.push({ role: 'user', content: canonicalUserText });
   if (outputText) persisted.push({ role: 'assistant', content: outputText });
@@ -1294,6 +1311,8 @@ function handleGeminiServerMessage(state, payload) {
   );
   if (!content) return;
   if (content.interrupted) {
+    // A high micLevel while audio is queued suggests real barge-in or speaker echo reaching the mic.
+    diagVoice('interrupted', { queued: state.sources.size, chunks: state.turnChunks || 0, micLevel: Math.round((state.inputLevel || 0) * 100) });
     state.responseExpectedAt = 0;
     state.responseExpectedText = '';
     state.audioExpectedAt = 0;
@@ -1533,6 +1552,8 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     ? 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=' + encodeURIComponent(ephemeralToken)
     : protocol + '//' + window.location.host + '/api/voice/gemini-live';
   const socket = new WebSocket(socketUrl);
+  socket.binaryType = 'arraybuffer';
+  const frameDecoder = typeof TextDecoder === 'function' ? new TextDecoder() : null;
   const state = {
     socket, transport, generation, manual: false, disposed: false, setupSent: false, setupComplete: false,
     voiceKey: String(voiceKey || '').trim().toLowerCase(),
@@ -1663,7 +1684,10 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     socket.onmessage = async event => {
       if (generation !== S.generation || !S.wanted || state.disposed) return;
       let payload;
-      try { payload = JSON.parse(typeof event.data === 'string' ? event.data : await event.data.text()); }
+      try {
+        payload = JSON.parse(typeof event.data === 'string' ? event.data
+          : frameDecoder && event.data instanceof ArrayBuffer ? frameDecoder.decode(event.data) : await event.data.text());
+      }
       catch (_) { return; }
       if (payload?.orbitx?.type === 'pong') {
         if (Number(payload.orbitx.seq) === state.heartbeatPendingSeq) {
@@ -2329,10 +2353,15 @@ async function startInternal(options = {}) {
       },
       onError: (message, context) => {
         if (generation !== S.generation || attemptId !== S.attempt || S.provider !== 'elevenlabs' || disconnectHandled) return;
-        disconnectHandled = true;
-        clearConnectionWatchdog();
         const detail = [message, context?.message, context?.code, context?.error?.code, context?.error?.message]
           .filter(Boolean).join(' ').slice(0, 180);
+        // A real transport failure also raises onDisconnect; only unusable-agent/auth errors are final here.
+        if (S.session && !/(?:\b3000\b|agent.*not available|\b401\b|\b403\b|unauthori[sz]ed|permission|invalid (?:api )?(?:key|token)|authentication)/i.test(detail)) {
+          diagVoice('sdk_error_ignored');
+          return;
+        }
+        disconnectHandled = true;
+        clearConnectionWatchdog();
         S.starting = false;
         const staleSession = S.session;
         S.session = null;

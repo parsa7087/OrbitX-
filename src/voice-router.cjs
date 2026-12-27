@@ -393,4 +393,30 @@ router.get('/token', limiter, async (req, res) => {
   }
 });
 
+const diagnosticsLimiter = rateLimit({ windowMs: 60000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false });
+const DIAGNOSTIC_TEXT_FIELDS = ['event', 'provider', 'connectionId', 'audioContext', 'transport', 'code', 'reason'];
+const DIAGNOSTIC_NUMBER_FIELDS = ['at', 'socket', 'reconnects', 'connectMs', 'startsInMs', 'chunks', 'queued', 'micLevel'];
+
+/* Only short identifier-like values and finite numbers survive, so speech or text cannot be logged. */
+function sanitizeDiagnostic(body) {
+  const clean = {};
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return clean;
+  for (const key of DIAGNOSTIC_TEXT_FIELDS) {
+    if (typeof body[key] === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(body[key])) clean[key] = body[key];
+  }
+  for (const key of DIAGNOSTIC_NUMBER_FIELDS) {
+    if (Number.isFinite(body[key])) clean[key] = Math.round(body[key]);
+  }
+  return clean;
+}
+router.sanitizeDiagnostic = sanitizeDiagnostic;
+
+router.post('/diagnostics', diagnosticsLimiter, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!originAllowed(req)) return res.status(403).end();
+  const record = sanitizeDiagnostic(req.body);
+  if (record.event) console.info('[ORBIT X][voice-diag] ' + JSON.stringify(record));
+  return res.status(204).end();
+});
+
 module.exports = router;

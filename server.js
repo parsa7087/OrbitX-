@@ -184,7 +184,7 @@ const CSP_REPORT_ONLY_DIRECTIVES = Object.freeze({
   'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
   'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
   'img-src': ["'self'", 'data:', 'blob:', 'https://www.google.com'],
-  'connect-src': ["'self'", 'wss://orbit-x-ai.onrender.com', 'https://cdn.jsdelivr.net', 'https://esm.sh', 'https://api.elevenlabs.io', 'wss://api.elevenlabs.io', 'wss://livekit.rtc.elevenlabs.io', 'https://huggingface.co', 'https://*.hf.co'],
+  'connect-src': ["'self'", 'wss://orbit-x-ai.onrender.com', 'wss://generativelanguage.googleapis.com', 'https://cdn.jsdelivr.net', 'https://esm.sh', 'https://api.elevenlabs.io', 'wss://api.elevenlabs.io', 'wss://livekit.rtc.elevenlabs.io', 'https://huggingface.co', 'https://*.hf.co'],
   'worker-src': ["'self'", 'blob:'],
   'media-src': ["'self'", 'data:', 'blob:'],
   'frame-src': ["'self'"],
