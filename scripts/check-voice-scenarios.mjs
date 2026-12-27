@@ -10,7 +10,7 @@ const flush = async () => { for (let i = 0; i < 25; i++) await new Promise(setIm
 
 async function world({ voice = 'myriam', android = true } = {}) {
   let now = 1000, ids = 0;
-  const timers = new Map(), listeners = {}, sockets = [], contexts = [], sdkSessions = [], toasts = [], logs = [];
+  const timers = new Map(), listeners = {}, sockets = [], contexts = [], sdkSessions = [], toasts = [], logs = [], voiceEvents = [];
   const on = (n, f) => (listeners[n] ||= new Set()).add(f);
   const off = (n, f) => listeners[n]?.delete(f);
   const emit = (n, e = {}) => [...(listeners[n] || [])].forEach(f => f(e));
@@ -58,7 +58,7 @@ async function world({ voice = 'myriam', android = true } = {}) {
     fetch: async url => ({ ok: true, json: async () => url.includes('gemini-live/status') ? { enabled: true, model: 'gemini-4-live' } : url.includes('token') ? { signedUrl: 's', token: 't' } : {} })
   };
   g.window = { ...g, OrbitConversation, AudioContext: Ctx, isSecureContext: true, location: { protocol: 'https:', host: 'x' },
-    addEventListener: on, removeEventListener: off, dispatchEvent() {}, btoa, atob };
+    addEventListener: on, removeEventListener: off, dispatchEvent(event) { voiceEvents.push(event); }, btoa, atob };
   g.globalThis = g;
   vm.runInNewContext(source, g);
   const t = g.__t;
@@ -78,11 +78,12 @@ async function world({ voice = 'myriam', android = true } = {}) {
     }
     now = end; await flush();
   };
-  const w = { t, g, sockets, contexts, sdkSessions, toasts, logs, advance, emit, navigator, document,
+  const w = { t, g, sockets, contexts, sdkSessions, toasts, logs, voiceEvents, advance, emit, navigator, document,
     ws: () => sockets.at(-1),
     async ready() { const s = w.ws(); s.open(); await s.server({ setupComplete: {} }); await flush(); return s; },
     async connect() { void t.start(); await flush(); if (voice) await w.ready(); await flush(); },
     async msg(content) { await w.ws().server({ serverContent: content }); await flush(); },
+    async msgTopLevel(content) { await w.ws().server(content); await flush(); },
     async turn(chunks = 3) {
       await w.msg({ inputTranscription: { text: 'سلام' } });
       await w.msg({ outputTranscription: { text: 'پاسخ' } });
@@ -107,6 +108,26 @@ const scenarios = {
     const setup = w.ws().sent.find(message => message.setup)?.setup;
     assert.equal(setup?.model, 'models/gemini-4-live');
     assert.equal(setup?.generationConfig?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName, 'Aoede');
+  },
+  'top-level transcription frames reach voice command bridge': async () => {
+    const w = await world(); await w.connect();
+    await w.msgTopLevel({ inputTranscription: { text: 'سلام از کنترل صوتی' } });
+    assert.ok(w.voiceEvents.some(event => event.type === 'orbitvoice:interim-message' &&
+      event.detail?.role === 'user' && event.detail?.text === 'سلام از کنترل صوتی'));
+    await w.msgTopLevel({ outputTranscription: { text: 'پاسخ صوتی' } });
+    assert.equal(w.t.S.gemini.outputText, 'پاسخ صوتی');
+  },
+  'resume conflict waits and retains latest checkpoint once': async () => {
+    const w = await world(); await w.connect();
+    await w.ws().server({ sessionResumptionUpdate: { resumable: true, newHandle: 'live-checkpoint' } });
+    await w.ws().server({ orbitx: { type: 'proxy_error', code: 'GEMINI_SESSION_ALREADY_CONNECTED' } });
+    await w.advance(3000);
+    assert.equal(w.sockets.length, 1, 'reconnect must not race the old Google attachment');
+    await w.advance(300);
+    assert.equal(w.sockets.length, 2, 'bounded retry starts after the detach grace period');
+    w.ws().open();
+    assert.equal(w.ws().sent[0].setup.sessionResumption.handle, 'live-checkpoint',
+      'first retry must retain the latest valid session handle');
   },
   '20 consecutive turns': async () => { const w = await world(); await w.connect(); for (let i = 0; i < 20; i++) await w.turn(); assert.equal(w.played(), 60); assert.equal(w.sockets.length, 1); },
   'short and long answers, no overlap': async () => { const w = await world(); await w.connect(); await w.turn(1); await w.turn(300); const p = w.contexts.at(-1).played; assert.equal(p.length, 301); for (let i = 2; i < p.length; i++) assert.ok(p[i].at >= p[i - 1].at + 0.1 - 1e-9); },

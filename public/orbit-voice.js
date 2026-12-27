@@ -14,7 +14,7 @@ const S = {
   provider: 'elevenlabs', primaryProvider: 'elevenlabs', geminiVoiceKey: '', fallbackStarting: false, fallbackActive: false,
   responseWatchdog: 0, connectWatchdog: 0, lastUserText: '', gemini: null, fallbackAudioContext: null,
   geminiAudioContext: null, geminiInputStream: null, geminiInputPromise: null,
-  geminiResumeHandle: '',
+  geminiResumeHandle: '', geminiResumeConflictCount: 0,
   liveTextStreams: new Map(), completedTextStreams: new Map()
 };
 
@@ -437,22 +437,6 @@ function loadSdk() {
   return sdkPromise;
 }
 
-function warmVoiceTransport() {
-  try {
-    for (const origin of ['https://esm.sh', 'https://cdn.jsdelivr.net', 'https://api.elevenlabs.io']) {
-      if (document.head.querySelector('link[rel="preconnect"][href="' + origin + '"]')) continue;
-      const link = document.createElement('link');
-      link.rel = 'preconnect';
-      link.href = origin;
-      link.crossOrigin = 'anonymous';
-      document.head.appendChild(link);
-    }
-  } catch (_) {}
-  const warm = () => { void loadSdk().catch(() => {}); };
-  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 400 });
-  else window.setTimeout(warm, 60);
-}
-
 async function fetchVoiceToken(voiceKey, transport = 'webrtc') {
   const memoryBridge = window.ORBITAI_CHAT_MEMORY;
   // The current conversation ID is already available synchronously in the bridge.
@@ -538,7 +522,7 @@ window.addEventListener('orbitx:conversation-voices-retry', loadVoices);
 let botVoicePrewarmPromise = null;
 function prewarmOnBotEntry() {
   if (botVoicePrewarmPromise) return botVoicePrewarmPromise;
-  botVoicePrewarmPromise = Promise.allSettled([loadSdk(), getGeminiStatus(), loadVoices()]).then(results => {
+  botVoicePrewarmPromise = Promise.allSettled([getGeminiStatus(), loadVoices()]).then(results => {
     const failures = results.filter(result => result.status === 'rejected').length;
     if (failures) console.debug('[ORBIT X] bot voice prewarm completed with recoverable failures:', failures);
     return results;
@@ -1295,7 +1279,15 @@ function handleGeminiServerMessage(state, payload) {
     throw error;
   }
   if (payload.setupComplete) return;
-  const content = payload.serverContent;
+  const content = payload.serverContent || (
+    payload.inputTranscription || payload.outputTranscription || payload.interimInputTranscription
+      ? {
+          inputTranscription: payload.inputTranscription,
+          outputTranscription: payload.outputTranscription,
+          interimInputTranscription: payload.interimInputTranscription
+        }
+      : null
+  );
   if (!content) return;
   if (content.interrupted) {
     state.responseExpectedAt = 0;
@@ -1380,6 +1372,26 @@ function handleGeminiServerMessage(state, payload) {
   }
 }
 
+function registerGeminiResumeConflict(stage) {
+  S.geminiResumeConflictCount = (Number(S.geminiResumeConflictCount) || 0) + 1;
+  const hadResumeHandle = !!S.geminiResumeHandle;
+  const conflictCount = S.geminiResumeConflictCount;
+  const discardedResumeHandle = hadResumeHandle && conflictCount >= 2;
+  if (conflictCount >= 2) {
+    if (discardedResumeHandle) S.geminiResumeHandle = '';
+    S.geminiResumeConflictCount = 0;
+  }
+  S.reconnectAttempts = Math.max(1, Number(S.reconnectAttempts) || 0);
+  console.warn('[ORBIT X] Gemini session is still attached to another client; delaying a bounded retry:', {
+    stage: String(stage || 'unknown'),
+    hasResumeHandle: hadResumeHandle,
+    conflictCount,
+    discardedResumeHandle,
+    retryDelayMs: 3200
+  });
+  return 3200;
+}
+
 function recoverGeminiSession(state, error) {
   if (!state || state.disposed || state.generation !== S.generation || !S.wanted || S.provider !== 'gemini') return;
   const code = String(error?.code || 'GEMINI_UPSTREAM_UNAVAILABLE');
@@ -1401,10 +1413,8 @@ function recoverGeminiSession(state, error) {
   if (S.gemini === state) S.gemini = null;
   disposeGeminiState(state);
   if (code === 'GEMINI_SESSION_ALREADY_CONNECTED') {
-    S.geminiResumeHandle = '';
-    S.reconnectAttempts = 1;
-    console.warn('[ORBIT X] Gemini resume target is still attached to an older socket; retrying with a fresh session.');
-    scheduleReconnect(state.generation, { reason: 'error' });
+    const delayMs = registerGeminiResumeConflict('runtime');
+    scheduleReconnect(state.generation, { reason: 'error', delayMs });
     return;
   }
   if (code === 'GEMINI_SETUP_INVALID' && S.geminiResumeHandle) {
@@ -1536,9 +1546,9 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
             automaticActivityDetection: {
               disabled: false,
               startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
-              endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
+              endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
               prefixPaddingMs: 200,
-              silenceDurationMs: 550
+              silenceDurationMs: 450
             },
             activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'
           },
@@ -1662,6 +1672,7 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
             return;
           }
           state.setupComplete = true;
+          S.geminiResumeConflictCount = 0;
           clearReconnectTimer();
           startGeminiHealthMonitor(state);
           markVoiceTiming(timing, 'google-setup-complete');
@@ -1999,7 +2010,10 @@ function scheduleReconnect(generation, details) {
   stopMeter();
   setState('thinking');
   const attempt = ++S.reconnectAttempts;
-  const delay = RECONNECT_DELAYS[Math.min(attempt - 1, RECONNECT_DELAYS.length - 1)];
+  const requestedDelay = Number(details?.delayMs);
+  const delay = Number.isFinite(requestedDelay) && requestedDelay > 0
+    ? Math.max(500, Math.min(10000, requestedDelay))
+    : RECONNECT_DELAYS[Math.min(attempt - 1, RECONNECT_DELAYS.length - 1)];
   console.info('[ORBIT X] scheduling voice reconnect:', { provider: S.provider, attempt, maxAttempts: MAX_RECONNECT_ATTEMPTS, delayMs: delay });
   if (attempt === 1) {
     toast(T('ارتباط صوتی ناپایدار شد؛ در حال تلاش برای اتصال مجدد…', 'Voice connection dropped briefly. Reconnecting…'));
@@ -2089,6 +2103,7 @@ async function startInternal(options = {}) {
     S.wanted = true;
     S.generation++;
     S.geminiResumeHandle = '';
+    S.geminiResumeConflictCount = 0;
     const selectedVoiceKey = String(OC.getVoice?.() || '').trim().toLowerCase();
     S.geminiVoiceKey = Object.prototype.hasOwnProperty.call(GEMINI_VOICE_PROFILES, selectedVoiceKey)
       ? selectedVoiceKey : '';
@@ -2120,14 +2135,13 @@ async function startInternal(options = {}) {
     } catch (error) {
       if (generation !== S.generation || !S.wanted) return;
       S.starting = false;
-      if (error?.code === 'GEMINI_SESSION_ALREADY_CONNECTED') {
-        S.geminiResumeHandle = '';
-        S.reconnectAttempts = 1;
-      }
+      const resumeConflictDelay = error?.code === 'GEMINI_SESSION_ALREADY_CONNECTED'
+        ? registerGeminiResumeConflict('start')
+        : 0;
       const startCode = String(error?.code || error?.name || 'Error');
       console.warn('[ORBIT X] Gemini Live reconnect failed:', startCode);
       if (shouldRetryGeminiStart(error)) {
-        scheduleReconnect(generation, { reason: 'error' });
+        scheduleReconnect(generation, { reason: 'error', ...(resumeConflictDelay ? { delayMs: resumeConflictDelay } : {}) });
       } else if (S.primaryProvider === 'gemini' && !S.fallbackActive && shouldFallbackToElevenLabs(error)) {
         void activateElevenLabsFallback('gemini_start_failed', S.lastUserText);
       } else {
@@ -2486,7 +2500,6 @@ window.OrbitConversationEngine = {
   isRunning: () => S.wanted || !!S.session,
   stop
 };
-warmVoiceTransport();
 warmGeminiStatus();
 if (OC.isActive()) void start();
 })();

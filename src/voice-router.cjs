@@ -239,7 +239,10 @@ router.get('/voices', voicesLimiter, async (req, res) => {
     return res.status(403).json({ error: 'Origin not allowed', code: 'VOICE_ORIGIN_FORBIDDEN' });
   }
   try {
-    const providerAccount = await providerAccountCheck();
+    const needsElevenLabs = VOICES.some(voice => voice.provider !== 'gemini');
+    const providerAccount = needsElevenLabs
+      ? await providerAccountCheck()
+      : { status: 'not_required', quotaStatus: 'not_applicable' };
     const voices = await Promise.all(VOICES.map(async voice => {
       if (voice.provider === 'gemini') {
         const geminiConfigured = !!String(process.env.GEMINI_API_KEY || process.env.GEMINI_TTS_API_KEY || '').trim();

@@ -4,7 +4,7 @@ const client = await readFile(new URL('../public/orbit-voice.js', import.meta.ur
 const pages = await readFile(new URL('../src/pages.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 
-assert.match(pages, /orbit-voice\.js\?v=1\.10.2-sara-gemini-webrtc/);
+assert.match(pages, /orbit-voice\.js\?v=1\.10.3-gemini-audio-recovery-fast/);
 assert.match(packageJson.scripts.check, /check-orbit-voice-reliability\.mjs/);
 assert.match(client, /GEMINI_HEARTBEAT_TIMEOUT_MS = 30000/);
 assert.match(client, /GEMINI_AUDIO_CAPTURE_TIMEOUT_MS = 12000/);
@@ -114,7 +114,7 @@ assert.equal(getGeminiProcessorBufferSize(NaN), 1024, 'Invalid sample rates use 
 assert.match(client, /const processorBufferSize = getGeminiProcessorBufferSize\(context\.sampleRate\)/);
 
 assert.match(client, /createScriptProcessor\(processorBufferSize, 1, 1\)/);
-assert.match(client, /silenceDurationMs: 550/);
+assert.match(client, /silenceDurationMs: 450/);
 assert.match(client, /\.slice\(-10\);\s*const pending/);
 const audioHealthStart = client.indexOf('function getGeminiAudioHealthFailure(');
 const audioHealthEnd = client.indexOf('\nfunction geminiHealthTick', audioHealthStart);
@@ -197,9 +197,9 @@ assert.match(client, /state\.backpressureSinceAt = frameNow/);
 assert.match(client, /GEMINI_AUDIO_BACKPRESSURE/);
 assert.doesNotMatch(client, /createScriptProcessor\(4096, 1, 1\)/);
 assert.match(client, /startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH'/);
-assert.match(client, /endOfSpeechSensitivity: 'END_SENSITIVITY_LOW'/);
+assert.match(client, /endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH'/);
 assert.match(client, /prefixPaddingMs: 200/);
-assert.match(client, /silenceDurationMs: 550/);
+assert.match(client, /silenceDurationMs: 450/);
 assert.match(client, /activityHandling: 'START_OF_ACTIVITY_INTERRUPTS'/);
 assert.match(client, /eventType === 'interruption'/);
 assert.match(client, /languageCodes: \['fa-IR', 'en-US'\]/);
@@ -210,6 +210,9 @@ assert.match(client, /'جمنای'/);
 const prewarmStart = client.indexOf('function prewarmOnBotEntry()');
 const prewarmEnd = client.indexOf('\nfunction watchBotEntryForVoicePrewarm', prewarmStart);
 assert.ok(prewarmStart >= 0 && prewarmEnd > prewarmStart);
+assert.match(client.slice(prewarmStart, prewarmEnd), /Promise\.allSettled\(\[getGeminiStatus\(\), loadVoices\(\)\]\)/);
+assert.doesNotMatch(client.slice(prewarmStart, prewarmEnd), /loadSdk\(\)/);
+assert.doesNotMatch(client, /warmVoiceTransport\(\);/);
 const prewarm = client.slice(prewarmStart, prewarmEnd);
 assert.match(prewarm, /loadSdk\(\)/);
 assert.match(prewarm, /getGeminiStatus\(\)/);
