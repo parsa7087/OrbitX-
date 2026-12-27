@@ -208,7 +208,6 @@ export function geminiLiveStatus(_req, res) {
   });
 }
 
-export function attachGeminiLiveProxy(httpServer) {
 export async function geminiLiveToken(req, res) {
   res.set('Cache-Control', 'no-store');
   if (!isAllowedGeminiOrigin(req)) {
@@ -261,6 +260,9 @@ export async function geminiLiveToken(req, res) {
   });
   return res.json({ token, expiresAt: expireTime });
 }
+
+export function attachGeminiLiveProxy(httpServer) {
+
 
 
   const wss = new WebSocketServer({
