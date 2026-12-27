@@ -361,8 +361,8 @@ assert.match(client, /function updateVoiceStream/);
 assert.match(client, /function finalizeVoiceStream/);
 assert.match(client, /S\.completedTextStreams/);
 assert.match(client, /clearReconnectTimer/);
-assert.match(client, /requestIdleCallback/);
-assert.match(client, /warmVoiceTransport\(\)/);
+assert.doesNotMatch(client, /warmVoiceTransport|requestIdleCallback\(warm/);
+assert.match(client, /function prewarmOnBotEntry\(\)/);
 assert.match(client, /fetch\('\/api\/voice\/voices'/);
 assert.match(client, /fetchVoiceToken\(voiceKey, transport\)/);
 assert.match(client, /const modulePromise = loadSdk\(\)/);
@@ -379,8 +379,8 @@ assert.doesNotMatch(client, /micPromise/,
   'The SDK handles microphone capture directly; no separate preflight stream should be opened.');
 assert.match(client, /connectionDelay: \{ android: 3000, ios: 0, default: 0 \}/,
   'Restore the SDK Android audio-route settling delay to avoid dropping the first microphone utterance.');
-assert.match(client, /requestIdleCallback\(warm, \{ timeout: 400 \}\)/,
-  'The browser SDK should be prewarmed promptly without blocking page rendering.');
+assert.doesNotMatch(client, /warmVoiceTransport\(\)/,
+  'ElevenLabs SDK must not be downloaded during Gemini-first page startup.');
 assert.match(client, /const voiceSheet = document\.querySelector\('body \.ob-vwrap'\)/);
 assert.match(client, /!voiceSheet\.classList\.contains\('open'\)/);
 assert.match(client, /observer\.observe\(voiceSheet, \{ attributes: true, attributeFilter: \['class'\] \}\)/);
@@ -393,7 +393,7 @@ assert.match(client, /orbitx:conversation-speaker/);
 assert.match(client, /orbitx:conversation-preview/);
 assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
-assert.match(server, /orbit-voice\.js\?v=1\.10.2-sara-gemini-webrtc/);
+assert.match(server, /orbit-voice\.js\?v=1\.10.3-gemini-audio-recovery-fast/);
 
 assert.ok(client.includes('@elevenlabs/client@1.45.0'), 'Browser voice SDK must be pinned to the current stable release.');
 assert.match(engineConfig, /max_duration_seconds: 7200/);

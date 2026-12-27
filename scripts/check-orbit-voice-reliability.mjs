@@ -214,7 +214,7 @@ assert.match(client.slice(prewarmStart, prewarmEnd), /Promise\.allSettled\(\[get
 assert.doesNotMatch(client.slice(prewarmStart, prewarmEnd), /loadSdk\(\)/);
 assert.doesNotMatch(client, /warmVoiceTransport\(\);/);
 const prewarm = client.slice(prewarmStart, prewarmEnd);
-assert.match(prewarm, /loadSdk\(\)/);
+assert.doesNotMatch(prewarm, /loadSdk\(\)/);
 assert.match(prewarm, /getGeminiStatus\(\)/);
 assert.match(prewarm, /loadVoices\(\)/);
 assert.doesNotMatch(prewarm, /getUserMedia|fetchVoiceToken|startSession/);

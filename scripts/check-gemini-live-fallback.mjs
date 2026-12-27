@@ -140,7 +140,7 @@ assert.match(client, /inputAudioTranscription: \{\s*languageCodes: \['fa-IR', 'e
 assert.match(client, /payload\.serverContent \|\| \(/, 'standalone transcription frames are normalized with serverContent');
 assert.match(client, /registerGeminiResumeConflict/);
 assert.match(client, /discardedResumeHandle/);
-assert.match(client, /delayMs: 3200/);
+assert.match(client, /retryDelayMs: 3200/);
 assert.match(client, /silenceDurationMs: 450/);
 assert.match(client, /function updateGeminiInputTranscript\(state, content\)/);
 assert.match(client, /state\.inputInterimText = interimText/);
