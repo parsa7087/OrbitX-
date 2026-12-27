@@ -55,7 +55,7 @@ async function world({ voice = 'myriam', android = true } = {}) {
     performance: { now: () => now }, Date: { now: () => now }, queueMicrotask, AbortController, URLSearchParams,
     CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } }, WebSocket: Socket,
     setTimeout: timer(false), clearTimeout: clear, setInterval: timer(true), clearInterval: clear,
-    fetch: async url => ({ ok: true, json: async () => url.includes('gemini-live/status') ? { enabled: true, model: 'gemini-4-live' } : url.includes('gemini-live/token') ? { token: 'auth_tokens/test-ephemeral-token-1234567890' } : {} })
+    fetch: async url => ({ ok: true, json: async () => url.includes('gemini-live/status') ? { enabled: true, model: 'gemini-4-live' } : url.includes('gemini-live/token') ? { token: 'auth_tokens/test-ephemeral-token-1234567890' } : { signedUrl: 's', token: 't' } })
   };
   g.window = { ...g, OrbitConversation, AudioContext: Ctx, isSecureContext: true, location: { protocol: 'https:', host: 'x' },
     addEventListener: on, removeEventListener: off, dispatchEvent(event) { voiceEvents.push(event); }, btoa, atob };

@@ -1450,7 +1450,7 @@ function recoverGeminiSession(state, error) {
   }
 }
 
-async function startGeminiLiveSession(generation, pendingText, voiceKey = '', timing = null) {async function fetchGeminiEphemeralToken() {
+async function fetchGeminiEphemeralToken() {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 9000);
   try {
@@ -1471,6 +1471,8 @@ async function startGeminiLiveSession(generation, pendingText, voiceKey = '', ti
     throw Object.assign(new Error('Gemini Live temporary token request failed.'), { code: 'GEMINI_TOKEN_UNAVAILABLE' });
   } finally { window.clearTimeout(timeout); }
 }
+
+async function startGeminiLiveSession(generation, pendingText, voiceKey = '', timing = null) {
 
 
   markVoiceTiming(timing, 'start');
