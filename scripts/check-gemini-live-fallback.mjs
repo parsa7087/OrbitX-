@@ -113,7 +113,7 @@ assert.match(client, /getGeminiStatus\(\)/);
 assert.match(proxy, /v1beta\/auth_tokens/);
 assert.match(proxy, /newSessionExpireTime/);
 assert.match(proxy, /uses: 1/);
-assert.match(proxy, /BidiGenerateContentConstrained/);
+assert.match(client, /BidiGenerateContentConstrained/);
 assert.match(client, /fetchGeminiEphemeralToken/);
 assert.match(client, /access_token=/);
 assert.match(client, /geminiTransportPreference/);
