@@ -1,9 +1,9 @@
-import { parseVoiceCommand, normalizeVoiceCommand, advanceContext, isInterimSafe, isComplete, VOICE_CATALOG } from './orbitx-voice-nlu.js?v=2.0.0';
+import { parseVoiceCommand, normalizeVoiceCommand, advanceContext, isInterimSafe, isComplete, VOICE_CATALOG } from './orbitx-voice-nlu.js?v=2.1.0-final-audio-commands';
 import { CONTROLS, FIELDS, UNITS, SOLVER_TABS } from './orbitx-voice-registry.js?v=2.0.0';
 
 export { parseVoiceCommand, normalizeVoiceCommand };
 
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const CONTROL_KEY = 'orbitx-voice-control-enabled-v1';
 const DEDUPE_MS = 1250;
 const INTERIM_STABILITY_MS = 135;
@@ -651,15 +651,8 @@ function installVoiceControl() {
     return command && command.type === 'enable-control';
   }
 
-  function assistantOutputIsActive() {
-    try {
-      const engine = window.OrbitConversationEngine;
-      return !!(engine && typeof engine.isAssistantSpeaking === 'function' && engine.isAssistantSpeaking());
-    } catch (_) { return false; }
-  }
-
   function canProcess(detail, command) {
-    return !!detail && detail.role === 'user' && sessionIsActive() && !assistantOutputIsActive() &&
+    return !!detail && detail.role === 'user' && sessionIsActive() &&
       (enabled || commandAllowedWhileDisabled(command));
   }
 

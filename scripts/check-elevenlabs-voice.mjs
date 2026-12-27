@@ -388,7 +388,7 @@ assert.match(client, /orbitx:conversation-speaker/);
 assert.match(client, /orbitx:conversation-preview/);
 assert.match(setup, /X-ORBIT-VOICE-SETUP/);
 assert.match(memory, /ready:identityReady,conversationId:\(\)=>conversationId/);
-assert.match(server, /orbit-voice\.js\?v=1\.10.0-webrtc-sara-echo-guard/);
+assert.match(server, /orbit-voice\.js\?v=1\.10.1-speech-engine-webrtc/);
 
 assert.ok(client.includes('@elevenlabs/client@1.45.0'), 'Browser voice SDK must be pinned to the current stable release.');
 assert.match(engineConfig, /max_duration_seconds: 7200/);

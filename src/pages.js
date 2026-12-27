@@ -474,14 +474,14 @@ app.get('/ORBIT_X_v1495.html', pageLimiter, async (_req, res, next) => {
       orbitV1495Html = orbitV1495Html.replace('</body>', orbitMusicScript + '\n</body>');
 
       // Add ElevenLabs realtime transport to the current conversation panel without creating a second UI.
-      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.10.0-webrtc-sara-echo-guard"></script>';
+      const orbitVoiceScript = '<script type="module" src="/orbit-voice.js?v=1.10.1-speech-engine-webrtc"></script>';
       if (countOccurrences(orbitV1495Html, 'orbit-voice.js') !== 0 || countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X voice client injection point is invalid or duplicated.');
       }
       orbitV1495Html = orbitV1495Html.replace('</body>', orbitVoiceScript + '\n</body>');
 
       // Runs after the existing live voice transport and handles stable interim plus finalized user transcripts.
-      const orbitVoiceControlScript = '<script type="module" src="/orbitx-voice-control.js?v=2.1.0-assistant-echo-guard"></script>';
+      const orbitVoiceControlScript = '<script type="module" src="/orbitx-voice-control.js?v=2.1.0-final-audio-commands"></script>';
       if (countOccurrences(orbitV1495Html, 'orbitx-voice-control.js') !== 0 ||
           countOccurrences(orbitV1495Html, '</body>') !== 1) {
         throw new Error('ORBIT X voice-control script injection point is invalid or duplicated.');

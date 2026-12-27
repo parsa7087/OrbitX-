@@ -784,7 +784,8 @@ export function advanceContext(context, command) {
 
 /* Only idempotent commands may run from an unfinished transcript. */
 const INTERIM_SAFE = new Set(['navigate', 'tool', 'theme', 'solver-section', 'app-settings', 'fullscreen', 'language', 'motion', 'key-sound', 'vibration',
-  'open-feedback', 'open-studio', 'open-settings', 'mute-mic', 'unmute-mic', 'mute-speaker', 'unmute-speaker', 'stop-conversation', 'disable-control', 'enable-control',
+  'open-feedback', 'open-studio', 'open-settings',
+  // Audio/session and feature toggles require a finalized transcript; never act on partial ASR.
   'angle', 'scientific', 'more-panel', 'memory-panel', 'history-filter', 'history-search', 'tool-search']);
 export const isInterimSafe = command => !!command && INTERIM_SAFE.has(command.type);
 /* A Persian command ending in its verb is complete; no longer phrase can follow. */

@@ -176,7 +176,7 @@ const control = await readFile(new URL('../public/orbitx-voice-control.js', impo
 const nlu = await readFile(new URL('../public/orbitx-voice-nlu.js', import.meta.url), 'utf8');
 
 assert.equal((pages.match(/orbitx-voice-control\.js\?v=2\.1.0-assistant-echo-guard/g) || []).length, 1, 'voice-control module must be injected exactly once');
-assert.ok(pages.indexOf('orbit-voice.js?v=1.10.0-webrtc-sara-echo-guard') < pages.indexOf('orbitx-voice-control.js?v=2.1.0-assistant-echo-guard'), 'voice control must load after the current voice module');
+assert.ok(pages.indexOf('orbit-voice.js?v=1.10.1-speech-engine-webrtc') < pages.indexOf('orbitx-voice-control.js?v=2.1.0-final-audio-commands'), 'voice control must load after the current voice module');
 assert.ok(pages.includes('orbitx-attachment-store.js?v=1.2.0-chat-followup-file-context'), 'existing same-chat attachment context script must remain');
 assert.ok(pages.includes('orbitx-conversation-mode.js?v=16'), 'conversation UI script cache version must advance');
 assert.ok(mode.includes('preserveVoiceControl'), 'conversation UI must preserve the live session only when opt-in app control is enabled');
@@ -189,9 +189,8 @@ assert.match(mode, /const dSet = dBtn\('ob-dset', sv\(ICO\.set\), \(\) => openSh
 assert.match(mode, /dock\.append\(dSet, dSpk, dMic, dEnd\)/, 'voice settings button must be part of the visible dock');
 assert.match(mode, /setLabel\(dSet, T\('تنظیمات صدای دستیار', 'Assistant voice settings'\)\)/, 'settings button must have accessible labels');
 assert.match(control, /function attachControlRow\(\)/, 'control toggle must attach to the live settings sheet');
-assert.match(engine, /isAssistantSpeaking: \(\) => isAssistantOutputActive\(S, performance\.now\(\)\)/, 'voice engine must expose assistant output state to command gating');
-assert.match(control, /function assistantOutputIsActive\(\)/, 'voice control must query the live audio output state');
-assert.match(control, /sessionIsActive\(\) && !assistantOutputIsActive\(\)/, 'speech commands must be blocked during assistant playback and its acoustic tail');
+assert.doesNotMatch(engine + control, /assistantEchoGuardUntil|isAssistantOutputActive|assistantOutputIsActive/,
+  'Live assistant playback must not globally suppress user commands.');
 assert.match(control, /!ready \|\| !readyKey \|\| !canProcess\(detail, ready\)/, 'interim commands must be revalidated immediately before execution');
 assert.match(control, /attachObserver\.observe\(doc\.documentElement, \{ childList: true, subtree: true \}\)/, 'settings attachment must survive delayed voice-sheet creation');
 assert.match(control, /if \(list\) list\.before\(row\)/, 'voice-control switch must render inside the voice settings sheet');
@@ -217,6 +216,12 @@ console.log('[ORBIT X] voice-control checks passed: expanded Persian/English col
 
 /* ===== 2.0 engine: registry sweep, precision, context, coverage and latency ===== */
 const { advanceContext, isInterimSafe, isComplete, VOICE_CATALOG } = await import('../public/orbitx-voice-nlu.js');
+for (const type of ['mute-mic', 'unmute-mic', 'mute-speaker', 'unmute-speaker', 'stop-conversation', 'enable-control', 'disable-control']) {
+  assert.equal(isInterimSafe({ type }), false, `${type} must wait for a finalized user transcript to avoid cutting off live audio.`);
+}
+for (const type of ['navigate', 'tool', 'theme']) {
+  assert.equal(isInterimSafe({ type }), true, `${type} may still execute from a stable interim transcript.`);
+}
 const { CONTROLS, FIELDS, EXCLUDED, HANDLED, UNITS } = await import('../public/orbitx-voice-registry.js');
 const isFa = text => /[\u0600-\u06ff]/.test(text);
 const brief = c => c && [c.type, c.value];
