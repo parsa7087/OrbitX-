@@ -334,7 +334,7 @@ assert.match(client, /sdkPromise/);
 assert.match(client, /@elevenlabs\/client@1\.45\.0/);
 assert.doesNotMatch(client, /@elevenlabs\/client@1\.44\.0/);
 assert.match(client, /@elevenlabs\/client@1\.45\.0/);
-assert.match(client, /RECONNECT_DELAYS = \[800, 1700, 3400\]/);
+assert.match(client, /RECONNECT_DELAYS = \[900, 1800, 3600, 6500, 11000, 18000\]/);
 assert.match(client, /MAX_RECONNECT_ATTEMPTS/);
 assert.match(client, /onDisconnect: details =>/);
 assert.match(client, /elevenlabs_agent_unavailable/);

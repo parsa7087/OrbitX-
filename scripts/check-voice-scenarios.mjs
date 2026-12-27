@@ -105,7 +105,8 @@ const scenarios = {
     const w = await world({ voice: 'sara' });
     await w.connect();
     assert.equal(w.sockets.length, 1, 'Sara must open the Gemini Live socket.');
-    assert.match(w.ws().url, /^wss:\/\/generativelanguage\.googleapis\.com\/ws\/google\.ai\.generativelanguage\.v1beta\.GenerativeService\.BidiGenerateContentConstrained\?access_token=/);
+    assert.match(w.ws().url, /\/api\/voice\/gemini-live$/);
+    assert.equal(w.t.S.geminiTransportPreference, 'proxy');
     assert.equal(w.sdkSessions.length, 0, 'Sara must not create an ElevenLabs SDK session.');
     const setup = w.ws().sent.find(message => message.setup)?.setup;
     assert.equal(setup?.model, 'models/gemini-4-live');

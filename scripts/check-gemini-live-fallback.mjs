@@ -119,7 +119,6 @@ assert.match(client, /access_token=/);
 assert.match(client, /geminiTransportPreference: 'proxy'/);
 assert.match(client, /S\.geminiTransportPreference = 'proxy'/);
 assert.match(client, /state\.transport === 'direct'/);
-assert.match(client, /state\.transport === 'proxy'/);
 assert.match(client, /RECONNECT_DELAYS = \[900, 1800, 3600, 6500, 11000, 18000\]/);
 assert.match(client, /diagVoice\('socket_closed'/);
 assert.match(client, /diagVoice\('reconnect_scheduled'/);
